@@ -1,7 +1,11 @@
 /* Verificación vista desde Requisitos: lo que publica el perfil V&V del mismo proyecto (ensayos, ejecuciones, NC),
-   las asignaciones ensayo ↔ plan VV y los mensajes entre perfiles. Contrato en motor/vinculo.js. */
+   las asignaciones ensayo ↔ plan VV y los mensajes entre módulos. Lee de V&V solo su API pública (modulos/vv/js/publico.js). */
 import * as M from './modelo.js';
-import * as V from '../../../motor/vinculo.js';
+import * as MEN from '../../../motor/mensajes.js';
+import * as ENL from '../../../motor/enlaces.js';
+import * as VVP from '../../vv/js/publico.js';
+import { ref } from '../../../motor/modulos.js';
+const V = { ...MEN, ...ENL, ...VVP };
 import { esc, toast, modal, confirmar, fechaCorta, chipVV } from './ui.js';
 
 /* Datos de V&V en memoria; se recargan al sincronizar y cada pocos segundos. */
@@ -132,7 +136,7 @@ export function enlazarVerificacion(main, C, r) {
       <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-cerrar>Cancelar</button><button class="btn primary" id="aok">Asignar</button></div>`, (box, cerrar) => {
       box.querySelector('#aq').oninput = e => { const q = e.target.value.toLowerCase(); box.querySelectorAll('#al label').forEach(l => l.hidden = !l.textContent.toLowerCase().includes(q)); };
       box.querySelector('#aok').onclick = async () => { const v = box.querySelector('input[name=ae]:checked')?.value; if (!v) return toast('Elige un ensayo', 'err');
-        await V.crearEnlace(C.io, P, { ensayo: v, requisito: r.uid, requisitoId: r.id, plan: p.uid, por: C.nombre(), cuenta: id.cuenta, perfil: 'requisitos', motivo: box.querySelector('#am').value });
+        await V.crearEnlace(C.io, P, { de: ref('vv', v), a: ref('requisitos', r.id), ensayo: v, requisito: r.uid, requisitoId: r.id, plan: p.uid, por: C.nombre(), cuenta: id.cuenta, perfil: 'requisitos', motivo: box.querySelector('#am').value });
         cerrar(); toast(`${v} asignado a ${r.id}: V&V lo verá en su próxima sincronización`); refrescar(); };
     });
   });

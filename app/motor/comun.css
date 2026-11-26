@@ -28,7 +28,7 @@ table.t td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
 table.t tr.baja td{opacity:.55}
 .rol{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:0 8px;margin:1px 3px 1px 0;background:var(--surface2);white-space:nowrap}
 .rol.su{border-color:var(--accent);color:var(--accent);font-weight:600;background:var(--accent2)}
-.rol.vv{border-color:color-mix(in srgb,var(--pend) 40%,transparent)}
+.rol:is(.m-vv,.vv){border-color:color-mix(in srgb,var(--pend) 40%,transparent)}
 .tablewrap{overflow-x:auto}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 14px}
 .checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 12px}

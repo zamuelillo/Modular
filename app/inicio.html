@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vértice</title>
 <script>
-/* Si el usuario pidió recordar su perfil, se entra directamente (salvo «Cambiar perfil», que llega con ?elegir). */
+/* Si el usuario pidió recordar su perfil, se entra directamente (salvo «Cambiar perfil», que llega con ?elegir).
+   Se guarda la página de entrada del módulo (de su manifiesto), así esta comprobación no necesita conocer los módulos. */
 (function () {
-  var DEST = { requisitos: 'modulos/requisitos/index.html', vv: 'modulos/vv/index.html' }, p = null;
-  try { p = localStorage.getItem('vertice-perfil'); } catch (e) { }
-  if (p && DEST[p] && !/[?&]elegir\b/.test(location.search)) location.replace(DEST[p]);
+  var u = null; try { u = localStorage.getItem('vertice-perfil-url'); } catch (e) { }
+  if (u && /^modulos\/[\w-]+\/[\w.\/-]+\.html$/.test(u) && !/[?&]elegir\b/.test(location.search)) location.replace(u);
 })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -82,66 +82,13 @@ h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spa
   <p class="lead">¿Con qué perfil vas a trabajar?</p>
   <div class="proy" id="proy" hidden></div>
   <div class="sesion" id="sesion" hidden></div>
-  <div class="perfiles">
-    <button class="perfil" data-p="requisitos" aria-describedby="d-req">
-      <kbd>1</kbd>
-      <span class="ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span>
-      <h2>Requisitos</h2>
-      <p id="d-req">Redactar, revisar y aprobar los requisitos del sistema.</p>
-      <ul><li>Redacción EARS, criterios y márgenes SWaP</li><li>Árbol L0 → L1 → L2, derivación y diagrama</li><li>Decisiones por rol en la carpeta compartida</li></ul>
-      <div class="mis" data-mis="requisitos"></div>
-      <span class="ir">Entrar <span aria-hidden="true">→</span></span>
-    </button>
-    <button class="perfil" data-p="vv" aria-describedby="d-vv">
-      <kbd>2</kbd>
-      <span class="ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></span>
-      <h2>V&amp;V</h2>
-      <p id="d-vv">Trazabilidad de la verificación y la validación.</p>
-      <ul><li>Ensayos, campañas y criterios de aceptación</li><li>Evidencias, no conformidades y firmas</li><li>Matriz, tendencias e informes</li></ul>
-      <div class="mis" data-mis="vv"></div>
-      <span class="ir">Entrar <span aria-hidden="true">→</span></span>
-    </button>
-  </div>
+  <div class="perfiles" id="perfiles"></div>
   <div class="pie">
     <label><input type="checkbox" id="recordar"> Entrar siempre con este perfil en este equipo</label>
     <span>Puedes cambiar de perfil en cualquier momento desde la cabecera.</span>
   </div>
-  <p class="demo" id="demo" hidden>Demostración en el navegador: los dos perfiles comparten una carpeta de proyecto simulada en este navegador. Los usuarios y sus roles son los mismos en los dos; cambia de usuario arriba para probar permisos (Marta no tiene roles: ve todo en solo lectura). Ese selector solo existe en la demostración: en la aplicación de escritorio el usuario es tu cuenta de Windows y no se puede cambiar. El proyecto se abre, crea, importa o exporta arriba y vale para los dos perfiles. <button type="button" id="reiniciar">Reiniciar los datos de demostración</button></p>
+  <p class="demo" id="demo" hidden>Demostración en el navegador: todos los módulos comparten una carpeta de proyecto simulada en este navegador. Los usuarios y sus roles son los mismos en todos; cambia de usuario arriba para probar permisos (Marta no tiene roles: ve todo en solo lectura). Ese selector solo existe en la demostración: en la aplicación de escritorio el usuario es tu cuenta de Windows y no se puede cambiar. El proyecto se abre, crea, importa o exporta arriba y vale para todos los módulos. <button type="button" id="reiniciar">Reiniciar los datos de demostración</button></p>
 </main>
-<script>
-(function () {
-  var DEST = { requisitos: 'modulos/requisitos/index.html', vv: 'modulos/vv/index.html' }, ultimo = null;
-  try { ultimo = localStorage.getItem('vertice-perfil') || localStorage.getItem('vertice-perfil-ultimo'); } catch (e) { }
-  var rec = document.getElementById('recordar');
-  try { rec.checked = !!localStorage.getItem('vertice-perfil'); } catch (e) { }
-  var btn = document.querySelectorAll('.perfil');
-  btn.forEach(function (b) {
-    if (b.dataset.p === ultimo) { b.classList.add('ultimo'); b.querySelector('h2').insertAdjacentHTML('beforeend', '<span class="tag">último usado</span>'); }
-    b.addEventListener('click', function () { entrar(b.dataset.p); });
-  });
-  function entrar(p) {
-    try {
-      localStorage.setItem('vertice-perfil-ultimo', p);
-      if (rec.checked) localStorage.setItem('vertice-perfil', p); else localStorage.removeItem('vertice-perfil');
-    } catch (e) { }
-    location.href = DEST[p];
-  }
-  document.addEventListener('keydown', function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || document.querySelector('.mdl')) return;
-    if (e.key === '1') entrar('requisitos'); else if (e.key === '2') entrar('vv');
-  });
-  (document.querySelector('.perfil.ultimo') || btn[0]).focus();
-  if (!(window.__TAURI__ && window.__TAURI__.core)) {
-    document.getElementById('demo').hidden = false;
-    document.getElementById('reiniciar').onclick = function () {
-      if (!this.dataset.armado) { this.dataset.armado = '1'; this.textContent = 'Pulsa otra vez: se borran los datos de los dos perfiles'; return; }
-      try { localStorage.clear(); } catch (e) { }
-      var dbs = ['vertice-requisitos-carpeta', 'vertice-requisitos-local', 'vertice'], n = 0;
-      dbs.forEach(function (d) { try { var q = indexedDB.deleteDatabase(d); q.onsuccess = q.onerror = q.onblocked = function () { if (++n === dbs.length) location.reload(); }; } catch (e) { if (++n === dbs.length) location.reload(); } });
-    };
-  }
-})();
-</script>
 <script type="module" src="motor/inicio.js"></script>
 </body>
 </html>

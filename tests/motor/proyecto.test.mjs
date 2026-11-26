@@ -3,7 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../../app/modulos/requisitos/js/modelo.js';
 import * as PR from '../../app/motor/proyecto.js';
-import * as V from '../../app/motor/vinculo.js';
+import * as MEN from '../../app/motor/mensajes.js';
+import * as ENL from '../../app/motor/enlaces.js';
+import * as RQP from '../../app/modulos/requisitos/js/publico.js';
+import * as VVP from '../../app/modulos/vv/js/publico.js';
+const V = { ...MEN, ...ENL, ...RQP, ...VVP };
 import { IoSimulado, KvMemoria } from '../../app/motor/almacen/io.js';
 
 globalThis.location = globalThis.location || { search: '' };
@@ -14,7 +18,7 @@ const cambiar = (io, quien, datos) => PR.modificarRegistro(io, P, quien, R => PR
 
 test('estructura: requisitos, usuarios, vv, mensajes y enlaces en subcarpetas del proyecto', async () => {
   const { io, kv } = await demo();
-  assert.equal(await PR.carpetaAlmacen(io, P), P + '/requisitos');
+  assert.equal(await V.carpetaAlmacen(io, P), P + '/requisitos');
   assert.ok(await io.leer(P + '/requisitos/requisitos.json'));
   assert.ok(await io.leer(P + '/usuarios/usuarios.json'));
   assert.ok(!(await io.leer(P + '/requisitos.json')));
@@ -27,7 +31,7 @@ test('estructura: requisitos, usuarios, vv, mensajes y enlaces en subcarpetas de
 test('almacén antiguo con requisitos.json en la raíz: se sigue abriendo donde está', async () => {
   const io = new IoSimulado(new KvMemoria());
   await io.escribir(P + '/requisitos.json', JSON.stringify({ formato: M.FORMATO, esquema: 1, revision: 3, proyecto: { codigo: 'X' } }));
-  assert.equal(await PR.carpetaAlmacen(io, P), P);
+  assert.equal(await V.carpetaAlmacen(io, P), P);
   assert.equal((await V.leerOficial(io, P)).revision, 3);
 });
 
@@ -73,10 +77,10 @@ test('reglas: nombres y cuentas únicos, siempre un superusuario, sin acceso no 
 
 test('crear registro desde un almacén: sus usuarios pasan con sus roles y el creador es superusuario', async () => {
   const io = new IoSimulado(new KvMemoria());
-  const almacen = { usuarios: { 'D\\a': { cuenta: 'D\\a', nombre: 'A', roles: ['admin', 'autor'], activo: true }, 'D\\b': { cuenta: 'D\\b', nombre: 'B', roles: ['validador'], activo: true } } };
-  const R = await PR.crearRegistro(io, P, { cuenta: 'D\\a', equipo: 'PC' }, { proyecto: { codigo: 'X', nombre: 'X' }, almacen });
+  const semilla = { modulo: 'requisitos', usuarios: [{ cuenta: 'D\\a', nombre: 'A', roles: ['admin', 'autor'], activo: true }, { cuenta: 'D\\b', nombre: 'B', roles: ['validador', 'no-existe'], activo: true }] };
+  const R = await PR.crearRegistro(io, P, { cuenta: 'D\\a', equipo: 'PC' }, { proyecto: { codigo: 'X', nombre: 'X' }, semilla });
   assert.ok(PR.esSuper(R, 'D\\a')); assert.deepEqual(PR.rolesReq(R, 'D\\b'), ['validador']);
-  await assert.rejects(PR.crearRegistro(io, P, { cuenta: 'D\\b' }, { almacen }), /ya tiene registro/);
+  await assert.rejects(PR.crearRegistro(io, P, { cuenta: 'D\\b' }, { semilla }), /ya tiene registro/);
   // adopción de los roles de V&V por nombre; las personas que faltan entran sin acceso
   const R2 = await PR.modificarRegistro(io, P, { cuenta: 'D\\a' }, R => PR.adoptarRolesVV(R, 'D\\a', [{ id: 'chief', nombre: 'Chief Engineer', personas: ['B'] }, { id: 'pil', nombre: 'Piloto', personas: ['Piloto Uno'] }]));
   assert.ok(R2.vvAdoptado); assert.deepEqual(PR.rolesVV(R2, 'D\\b'), ['chief']);

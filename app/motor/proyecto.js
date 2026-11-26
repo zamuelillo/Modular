@@ -1,24 +1,24 @@
 /* =====================================================================
-   Proyecto de Vértice: una carpeta compartida con una subcarpeta por parte.
+   Proyecto de Vértice: una carpeta compartida con una subcarpeta por módulo, más lo común.
 
      <proyecto>/
-       requisitos/   almacén del perfil Requisitos (requisitos.json, bloqueo, historial)
-       usuarios/     registro de usuarios y roles de los dos módulos (usuarios.json, bloqueo, historial)
-       vv/           datos de V&V (vv/vertice/…, un sobre por elemento) y lo que publica (resumen.json)
-       mensajes/     buzón: peticiones, solicitudes de cambio, notas, respuestas y comentarios
-       enlaces/      asignaciones actividad ↔ requisito
+       usuarios/     registro de usuarios y roles de todos los módulos (usuarios.json, bloqueo, historial)
+       mensajes/     buzón entre módulos: mensajes de los tipos que declaran, notas, respuestas y comentarios
+       enlaces/      trazas entre objetos de módulos distintos
+       <datos>/      la carpeta de cada módulo, según su manifiesto (requisitos/, vv/…)
 
-   Un almacén antiguo con requisitos.json en la raíz del proyecto se sigue abriendo donde está.
+   Lo que el motor sabe de cada módulo sale de su manifiesto (motor/modulos.js); lo que solo sabe hacer el
+   módulo (crear su parte, la demo, comprobar su parte del paquete) lo hacen sus ganchos.
 
-   Registro de usuarios: cada persona tiene roles en Requisitos y en V&V. Un superusuario lo controla todo
-   (todos los roles de los dos módulos y la gestión de usuarios). El administrador de Requisitos gestiona los
-   roles de Requisitos; el Chief Engineer, los de V&V. Las personas «sin acceso» no entran en la aplicación:
-   solo figuran en los roles de V&V (firmas, briefings, informes). Quien no tiene rol en un módulo lo ve en
-   solo lectura y puede comentar en el buzón. Sin dependencias del DOM.
+   Registro de usuarios: cada persona tiene roles en cada módulo (u[clave del módulo]). Un superusuario lo
+   controla todo (todos los roles y la gestión de usuarios). Cada módulo declara qué rol gestiona sus roles.
+   Las personas «sin acceso» no entran en la aplicación: solo figuran en los roles de los módulos que lo
+   admiten (V&V: firmas, briefings, informes). Quien no tiene rol en un módulo lo ve en solo lectura y puede
+   comentar en el buzón. Sin dependencias del DOM.
    ===================================================================== */
-import * as M from '../modulos/requisitos/js/modelo.js';
+import * as M from './util.js';
+import * as MOD from './modulos.js';
 import { IoTauri, IoSimulado, KvIdb, KvMemoria } from './almacen/io.js';
-import { Sincronizador, LocalMemoria } from '../modulos/requisitos/js/sync.js';
 import { conBloqueo } from './almacen/documento.js';
 
 export const ESTRUCTURA = 2;
@@ -30,17 +30,11 @@ const REG_F = 'usuarios.json', REG_L = 'usuarios.json.lock';
 const limpia = p => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
 export const rutas = P => {
   P = limpia(P);
-  return { proyecto: P, requisitos: P + '/requisitos', usuarios: P + '/usuarios', registro: P + '/usuarios/' + REG_F, vv: P + '/vv', resumen: P + '/vv/resumen.json', mensajes: P + '/mensajes', enlaces: P + '/enlaces' };
+  const r = { proyecto: P, usuarios: P + '/usuarios', registro: P + '/usuarios/' + REG_F, mensajes: P + '/mensajes', enlaces: P + '/enlaces' };
+  for (const m of MOD.modulos()) r[m.id] = MOD.carpetaDatos(P, m.id);
+  return r;
 };
 async function existe(io, p) { try { return !!(await io.leer(p)); } catch { return false; } }
-/* Carpeta del almacén de Requisitos dentro del proyecto (requisitos/, o la raíz si es un almacén antiguo). */
-export async function carpetaAlmacen(io, P) {
-  const R = rutas(P);
-  if (await existe(io, R.requisitos + '/requisitos.json')) return R.requisitos;
-  if (await existe(io, R.proyecto + '/requisitos.json')) return R.proyecto;
-  return R.requisitos;
-}
-
 // ---------------------------------------------------------------- acceso a la carpeta e identidad
 export async function abrirIo(ident) {
   if (ESCRITORIO) return new IoTauri();
@@ -80,46 +74,55 @@ export async function fijarProyecto(io, P) {
   const c = await cfgLocal(io); c.carpeta = P; c.recientes = rec; await io.escribir((await io.dirLocal()) + '/config.json', JSON.stringify(c, null, 1));
 }
 export const mismaCarpeta = (a, b) => limpia(a).toLowerCase() === limpia(b).toLowerCase();
-/* Qué hay en una carpeta de proyecto. */
+/* Qué hay en una carpeta de proyecto: el registro y lo que informa cada módulo (ganchos info).
+   almacen: hay datos de algún módulo (la carpeta tiene proyecto aunque falte el registro). */
 export async function infoProyecto(io, P) {
-  const A = await carpetaAlmacen(io, P); let doc = null, R = null;
-  try { const l = await io.leer(A + '/requisitos.json'); doc = l ? JSON.parse(l.texto) : null; } catch { }
-  try { R = await leerRegistro(io, P); } catch { }
-  return { carpeta: limpia(P), almacen: !!doc, registro: R, codigo: R?.proyecto?.codigo || doc?.proyecto?.codigo || '', nombre: R?.proyecto?.nombre || doc?.proyecto?.nombre || '', revision: doc?.revision ?? null };
+  let R = null; try { R = await leerRegistro(io, P); } catch { }
+  const mods = await MOD.llamar('info', io, P).catch(() => ({})), vs = Object.values(mods);
+  const pri = k => vs.map(x => x?.[k]).find(v => v != null && v !== '');
+  return { carpeta: limpia(P), almacen: vs.some(x => x?.hay), registro: R, modulos: mods,
+    codigo: R?.proyecto?.codigo || pri('codigo') || '', nombre: R?.proyecto?.nombre || pri('nombre') || '', revision: pri('revision') ?? null };
 }
-/* Proyectos en la carpeta simulada del navegador. */
+/* Proyectos en la carpeta simulada del navegador: los que tienen registro o datos de algún módulo (marcadores). */
 export async function listarDemo(io) {
-  const out = new Set();
-  for (const k of await io.kv.keys('demo/')) { const p = k.split('/'); if (k.endsWith('/usuarios/usuarios.json') || k.endsWith('/requisitos/requisitos.json') || (p.length === 3 && p[2] === 'requisitos.json')) out.add(p[0] + '/' + p[1]); }
+  const out = new Set(), mk = MOD.marcadores();
+  for (const k of await io.kv.keys('demo/')) {
+    const p = k.split('/'), rel = p.slice(2).join('/');
+    if (rel === 'usuarios/' + REG_F || mk.some(({ f }) => rel === f || rel.startsWith(f + '/'))) out.add(p[0] + '/' + p[1]);
+  }
   return [...out].sort();
 }
-/* Proyecto nuevo completo: almacén de Requisitos y registro de usuarios (el creador es superusuario).
-   V&V crea su parte (vinculada) la primera vez que se abre con este proyecto activo. */
+/* Proyecto nuevo: cada módulo crea su parte (ganchos crear) y el registro de usuarios, con el creador como superusuario.
+   Los módulos sin gancho crear (V&V) hacen su parte la primera vez que se abren con este proyecto activo. */
 export async function crearProyecto(io, P, ident, { nombre, codigo, nombreUsuario }) {
   if (!String(nombre || '').trim() || !String(codigo || '').trim()) throw new Error('Indica nombre y código del proyecto');
   const ya = await infoProyecto(io, P); if (ya.almacen || ya.registro) throw new Error('En esa carpeta ya hay un proyecto: ábrelo en lugar de crearlo');
-  const A = rutas(P).requisitos, s = new Sincronizador({ io, local: new LocalMemoria(), ident, carpeta: A }); s.programar = () => { };
-  await s.crearAlmacen({ nombre: nombre.trim(), codigo: codigo.trim(), nombreUsuario: nombreUsuario || ident.nombre || ident.usuario || ident.cuenta });
-  const d = JSON.parse((await io.leer(A + '/requisitos.json')).texto);
-  await crearRegistro(io, P, ident, { proyecto: { codigo: codigo.trim(), nombre: nombre.trim() }, almacen: d, nombre: nombreUsuario });
+  const datos = { nombre: nombre.trim(), codigo: codigo.trim(), nombreUsuario: nombreUsuario || ident.nombre || ident.usuario || ident.cuenta };
+  const res = await MOD.llamar('crear', io, P, ident, datos);
+  const [id, sem] = Object.entries(res).find(([, x]) => x?.usuarios) || [];
+  await crearRegistro(io, P, ident, { proyecto: { codigo: datos.codigo, nombre: datos.nombre }, semilla: sem ? { modulo: id, usuarios: sem.usuarios } : null, nombre: nombreUsuario });
   return infoProyecto(io, P);
 }
 
 // ---------------------------------------------------------------- paquete de proyecto completo (.vertice)
-/* Un JSON con todos los ficheros de texto del proyecto (Requisitos, usuarios, V&V, mensajes y enlaces),
-   cada uno con su SHA-256, y un hash del conjunto. V&V va con sus datos reales (vv/vertice/…, un sobre por
-   elemento), sin los conflictos pendientes de cada equipo. La instantánea antigua vv/proyecto.json solo va
-   si V&V aún no tiene datos en vv/vertice (proyectos de 1.6 que no se han abierto todavía en Modular). */
+/* Un JSON con todos los ficheros de texto del proyecto (registro, mensajes, enlaces y la carpeta de cada módulo),
+   cada uno con su SHA-256, y un hash del conjunto. Fuera: bloqueos, el historial (salvo que se pida) y lo que
+   excluya cada manifiesto (paquete.excluir). Cada módulo puede ajustar su parte con sus ganchos
+   (filtrarExportacion, comprobarPaquete, ajustarImportado). */
 export const FORMATO_PAQ = 'vertice-paquete';
-const excluir = historial => (r, f) => /\.lock$/.test(f.n) || /^copia-/.test(f.n) || /(^|\/)prueba-concurrencia(\/|$)/.test(r) || r === 'vv/vertice/conflictos' || r.startsWith('vv/vertice/conflictos/') || (!historial && /(^|\/)historial(\/|$)/.test(r));
+const excluir = historial => (r, f) => /\.lock$/.test(f.n) || MOD.excluidoDelPaquete(r) || (!historial && /(^|\/)historial(\/|$)/.test(r));
 async function recorrer(io, raiz, rel, out, fuera) {
   for (const f of await io.listar(rel ? raiz + '/' + rel : raiz)) { const r = rel ? rel + '/' + f.n : f.n; if (fuera(r, f)) continue; if (f.d) await recorrer(io, raiz, r, out, fuera); else out.push(r); }
 }
+/* Quién exporta: el superusuario y los gestores de los módulos que lo declaran (exportaPaquete). */
+const exportadores = () => MOD.modulos().filter(m => m.exportaPaquete);
+export const puedeExportar = (R, cuenta) => !R || esSuper(R, cuenta) || exportadores().some(m => puedeGestionar(R, cuenta, m.id));
+export const textoExportadores = () => ['el superusuario', ...exportadores().map(m => m.textoGestor || `quien gestiona los roles de ${m.nombre}`)].join(' y ');
 export async function exportarPaquete(io, P, ident, { historial = false } = {}) {
   P = limpia(P); const R = await leerRegistro(io, P);
-  if (R && !puedeGestionar(R, ident.cuenta, 'req')) throw new Error('Exportan el proyecto completo el superusuario y el administrador de Requisitos');
+  if (!puedeExportar(R, ident.cuenta)) throw new Error(`Exportan el proyecto completo ${textoExportadores()}`);
   let rs = []; await recorrer(io, P, '', rs, excluir(historial));
-  if (rs.some(r => r.startsWith('vv/vertice/proyectos/'))) rs = rs.filter(r => r !== 'vv/proyecto.json');
+  for (const m of MOD.modulos()) { const g = await MOD.ganchos(m.id); if (g.filtrarExportacion) rs = g.filtrarExportacion(rs); }
   const ficheros = [];
   for (const r of rs.sort()) { const l = await io.leer(P + '/' + r); if (l) ficheros.push({ ruta: r, sha256: await M.sha256(l.texto), texto: l.texto }); }
   const inf = await infoProyecto(io, P);
@@ -127,94 +130,116 @@ export async function exportarPaquete(io, P, ident, { historial = false } = {}) 
   paq.hash = await M.sha256(M.canon(ficheros.map(f => [f.ruta, f.sha256])));
   return paq;
 }
-/* Comprueba un paquete antes de importarlo: formato, hashes, registro de usuarios íntegro y almacén de Requisitos. */
+/* Comprueba un paquete antes de importarlo: formato, hashes, registro de usuarios íntegro y la parte de cada módulo. */
 export async function comprobarPaquete(paq) {
   const problemas = []; if (!paq || paq.formato !== FORMATO_PAQ) return { ok: false, problemas: ['No es un paquete de proyecto de Vértice (.vertice)'] };
-  for (const f of paq.ficheros || []) if (await M.sha256(f.texto) !== f.sha256) problemas.push(`${f.ruta}: su contenido no coincide con su hash`);
-  if (paq.hash !== await M.sha256(M.canon((paq.ficheros || []).map(f => [f.ruta, f.sha256])))) problemas.push('La lista de ficheros no coincide con el hash del paquete');
-  const by = r => (paq.ficheros || []).find(f => f.ruta === r), jr = f => { try { return JSON.parse(f.texto); } catch { return null; } };
-  const fr = by('requisitos/requisitos.json') || by('requisitos.json'), fu = by('usuarios/usuarios.json');
-  const doc = fr && jr(fr); if (!doc || doc.formato !== M.FORMATO) problemas.push('Falta el almacén de Requisitos (requisitos.json)');
+  const fs = paq.ficheros || [];
+  for (const f of fs) if (await M.sha256(f.texto) !== f.sha256) problemas.push(`${f.ruta}: su contenido no coincide con su hash`);
+  if (paq.hash !== await M.sha256(M.canon(fs.map(f => [f.ruta, f.sha256])))) problemas.push('La lista de ficheros no coincide con el hash del paquete');
+  const por = r => fs.find(f => f.ruta === r), jr = f => { try { return JSON.parse(f.texto); } catch { return null; } };
+  const fu = por('usuarios/' + REG_F);
   let R = null; if (fu) { R = jr(fu); if (!R || R.formato !== FORMATO_REG) problemas.push('El registro de usuarios no es válido'); else { const v = await verificarRegistro(normalizar(R)); if (!v.ok) problemas.push('Registro de usuarios: ' + v.problemas.join('; ')); } }
-  const cuenta = p => (paq.ficheros || []).filter(f => f.ruta.startsWith(p)).length;
-  return { ok: !problemas.length, problemas, doc, R, resumen: { ficheros: (paq.ficheros || []).length, requisitos: doc ? Object.values(doc.requisitos || {}).filter(r => r.estado !== 'Eliminado').length : 0, usuarios: R ? Object.keys(R.usuarios).length : 0, vv: !!by('vv/proyecto.json') || cuenta('vv/vertice/proyectos/') > 0, mensajes: cuenta('mensajes/'), enlaces: cuenta('enlaces/'), baselines: cuenta('requisitos/baselines/') } };
+  const cuenta = p => fs.filter(f => f.ruta.startsWith(p)).length;
+  const mods = await MOD.llamar('comprobarPaquete', por, fs), resumen = { ficheros: fs.length, usuarios: R ? Object.keys(R.usuarios).length : 0, mensajes: cuenta('mensajes/'), enlaces: cuenta('enlaces/'), textos: [] };
+  for (const [id, x] of Object.entries(mods)) { problemas.push(...(x?.problemas || [])); Object.assign(resumen, x?.resumen || {}); if (x?.texto) resumen.textos.push(x.texto); }
+  const doc = Object.values(mods).map(x => x?.doc).find(Boolean) || null;
+  return { ok: !problemas.length, problemas, doc, R, modulos: mods, resumen };
 }
+const leerRevision = async (io, ruta) => { try { const l = await io.leer(ruta); return l ? (JSON.parse(l.texto).revision || 0) : 0; } catch { return 0; } };
 /* Importa en una carpeta vacía o, si es un superusuario del proyecto que ya hay, la reemplaza
-   (antes copia lo que había en <carpeta>-copia-<fecha>). */
+   (antes copia lo que había en <carpeta>-copia-<fecha>). Los documentos con revisión (manifiestos: paquete.documentos,
+   y el registro) siguen numerando desde la revisión que había, para que ningún equipo confunda la versión. */
 export async function importarPaquete(io, P, ident, paq, { reemplazar = false } = {}) {
   P = limpia(P); const c = await comprobarPaquete(paq); if (!c.ok) throw new Error(c.problemas.join('; '));
-  const ya = await infoProyecto(io, P); let copia = null; const rev = { req: 0, usu: 0 };
+  const ya = await infoProyecto(io, P); let copia = null; const rev = new Map();
+  const docs = ['usuarios/' + REG_F, ...MOD.documentosConRevision()], base = r => r.split('/').pop();
+  const esDoc = r => docs.includes(r) || (!r.includes('/') && docs.some(d => base(d) === r));
   if (ya.almacen || ya.registro) {
     if (!reemplazar) throw new Error('En esa carpeta ya hay un proyecto');
     if (!ya.registro || !esSuper(ya.registro, ident.cuenta)) throw new Error('Solo un superusuario del proyecto que hay en la carpeta puede reemplazarlo');
     const todos = []; await recorrer(io, P, '', todos, (r, f) => /\.lock$/.test(f.n));
     copia = P + '-copia-' + M.ahora().slice(0, 19).replace(/[-:T]/g, '');
     for (const r of todos) { const l = await io.leer(P + '/' + r); if (l) await io.escribir(copia + '/' + r, l.texto); }
-    rev.req = ya.revision || 0; rev.usu = ya.registro.revision || 0;
+    for (const r of todos) if (esDoc(r)) rev.set(base(r) === r ? docs.find(d => base(d) === r) : r, await leerRevision(io, P + '/' + r));
     const nuevos = new Set(paq.ficheros.map(f => f.ruta));
     for (const r of todos) if (!nuevos.has(r) && io.borrar) await io.borrar(P + '/' + r);
   }
-  const t = M.ahora();
+  const t = M.ahora(), ganchos = []; for (const m of MOD.modulos()) { const g = await MOD.ganchos(m.id); if (g.ajustarImportado) ganchos.push(g.ajustarImportado); }
   for (const f of paq.ficheros) {
     let texto = f.texto;
-    const ajusta = (k, base) => { const o = JSON.parse(texto); o.revision = Math.max(o.revision || 0, base) + (base ? 1 : 0); texto = JSON.stringify(o, null, 1); };
-    if (rev.req && /(^|\/)requisitos\.json$/.test(f.ruta) && !f.ruta.includes('historial')) ajusta('req', rev.req);
-    if (rev.usu && f.ruta === 'usuarios/usuarios.json') ajusta('usu', rev.usu);
-    if (f.ruta === 'vv/proyecto.json') { const o = JSON.parse(texto); o.importado = t; texto = JSON.stringify(o); }
+    const clave = esDoc(f.ruta) ? (base(f.ruta) === f.ruta ? docs.find(d => base(d) === f.ruta) : f.ruta) : null, antes = clave ? rev.get(clave) || 0 : 0;
+    if (antes) { const o = JSON.parse(texto); o.revision = Math.max(o.revision || 0, antes) + 1; texto = JSON.stringify(o, null, 1); }
+    for (const g of ganchos) texto = g(f.ruta, texto, t);
     await io.escribir(P + '/' + f.ruta, texto);
   }
   return { copia, resumen: c.resumen };
 }
 
 // ---------------------------------------------------------------- roles
-export const ROLES_REQ = M.ROLES;
-export const ROLES_VV_DEF = [['chief', 'Chief Engineer'], ['resp', 'Responsable del ensayo'], ['ing', 'Ingeniería de ensayos'], ['vv', 'Jefatura de V&V (aprobación)'],
-  ['dir', 'Director de ensayo en vuelo'], ['pil', 'Piloto'], ['insp', 'Inspección de mantenimiento'], ['seg', 'Seguridad de vuelo'], ['tlm', 'Telemetría'],
-  ['rev', 'Revisión independiente'], ['cal', 'Calidad'], ['claves', 'Gestor de claves']].map(([id, nombre]) => ({ id, nombre }));
-/* Quién atiende peticiones de verificación en V&V (crear o asignar actividades). */
-export const ROLES_VV_ATIENDEN = ['chief', 'resp', 'ing', 'vv'];
-export const catalogoVV = R => (R?.catalogoVV?.length ? R.catalogoVV : ROLES_VV_DEF);
-export const nombreRolVV = (R, id) => (catalogoVV(R).find(r => r.id === id) || { nombre: id }).nombre;
-
+/* Roles por módulo (manifiestos). clave: la del módulo en el registro (u[clave]); se admite el id o la clave. */
+const clave = id => MOD.claveRegistro(id);
+const ampliable = id => !!MOD.porClave(id)?.registro?.catalogo;
+const validos = (R, id) => new Set(MOD.catalogo(R, id).map(r => r.id));
 const bajo = s => String(s || '').trim().toLowerCase();
 export const usuarioDe = (R, cuenta) => (R && cuenta ? Object.values(R.usuarios).find(u => u.cuenta && bajo(u.cuenta) === bajo(cuenta)) : null) || null;
 export const vigente = u => !!(u && u.activo && u.acceso);
 export const esSuper = (R, cuenta) => { const u = usuarioDe(R, cuenta); return vigente(u) && !!u.super; };
-export function rolesReq(R, cuenta) {
+/* Roles de una cuenta en un módulo (el superusuario los tiene todos). */
+export function rolesEn(R, cuenta, id) {
   const u = usuarioDe(R, cuenta); if (!vigente(u)) return [];
-  return u.super ? Object.keys(ROLES_REQ) : (u.req || []).filter(x => ROLES_REQ[x]);
+  if (u.super) return MOD.catalogo(R, id).map(r => r.id);
+  const xs = (u[clave(id)] || []).slice(); if (ampliable(id)) return xs;
+  const ok = validos(R, id); return xs.filter(x => ok.has(x));
 }
-export function rolesVV(R, cuenta) {
-  const u = usuarioDe(R, cuenta); if (!vigente(u)) return [];
-  return u.super ? catalogoVV(R).map(r => r.id) : (u.vv || []).slice();
-}
-/* ambito: 'req' (roles de Requisitos), 'vv' (roles de V&V) o 'todo' (altas, acceso, superusuarios). */
+export const nombreRol = (R, id, rol) => MOD.nombreRol(R, id, rol);
+/* ambito: el id (o la clave) de un módulo: gestiona sus roles; 'alta': dar de alta personas (cualquier gestor). */
 export function puedeGestionar(R, cuenta, ambito) {
   const u = usuarioDe(R, cuenta); if (!vigente(u)) return false;
   if (u.super) return true;
-  if (ambito === 'req') return (u.req || []).includes('admin');
-  if (ambito === 'vv') return (u.vv || []).includes('chief');
-  if (ambito === 'alta') return (u.req || []).includes('admin') || (u.vv || []).includes('chief');
-  return false;
+  const gestiona = m => !!m.gestionaRoles && (u[m.registro?.clave || m.id] || []).includes(m.gestionaRoles);
+  if (ambito === 'alta') return MOD.modulos().some(gestiona);
+  const m = MOD.porClave(ambito); return !!m && gestiona(m);
 }
-export const resumenRoles = (R, u) => [u.super ? 'Superusuario' : '', ...(u.req || []).map(r => ROLES_REQ[r] || r), ...(u.vv || []).map(r => nombreRolVV(R, r))].filter(Boolean);
+export const resumenRoles = (R, u) => [u.super ? 'Superusuario' : '', ...MOD.modulos().flatMap(m => (u[clave(m.id)] || []).map(r => MOD.nombreRol(R, m.id, r)))].filter(Boolean);
+const quienGestiona = id => MOD.porClave(id)?.textoGestor || `quien gestiona los roles de ${MOD.porClave(id)?.nombre || id}`;
+
+/* Compatibilidad con Requisitos y V&V (módulos anteriores al motor declarativo). */
+export const ROLES_REQ = MOD.rolesFijos('requisitos');
+export const ROLES_VV_DEF = Object.entries(MOD.rolesFijos('vv')).map(([id, nombre]) => ({ id, nombre }));
+export const ROLES_VV_ATIENDEN = MOD.atienden('peticion');
+export const catalogoVV = R => MOD.catalogo(R, 'vv');
+export const nombreRolVV = (R, id) => MOD.nombreRol(R, 'vv', id);
+export const rolesReq = (R, cuenta) => rolesEn(R, cuenta, 'requisitos');
+export const rolesVV = (R, cuenta) => rolesEn(R, cuenta, 'vv');
 
 // ---------------------------------------------------------------- registro
+/* Campos del registro que declaran los módulos: el catálogo de roles de los que los amplían y si ya se adoptaron. */
+const extrasRegistro = () => MOD.modulos().map(m => m.registro || {});
 export function registroVacio(proyecto = {}) {
-  return { formato: FORMATO_REG, version: 1, revision: 0, creado: M.ahora(), actualizado: M.ahora(), publicadoPor: null, proyecto: { codigo: proyecto.codigo || '', nombre: proyecto.nombre || '' },
-    vvAdoptado: false, catalogoVV: [], usuarios: {}, registro: [] };
+  const R = { formato: FORMATO_REG, version: 1, revision: 0, creado: M.ahora(), actualizado: M.ahora(), publicadoPor: null, proyecto: { codigo: proyecto.codigo || '', nombre: proyecto.nombre || '' }, usuarios: {}, registro: [] };
+  for (const x of extrasRegistro()) { if (x.adoptado) R[x.adoptado] = false; if (x.catalogo) R[x.catalogo] = []; }
+  return R;
 }
+const usuarioVacio = o => { const u = { clave: '', cuenta: null, nombre: '', acceso: true, activo: true, super: false, ...o }; for (const m of MOD.modulos()) u[clave(m.id)] = u[clave(m.id)] || []; return u; };
 export function normalizar(d) {
-  d.usuarios = d.usuarios || {}; d.registro = d.registro || []; d.catalogoVV = d.catalogoVV || [];
-  for (const u of Object.values(d.usuarios)) { u.req = u.req || []; u.vv = u.vv || []; u.acceso = u.acceso !== false; u.activo = u.activo !== false; u.super = !!u.super; }
+  d.usuarios = d.usuarios || {}; d.registro = d.registro || [];
+  for (const x of extrasRegistro()) if (x.catalogo) d[x.catalogo] = d[x.catalogo] || [];
+  for (const u of Object.values(d.usuarios)) { for (const m of MOD.modulos()) u[clave(m.id)] = u[clave(m.id)] || []; u.acceso = u.acceso !== false; u.activo = u.activo !== false; u.super = !!u.super; }
   return d;
 }
 export async function leerRegistro(io, P) {
   const l = await io.leer(rutas(P).registro); if (!l) return null;
   const d = JSON.parse(l.texto); return d && d.formato === FORMATO_REG ? normalizar(d) : null;
 }
-const slug = s => bajo(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'persona';
-const foto = u => ({ cuenta: u.cuenta || null, nombre: u.nombre, acceso: u.acceso, activo: u.activo, super: u.super, req: [...u.req].sort(), vv: [...u.vv].sort() });
+const slug = s => bajo(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'persona';
+/* Lo que se registra de cada usuario (y se verifica). Los roles de los módulos con registro.siempre van siempre
+   (Requisitos y V&V: así se verifican igual los registros anteriores); los demás, solo si la persona tiene alguno. */
+const foto = u => {
+  const o = { cuenta: u.cuenta || null, nombre: u.nombre, acceso: u.acceso, activo: u.activo, super: u.super };
+  for (const m of MOD.modulos()) { const k = clave(m.id), xs = u[k] || []; if (m.registro?.siempre || xs.length) o[k] = [...xs].sort(); }
+  for (const k of Object.keys(u)) if (Array.isArray(u[k]) && !(k in o) && u[k].length && !['registro'].includes(k)) o[k] = [...u[k]].sort();   // roles de módulos que ya no están
+  return o;
+};
 
 /* Cambia el registro con bloqueo y publicación condicionada (como el almacén de Requisitos).
    cambio(R) modifica R y devuelve los eventos [{tipo, objetivo, detalle}]; si lanza un error no se publica nada. */
@@ -248,8 +273,11 @@ export function comprobar(R) {
       const c = bajo(u.cuenta); if (cuentas.has(c)) throw new Error(`La cuenta ${u.cuenta} ya es de ${cuentas.get(c).nombre}`); cuentas.set(c, u);
     }
     if (u.super && !u.acceso) throw new Error(`${u.nombre}: un superusuario necesita acceso a la aplicación`);
-    u.req = [...new Set(u.req)].filter(r => ROLES_REQ[r]); u.vv = [...new Set(u.vv)];
-    if (!u.acceso) u.req = [];
+    for (const m of MOD.modulos()) {
+      const k = clave(m.id), ok = validos(R, m.id); u[k] = [...new Set(u[k] || [])];
+      if (!ampliable(m.id)) u[k] = u[k].filter(r => ok.has(r));
+      if (!u.acceso && !MOD.admiteSinAcceso(m.id)) u[k] = [];
+    }
   }
   if (!us.some(u => u.super && u.activo && u.acceso)) throw new Error('Debe quedar al menos un superusuario activo');
 }
@@ -272,93 +300,104 @@ export async function verificarRegistro(R) {
   return { ok: !problemas.length, problemas };
 }
 
-/* Alta o cambio de un usuario. Lo que cada gestor puede tocar:
-   superusuario: todo · administrador de Requisitos: roles de Requisitos · Chief Engineer: roles de V&V.
-   Los dos últimos pueden dar de alta personas (con roles de su módulo). */
+/* Alta o cambio de un usuario. Lo que cada gestor puede tocar: el superusuario, todo; quien gestiona los roles
+   de un módulo (manifiesto: gestionaRoles), los roles de ese módulo, y puede dar de alta personas. */
 export function guardarUsuario(R, actor, datos) {
-  const sup = esSuper(R, actor), gReq = puedeGestionar(R, actor, 'req'), gVV = puedeGestionar(R, actor, 'vv');
-  if (!sup && !gReq && !gVV) throw new Error('Solo un superusuario, el administrador de Requisitos o el Chief Engineer gestionan usuarios');
+  const sup = esSuper(R, actor), mods = MOD.modulos(), g = Object.fromEntries(mods.map(m => [clave(m.id), puedeGestionar(R, actor, m.id)]));
+  if (!sup && !Object.values(g).some(Boolean)) throw new Error(`Solo un superusuario o quien gestiona los roles de un módulo (${mods.map(m => quienGestiona(m.id)).join(', ')}) gestiona usuarios`);
   const cur = datos.clave ? R.usuarios[datos.clave] : null;
   if (datos.clave && !cur) throw new Error('El usuario ya no existe');
-  const n = cur ? M.clone(cur) : { clave: '', cuenta: null, nombre: '', acceso: true, activo: true, super: false, req: [], vv: [], alta: M.ahora() };
+  const n = cur ? usuarioVacio(M.clone(cur)) : usuarioVacio({ alta: M.ahora() });
   const cambia = k => datos[k] !== undefined && !M.igual(datos[k], n[k]);
   const general = ['cuenta', 'nombre', 'acceso', 'activo', 'super'].filter(cambia);
   if (cur && general.length && !sup) throw new Error(`Solo un superusuario cambia ${general.join(', ')} de un usuario existente`);
   if (!cur && cambia('super') && !sup) throw new Error('Solo un superusuario nombra superusuarios');
-  if (cambia('req') && !gReq) throw new Error('Los roles de Requisitos los asigna el administrador de Requisitos o un superusuario');
-  if (cambia('vv') && !gVV) throw new Error('Los roles de V&V los asigna el Chief Engineer o un superusuario');
-  for (const k of ['cuenta', 'nombre', 'acceso', 'activo', 'super', 'req', 'vv']) if (datos[k] !== undefined) n[k] = M.clone(datos[k]);
+  for (const m of mods) { const k = clave(m.id); if (cambia(k) && !g[k]) throw new Error(`Los roles de ${m.nombre} los asigna ${quienGestiona(m.id)} o un superusuario`); }
+  const campos = ['cuenta', 'nombre', 'acceso', 'activo', 'super', ...mods.map(m => clave(m.id))];
+  for (const k of campos) if (datos[k] !== undefined) n[k] = M.clone(datos[k]);
   n.nombre = String(n.nombre || '').trim(); n.cuenta = n.acceso ? String(n.cuenta || '').trim() : (n.cuenta ? String(n.cuenta).trim() : null);
   if (!cur) { n.clave = n.acceso && n.cuenta ? 'c:' + bajo(n.cuenta) : 'p:' + slug(n.nombre); let k = n.clave, i = 2; while (R.usuarios[k]) k = n.clave + '-' + i++; n.clave = k; }
   n.ver = (cur?.ver || 0) + 1; R.usuarios[n.clave] = n;
-  const det = cur ? [general.length ? 'cambia ' + general.join(', ') : '', cambia('req') || !M.igual(cur.req, n.req) ? 'roles de Requisitos' : '', !M.igual(cur.vv, n.vv) ? 'roles de V&V' : ''].filter(Boolean).join('; ') : 'Alta' + (n.acceso ? '' : ' (sin acceso)');
+  const det = cur ? [general.length ? 'cambia ' + general.join(', ') : '', ...mods.filter(m => !M.igual(cur[clave(m.id)] || [], n[clave(m.id)])).map(m => 'roles de ' + m.nombre)].filter(Boolean).join('; ') : 'Alta' + (n.acceso ? '' : ' (sin acceso)');
   return [{ tipo: cur ? 'cambio' : 'alta', objetivo: n.clave, detalle: det || 'Sin cambios' }];
 }
-/* Crea el registro: el creador es el primer superusuario; los usuarios del almacén de Requisitos conservan sus roles. */
-export function crearRegistro(io, P, ident, { proyecto = {}, almacen = null, nombre } = {}) {
+/* Crea el registro: el creador es el primer superusuario. semilla: { modulo, usuarios: [{cuenta, nombre, activo, roles, alta}] },
+   los usuarios que ya tenía un módulo (el almacén de Requisitos anterior al registro común), que conservan sus roles. */
+export function crearRegistro(io, P, ident, { proyecto = {}, semilla = null, nombre } = {}) {
   return modificarRegistro(io, P, ident, R => {
     R.proyecto = { codigo: proyecto.codigo || '', nombre: proyecto.nombre || '' };
     const ev = [];
-    for (const u of Object.values(almacen?.usuarios || {})) {
-      const clave = 'c:' + bajo(u.cuenta);
-      R.usuarios[clave] = { clave, cuenta: u.cuenta, nombre: u.nombre || u.cuenta, acceso: true, activo: u.activo !== false, super: false, req: (u.roles || []).filter(r => ROLES_REQ[r]), vv: [], alta: u.alta || M.ahora(), ver: 1 };
-      ev.push({ tipo: 'alta', objetivo: clave, detalle: 'Desde el almacén de Requisitos' });
+    if (semilla?.modulo) {
+      const k = clave(semilla.modulo), ok = validos(R, semilla.modulo), nom = MOD.nombre(semilla.modulo);
+      for (const u of semilla.usuarios || []) {
+        const c = 'c:' + bajo(u.cuenta);
+        R.usuarios[c] = usuarioVacio({ clave: c, cuenta: u.cuenta, nombre: u.nombre || u.cuenta, activo: u.activo !== false, [k]: (u.roles || []).filter(r => ok.has(r)), alta: u.alta || M.ahora(), ver: 1 });
+        ev.push({ tipo: 'alta', objetivo: c, detalle: `Desde el almacén de ${nom}` });
+      }
     }
     let yo = usuarioDe(R, ident.cuenta);
-    if (!yo) { const clave = 'c:' + bajo(ident.cuenta); yo = R.usuarios[clave] = { clave, cuenta: ident.cuenta, nombre: nombre || ident.nombre || ident.usuario || ident.cuenta, acceso: true, activo: true, super: false, req: [], vv: [], alta: M.ahora(), ver: 1 }; ev.push({ tipo: 'alta', objetivo: clave, detalle: 'Creador del registro' }); }
+    if (!yo) { const c = 'c:' + bajo(ident.cuenta); yo = R.usuarios[c] = usuarioVacio({ clave: c, cuenta: ident.cuenta, nombre: nombre || ident.nombre || ident.usuario || ident.cuenta, alta: M.ahora(), ver: 1 }); ev.push({ tipo: 'alta', objetivo: c, detalle: 'Creador del registro' }); }
     yo.super = true; yo.activo = true;
     ev.push({ tipo: 'cambio', objetivo: yo.clave, detalle: 'Primer superusuario (creación del registro)' });
     return ev;
   }, { crear: true });
 }
-/* Adopta los roles que tenía V&V (por nombre de persona). Las personas que no están se dan de alta «sin acceso».
-   Desde entonces los roles de V&V se gestionan aquí y V&V los toma del registro. */
-export function adoptarRolesVV(R, actor, roles) {
-  if (!puedeGestionar(R, actor, 'vv')) throw new Error('Solo un superusuario o el Chief Engineer adoptan los roles de V&V');
+/* Adopta los roles que un módulo tenía en sus propios datos (por nombre de persona; V&V antes del registro común).
+   Las personas que no están se dan de alta «sin acceso». Desde entonces esos roles se gestionan aquí. */
+export function adoptarRoles(R, actor, id, roles) {
+  const m = MOD.porClave(id), k = clave(id), x = m?.registro || {};
+  if (!puedeGestionar(R, actor, id)) throw new Error(`Solo un superusuario o ${quienGestiona(id)} adoptan los roles de ${m?.nombre || id}`);
   const ev = [], porNombre = new Map(Object.values(R.usuarios).map(u => [bajo(u.nombre), u]));
-  R.catalogoVV = roles.map(r => ({ id: r.id, nombre: r.nombre }));
+  if (x.catalogo) R[x.catalogo] = roles.map(r => ({ id: r.id, nombre: r.nombre }));
   for (const r of roles) for (const p of r.personas || []) {
     let u = porNombre.get(bajo(p));
-    if (!u) { let k = 'p:' + slug(p), i = 2; while (R.usuarios[k]) k = 'p:' + slug(p) + '-' + i++; u = R.usuarios[k] = { clave: k, cuenta: null, nombre: p.trim(), acceso: false, activo: true, super: false, req: [], vv: [], alta: M.ahora(), ver: 1 }; porNombre.set(bajo(p), u); ev.push({ tipo: 'alta', objetivo: k, detalle: 'Persona de V&V (sin acceso)' }); }
-    if (!u.vv.includes(r.id)) { u.vv.push(r.id); u.ver = (u.ver || 0) + 1; if (!ev.some(e => e.objetivo === u.clave)) ev.push({ tipo: 'cambio', objetivo: u.clave, detalle: 'Roles de V&V adoptados' }); }
+    if (!u) { let c = 'p:' + slug(p), i = 2; while (R.usuarios[c]) c = 'p:' + slug(p) + '-' + i++; u = R.usuarios[c] = usuarioVacio({ clave: c, nombre: p.trim(), acceso: false, alta: M.ahora(), ver: 1 }); porNombre.set(bajo(p), u); ev.push({ tipo: 'alta', objetivo: c, detalle: `Persona de ${m.nombre} (sin acceso)` }); }
+    u[k] = u[k] || [];
+    if (!u[k].includes(r.id)) { u[k].push(r.id); u.ver = (u.ver || 0) + 1; if (!ev.some(e => e.objetivo === u.clave)) ev.push({ tipo: 'cambio', objetivo: u.clave, detalle: `Roles de ${m.nombre} adoptados` }); }
   }
-  R.vvAdoptado = true;
-  ev.push({ tipo: 'adopcion', objetivo: null, detalle: `Roles de V&V adoptados (${roles.length} roles)`, datos: R.catalogoVV });
+  if (x.adoptado) R[x.adoptado] = true;
+  ev.push({ tipo: 'adopcion', objetivo: null, detalle: `Roles de ${m.nombre} adoptados (${roles.length} roles)`, datos: x.catalogo ? R[x.catalogo] : roles.map(r => ({ id: r.id, nombre: r.nombre })) });
   return ev;
 }
-/* Personas de cada rol de V&V según el registro (incluidas las «sin acceso»), por nombre. */
-export function personasVV(R) {
-  const out = {}; for (const r of catalogoVV(R)) out[r.id] = [];
-  for (const u of Object.values(R.usuarios)) if (u.activo) for (const id of u.vv) (out[id] = out[id] || []).push(u.nombre);
-  for (const k of Object.keys(out)) out[k].sort((a, b) => a.localeCompare(b, 'es'));
+export const adoptarRolesVV = (R, actor, roles) => adoptarRoles(R, actor, 'vv', roles);
+/* Personas de cada rol de un módulo según el registro (incluidas las «sin acceso»), por nombre. */
+export function personasDe(R, id) {
+  const out = {}, k = clave(id); for (const r of MOD.catalogo(R, id)) out[r.id] = [];
+  for (const u of Object.values(R.usuarios)) if (u.activo) for (const rid of u[k] || []) (out[rid] = out[rid] || []).push(u.nombre);
+  for (const c of Object.keys(out)) out[c].sort((a, b) => a.localeCompare(b, 'es'));
   return out;
 }
+export const personasVV = R => personasDe(R, 'vv');
 export const nombreDe = (R, cuenta, defecto) => usuarioDe(R, cuenta)?.nombre || defecto || cuenta;
 
 // ---------------------------------------------------------------- demostración
-/* Roles del proyecto de ejemplo de V&V, con sus personas. */
-const VV_DEMO = { chief: ['M. Castillo'], resp: ['L. Prieto', 'M. Ortega', 'R. Gil', 'A. Vidal'], ing: ['M. Ortega', 'L. Prieto', 'A. Vidal', 'Luis Gómez'], vv: ['C. Navarro'], dir: ['J. Herrera'],
-  pil: ['P. Soler', 'I. Ramos'], insp: ['D. Molina'], seg: ['E. Castro'], tlm: ['R. Gil', 'F. Lozano'], rev: ['T. Benítez', 'C. Navarro'], cal: ['N. Ferrer'], claves: ['N. Ferrer'] };
-const REQ_DEMO = { 'DEMO\\ana': ['admin', 'autor', 'validador'], 'DEMO\\luis': ['autor', 'validador'], 'DEMO\\eva': ['autoridad'] };
+/* Registro del proyecto de ejemplo: los usuarios de demostración (Ana es superusuaria) con los roles que declara
+   cada manifiesto (demo.porCuenta), y las personas de cada rol por nombre (demo.porNombre; las que no son usuarios
+   de demostración se dan de alta «sin acceso»). */
 export function crearRegistroDemo(io, P) {
   const [ana] = DEMO_USUARIOS;
   return modificarRegistro(io, P, ana, R => {
-    R.proyecto = { codigo: 'UAV-X1', nombre: 'UAV-X1 · Prototipo de inspección' }; R.catalogoVV = M.clone(ROLES_VV_DEF); R.vvAdoptado = true;
+    R.proyecto = { codigo: 'UAV-X1', nombre: 'UAV-X1 · Prototipo de inspección' };
+    for (const m of MOD.modulos()) { const x = m.registro || {}; if (x.catalogo) R[x.catalogo] = MOD.catalogo(null, m.id).map(r => ({ ...r })); if (x.adoptado) R[x.adoptado] = true; }
     const ev = [], porNombre = new Map();
-    for (const d of DEMO_USUARIOS) { const k = 'c:' + bajo(d.cuenta); porNombre.set(d.nombre, R.usuarios[k] = { clave: k, cuenta: d.cuenta, nombre: d.nombre, acceso: true, activo: true, super: d === ana, req: REQ_DEMO[d.cuenta] || [], vv: [], alta: M.ahora(), ver: 1 }); }
-    for (const [rol, ps] of Object.entries(VV_DEMO)) for (const p of ps) {
-      let u = porNombre.get(p); if (!u) { const k = 'p:' + slug(p); porNombre.set(p, u = R.usuarios[k] = { clave: k, cuenta: null, nombre: p, acceso: false, activo: true, super: false, req: [], vv: [], alta: M.ahora(), ver: 1 }); }
-      u.vv.push(rol);
+    for (const d of DEMO_USUARIOS) {
+      const c = 'c:' + bajo(d.cuenta), u = usuarioVacio({ clave: c, cuenta: d.cuenta, nombre: d.nombre, super: d === ana, alta: M.ahora(), ver: 1 });
+      for (const m of MOD.modulos()) u[clave(m.id)] = (m.demo?.porCuenta?.[d.cuenta] || []).slice();
+      porNombre.set(d.nombre, R.usuarios[c] = u);
+    }
+    for (const m of MOD.modulos()) for (const [rol, ps] of Object.entries(m.demo?.porNombre || {})) for (const p of ps) {
+      let u = porNombre.get(p); if (!u) { const c = 'p:' + slug(p); porNombre.set(p, u = R.usuarios[c] = usuarioVacio({ clave: c, nombre: p, acceso: false, alta: M.ahora(), ver: 1 })); }
+      u[clave(m.id)].push(rol);
     }
     for (const u of Object.values(R.usuarios)) ev.push({ tipo: 'alta', objetivo: u.clave, detalle: 'Proyecto de ejemplo' + (u.super ? ' · superusuario' : '') });
     return ev;
   }, { crear: true });
 }
-/* En el navegador: crea el proyecto de ejemplo (requisitos y registro) si falta alguna parte. */
+/* En el navegador: crea el proyecto de ejemplo (la parte de cada módulo, con su gancho sembrarDemo, y el registro) si falta algo. */
 export async function asegurarDemo(io, P = CARPETA_DEMO, { cualquiera = false } = {}) {
-  if (ESCRITORIO || (!cualquiera && limpia(P) !== CARPETA_DEMO)) return false; let hecho = false;
-  const A = await carpetaAlmacen(io, P);
-  if (!await existe(io, A + '/requisitos.json')) { const { sembrarDemo } = await import('../modulos/requisitos/js/demo.js'); await sembrarDemo(io, A, DEMO_USUARIOS.slice(0, 3)); hecho = true; }
+  if (ESCRITORIO || (!cualquiera && limpia(P) !== CARPETA_DEMO)) return false;
+  const hechos = await MOD.llamar('sembrarDemo', io, P, DEMO_USUARIOS);
+  let hecho = Object.values(hechos).some(Boolean);
   if (!await existe(io, rutas(P).registro)) { await crearRegistroDemo(io, P); hecho = true; }
   return hecho;
 }

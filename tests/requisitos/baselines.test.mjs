@@ -4,12 +4,16 @@ import assert from 'node:assert/strict';
 import * as M from '../../app/modulos/requisitos/js/modelo.js';
 import * as B from '../../app/modulos/requisitos/js/baselines.js';
 import * as PR from '../../app/motor/proyecto.js';
-import * as V from '../../app/motor/vinculo.js';
+import * as MEN from '../../app/motor/mensajes.js';
+import * as ENL from '../../app/motor/enlaces.js';
+import * as RQP from '../../app/modulos/requisitos/js/publico.js';
+import * as VVP from '../../app/modulos/vv/js/publico.js';
+const V = { ...MEN, ...ENL, ...RQP, ...VVP };
 import { IoSimulado, KvMemoria } from '../../app/motor/almacen/io.js';
 
 globalThis.location = globalThis.location || { search: '' };
 const P = 'red/UAV-X1', [ana, luis, eva] = PR.DEMO_USUARIOS;
-async function demo() { const io = new IoSimulado(new KvMemoria()); await PR.asegurarDemo(io, P, { cualquiera: true }); return { io, A: await PR.carpetaAlmacen(io, P), d: await V.leerOficial(io, P) }; }
+async function demo() { const io = new IoSimulado(new KvMemoria()); await PR.asegurarDemo(io, P, { cualquiera: true }); return { io, A: await V.carpetaAlmacen(io, P), d: await V.leerOficial(io, P) }; }
 
 test('propuesta con todos los activos; al cerrar solo los aprobados, con hash e inmutable', async () => {
   const { io, A, d } = await demo();

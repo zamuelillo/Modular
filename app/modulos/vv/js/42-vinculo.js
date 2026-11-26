@@ -2,7 +2,7 @@
 /* ---------- Vínculo con el perfil Requisitos ----------
    Un proyecto de V&V vinculado toma sus requisitos del perfil Requisitos (solo lectura aquí), comparte con él las
    asignaciones de actividades (enlaces) y publica un resumen de ensayos, ejecuciones y NC para que Requisitos vea
-   la verificación. El contrato está en motor/vinculo.js; aquí se adapta al modelo de V&V. */
+   la verificación. Usa los mensajes y enlaces del motor y la API pública de Requisitos (cargados en vinculo-carga.js); aquí se adapta al modelo de V&V. */
 const VINC={io:null,timer:null,poll:null,ocupado:false,aplicando:false,err:"",ultimo:null,rev:null,resumenHash:"",mensajes:[],enlaces:[],plan:null,cargando:false,reg:null,foto:null,buzon:null};
 const vincV=()=>window.VINCULO||null;
 const vincOn=()=>!!(S&&S.vinculo&&S.vinculo.carpeta);
@@ -25,6 +25,8 @@ async function vincIo(){
   return VINC.io;
 }
 const vincCuenta=()=>(VINC.ident&&VINC.ident.cuenta)||"";
+/* Asignación actividad ↔ requisito, con la traza genérica del motor (prefijos de los manifiestos: «vv:U-01» → «req:EPS-L1-001»). */
+const vincEnlace=(io,P,o)=>vincV().crearEnlace(io,P,Object.assign({de:vincV().ref("vv",o.ensayo),a:vincV().ref("requisitos",o.requisitoId||o.requisito)},o));
 
 /* ---- Renombrado de identificadores al vincular (alias de V&V → id de Requisitos) ---- */
 function vincRenombrar(map){
@@ -84,7 +86,7 @@ async function vincEnlaces(io){
   const remotosVivos=[...remotos].filter(k=>tests.has(k.split("|")[0]));
   const m=V.mezclarPares(local,S.vinculo.conocidos||[],remotosVivos);
   let cambio=false;
-  for(const k of m.crear){const [t,r]=k.split("|"); await V.crearEnlace(io,P,{ensayo:t,requisito:porId.get(r).uidReq,requisitoId:r,plan:null,por:vincAutor(),cuenta:vincCuenta(),perfil:"vv"});}
+  for(const k of m.crear){const [t,r]=k.split("|"); await vincEnlace(io,P,{ensayo:t,requisito:porId.get(r).uidReq,requisitoId:r,plan:null,por:vincAutor(),cuenta:vincCuenta(),perfil:"vv"});}
   for(const k of m.retirar){const [t,r]=k.split("|"); for(const e of act.filter(e=>e.ensayo===t&&porUid.get(e.requisito).id===r)) await V.retirarEnlace(io,P,e.uid,{por:vincAutor(),cuenta:vincCuenta(),perfil:"vv",motivo:"Desvinculado en V&V"});}
   const R=new Set(m.resultado);
   S.ensayos.forEach(t=>{const otros=t.verifica.filter(r=>!porId.has(r)), mios=[...porId.keys()].filter(r=>R.has(V.par(t.id,r)));
@@ -167,7 +169,7 @@ async function vincAplicar(){
   /* Las asignaciones que ya había pasan a la carpeta, salvo las que ya estén. */
   const L=V.activos(await V.leerEnlaces(io,p.carpeta)), porId=new Map(S.requisitos.filter(vincEspejado).map(r=>[r.id,r])), ya=new Set(L.map(e=>e.ensayo+"|"+e.requisito)); const kn=[];
   for(const [t,rid] of p.pares){const r=porId.get(rid); if(!r) continue; kn.push(V.par(t,rid)); if(ya.has(t+"|"+r.uidReq)) continue;
-    await V.crearEnlace(io,p.carpeta,{ensayo:t,requisito:r.uidReq,requisitoId:rid,plan:null,por:vincAutor(),cuenta:vincCuenta(),perfil:"vv",motivo:"Asignación que ya existía en V&V al vincular"});}
+    await vincEnlace(io,p.carpeta,{ensayo:t,requisito:r.uidReq,requisitoId:rid,plan:null,por:vincAutor(),cuenta:vincCuenta(),perfil:"vv",motivo:"Asignación que ya existía en V&V al vincular"});}
   S.vinculo.conocidos=[...new Set(kn)].sort();
   VINC.plan=null; VINC.resumenHash=""; markDirty(); persist(); closeModal(); renderAll();
   toast(`Proyecto vinculado con «${p.doc.proyecto.nombre}».`); await vincSync({pintar:true}); vincSondeo();
@@ -238,7 +240,7 @@ function vincCrearDesdePlan(reqId,planUid){
 async function vincCerrarPeticion(uid,ensayo,estado,texto){
   const V=vincV(), io=await vincIo(), m=(VINC.mensajes||[]).find(x=>x.uid===uid); if(!m) return;
   if(ensayo){const r=vincReq(m.requisito); const t=S.ensayos.find(x=>x.id===ensayo);
-    await V.crearEnlace(io,S.vinculo.carpeta,{ensayo,requisito:m.requisito,requisitoId:r?r.id:m.requisitoId,plan:m.plan||null,por:vincAutor(),cuenta:vincCuenta(),perfil:"vv",motivo:"Respuesta a una petición de Requisitos"});
+    await vincEnlace(io,S.vinculo.carpeta,{ensayo,requisito:m.requisito,requisitoId:r?r.id:m.requisitoId,plan:m.plan||null,por:vincAutor(),cuenta:vincCuenta(),perfil:"vv",motivo:"Respuesta a una petición de Requisitos"});
     if(t&&r&&!t.verifica.includes(r.id)) t.verifica.push(r.id);
     if(r){const k=V.par(ensayo,r.id); S.vinculo.conocidos=[...new Set([...(S.vinculo.conocidos||[]),k])].sort();}}
   await V.responder(io,S.vinculo.carpeta,uid,{perfil:"vv",rol:true,estado,texto:texto||"",ensayo:ensayo||null,por:vincAutor(),cuenta:vincCuenta()});
@@ -287,7 +289,7 @@ function vincPintarChip(){
   const _crit=applyCritImport; applyCritImport=function(A){if(vincOn()){toast("El proyecto está vinculado: los criterios de los requisitos vienen del perfil Requisitos (EARS y márgenes SWaP)."); return null;} return _crit(A);};
   const _saveTest=saveTest; saveTest=function(){const antes=new Set(S.ensayos.map(t=>t.id)); const r=_saveTest.apply(this,arguments); const p=UI.vincPeticion;
     const pv=UI.vincPlan; if(pv&&vincOn()){const nuevo=S.ensayos.find(t=>!antes.has(t.id)); if(nuevo){UI.vincPlan=null; nuevo.moc=pv.moc; nuevo.planVV=pv.plan;
-      vincIo().then(io=>vincV().crearEnlace(io,S.vinculo.carpeta,{ensayo:nuevo.id,requisito:pv.uid,requisitoId:pv.req,plan:pv.plan,por:vincAutor(),cuenta:vincCuenta(),perfil:"vv",motivo:"Actividad creada para el plan VV"})).then(()=>{if(!nuevo.verifica.includes(pv.req)) nuevo.verifica.push(pv.req); S.vinculo.conocidos=[...new Set([...(S.vinculo.conocidos||[]),vincV().par(nuevo.id,pv.req)])].sort(); persist(); vincProgramar(200); toast(`${nuevo.id} asignada al plan VV de ${pv.req}.`);});}}
+      vincIo().then(io=>vincEnlace(io,S.vinculo.carpeta,{ensayo:nuevo.id,requisito:pv.uid,requisitoId:pv.req,plan:pv.plan,por:vincAutor(),cuenta:vincCuenta(),perfil:"vv",motivo:"Actividad creada para el plan VV"})).then(()=>{if(!nuevo.verifica.includes(pv.req)) nuevo.verifica.push(pv.req); S.vinculo.conocidos=[...new Set([...(S.vinculo.conocidos||[]),vincV().par(nuevo.id,pv.req)])].sort(); persist(); vincProgramar(200); toast(`${nuevo.id} asignada al plan VV de ${pv.req}.`);});}}
     if(p&&vincOn()){const nuevo=S.ensayos.find(t=>!antes.has(t.id)); if(nuevo){UI.vincPeticion=null; vincCerrarPeticion(p.uid,nuevo.id,"atendida",`Creada la actividad ${nuevo.id}`).then(()=>toast(`${nuevo.id} asignada a ${p.req} y respondida a Requisitos.`));}}
     return r;};
   const _drawerTest=drawerTest; drawerTest=function(id){const h=_drawerTest.apply(this,arguments); if(!h||!vincOn()) return h;

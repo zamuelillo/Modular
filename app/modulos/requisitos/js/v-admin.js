@@ -74,7 +74,7 @@ export function vistaUsuarios(main, C) {
   });
   const cr = main.querySelector('#crearReg'); if (cr) cr.onclick = async () => {
     cr.disabled = true;
-    try { await PR.crearRegistro(C.io, C.proyecto, C.ident, { proyecto: d.proyecto, almacen: d, nombre: d.usuarios[C.ident.cuenta]?.nombre }); const { cargarRegistro } = await import('./app.js'); await cargarRegistro(); toast('Registro de usuarios creado: eres superusuario'); C.render(); }
+    try { const { semillaRegistro } = await import('./motor.js'), sem = await semillaRegistro(C.io, C.proyecto); await PR.crearRegistro(C.io, C.proyecto, C.ident, { proyecto: d.proyecto, semilla: sem && { modulo: 'requisitos', usuarios: sem.usuarios }, nombre: d.usuarios[C.ident.cuenta]?.nombre }); const { cargarRegistro } = await import('./app.js'); await cargarRegistro(); toast('Registro de usuarios creado: eres superusuario'); C.render(); }
     catch (e) { cr.disabled = false; toast(e.message, 'err'); }
   };
   const add = main.querySelector('#add'); if (add) add.onclick = async () => {

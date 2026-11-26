@@ -25,24 +25,54 @@ Modular organiza Vértice como un **motor común** y **módulos**. Hoy hay dos m
 ```
 app/
   inicio.html, usuarios.html   páginas del motor: pantalla inicial y «Usuarios y roles» (index.html redirige a inicio.html)
-  motor/                       proyecto activo y paquete .vertice, utilidades (util.js), usuarios y roles,
-                               buzón de mensajes y vínculo entre módulos
+  motor/
+    modulos.js                 lo que el motor sabe de los módulos, leído de sus manifiestos
+    proyecto.js                proyecto activo, registro de usuarios y roles, paquete .vertice, demostración
+    mensajes.js, enlaces.js    buzón entre módulos y trazas entre sus objetos
+    buzon.js, inicio.js, v-usuarios.js   interfaz del buzón, la pantalla inicial y «Usuarios y roles»
     almacen/                   io.js, documento.js (JSON con bloqueo) y coleccion.js (un sobre por elemento)
-    interfaz/                  cabecera común, buscador (Ctrl K) y motor del tutorial
-  modulos/<id>/                cada módulo con su modulo.json (nombre, icono, entrada, datos, roles, mensajes, trazas, paquete)
-    requisitos/                módulos ES
-    vv/                        scripts globales js/00…99
+    interfaz/                  cabecera común, buscador (Ctrl K), tutorial e iconos
+  modulos/
+    indice.js                  índice generado de los manifiestos (herramientas/indice-modulos.py)
+    <id>/modulo.json           manifiesto del módulo
+    <id>/js/motor.js           ganchos para el motor (crear su parte, demo, información, paquete)
+    <id>/js/publico.js         API pública de solo lectura para los demás módulos
+    requisitos/, vv/
   vendor/                      librerías de exportación compartidas
 motor/almacen/                 almacén en Rust (bloqueo y publicación condicionada en la carpeta de red)
 escritorio/                    app de escritorio Tauri 2 (Windows y macOS)
-herramientas/                  Redactor de requisitos y empaquetado de la demo
+herramientas/                  Redactor de requisitos, demo, índice de módulos y generador de módulos
 tests/motor, tests/requisitos, tests/vv   pruebas automatizadas
 ```
 
 Pruebas: `node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs`. Demo web: `python3 herramientas/empaquetar-demo.py` (genera `dist/demo`).
 
-**Reglas del contrato**: un módulo nunca lee las carpetas de datos de otro; se comunica por mensajes, enlaces y un resumen público de solo lectura (como `vv/resumen.json`). En la fase 1 los manifiestos son descriptivos (un test comprueba que cuadran con el código); el motor aún importa el modelo y el Sincronizador de Requisitos, y eso se separa en las fases 2 y 4.
+### Contrato de un módulo
 
+El motor no tiene nada escrito sobre ningún módulo: lo saca de su `modulo.json` (versión 2):
+
+| Campo | Para qué |
+| --- | --- |
+| `nombre`, `descripcion`, `icono`, `tecla`, `entrada`, `tarjeta.puntos` | Tarjeta de la pantalla inicial y cabecera |
+| `datos` | Su carpeta dentro del proyecto |
+| `roles`, `gestionaRoles`, `textoGestor`, `ayudaRoles` | Roles, quién los asigna y su explicación en «Usuarios y roles» |
+| `registro` | Clave en el registro de usuarios (`u[clave]`), si sus roles van siempre en la foto firmada (`siempre`), si admite personas sin acceso (`sinAcceso`) y, si amplía sus roles, el catálogo (`catalogo`) |
+| `mensajes`, `atienden` | Tipos de mensaje que envía (y a qué módulo) y roles que atienden los que recibe |
+| `trazas` | Prefijo para nombrar sus objetos en los enlaces (`req:EPS-L1-001`, `vv:ACT-12`) |
+| `resumen` | Resumen público de solo lectura que publica |
+| `marcadores`, `paquete`, `navegador` | Qué indica que hay datos, qué va en el paquete `.vertice` (y qué documentos llevan revisión), almacenes del navegador |
+| `ganchos`, `publico` | `js/motor.js` y `js/publico.js` |
+| `demo` | Roles de los usuarios de demostración |
+
+Reglas, comprobadas por las pruebas: el motor no importa código de los módulos (solo `modulos/indice.js`); un módulo nunca lee las carpetas de otro y de otro módulo solo importa su `publico.js`; se comunican por mensajes, enlaces y resúmenes públicos.
+
+### Añadir un módulo
+
+```
+python3 herramientas/nuevo-modulo.py planificacion --nombre "Planificación" --prefijo plan --icono calendario
+```
+
+Crea `app/modulos/planificacion/` (manifiesto, página con la cabecera, el buscador y el tutorial comunes, un documento propio con bloqueo, ganchos, API pública y README) y regenera el índice. No toca el motor: la pantalla inicial, «Usuarios y roles», el buzón, el registro, la demo y el paquete lo incluyen solos. Tras cambiar un `modulo.json`: `python3 herramientas/indice-modulos.py`.
 
 Cada persona instala la app en su equipo. Todos trabajan sobre la **misma biblioteca de SharePoint**, sincronizada en cada equipo con OneDrive. Vértice guarda un JSON por elemento (requisito, actividad, ejecución, NC, firmante), detecta los cambios de los demás cada 3 segundos y nunca sobrescribe el trabajo de otro: si dos personas cambian lo mismo a la vez, la segunda ve su versión en **Conflictos** para aplicarla o descartarla.
 

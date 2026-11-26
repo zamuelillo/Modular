@@ -1,13 +1,15 @@
 /* =====================================================================
-   Buzón del proyecto, el mismo en Requisitos y en V&V.
-   Hilos: peticiones de verificación (Requisitos → V&V), solicitudes de cambio (V&V → Requisitos) y notas libres,
-   con su respuesta y los comentarios de cualquier usuario (también en solo lectura).
-   Lo que escribe un módulo es novedad para todos los usuarios del otro hasta que alguien de ese módulo lo marque
-   como leído, responda o comente; un comentario nuevo del otro lado vuelve a avisar. El estado es del módulo,
-   no de cada persona, y está en la carpeta del proyecto. La pestaña Actividad muestra las asignaciones del otro módulo.
+   Buzón del proyecto, el mismo en todos los módulos.
+   Hilos: los tipos de mensaje que declaran los módulos en su manifiesto (Requisitos: peticiones de verificación
+   para V&V; V&V: solicitudes de cambio para Requisitos…) y notas libres, con su respuesta y los comentarios de
+   cualquier usuario (también en solo lectura).
+   Lo que escribe un módulo es novedad para todos los usuarios de los demás hasta que alguien de ese módulo lo marque
+   como leído, responda o comente; un comentario nuevo de otro módulo vuelve a avisar. El estado es del módulo,
+   no de cada persona, y está en la carpeta del proyecto. La pestaña Actividad muestra los enlaces de los demás módulos.
    Se monta con crearBuzon(o) y la app coloca o.boton en su cabecera.
    ===================================================================== */
-import * as V from './vinculo.js';
+import * as V from './mensajes.js';
+import * as MD from './modulos.js';
 
 const ESTILO = `
 .vbz-btn{position:relative;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line,#d3dcdb);background:var(--surface,#fff);color:var(--ink,#142120);border-radius:7px;padding:4px 8px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
@@ -77,9 +79,11 @@ const ESTILO = `
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const bajo = s => String(s || '').toLowerCase();
 const fecha = ts => { try { return new Date(ts).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return ts || ''; } };
-const MOD = { requisitos: 'Requisitos', vv: 'V&V', todos: 'Los dos módulos' };
-const TIPO = { peticion: ['Petición de verificación', 'pet'], cambio: ['Solicitud de cambio', 'cam'], nota: ['Nota', 'not'] };
-const direccion = m => m.tipo === 'peticion' ? 'Requisitos → V&V' : m.tipo === 'cambio' ? 'V&V → Requisitos' : `${MOD[m.de] || m.de || '—'} → ${MOD[m.para] || 'los dos'}`;
+const nom = id => id ? MD.nombre(id) : 'todos';
+const tipoDe = t => { const d = MD.tipoMensaje(t); return d ? [d.nombre, d.estilo || 'not'] : [t, 'not']; };
+const direccion = m => `${nom(V.moduloDe(m))} → ${nom(V.destinoDe(m))}`;
+/* Título del hilo: el asunto; los mensajes antiguos de Requisitos y V&V no lo tenían y se nombran como antes. */
+const tituloDe = (m, req) => m.asunto || (m.tipo === 'peticion' ? `${{ A: 'Análisis', I: 'Inspección', D: 'Demostración' }[m.metodo] || 'Ensayo'} para ${req}` : m.tipo === 'cambio' ? `Cambio en ${req}` : MD.tipoMensaje(m.tipo)?.nombre || 'Nota');
 const ESTADO = { atendida: 'Atendida', aceptada: 'Aceptada', rechazada: 'Rechazada', 'no procede': 'No procede' };
 const SOBRE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
 
@@ -92,9 +96,10 @@ export function crearBuzon(o) {
   if (!document.getElementById('vbz-css')) { const st = document.createElement('style'); st.id = 'vbz-css'; st.textContent = ESTILO; document.head.appendChild(st); }
   const S = { abierto: false, filtro: null, exp: null, nuevo: false, visto: null, pendRender: false };
   const conRol = () => (o.conRol ? !!o.conRol() : true);
-  const NOM = MOD[o.perfil], NOM_OTRO = MOD[o.perfil === 'vv' ? 'requisitos' : 'vv'];
+  const NOM = nom(o.perfil), OTROS = MD.ids().filter(x => x !== o.perfil), NOM_OTRO = OTROS.length === 1 ? nom(OTROS[0]) : 'los demás módulos';
+  const sinLeerFuera = m => (V.destinoDe(m) ? [V.destinoDe(m)] : OTROS).filter(x => x !== o.perfil).some(x => V.novedadPara(m, x));
   const boton = document.createElement('button');
-  boton.className = 'vbz-btn btn sm' + (o.claseBoton ? ' ' + o.claseBoton : ''); boton.type = 'button'; boton.title = 'Mensajes del proyecto entre Requisitos y V&V';
+  boton.className = 'vbz-btn btn sm' + (o.claseBoton ? ' ' + o.claseBoton : ''); boton.type = 'button'; boton.title = 'Mensajes del proyecto entre módulos';
   boton.innerHTML = `<span class="vbz-bl">&#8203;</span>${SOBRE}<b class="vbz-n" hidden></b>`;
   boton.onclick = () => abrir();
   let raiz = null;
@@ -108,7 +113,7 @@ export function crearBuzon(o) {
   function pintarBoton() {
     const h = hilos(), n = h.nuevos.length, b = boton.querySelector('.vbz-n');
     b.hidden = !n; b.textContent = n; boton.setAttribute('aria-label', `Mensajes: ${n} novedades para ${NOM}, ${h.pend.length} pendientes de respuesta`);
-    boton.title = n ? `${n} mensaje${n > 1 ? 's' : ''} nuevo${n > 1 ? 's' : ''} para ${NOM}` : 'Mensajes del proyecto entre Requisitos y V&V';
+    boton.title = n ? `${n} mensaje${n > 1 ? 's' : ''} nuevo${n > 1 ? 's' : ''} para ${NOM}` : 'Mensajes del proyecto entre módulos';
   }
   function avisarNuevos() {
     const M = ms(); if (!M.length && S.visto == null) { S.visto = ''; return; }
@@ -136,10 +141,10 @@ export function crearBuzon(o) {
   const escribiendo = () => { const a = document.activeElement; return raiz && a && raiz.contains(a) && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) && (a.value || '').trim(); };
 
   function hiloHTML(m, h) {
-    const [t, c] = TIPO[m.tipo] || [m.tipo, 'not'], abierto = S.exp === m.uid, nuevo = h.nuevos.includes(m), fuera = V.novedadPara(m, o.perfil === 'vv' ? 'requisitos' : 'vv'), pend = V.pendienteDe(m, o.perfil), a = V.actividad(m);
+    const [t, c] = tipoDe(m.tipo), abierto = S.exp === m.uid, nuevo = h.nuevos.includes(m), fuera = sinLeerFuera(m), pend = V.pendienteDe(m, o.perfil), a = V.actividad(m);
     const est = m.respuesta ? `<span class="vbz-e ${m.respuesta.estado === 'rechazada' || m.respuesta.estado === 'no procede' ? '' : 'ok'}">${esc(ESTADO[m.respuesta.estado] || m.respuesta.estado)}</span>` : m.tipo !== 'nota' ? `<span class="vbz-e${pend ? ' pend' : ''}">${pend ? 'Por responder' : 'Esperando respuesta'}</span>` : '';
     const req = o.etiquetaReq ? o.etiquetaReq(m) : (m.requisitoId || '');
-    const titulo = m.tipo === 'nota' ? (m.asunto || 'Nota') : m.tipo === 'peticion' ? `${m.metodo === 'A' ? 'Análisis' : m.metodo === 'I' ? 'Inspección' : m.metodo === 'D' ? 'Demostración' : 'Ensayo'} para ${req}` : `Cambio en ${req}`;
+    const titulo = tituloDe(m, req);
     let html = `<div class="vbz-h${nuevo ? ' nuevo' : ''}" data-h="${esc(m.uid)}"><button class="vbz-hh" data-tog="${esc(m.uid)}" aria-expanded="${abierto}">
       <span class="vbz-l1"><span class="vbz-t ${c}">${esc(t)}</span><span class="dir">${esc(direccion(m))}</span><span class="fecha">${esc(fecha(a.ts))}</span></span>
       <span class="vbz-est">${nuevo ? `<span class="vbz-e nuevo">Nuevo para ${esc(NOM)}</span>` : ''}${est}${fuera ? `<span class="vbz-e fuera" title="Nadie de ${esc(NOM_OTRO)} lo ha leído ni respondido todavía">Sin leer en ${esc(NOM_OTRO)}</span>` : ''}</span>
@@ -148,10 +153,10 @@ export function crearBuzon(o) {
     if (abierto) {
       const it = [`<div class="vbz-it"><span class="q">${esc(m.por || m.cuenta || '')} · ${esc(fecha(m.ts))}${m.rev != null ? ` · sobre la rev ${esc(m.rev)}` : ''}</span><span class="x">${esc(m.texto || '')}</span></div>`];
       const todos = [...(m.respuesta ? [{ ...m.respuesta, _k: 'r' }] : []), ...(m.comentarios || []), ...(m.leidos || []).map(l => ({ ...l, _k: 'l' }))].sort((x, y) => String(x.ts).localeCompare(String(y.ts)));
-      const mod = x => MOD[x.perfil] ? ` (${MOD[x.perfil]})` : '';
+      const mod = x => MD.modulo(x.perfil) ? ` (${nom(x.perfil)})` : '';
       for (const x of todos) it.push(x._k === 'r'
         ? `<div class="vbz-it resp"><span class="q">Respuesta · ${esc(x.por || '')}${esc(mod(x))} · ${esc(fecha(x.ts))}</span><span><b>${esc(ESTADO[x.estado] || x.estado)}</b>${x.ensayo ? ` · <span class="vbz-mono">${esc(x.ensayo)}</span>` : ''}</span>${x.texto ? `<span class="x">${esc(x.texto)}</span>` : ''}</div>`
-        : x._k === 'l' ? `<div class="vbz-it leido"><span class="q">Leído en ${esc(MOD[x.perfil] || x.perfil)} por ${esc(x.por || '')} · ${esc(fecha(x.ts))}</span></div>`
+        : x._k === 'l' ? `<div class="vbz-it leido"><span class="q">Leído en ${esc(nom(x.perfil))} por ${esc(x.por || '')} · ${esc(fecha(x.ts))}</span></div>`
           : `<div class="vbz-it"><span class="q">${esc(x.por || '')}${esc(mod(x))}${x.rol === false ? ' · sin rol' : ''} · ${esc(fecha(x.ts))}</span><span class="x">${esc(x.texto)}</span></div>`);
       const acc = [...(nuevo ? [{ etiqueta: 'Marcar como leído', leido: true, deshabilitada: conRol() ? null : `Lo marca alguien con rol en ${NOM}` }] : []), ...((o.acciones ? o.acciones(m) : []) || [])];
       html += `<div class="vbz-hilo">${it.join('')}
@@ -161,20 +166,21 @@ export function crearBuzon(o) {
     return html + '</div>';
   }
   function actividadHTML() {
-    const otro = o.perfil === 'vv' ? 'requisitos' : 'vv', E = (o.enlaces() || []).filter(e => e.perfil === otro || (e.baja && e.baja.perfil === otro));
-    const ev = [];
+    const fuera = p => p && p !== o.perfil, E = (o.enlaces() || []).filter(e => fuera(e.perfil) || (e.baja && fuera(e.baja.perfil)));
+    const ev = [], de = e => esc(e.ensayo || e.de || ''), a = e => esc(e.requisitoId || e.a || '');
     for (const e of E) {
-      if (e.perfil === otro) ev.push({ ts: e.ts, txt: `${MOD[otro]} asignó <span class="vbz-mono">${esc(e.ensayo)}</span> a <span class="vbz-mono">${esc(e.requisitoId || '')}</span>`, q: `${e.por || ''}${e.motivo ? ' · ' + e.motivo : ''}` });
-      if (e.baja && e.baja.perfil === otro) ev.push({ ts: e.baja.ts, txt: `${MOD[otro]} retiró <span class="vbz-mono">${esc(e.ensayo)}</span> de <span class="vbz-mono">${esc(e.requisitoId || '')}</span>`, q: `${e.baja.por || ''}${e.baja.motivo ? ' · ' + e.baja.motivo : ''}` });
+      if (fuera(e.perfil)) ev.push({ ts: e.ts, txt: `${esc(nom(e.perfil))} enlazó <span class="vbz-mono">${de(e)}</span> con <span class="vbz-mono">${a(e)}</span>`, q: `${e.por || ''}${e.motivo ? ' · ' + e.motivo : ''}` });
+      if (e.baja && fuera(e.baja.perfil)) ev.push({ ts: e.baja.ts, txt: `${esc(nom(e.baja.perfil))} retiró <span class="vbz-mono">${de(e)}</span> de <span class="vbz-mono">${a(e)}</span>`, q: `${e.baja.por || ''}${e.baja.motivo ? ' · ' + e.baja.motivo : ''}` });
     }
     ev.sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
-    return ev.length ? `<div>${ev.slice(0, 40).map(x => `<div class="vbz-act"><span class="vbz-mono" style="color:var(--muted)">${esc(fecha(x.ts))}</span><span>${x.txt}</span><span class="q">${esc(x.q)}</span></div>`).join('')}</div>` : `<p class="vbz-vacio">${MOD[otro]} no ha asignado ni retirado actividades todavía.</p>`;
+    return ev.length ? `<div>${ev.slice(0, 40).map(x => `<div class="vbz-act"><span class="vbz-mono" style="color:var(--muted)">${esc(fecha(x.ts))}</span><span>${x.txt}</span><span class="q">${esc(x.q)}</span></div>`).join('')}</div>` : `<p class="vbz-vacio">${esc(NOM_OTRO)} no ha enlazado ni retirado nada todavía.</p>`;
   }
   function nuevoHTML() {
     const rs = (o.requisitos ? o.requisitos() : []) || [];
     return `<div class="vbz-f"><b>Nuevo mensaje</b>
       <label>Asunto<input id="vbz-as" maxlength="140"></label>
-      <div><label>Sobre el requisito (opcional)<select id="vbz-rq"><option value="">—</option>${rs.map(r => `<option value="${esc(r.uid)}">${esc(r.id)} · ${esc((r.titulo || '').slice(0, 50))}</option>`).join('')}</select></label></div>
+      ${o.requisitos ? `<div><label>${esc(o.etiquetaObjeto || 'Sobre el requisito')} (opcional)<select id="vbz-rq"><option value="">—</option>${rs.map(r => `<option value="${esc(r.uid)}">${esc(r.id)} · ${esc((r.titulo || '').slice(0, 50))}</option>`).join('')}</select></label></div>` : ''}
+      ${OTROS.length > 1 ? `<label>Para<select id="vbz-para"><option value="">Todos los módulos</option>${OTROS.map(x => `<option value="${esc(x)}">${esc(nom(x))}</option>`).join('')}</select></label>` : ''}
       <label>Mensaje<textarea id="vbz-tx" rows="4"></textarea></label>
       <div class="vbz-bar"><span class="vbz-nota">Para ${esc(NOM_OTRO)}: será novedad para todos sus usuarios hasta que alguien lo lea o responda.</span><span class="sp"></span><button class="vbz-b" id="vbz-can">Cancelar</button><button class="vbz-b p" id="vbz-env">Enviar</button></div></div>`;
   }
@@ -188,7 +194,7 @@ export function crearBuzon(o) {
       <div class="vbz-hd"><h2>Mensajes · ${esc(NOM)}</h2><button class="vbz-x" data-cerrar aria-label="Cerrar">×</button></div>
       <div class="vbz-tabs" role="tablist">${tab('nuevos', 'Novedades', h.nuevos.length)}${tab('pend', 'Pendientes', h.pend.length)}${tab('todos', 'Todos', h.M.length)}${tab('mios', 'Enviados', h.mios.length)}${tab('act', 'Actividad')}</div>
       <div class="vbz-body">
-        <div class="vbz-bar"><span class="vbz-nota">${S.filtro === 'nuevos' ? `Lo nuevo de ${esc(NOM_OTRO)} que nadie de ${esc(NOM)} ha leído ni respondido.` : S.filtro === 'pend' ? (o.perfil === 'vv' ? 'Peticiones de Requisitos sin atender.' : 'Solicitudes de cambio de V&amp;V sin responder.') : S.filtro === 'act' ? 'Asignaciones que hace o retira el otro módulo.' : 'Mensajes del proyecto entre los dos módulos.'}</span><span class="sp"></span>${S.filtro !== 'act' && !S.nuevo ? '<button class="vbz-b" id="vbz-nuevo">Nuevo mensaje</button>' : ''}${h.nuevos.length && S.filtro === 'nuevos' ? `<button class="vbz-b" id="vbz-todo" ${conRol() ? '' : `disabled title="Lo marca alguien con rol en ${esc(NOM)}"`}>Marcar todo como leído</button>` : ''}</div>
+        <div class="vbz-bar"><span class="vbz-nota">${S.filtro === 'nuevos' ? `Lo nuevo de ${esc(NOM_OTRO)} que nadie de ${esc(NOM)} ha leído ni respondido.` : S.filtro === 'pend' ? esc(MD.tiposMensaje().filter(d => d.para === o.perfil).map(d => `${d.nombre} de ${nom(d.de)}`).join(' y ') || 'Mensajes') + ' sin responder.' : S.filtro === 'act' ? 'Enlaces que crean o retiran los demás módulos.' : 'Mensajes del proyecto entre módulos.'}</span><span class="sp"></span>${S.filtro !== 'act' && !S.nuevo ? '<button class="vbz-b" id="vbz-nuevo">Nuevo mensaje</button>' : ''}${h.nuevos.length && S.filtro === 'nuevos' ? `<button class="vbz-b" id="vbz-todo" ${conRol() ? '' : `disabled title="Lo marca alguien con rol en ${esc(NOM)}"`}>Marcar todo como leído</button>` : ''}</div>
         ${S.nuevo ? nuevoHTML() : ''}
         ${S.filtro === 'act' ? actividadHTML() : lista.length ? lista.map(m => hiloHTML(m, h)).join('') : `<p class="vbz-vacio">${S.filtro === 'pend' ? 'Nada pendiente.' : S.filtro === 'nuevos' ? 'No hay novedades.' : 'Todavía no hay mensajes.'}</p>`}
       </div></aside>`;
@@ -199,7 +205,7 @@ export function crearBuzon(o) {
     const td = raiz.querySelector('#vbz-todo'); if (td) td.onclick = () => { td.disabled = true; marcarLeido(h.nuevos); };
     const can = raiz.querySelector('#vbz-can'); if (can) can.onclick = () => { S.nuevo = false; raiz.querySelector('#vbz-tx').value = ''; render(); };
     const env = raiz.querySelector('#vbz-env'); if (env) env.onclick = async () => {
-      const asunto = raiz.querySelector('#vbz-as').value.trim(), texto = raiz.querySelector('#vbz-tx').value.trim(), para = o.perfil === 'vv' ? 'requisitos' : 'vv', ru = raiz.querySelector('#vbz-rq').value;
+      const asunto = raiz.querySelector('#vbz-as').value.trim(), texto = raiz.querySelector('#vbz-tx').value.trim(), para = OTROS.length === 1 ? OTROS[0] : (raiz.querySelector('#vbz-para')?.value || null), ru = raiz.querySelector('#vbz-rq')?.value || '';
       if (!texto) return o.toast && o.toast('Escribe el mensaje');
       const r = ru ? (o.requisitos() || []).find(x => x.uid === ru) : null; env.disabled = true;
       try {

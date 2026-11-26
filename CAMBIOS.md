@@ -10,6 +10,18 @@
 | Integración continua | El workflow Escritorio ya no compila en cada push: solo a mano o con una etiqueta `v*` |
 | Comportamiento | Sin cambios: misma carpeta de proyecto, mismos datos y mismo paquete `.vertice` |
 
+## Modular · fase 4 (sin publicar)
+
+| Tema | Cambio |
+| --- | --- |
+| Módulos declarativos | `app/motor/modulos.js` lee los manifiestos (versión 2) del índice generado `app/modulos/indice.js`. El motor ya no importa Requisitos: lo que solo sabe hacer un módulo va en sus ganchos (`js/motor.js`) y lo que comparte, en su API pública (`js/publico.js`) |
+| Registro de usuarios | Roles, gestores, altas, personas sin acceso, adopción de roles y demostración desde los manifiestos. Mismo formato de `usuarios.json`: los registros de Vértice 1.6 se verifican íntegros y se siguen modificando (prueba con un registro real de 1.6) |
+| Mensajes y enlaces | `vinculo.js` se divide en `motor/mensajes.js` (tipos de mensaje de los manifiestos; notas a un módulo o a todos), `motor/enlaces.js` (trazas `de → a` con los prefijos de los manifiestos), `modulos/requisitos/js/publico.js` y `modulos/vv/js/publico.js` |
+| Pantalla inicial, usuarios y buzón | Tarjetas, teclas, roles por módulo, columnas y casillas de roles, ayuda y destinatarios de los mensajes, desde los manifiestos. «Entrar siempre con este perfil» guarda la página del módulo |
+| Paquete `.vertice` | Exclusiones, documentos con revisión, comprobación y resumen de cada módulo desde sus manifiestos y ganchos; exportan el superusuario y los gestores de los módulos que lo declaran |
+| Generador | `herramientas/nuevo-modulo.py` crea un módulo que funciona sin tocar el motor; `herramientas/indice-modulos.py` regenera el índice. Prueba de aceptación: se genera un módulo en una copia y el motor no cambia |
+| Pruebas | 91: contrato de los manifiestos, índice al día, reglas de dependencias, compatibilidad con 1.6 y módulo nuevo |
+
 ## Modular · fase 3 (sin publicar)
 
 | Tema | Cambio |

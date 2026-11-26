@@ -1,6 +1,6 @@
 {
   "formato": "vertice-modulo",
-  "version": 1,
+  "version": 2,
   "id": "vv",
   "nombre": "V&V",
   "descripcion": "Trazabilidad de la verificación y la validación.",
@@ -8,6 +8,13 @@
   "entrada": "index.html",
   "tecla": "2",
   "datos": "vv",
+  "tarjeta": {
+    "puntos": [
+      "Ensayos, campañas y criterios de aceptación",
+      "Evidencias, no conformidades y firmas",
+      "Matriz, tendencias e informes"
+    ]
+  },
   "roles": {
     "chief": "Chief Engineer",
     "resp": "Responsable del ensayo",
@@ -22,17 +29,105 @@
     "cal": "Calidad",
     "claves": "Gestor de claves"
   },
-  "rolesAmpliables": true,
   "gestionaRoles": "chief",
-  "atienden": { "peticion": ["chief", "resp", "ing", "vv"] },
+  "textoGestor": "el Chief Engineer",
+  "registro": {
+    "clave": "vv",
+    "siempre": true,
+    "sinAcceso": true,
+    "catalogo": "catalogoVV",
+    "adoptado": "vvAdoptado"
+  },
+  "ayudaRoles": "Cualquier rol de V&V edita el proyecto de V&V y pide cambios a Requisitos. Chief Engineer, Responsable del ensayo, Ingeniería de ensayos y Jefatura de V&V atienden las peticiones de verificación. El Chief Engineer asigna los roles de V&V. Las firmas siguen siendo personales.",
+  "exportaPaquete": false,
   "mensajes": {
-    "cambio": { "nombre": "Solicitud de cambio de requisito", "para": "requisitos" },
-    "nota": { "nombre": "Nota", "para": "*" }
+    "cambio": {
+      "nombre": "Solicitud de cambio",
+      "para": "requisitos",
+      "estilo": "cam"
+    }
+  },
+  "atienden": {
+    "peticion": [
+      "chief",
+      "resp",
+      "ing",
+      "vv"
+    ]
   },
   "trazas": {
     "prefijo": "vv",
-    "objetos": { "actividad": "Actividad (ensayo, análisis…), p. ej. vv:ACT-12", "ejecucion": "Ejecución de una actividad" }
+    "objetos": {
+      "actividad": "Actividad (ensayo, análisis…), p. ej. vv:ACT-12",
+      "ejecucion": "Ejecución de una actividad"
+    }
   },
   "resumen": "vv/resumen.json",
-  "paquete": { "incluir": ["vv/**"], "excluir": ["vv/vertice/conflictos/**", "**/*.lock"] }
+  "marcadores": [
+    "vv/vertice/proyectos",
+    "vv/proyecto.json"
+  ],
+  "paquete": {
+    "incluir": [
+      "vv/**"
+    ],
+    "excluir": [
+      "vv/vertice/conflictos/**",
+      "**/*.lock"
+    ]
+  },
+  "navegador": [
+    "vertice"
+  ],
+  "ganchos": "js/motor.js",
+  "publico": "js/publico.js",
+  "demo": {
+    "porNombre": {
+      "chief": [
+        "M. Castillo"
+      ],
+      "resp": [
+        "L. Prieto",
+        "M. Ortega",
+        "R. Gil",
+        "A. Vidal"
+      ],
+      "ing": [
+        "M. Ortega",
+        "L. Prieto",
+        "A. Vidal",
+        "Luis Gómez"
+      ],
+      "vv": [
+        "C. Navarro"
+      ],
+      "dir": [
+        "J. Herrera"
+      ],
+      "pil": [
+        "P. Soler",
+        "I. Ramos"
+      ],
+      "insp": [
+        "D. Molina"
+      ],
+      "seg": [
+        "E. Castro"
+      ],
+      "tlm": [
+        "R. Gil",
+        "F. Lozano"
+      ],
+      "rev": [
+        "T. Benítez",
+        "C. Navarro"
+      ],
+      "cal": [
+        "N. Ferrer"
+      ],
+      "claves": [
+        "N. Ferrer"
+      ]
+    }
+  }
 }

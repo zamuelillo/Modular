@@ -10,6 +10,7 @@ import { esc, $, toast, modal, confirmar, opciones } from './ui.js';
 import { vistaRequisitos, hayBorradores } from './v-requisitos.js';
 import { cargarVV, VV, responderCambio } from './v-verificacion.js';
 import * as PR from '../../../motor/proyecto.js';
+import { carpetaAlmacen } from './publico.js';
 import { crearBuzon } from '../../../motor/buzon.js';
 import { resultados, ITINERARIOS } from './guia.js';
 import { montarCabecera } from '../../../motor/interfaz/cabecera.js';
@@ -78,7 +79,7 @@ export async function abrirCarpeta(carpeta, { silencioso } = {}) {
   C.sync?.pararSondeo();
   M.fijarRoles(null); C.registro = null; C.proyecto = carpeta;
   if (!ESCRITORIO) { try { await PR.asegurarDemo(C.io, carpeta); } catch (e) { console.error(e); toast('No se pudo preparar el proyecto de ejemplo: ' + e.message, 'err'); } }
-  const almacen = await PR.carpetaAlmacen(C.io, carpeta);
+  const almacen = await carpetaAlmacen(C.io, carpeta);
   await cargarRegistro();
   const local = ESCRITORIO ? new LocalFichero(C.io, (await C.io.dirLocal()) + `/copia-${hash(almacen + '|' + C.ident.cuenta)}.json`) : new LocalIdb(`copia|${almacen}|${C.ident.cuenta}`);
   const s = new Sincronizador({ io: C.io, local, ident: C.ident, carpeta: almacen });
