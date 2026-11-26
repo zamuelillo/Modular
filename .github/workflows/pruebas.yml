@@ -1,0 +1,33 @@
+# Pruebas automáticas en cada push y pull request.
+name: Pruebas
+on:
+  push:
+  pull_request:
+jobs:
+  logica:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Vértice
+        run: node --test tests/logica.test.mjs
+      - name: Requisitos (núcleo, sincronización y migración)
+        run: node --test requisitos/tests/*.test.mjs
+  almacen:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: requisitos/almacen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: requisitos/almacen
+      - run: cargo test

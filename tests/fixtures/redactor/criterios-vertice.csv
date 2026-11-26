@@ -1,0 +1,17 @@
+﻿requisito;criterio;unidad;sentido;objetivo;aceptable;limite;fuente
+N-01;Mission endurance;min;>=;45;40.5;33.75;EARS
+S-01;Endurance;min;>=;45;40.5;33.75;EARS
+S-01;Volume;L;<=;12;12.6;13.2;SWaP-Size
+S-01;Mass;kg;<=;12;12.6;13.2;SWaP-Weight
+S-01;Power;W;<=;2400;2520;2640;SWaP-Power
+S-03;RTH initiation time;s;<=;3;3.3;3.75;EARS
+SS-01;Thrust-to-weight ratio;;>=;2.2;1.98;1.65;EARS
+SS-01;Mass;kg;<=;3;3.15;3.3;SWaP-Weight
+SS-01;Power;W;<=;1800;1890;1980;SWaP-Power
+SS-02;Usable energy;Wh;>=;900;810;675;EARS
+SS-02;Volume;L;<=;4.5;4.725;4.95;SWaP-Size
+SS-02;Mass;kg;<=;4.2;4.41;4.62;SWaP-Weight
+SS-04;Link-loss detection time;s;<=;1;1.1;1.25;EARS
+SS-04;Mass;kg;<=;0.35;0.3675;0.385;SWaP-Weight
+SS-04;Power;W;<=;6;6.3;6.6;SWaP-Power
+SS-07;Position drift;m/min;<=;1;1.1;1.25;EARS

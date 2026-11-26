@@ -1,0 +1,144 @@
+/* Pantalla inicial: el proyecto activo (abrir, crear, importar y exportar el proyecto completo), quién eres,
+   tus roles en cada módulo y lo que te espera en los mensajes. El proyecto vale para Requisitos y V&V. */
+import * as PR from './proyecto.js';
+import * as V from './vinculo.js';
+import { contar } from './buzon.js';
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const X = { io: null, ident: null, P: '', R: null, inf: null };
+const $ = s => document.querySelector(s);
+
+async function iniciar() {
+  X.io = await PR.abrirIo(PR.ESCRITORIO ? null : PR.identidadDemo()); X.ident = await PR.identidad(X.io); X.P = await PR.carpetaProyecto(X.io);
+  if (!PR.ESCRITORIO && X.P === PR.CARPETA_DEMO) await PR.asegurarDemo(X.io, X.P);
+  X.inf = X.P ? await PR.infoProyecto(X.io, X.P) : null; X.R = X.inf?.registro || null;
+  await pintarProyecto(); await pintarSesion();
+}
+
+async function pintarProyecto() {
+  const box = $('#proy'), inf = X.inf, rec = (await PR.recientes(X.io)).filter(r => !PR.mismaCarpeta(r, X.P)).slice(0, 6);
+  const puedeExp = !!inf && (!X.R || PR.puedeGestionar(X.R, X.ident.cuenta, 'req'));
+  box.hidden = false;
+  box.innerHTML = `<div class="pt"><span class="lbl">Proyecto</span>${inf && (inf.almacen || inf.registro) ? `<b>${esc(inf.nombre || inf.codigo || 'Sin nombre')}</b><span class="mono">${esc(inf.codigo)}</span>` : `<b>${X.P ? 'Carpeta sin proyecto' : 'Ningún proyecto abierto'}</b>`}<span class="mono">${esc(X.P || '')}</span></div>
+    <div class="acc"><button class="pb" id="p-abrir">Abrir proyecto…</button><button class="pb" id="p-nuevo">Nuevo proyecto…</button><button class="pb" id="p-imp">Importar proyecto completo…</button>
+      <button class="pb" id="p-exp" ${puedeExp ? '' : 'disabled title="Exportan el proyecto completo el superusuario y el administrador de Requisitos"'}>Exportar proyecto completo</button></div>
+    ${rec.length ? `<div class="rec">Recientes: ${rec.map(r => `<button data-rec="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}`;
+  $('#p-abrir').onclick = abrir; $('#p-nuevo').onclick = () => nuevo(); $('#p-imp').onclick = importar; $('#p-exp').onclick = exportar;
+  box.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => activar(b.dataset.rec));
+}
+async function pintarSesion() {
+  const box = $('#sesion'), R = X.R, ident = X.ident, u = PR.usuarioDe(R, ident.cuenta); box.hidden = false;
+  const sel = !PR.ESCRITORIO ? `<label>Usuario de demostración <select id="quien">${PR.DEMO_USUARIOS.map(d => `<option value="${esc(d.cuenta)}" ${d.cuenta === ident.cuenta ? 'selected' : ''}>${esc(d.nombre)} · ${esc(d.nota)}</option>`).join('')}</select></label>` : `<span><b>${esc(u?.nombre || ident.cuenta)}</b> <span class="mono">${esc(ident.cuenta)}</span></span>`;
+  box.innerHTML = `${sel}<span class="sp"></span>${X.P ? '<a href="usuarios.html?volver=inicio.html%3Felegir">Usuarios y roles</a>' : ''}`;
+  const q = $('#quien'); if (q) q.onchange = () => { PR.fijarIdentidadDemo(q.value); location.reload(); };
+  const ms = X.P ? await V.leerMensajes(X.io, X.P).catch(() => []) : [];
+  const pinta = (perfil, roles, nombres) => {
+    const el = document.querySelector(`[data-mis="${perfil}"]`); if (!el) return;
+    if (!X.P) { el.innerHTML = '<span class="ro">Abre o crea un proyecto arriba</span>'; return; }
+    const c = contar(ms, perfil), sup = PR.esSuper(R, ident.cuenta);
+    const chips = !R ? '<span class="ro">Proyecto sin registro de usuarios</span>' : sup ? '<span class="r su">Superusuario</span>' : roles.length ? roles.map(r => `<span class="r">${esc(nombres(r))}</span>`).join('') : '<span class="ro">Solo lectura · puedes comentar</span>';
+    const bz = c.novedades || c.pendientes ? `<span class="bz${c.novedades ? ' pend' : ''}" title="Mensajes para ${perfil === 'vv' ? 'V&amp;V' : 'Requisitos'}">✉ ${[c.novedades ? c.novedades + ' nuevo' + (c.novedades > 1 ? 's' : '') : '', c.pendientes ? c.pendientes + ' por responder' : ''].filter(Boolean).join(' · ')}</span>` : '';
+    el.innerHTML = chips + bz;
+  };
+  pinta('requisitos', PR.rolesReq(R, ident.cuenta), r => PR.ROLES_REQ[r] || r);
+  pinta('vv', PR.rolesVV(R, ident.cuenta), r => PR.nombreRolVV(R, r));
+}
+
+// ---------------------------------------------------------------- diálogos
+function dialogo(html) {
+  const m = document.createElement('div'); m.className = 'mdl'; m.innerHTML = `<div role="dialog">${html}</div>`; document.body.appendChild(m);
+  const cerrar = () => { m.remove(); document.removeEventListener('keydown', k); };
+  const k = e => { if (e.key === 'Escape') cerrar(); };
+  document.addEventListener('keydown', k); m.onclick = e => { if (e.target === m) cerrar(); };
+  m.querySelectorAll('[data-x]').forEach(b => b.onclick = cerrar);
+  return { m, cerrar, q: s => m.querySelector(s) };
+}
+const err = (d, t) => { const e = d.q('.err'); if (e) e.textContent = t; };
+async function elegirCarpeta(titulo) { try { return await window.__TAURI__.dialog.open({ directory: true, multiple: false, title: titulo }); } catch { return null; } }
+async function activar(P) { await PR.fijarProyecto(X.io, P); location.reload(); }
+const slug = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'proyecto';
+
+async function abrir() {
+  if (PR.ESCRITORIO) {
+    const P = await elegirCarpeta('Carpeta del proyecto'); if (!P) return;
+    const inf = await PR.infoProyecto(X.io, P);
+    if (inf.almacen || inf.registro) return activar(P);
+    const d = dialogo(`<h2>Esa carpeta no tiene proyecto</h2><p class="mono">${esc(P)}</p><p>Puedes crear en ella un proyecto nuevo o importar uno completo.</p><div class="row"><button class="pb" data-x>Cancelar</button><button class="pb" id="d-imp">Importar aquí…</button><button class="pb p" id="d-nuevo">Crear proyecto aquí</button></div>`);
+    d.q('#d-nuevo').onclick = () => { d.cerrar(); nuevo(P); }; d.q('#d-imp').onclick = () => { d.cerrar(); importar(P); };
+    return;
+  }
+  const lista = await PR.listarDemo(X.io), infos = await Promise.all(lista.map(p => PR.infoProyecto(X.io, p)));
+  const d = dialogo(`<h2>Abrir proyecto</h2><p class="mono">Demostración: proyectos guardados en este navegador.</p>
+    <div class="lista">${infos.map(i => `<button data-p="${esc(i.carpeta)}"><b>${esc(i.nombre || i.codigo || i.carpeta)}</b><span class="mono">${esc(i.carpeta)}${PR.mismaCarpeta(i.carpeta, X.P) ? ' · activo' : ''}</span></button>`).join('') || '<p>No hay proyectos.</p>'}</div>
+    <div class="row"><button class="pb" data-x>Cancelar</button></div>`);
+  d.m.querySelectorAll('[data-p]').forEach(b => b.onclick = () => activar(b.dataset.p));
+}
+
+async function nuevo(carpeta) {
+  const d = dialogo(`<h2>Nuevo proyecto</h2><p>Crea el proyecto completo: almacén de Requisitos y registro de usuarios, contigo como <b>superusuario</b>. V&amp;V crea su parte, ya vinculada, la primera vez que lo abras.</p>
+    <label>Nombre<input type="text" id="n-n" placeholder="Prototipo de inspección UAV-X2"></label>
+    <label>Código<input type="text" id="n-c" placeholder="UAV-X2"></label>
+    ${PR.ESCRITORIO ? `<label>Carpeta (vacía, en la biblioteca compartida)<span style="display:flex;gap:6px"><input type="text" id="n-p" value="${esc(carpeta || '')}" style="flex:1"><button class="pb" id="n-e">Elegir…</button></span></label>` : `<label>Carpeta (simulada)<input type="text" id="n-p" placeholder="demo/UAV-X2"></label>`}
+    <p class="err"></p><div class="row"><button class="pb" data-x>Cancelar</button><button class="pb p" id="n-ok">Crear proyecto</button></div>`);
+  const cod = d.q('#n-c'), car = d.q('#n-p');
+  if (!PR.ESCRITORIO) cod.oninput = () => { if (!car.dataset.toc) car.value = 'demo/' + slug(cod.value.trim().toUpperCase()); };
+  car.oninput = () => { car.dataset.toc = '1'; };
+  const e = d.q('#n-e'); if (e) e.onclick = async () => { const r = await elegirCarpeta('Carpeta del proyecto nuevo'); if (r) car.value = r; };
+  d.q('#n-n').focus();
+  d.q('#n-ok').onclick = async () => {
+    const nombre = d.q('#n-n').value.trim(), codigo = cod.value.trim().toUpperCase(), P = car.value.trim();
+    if (!nombre || !codigo || !P) return err(d, 'Indica nombre, código y carpeta.');
+    d.q('#n-ok').disabled = true;
+    try { const u = PR.DEMO_USUARIOS.find(x => x.cuenta === X.ident.cuenta); await PR.crearProyecto(X.io, P, X.ident, { nombre, codigo, nombreUsuario: u?.nombre || X.ident.usuario }); await activar(P); }
+    catch (ex) { d.q('#n-ok').disabled = false; err(d, ex.message || String(ex)); }
+  };
+}
+
+async function importar(destino) {
+  const d = dialogo(`<h2>Importar proyecto completo</h2><p>Un fichero <span class="mono">.vertice</span> con Requisitos, usuarios, V&amp;V, mensajes y enlaces. Se comprueban los hashes y la integridad antes de escribir nada.</p>
+    <label>Fichero<input type="file" id="i-f" accept=".vertice,.json,application/json"></label><div id="i-res"></div><p class="err"></p>
+    <div class="row"><button class="pb" data-x>Cancelar</button><button class="pb p" id="i-ok" disabled>Importar</button></div>`);
+  let paq = null;
+  d.q('#i-f').onchange = async ev => {
+    const f = ev.target.files[0]; if (!f) return; err(d, ''); d.q('#i-ok').disabled = true;
+    try { paq = JSON.parse(await f.text()); } catch { paq = null; return err(d, 'El fichero no es un paquete de Vértice.'); }
+    const c = await PR.comprobarPaquete(paq); const r = c.resumen || {};
+    if (!c.ok) { d.q('#i-res').innerHTML = ''; return err(d, c.problemas.join(' · ')); }
+    const P0 = destino || (PR.ESCRITORIO ? '' : 'demo/' + slug(paq.proyecto?.codigo || 'proyecto'));
+    d.q('#i-res').innerHTML = `<p class="ok">Paquete correcto: <b>${esc(paq.proyecto?.nombre || '')}</b> · exportado el ${esc(String(paq.creado).slice(0, 10))} por ${esc(paq.por?.nombre || '')}</p>
+      <p class="mono">${r.requisitos} requisitos · ${r.usuarios} personas · ${r.baselines} baselines · ${r.mensajes} mensajes · ${r.enlaces} asignaciones · ${r.vv ? 'con' : 'sin'} proyecto de V&amp;V · ${r.ficheros} ficheros</p>
+      <label>Carpeta de destino<span style="display:flex;gap:6px"><input type="text" id="i-p" value="${esc(P0)}" style="flex:1">${PR.ESCRITORIO ? '<button class="pb" id="i-e">Elegir…</button>' : ''}</span></label>
+      <div id="i-rep"></div>`;
+    const ip = d.q('#i-p'), rep = async () => {
+      const inf = ip.value.trim() ? await PR.infoProyecto(X.io, ip.value.trim()) : null, hay = inf && (inf.almacen || inf.registro);
+      d.q('#i-rep').innerHTML = hay ? (inf.registro && PR.esSuper(inf.registro, X.ident.cuenta) ? `<label class="chk"><input type="checkbox" id="i-r"> Reemplazar el proyecto «${esc(inf.nombre)}» que hay en esa carpeta (antes se copia en <span class="mono">…-copia-fecha</span>)</label>` : '<p class="err">En esa carpeta ya hay un proyecto y no eres su superusuario: elige otra carpeta.</p>') : '';
+      d.q('#i-ok').disabled = !ip.value.trim() || (hay && !d.q('#i-r'));
+      const cb = d.q('#i-r'); if (cb) { d.q('#i-ok').disabled = true; cb.onchange = () => { d.q('#i-ok').disabled = !cb.checked; }; }
+    };
+    ip.oninput = rep; const e = d.q('#i-e'); if (e) e.onclick = async () => { const x = await elegirCarpeta('Carpeta de destino del proyecto'); if (x) { ip.value = x; rep(); } };
+    rep();
+  };
+  d.q('#i-ok').onclick = async () => {
+    const P = d.q('#i-p').value.trim(), cb = d.q('#i-r'); d.q('#i-ok').disabled = true;
+    try { const r = await PR.importarPaquete(X.io, P, X.ident, paq, { reemplazar: !!(cb && cb.checked) }); if (r.copia) alertaCopia(r.copia); await activar(P); }
+    catch (ex) { d.q('#i-ok').disabled = false; err(d, ex.message || String(ex)); }
+  };
+}
+function alertaCopia(c) { try { sessionStorage.setItem('vertice-copia', c); } catch { } }
+
+async function exportar() {
+  const d = dialogo(`<h2>Exportar proyecto completo</h2><p>Un único fichero <span class="mono">.vertice</span> con Requisitos (con sus baselines), usuarios y roles, el proyecto de V&amp;V, mensajes y enlaces. Sirve para copias, traslados y archivo.</p>
+    <label class="chk"><input type="checkbox" id="e-h"> Incluir el historial (revisiones anteriores de requisitos y usuarios; ocupa más)</label>
+    <p class="err"></p><div class="row"><button class="pb" data-x>Cancelar</button><button class="pb p" id="e-ok">Exportar</button></div>`);
+  d.q('#e-ok').onclick = async () => {
+    d.q('#e-ok').disabled = true;
+    try {
+      const paq = await PR.exportarPaquete(X.io, X.P, X.ident, { historial: d.q('#e-h').checked }), txt = JSON.stringify(paq), nombre = `${slug(X.inf?.codigo || 'proyecto')}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.vertice`;
+      if (PR.ESCRITORIO && window.__TAURI__?.dialog?.save) { const ruta = await window.__TAURI__.dialog.save({ defaultPath: nombre }); if (ruta) await X.io.escribir(ruta, txt); }
+      else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = nombre; document.body.append(a); a.click(); a.remove(); }
+      d.cerrar();
+    } catch (ex) { d.q('#e-ok').disabled = false; err(d, ex.message || String(ex)); }
+  };
+}
+
+iniciar().then(() => { let c = null; try { c = sessionStorage.getItem('vertice-copia'); sessionStorage.removeItem('vertice-copia'); } catch { } if (c) dialogo(`<h2>Proyecto reemplazado</h2><p>Lo que había antes se ha copiado en <span class="mono">${esc(c)}</span>.</p><div class="row"><button class="pb p" data-x>Entendido</button></div>`); }).catch(e => console.error(e));

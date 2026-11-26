@@ -1,0 +1,37 @@
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path="/usr/bin/google-chrome")
+    ctx=b.new_context(viewport={"width":1280,"height":1000}); ctx.add_init_script(path="/home/claude/app/tests/mock_plataforma.js")
+    pg=ctx.new_page(); errs=[]; pg.on("pageerror",lambda e:errs.append(str(e)))
+    pg.goto("file:///home/claude/app/index.html"); pg.wait_for_timeout(900)
+    pg.evaluate("uploadDemo()"); pg.wait_for_timeout(1500)
+    # ralentizar escrituras del simulador para reproducir una cola larga
+    pg.evaluate("(()=>{const d=SYNC.db; const od=d.doc; d.doc=p=>{const r=od(p); const os=r.set; r.set=async x=>{await new Promise(z=>setTimeout(z,10)); return os(x);}; return r;};})()")
+    pg.evaluate("go('datos'); createSynthetic()"); pg.wait_for_timeout(300)
+    sid=pg.evaluate("S.id"); print("sintético:", sid, "pendientes:", pg.evaluate("SYNC.q.size"))
+    pg.click("#syncst"); pg.wait_for_timeout(300); print("diálogo:", pg.evaluate("document.querySelector('#modalRoot .note').innerText")[:80])
+    pg.screenshot(path="/tmp/vg_sync.png")
+    pg.evaluate("closeModal(); openModal('proyectos')")
+    pg.evaluate("window.__autoConfirm=false"); pg.evaluate(f"void projDelete('{sid}')"); pg.wait_for_timeout(200)
+    print("diálogo visible:", pg.evaluate("!!document.querySelector('#confirmRoot .cfbox')"), "| foco en Cancelar o texto:", pg.evaluate("document.activeElement&&document.activeElement.id"))
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    print("tras Esc sigue el proyecto:", pg.evaluate(f"!!DB.proyectos.find(x=>x.id==='{sid}')"), "| diálogo cerrado:", pg.evaluate("!document.querySelector('#confirmRoot .cfbox')"))
+    pg.evaluate(f"void projDelete('{sid}')"); pg.wait_for_timeout(200); pg.fill("#cf-in","otro nombre"); pg.evaluate("confirmOk()")
+    print("texto erróneo:", pg.evaluate("document.getElementById('cf-err').textContent"))
+    pg.click("#cf-cancel"); pg.wait_for_timeout(150); print("tras Cancelar sigue:", pg.evaluate(f"!!DB.proyectos.find(x=>x.id==='{sid}')"))
+    pg.evaluate(f"void projDelete('{sid}')"); pg.wait_for_timeout(200); pg.fill("#cf-in","Sintético 1000 requisitos"); pg.click(".cfbox .btn.danger"); pg.evaluate("window.__autoConfirm=true")
+    for _ in range(240):
+        pg.wait_for_timeout(250)
+        if not pg.evaluate(f"!!DB.proyectos.find(x=>x.id==='{sid}')||!!SYNC.deleting.size"): break
+    pg.wait_for_timeout(6000)
+    left=pg.evaluate(f"[...window.__store.keys()].filter(k=>k.startsWith('proyectos/{sid}')).length")
+    print("docs restantes:", left, "pendientes:", pg.evaluate("SYNC.q.size"), "lista:", pg.evaluate("DB.proyectos.map(p=>p.proyecto.nombre)"), "activo:", pg.evaluate("S.proyecto.nombre"))
+    # archivar / desarchivar
+    pg.evaluate("wizOpen('dup')"); [pg.evaluate(f"wizGo({k})") for k in range(1,8)]; pg.evaluate("wizCreate()"); pg.wait_for_timeout(1500)
+    cp=pg.evaluate("S.id"); pg.evaluate("openModal('proyectos')"); pg.evaluate(f"projArchive('{cp}',true)"); pg.wait_for_timeout(800)
+    print("archivado:", pg.evaluate(f"!!DB.proyectos.find(x=>x.id==='{cp}').archivado"), "activo:", pg.evaluate("S.proyecto.nombre"), "selector:", pg.evaluate("[...document.querySelectorAll('#projsel option')].map(o=>o.textContent)"))
+    print("bd archivado:", pg.evaluate(f"!!(window.__store.get('proyectos/{cp}')||{{}}).archivado"))
+    pg.evaluate("UI.pmArch=true; renderModal()"); pg.screenshot(path="/tmp/vg_proj.png")
+    pg.evaluate(f"projArchive('{cp}',false)"); pg.wait_for_timeout(500); print("desarchivado:", pg.evaluate(f"!DB.proyectos.find(x=>x.id==='{cp}').archivado"))
+    pg.evaluate(f"projDownload('{cp}')"); pg.wait_for_timeout(500); print("descarga:", pg.evaluate("window.__saved.slice(-1)[0].filename"))
+    print("errors:",errs); b.close()

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vértice</title>
+<script>
+/* Si el usuario pidió recordar su perfil, se entra directamente (salvo «Cambiar perfil», que llega con ?elegir). */
+(function () {
+  var DEST = { requisitos: 'requisitos/index.html', vv: 'index.html' }, p = null;
+  try { p = localStorage.getItem('vertice-perfil'); } catch (e) { }
+  if (p && DEST[p] && !/[?&]elegir\b/.test(location.search)) location.replace(DEST[p]);
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f2;--surface:#fff;--surface2:#f5f8f8;--ink:#142120;--muted:#566766;--line:#d3dcdb;--accent:#0d6870;--accent2:#e3f0f0;--pend:#3a62c8;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;--body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1514;--surface:#162020;--surface2:#1b2727;--ink:#e2eae9;--muted:#93a4a2;--line:#2c3938;--accent:#4fb8c1;--accent2:#173236;--pend:#7f9bff;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;display:grid;place-items:center;padding:24px}
+main{width:min(880px,100%)}
+h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spacing:.01em}
+.lead{color:var(--muted);margin:6px 0 28px;font-size:16px}
+.perfiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.perfil{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px 22px 20px;position:relative;transition:border-color .15s,box-shadow .15s,transform .15s}
+.perfil:hover{border-color:var(--accent);box-shadow:0 8px 28px rgba(13,104,112,.14);transform:translateY(-2px)}
+.perfil:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.perfil.ultimo{border-color:var(--accent)}
+.ico{width:44px;height:44px;border-radius:11px;display:grid;place-items:center;background:var(--accent2);color:var(--accent)}
+.perfil h2{font-family:var(--display);font-size:24px;margin:2px 0 0}
+.perfil p{margin:0;color:var(--muted)}
+.perfil ul{margin:4px 0 0;padding-left:18px;color:var(--ink);font-size:14px;display:grid;gap:3px}
+.perfil .ir{margin-top:auto;padding-top:8px;font-weight:600;color:var(--accent);display:flex;align-items:center;gap:6px}
+.perfil kbd{position:absolute;top:16px;right:16px;font-family:var(--mono);font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 6px}
+.tag{font-size:12px;font-weight:600;color:var(--accent);margin-left:6px;font-family:var(--body)}
+.pie{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;margin-top:20px;color:var(--muted);font-size:13.5px}
+.pie label{display:inline-flex;gap:8px;align-items:center;cursor:pointer;color:var(--ink)}
+.pie input{width:16px;height:16px;accent-color:var(--accent)}
+.demo{margin-top:22px;font-size:13.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+.sesion{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 18px;font-size:14px}
+.sesion .sp{flex:1}
+.sesion select{max-width:260px;font:inherit;font-size:13.5px;border:1px solid var(--line);border-radius:7px;padding:3px 6px;background:var(--surface);color:var(--ink)}
+.sesion a,.sesion .lnk{font-size:13.5px;color:var(--accent);border:1px solid var(--line);border-radius:7px;padding:4px 10px;text-decoration:none;background:var(--surface)}
+.sesion .mono{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.mis{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12.5px;min-height:20px}
+.mis .r{border:1px solid var(--line);border-radius:999px;padding:0 8px;background:var(--surface2);color:var(--ink)}
+.mis .r.su{border-color:var(--accent);color:var(--accent);font-weight:600;background:var(--accent2)}
+.mis .ro{color:var(--muted)}
+.mis .bz{margin-left:auto;font-weight:600;color:var(--accent)}
+.mis .bz.pend{color:#cc2d27}
+.proy{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:12px 16px;margin:0 0 10px;display:grid;gap:8px}
+.proy .pt{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.proy .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.proy .pt b{font-family:var(--display);font-size:20px}
+.proy .mono,.mdl .mono{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.proy .acc{display:flex;flex-wrap:wrap;gap:6px}
+.pb{font:inherit;font-size:13.5px;border:1px solid var(--line);border-radius:7px;padding:5px 11px;background:var(--surface);color:var(--ink);cursor:pointer;text-decoration:none}
+.pb:hover{border-color:var(--accent)} .pb.p{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600} .pb:disabled{opacity:.5;cursor:not-allowed}
+.proy .rec{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--muted)}
+.proy .rec button{font-family:var(--mono);font-size:12px;border:1px dashed var(--line);border-radius:999px;padding:1px 9px;background:transparent;color:var(--ink);cursor:pointer}
+.mdl{position:fixed;inset:0;background:rgba(8,15,14,.45);z-index:50;display:grid;place-items:center;padding:16px}
+.mdl>div{background:var(--surface);color:var(--ink);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.3);padding:18px 20px;width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;display:grid;gap:12px}
+.mdl h2{margin:0;font-family:var(--display)} .mdl p{margin:0}
+.mdl label{display:grid;gap:3px;font-size:12px;color:var(--muted)}
+.mdl input[type=text],.mdl select{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:7px;padding:6px 9px;background:var(--surface);color:var(--ink)}
+.mdl .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;align-items:center}
+.mdl .chk{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--ink)}
+.mdl .lista{display:grid;gap:6px;max-height:300px;overflow:auto}
+.mdl .lista button{display:grid;text-align:left;gap:2px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface);color:var(--ink);cursor:pointer;font:inherit}
+.mdl .lista button:hover{border-color:var(--accent)}
+.mdl .err{color:#cc2d27;font-size:13px} .mdl .ok{color:#1d8749;font-size:13px}
+.demo button{font:inherit;font-size:13px;color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:3px 9px;cursor:pointer;margin-left:6px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Vértice</h1>
+  <p class="lead">¿Con qué perfil vas a trabajar?</p>
+  <div class="proy" id="proy" hidden></div>
+  <div class="sesion" id="sesion" hidden></div>
+  <div class="perfiles">
+    <button class="perfil" data-p="requisitos" aria-describedby="d-req">
+      <kbd>1</kbd>
+      <span class="ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span>
+      <h2>Requisitos</h2>
+      <p id="d-req">Redactar, revisar y aprobar los requisitos del sistema.</p>
+      <ul><li>Redacción EARS, criterios y márgenes SWaP</li><li>Árbol L0 → L1 → L2, derivación y diagrama</li><li>Decisiones por rol en la carpeta compartida</li></ul>
+      <div class="mis" data-mis="requisitos"></div>
+      <span class="ir">Entrar <span aria-hidden="true">→</span></span>
+    </button>
+    <button class="perfil" data-p="vv" aria-describedby="d-vv">
+      <kbd>2</kbd>
+      <span class="ico" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></span>
+      <h2>V&amp;V</h2>
+      <p id="d-vv">Trazabilidad de la verificación y la validación.</p>
+      <ul><li>Ensayos, campañas y criterios de aceptación</li><li>Evidencias, no conformidades y firmas</li><li>Matriz, tendencias e informes</li></ul>
+      <div class="mis" data-mis="vv"></div>
+      <span class="ir">Entrar <span aria-hidden="true">→</span></span>
+    </button>
+  </div>
+  <div class="pie">
+    <label><input type="checkbox" id="recordar"> Entrar siempre con este perfil en este equipo</label>
+    <span>Puedes cambiar de perfil en cualquier momento desde la cabecera.</span>
+  </div>
+  <p class="demo" id="demo" hidden>Demostración en el navegador: los dos perfiles comparten una carpeta de proyecto simulada en este navegador. Los usuarios y sus roles son los mismos en los dos; cambia de usuario arriba para probar permisos (Marta no tiene roles: ve todo en solo lectura). Ese selector solo existe en la demostración: en la aplicación de escritorio el usuario es tu cuenta de Windows y no se puede cambiar. El proyecto se abre, crea, importa o exporta arriba y vale para los dos perfiles. <button type="button" id="reiniciar">Reiniciar los datos de demostración</button></p>
+</main>
+<script>
+(function () {
+  var DEST = { requisitos: 'requisitos/index.html', vv: 'index.html' }, ultimo = null;
+  try { ultimo = localStorage.getItem('vertice-perfil') || localStorage.getItem('vertice-perfil-ultimo'); } catch (e) { }
+  var rec = document.getElementById('recordar');
+  try { rec.checked = !!localStorage.getItem('vertice-perfil'); } catch (e) { }
+  var btn = document.querySelectorAll('.perfil');
+  btn.forEach(function (b) {
+    if (b.dataset.p === ultimo) { b.classList.add('ultimo'); b.querySelector('h2').insertAdjacentHTML('beforeend', '<span class="tag">último usado</span>'); }
+    b.addEventListener('click', function () { entrar(b.dataset.p); });
+  });
+  function entrar(p) {
+    try {
+      localStorage.setItem('vertice-perfil-ultimo', p);
+      if (rec.checked) localStorage.setItem('vertice-perfil', p); else localStorage.removeItem('vertice-perfil');
+    } catch (e) { }
+    location.href = DEST[p];
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || document.querySelector('.mdl')) return;
+    if (e.key === '1') entrar('requisitos'); else if (e.key === '2') entrar('vv');
+  });
+  (document.querySelector('.perfil.ultimo') || btn[0]).focus();
+  if (!(window.__TAURI__ && window.__TAURI__.core)) {
+    document.getElementById('demo').hidden = false;
+    document.getElementById('reiniciar').onclick = function () {
+      if (!this.dataset.armado) { this.dataset.armado = '1'; this.textContent = 'Pulsa otra vez: se borran los datos de los dos perfiles'; return; }
+      try { localStorage.clear(); } catch (e) { }
+      var dbs = ['vertice-requisitos-carpeta', 'vertice-requisitos-local', 'vertice'], n = 0;
+      dbs.forEach(function (d) { try { var q = indexedDB.deleteDatabase(d); q.onsuccess = q.onerror = q.onblocked = function () { if (++n === dbs.length) location.reload(); }; } catch (e) { if (++n === dbs.length) location.reload(); } });
+    };
+  }
+})();
+</script>
+<script type="module" src="comun/inicio.js"></script>
+</body>
+</html>

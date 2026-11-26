@@ -1,0 +1,126 @@
+# Historial de cambios
+
+## 1.6 · 26 de noviembre de 2026
+
+| Tema | Cambio |
+| --- | --- |
+| Proyecto completo | La pantalla inicial tiene el **proyecto activo**: Abrir, Nuevo, Importar, Exportar y recientes. El proyecto elegido lo usan los dos módulos; Requisitos ya no pide carpeta («Proyecto…» vuelve a la pantalla inicial) |
+| Un proyecto de V&V por carpeta | V&V guarda su proyecto en `vv/proyecto.json` y lo carga al abrir la carpeta; si no hay ninguno, propone usar el actual o crear uno vacío. En el escritorio los datos de V&V van siempre en `<proyecto>/vv` |
+| Paquete `.vertice` | Exporta el proyecto entero (requisitos, usuarios, V&V con evidencias, mensajes, enlaces y baselines; historial opcional) con hash por fichero. Exportan el superusuario y el administrador de Requisitos. Se importa en una carpeta vacía o, solo el superusuario, sobre un proyecto existente tras una copia de seguridad `<carpeta>-copia-AAAAMMDDhhmmss` |
+| Mensajes | Cabecera del hilo en dos líneas (tipo, sentido y fecha; debajo los estados): ya no se solapan. Pestañas más cortas |
+| Diagrama | Nodo con id, etiquetas y título en líneas separadas y letra mayor; al abrir se ve el diagrama entero; leyenda plegable; la ficha del nodo es un panel lateral que no tapa nodos; atenuado más suave; la barra cabe en una línea |
+
+## 1.5 · 26 de noviembre de 2026
+
+| Tema | Cambio |
+| --- | --- |
+| Proyecto único | Una carpeta de proyecto con subcarpetas: `requisitos/` (almacén), `usuarios/` (registro), `vv/` (resumen y, en el escritorio, datos de V&V), `mensajes/` (buzón) y `enlaces/` (asignaciones). Los almacenes antiguos con `requisitos.json` en la raíz se siguen abriendo. Contrato en `app/comun/proyecto.js` y `app/comun/vinculo.js` |
+| Usuarios | Registro único de usuarios con roles en Requisitos y en V&V, encadenado por hash, con bloqueo e historial. **Superusuario** con control total (siempre al menos uno); el administrador de Requisitos asigna los roles de Requisitos y el Chief Engineer los de V&V. Personas «sin acceso» para roles de V&V. Página «Usuarios y roles» común, desde la pantalla inicial y los dos módulos. Los roles de V&V que ya existían se adoptan por nombre |
+| Permisos | Quien no tiene rol en un módulo lo ve en solo lectura y comenta en el buzón. En V&V, atienden peticiones Chief Engineer, Responsable del ensayo, Ingeniería de ensayos y Jefatura de V&V; cualquier rol de V&V pide cambios. Requisitos aplica los roles del registro al publicar |
+| Mensajes | Icono ✉ con contador (sin texto) en la cabecera de los dos módulos: peticiones, solicitudes de cambio y notas en hilos, con respuesta y comentarios de cualquier usuario. Lo que escribe un módulo es novedad para todos los usuarios del otro hasta que alguien con rol en ese módulo lo marca como leído, responde o comenta; cada comentario del otro lado vuelve a avisar. Pestañas Novedades, Pendientes, Todos, Enviados y Actividad; aviso al llegar un mensaje; ✉ en el árbol de Requisitos. Corrige que la solicitud de cambio solo se viera dentro de la ficha |
+| Identidad | En el escritorio el usuario es siempre la cuenta de Windows, también en V&V (el nombre ya no se escribe a mano); una cuenta fuera del registro ve todo en solo lectura. El selector de usuario solo existe en la demostración |
+| Pantalla inicial | Usuario y proyecto, tus roles en cada módulo (o «solo lectura») y lo que te espera en el buzón. En la demo, el usuario elegido es el mismo en los dos módulos |
+| Identificadores | Los IDs de Requisitos son los únicos; los antiguos IDs de V&V quedan como alias. Al vincular, lo que no está en Requisitos pasa a «Retirado · revisar» |
+| V&V | «Vincular con Requisitos»: espejo de solo lectura de los requisitos, bandeja de peticiones, crear o asignar actividades desde una petición y «Pedir cambio». Importar requisitos o criterios por CSV se bloquea mientras está vinculado |
+| Baselines | Pestaña «Baselines» en Requisitos: propuesta con todos los requisitos activos (se puede regenerar) y baseline cerrada con solo los aprobados, sellada con hash e inmutable, en `requisitos/baselines/`. Comparación con la versión actual, exportación CSV/JSON y entrada en el registro. V&V muestra la baseline vigente y si un requisito cambió desde ella |
+| Decisiones | Un requisito aprobado se puede reabrir (vuelve a «En progreso») con comentario obligatorio; lo hacen la autoridad competente o el administrador |
+| Trazabilidad | Las peticiones de verificación se ven como las solicitudes de cambio: estado, quién la atendió, actividad y su resultado, y enlace al hilo, en la ficha de Requisitos y en las fichas del requisito y de la actividad en V&V |
+| Filtros | Filtro por nivel (L0, L1, L2) en el árbol y en el diagrama de Requisitos |
+| MoV y MOC en V&V | La lista de requisitos muestra el MoV y el MOC de cada plan VV del perfil Requisitos; filtros por MoV y MOC; columna en la exportación de la matriz. «Crear actividad» desde un plan VV rellena tipo, nombre, criterios y MOC, y la deja asignada a ese plan. La ficha de la actividad muestra los planes VV que verifica |
+| Niveles de la V | Columna «Requisitos L» (L0, L1, L2) en Parámetros: decide qué nivel de la V corresponde a cada nivel del perfil Requisitos; sin ella se asocian por orden |
+| Segmento tierra | Configuración › Segmento tierra en V&V: tipos de equipo con campos configurables (texto, número con unidad, lista, ángulo) y uso (catapulta, booster u otro), equipos con S/N y sus valores, y configuraciones de lanzamiento (catapulta + boosters con orden y retardo de encendido, notas). Cada ejecución elige su configuración de lanzamiento: se copia al cerrar la preparación, sale en el registro de configuración del informe y avisa si cambia. Ejemplo cargable (catapulta neumática, boosters laterales, ventral y axial), CSV de equipos e inclusión en el JSON de configuración. Cada tipo puede apuntar a un sistema L0 de Requisitos |
+| Checklists | Plantillas completas plegables (plegar o desplegar todas), checklist de cada ejecución plegable y sus fases plegables (con plegar y desplegar todo); estado de cada punto y subpunto en un desplegable (teclas 1-4); añadir pasos y subtareas durante la ejecución, solo para esa ejecución o, marcando la casilla, también en la checklist del entorno; añadir subtareas en la plantilla |
+| Requisitos | Tarjeta «Verificación»: actividades asignadas, última ejecución, tendencia y estado VV sugerido por V&V (lo confirma el validador). Aviso de impacto al guardar un cambio que afecta a la verificación. Nuevo estado VV «Fallido» |
+| Cabecera | Requisitos y V&V con el mismo grupo a la derecha (mensajes, Tutorial, Buscar y Cambiar perfil, mismo formato) en una sola línea; los chips de estado se acortan con el texto completo al pasar el ratón. Requisitos estrena buscador (Ctrl K: requisitos por id, alias, título o texto, y sistemas) y tutorial guiado con tres itinerarios (Primeros pasos, Decisiones y baselines, Proyecto conectado) |
+| Tutorial | Itinerarios nuevos «Proyecto conectado» (vínculo, MoV y MOC, mensajes, usuarios y roles) y «Segmento tierra»; «Ejecutar y firmar» explica el plegado, el desplegable de estado y los pasos añadidos. En V&V el sobre de mensajes va pegado a la izquierda de «Tutorial», con su mismo tamaño |
+| Demo | `herramientas/empaquetar-demo.py` empaqueta los dos perfiles y la página de usuarios como demo web (sin `vendor/` salvo `--con-vendor`) |
+
+## 1.4 · 25 de noviembre de 2026
+
+| Tema | Cambio |
+| --- | --- |
+| Perfiles | Pantalla inicial para elegir el perfil **Requisitos** o **V&V**, con opción de recordarlo en el equipo y «Cambiar perfil» en la cabecera de los dos |
+| Escritorio | Un solo instalador de Vértice con los dos perfiles: incluye los comandos del almacén de requisitos (bloqueo, publicación, identidad de Windows). Se retira el instalador separado de Vértice Requisitos |
+| Estructura | La interfaz de requisitos pasa a `app/requisitos/`; el workflow Escritorio compila también el programa `prueba-concurrencia` |
+
+## Vértice Requisitos 0.10 · 25 de noviembre de 2026
+
+| Tema | Cambio |
+| --- | --- |
+| Redacción | Vuelven los campos EARS en inglés (While, When, Where, If … then, The, shall, acción y restricción) con vista previa y patrón, y el modo texto libre con conversión a EARS |
+| Criterios | La restricción genera el criterio de Vértice (objetivo, aceptable, límite) con tolerancias automáticas configurables |
+| SWaP | Márgenes Size/Weight/Power con casilla por dimensión, madurez, previsto, margen y reparto entre hijos |
+| Trazabilidad | *Source node* externo (PBS, ADR, norma…) además del requisito padre; la migración del Redactor conserva EARS, criterio, SWaP y nodos externos |
+| Árbol | Plegable por sistema y por requisito, con «expandir todo», «plegar todo» y panel ocultable |
+| Diagrama | Vuelve el diagrama del Redactor: fila de externos, color por estado/tipo/estado VV, avisos, panel de información y zoom |
+
+## Vértice Requisitos 0.9 · 25 de noviembre de 2026
+
+| Tema | Cambio |
+| --- | --- |
+| Persistencia | JSON oficial único en carpeta de red con bloqueo `CREATE_NEW`, caducidad medida con el reloj del servidor, publicación condicionada a la revisión, verificación posterior y copias por revisión y diarias |
+| Colaboración | Copia local por usuario, cambios pendientes idempotentes, comparación base/local/red, fusión de campos distintos y conflictos con ambas versiones; trabajo sin conexión |
+| Identidad y roles | Cuenta de la sesión de Windows del dominio (sin Entra ID); roles autor, validador, autoridad y administrador; decisiones con usuario, rol, fecha y revisión; separación de funciones; registro encadenado por hash que detecta ediciones externas |
+| Requisitos | Título, 13 tipos, nivel L0/L1/L2, sistema, padre, autor y fecha; estados acordados más «Pendiente de validar» para derivados; revisiones con historial |
+| VV | Varios planes VV por requisito con fase, método (T/A/I/D/S), MOC 0–9, estrategia y estado VV independiente |
+| Navegación | Árbol L0 → L1 → L2 por sistema, diagrama con dependencias y derivaciones (SVG y Mermaid), derivación a varios destinos |
+| Migración | Desde la carpeta compartida (Vértice y Redactor) con informe de discrepancias; Simulación → Análisis/MOC 8 sin ambigüedad |
+| Prueba técnica | Pestaña y programa `prueba-concurrencia` para comprobar la exclusión entre equipos en la carpeta real, desconexiones, volumen y lista de comprobación del piloto |
+| CI | Workflow de pruebas (Node y Rust en Linux y Windows) y workflow de compilación de la app de escritorio |
+
+## 1.3 · 23 de noviembre de 2026
+
+| Tema | Cambio |
+| --- | --- |
+| Redactor de requisitos | Nuevo `herramientas/redactor-requisitos.html`: EARS en inglés, criterios, márgenes SWaP, source_node, diagrama de relaciones, manual y recorrido guiado; exporta el CSV de requisitos de Vértice |
+| Criterios de requisitos | Datos › Criterios de aceptación de requisitos: importación y exportación por CSV (`requisito; criterio; unidad; sentido; objetivo; aceptable; limite; fuente`) con validación y diferencias |
+| Criterios de requisitos | Se ven en la ficha del requisito y se copian a las actividades al crearlas, a las «por definir» vacías al importarlos, y con «Traer de los requisitos» en el editor de actividades |
+| Pruebas | El arnés de pruebas encuentra la app en `app/`; pruebas de contrato con ficheros generados por el Redactor |
+
+## 1.2.1 · 23 de noviembre de 2026
+
+| Tema | Cambio |
+| --- | --- |
+| Escritorio | Si se elige la carpeta a otro nivel (por ejemplo la carpeta `vertice` de dentro), se usa automáticamente la que contiene los datos |
+| Escritorio | Los errores de lectura de la carpeta (permisos de macOS, OneDrive) se muestran en la cabecera con la solución, en lugar de ver la carpeta vacía |
+| Escritorio | Botón Diagnóstico en el estado: ruta de datos, contenido de la carpeta y lectura de prueba, para copiar y enviar |
+
+## 1.2 · 22 de noviembre de 2026
+
+| Tema | Cambio |
+| --- | --- |
+| Escritorio | App para Windows y macOS con Tauri 2 (`escritorio/`), compilada en GitHub Actions sin firmar |
+| Datos compartidos | Carpeta de SharePoint sincronizada con OneDrive: un JSON por elemento, versión por documento, lectura de cambios cada 3 s, conflictos sin pérdida de datos y detección de copias en conflicto de OneDrive |
+| Exportaciones | En escritorio, diálogo Guardar como del sistema |
+
+## 1.1 · 19 de noviembre de 2026
+
+Mejoras tras las pruebas de usuario.
+
+| Tema | Cambio |
+| --- | --- |
+| Eliminar | Un único diálogo de confirmación con Cancelar y Esc en todas las eliminaciones; el proyecto exige escribir su nombre |
+| Descargas | Documentación y plantillas descargables en la copia local, sin depender de la plataforma |
+| Claves | Rol fijo Gestor de claves (esquema 8); revocan el propio firmante, el Chief Engineer o el Gestor de claves |
+| Parámetros | Nueva pestaña Configuración › Parámetros: niveles, criticidades, subsistemas y entornos con renombrado de referencias, bloqueo de lo que está en uso y aviso de impacto; configuración completa en JSON; CSV de subsistemas, roles y aeronaves |
+| Checklists | Importación y exportación por CSV con diferencias y copia de seguridad previa |
+| Guardado | IndexedDB como almacén local, carpeta vinculada con guardado continuo y copia diaria (Chrome y Edge), y guardado o carga manual en JSON |
+
+## 1.0 · 15 de noviembre de 2026
+
+Primera versión completa, construida por fases.
+
+| Fase | Contenido |
+| --- | --- |
+| Base | Modelo en V configurable, requisitos y actividades, propagación por criticidad, mapa de salud, checklist de validación por fases con sublistas, documento final único por ejecución, aeronaves con configuración por número de serie, roles, asistente de proyecto y duplicado |
+| A · Base técnica | Base de datos JSON compartida con sincronización en tiempo real, esquema versionado con migraciones, copias de seguridad automáticas, firmas electrónicas con claves personales cifradas, cierre y reapertura firmados, roles firmados, auditoría encadenada, firma cualificada y paquete de verificación |
+| B · Escala y actividades | Vista V agrupada, modo foco, filtros, buscador global, listas por tramos, matriz de trazabilidad con exportación, tipos de actividad (ensayo, análisis, inspección, demostración) y cobertura por método; probado con 1.000 requisitos |
+| Gestión | Ventana de gestión de proyectos (abrir, duplicar, copia, JSON, archivar, eliminar) y diálogo del estado real de la base de datos |
+| C · Exportaciones | PDF con portada, índice y hoja de firmas; Word editable; Excel de resultados completo; ZIP de evidencias con manifiesto SHA-256 |
+| Campañas | Campañas de ensayo con asignación automática, resumen y ZIP por campaña |
+| D1 · Importación | CSV propio de requisitos con validación, diferencias, «Retirado · revisar» y exportación al mismo formato |
+| D2 · No conformidades | Tres niveles que restringen el estado, cuatro disposiciones, flujo con firmas, concesión del Chief Engineer, informe y CSV |
+| D3 · Tendencias | Histórico calculado de requisitos y NC, evolución por criterio, filtros por campaña y aeronave |
+| Consistencia | Nombre Vértice, navegación en cuatro menús, términos unificados, leyenda, plurales, buscador ampliado y mejoras de móvil |
+| Tutorial | Cinco itinerarios guiados sobre un proyecto de práctica que nunca se guarda |
+| Paquete | Librerías locales para exportar sin conexión en la copia del paquete |

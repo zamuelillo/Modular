@@ -1,0 +1,10 @@
+﻿requisito;dimension;unidad;asignado;actual;madurez;crecimiento_pct;previsto;margen;margen_pct;asignado_a_hijos
+S-01;Size;L;12;9.5;Calculado;10;10.45;1.55;12.9;4.5
+S-01;Weight;kg;12;10.6;Calculado;10;11.66;0.34;2.8;7.2
+S-01;Power;W;2400;1950;Estimado;20;2340;60;2.5;1800
+SS-01;Weight;kg;3;2.4;Estimado;20;2.88;0.12;4.0;
+SS-01;Power;W;1800;1450;Estimado;20;1740;60;3.3;
+SS-02;Size;L;4.5;3.9;Calculado;10;4.29;0.21;4.7;
+SS-02;Weight;kg;4.2;3.7;Calculado;10;4.07;0.13;3.1;
+SS-04;Weight;kg;0.35;0.31;Calculado;10;0.341;0.009;2.6;
+SS-04;Power;W;6;5.2;Medido;5;5.46;0.54;9.0;

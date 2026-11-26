@@ -1,0 +1,9 @@
+﻿id;texto;nivel;subsistema;padre;criticidad;metodo;actividades;origen
+N-01;The UAV shall perform inspection missions with an endurance of ≥ 45 min.;N;UAV;;Alta;T;;Ejemplo
+N-02;When the C2 link is lost, the UAV shall return home autonomously.;N;UAV;;Alta;D;;Ejemplo
+S-01;The UAV shall achieve an endurance with a 2 kg payload of ≥ 45 min.;S;UAV;N-01;Alta;T;;Ejemplo
+S-03;When the C2 link is lost, the UAV shall initiate return-to-home within ≤ 3 s.;S;GNC;N-02;Alta;T;;Ejemplo
+SS-01;The propulsion system shall provide a take-off thrust-to-weight ratio of ≥ 2.2.;SS;PROP;S-01;Alta;T;;Ejemplo
+SS-02;The battery shall deliver a usable energy of ≥ 900 Wh.;SS;EPS;S-01;Alta;T;;Ejemplo
+SS-04;While in autonomous flight, when the C2 link is lost, the datalink shall detect the loss within ≤ 1 s.;SS;COM;S-03;Alta;T;;Ejemplo
+SS-07;If GNSS is unavailable, then the navigation function shall limit position drift to ≤ 1 m/min.;SS;GNC;;Media;A;;ADR-0004 · Ejemplo

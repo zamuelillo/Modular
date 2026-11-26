@@ -1,0 +1,106 @@
+# Vértice · Trazabilidad V&V
+
+App de requisitos y de trazabilidad visual de verificación y validación para prototipos. Al abrirla se elige el **perfil**:
+
+- **Requisitos**: redacción EARS, criterios, márgenes SWaP, revisión y aprobación por rol, con JSON oficial en carpeta de red ([README del perfil](requisitos/README.md)).
+- **V&V**: trazabilidad de la verificación y la validación (lo que sigue en este documento).
+
+Con «Entrar siempre con este perfil en este equipo» se salta la pantalla; **Cambiar perfil**, en la cabecera, vuelve a ella. La pantalla inicial muestra tu usuario, tus roles en cada perfil y los mensajes que esperan a cada uno.
+
+**Proyecto conectado (desde 1.5).** Los dos perfiles trabajan sobre **una sola carpeta de proyecto**, cada uno con su subcarpeta, y se ven entre sí:
+
+- **Proyecto completo (1.6)**: el proyecto se elige, crea, importa o exporta desde la pantalla inicial y lo usan los dos perfiles; V&V guarda su proyecto en `vv/proyecto.json` (uno por carpeta). El paquete `.vertice` lleva el proyecto entero con hash por fichero.
+- **Usuarios y roles únicos** para toda la aplicación (`usuarios/`): cada persona tiene roles en Requisitos y en V&V; un **superusuario** lo controla todo; el administrador de Requisitos asigna los roles de Requisitos y el Chief Engineer los de V&V. Sin rol en un perfil, se ve en solo lectura y se puede comentar. En el escritorio, el usuario es siempre la cuenta de Windows.
+- **Vínculo**: V&V toma los requisitos de Requisitos (con sus IDs, criterios EARS/SWaP y planes VV con MoV y MOC), las asignaciones de actividades se comparten y Requisitos ve ensayos, ejecuciones, tendencias y el estado VV sugerido.
+- **Mensajes** (✉ en las dos cabeceras): peticiones de verificación, solicitudes de cambio y notas, con respuestas y comentarios; lo que escribe un perfil es novedad para todos los usuarios del otro hasta que alguien lo lee, responde o comenta.
+- **Baselines** de requisitos (propuesta y cerrada con hash) y reapertura de aprobados.
+- **Segmento tierra** en V&V (catapultas, boosters y configuraciones de lanzamiento por ejecución) y checklists plegables con pasos añadidos durante la ejecución.
+
+Cada perfil tiene su **Tutorial** y su **buscador** (Ctrl K). Novedades por versión en [CAMBIOS.md](CAMBIOS.md).
+
+`app/` es la aplicación web: `app/inicio.html` es la pantalla de perfil, `app/index.html` el perfil V&V y `app/requisitos/` el perfil Requisitos. `escritorio/` la empaqueta con Tauri 2 para Windows y macOS; `requisitos/almacen/` es el almacén en Rust del perfil Requisitos; `herramientas/` contiene el Redactor de requisitos; `tests/` contiene las pruebas automatizadas.
+
+
+Cada persona instala la app en su equipo. Todos trabajan sobre la **misma biblioteca de SharePoint**, sincronizada en cada equipo con OneDrive. Vértice guarda un JSON por elemento (requisito, actividad, ejecución, NC, firmante), detecta los cambios de los demás cada 3 segundos y nunca sobrescribe el trabajo de otro: si dos personas cambian lo mismo a la vez, la segunda ve su versión en **Conflictos** para aplicarla o descartarla.
+
+### 1. Preparar SharePoint (una vez)
+
+1. Crea una biblioteca de documentos, por ejemplo `Vertice-datos`, en el sitio del equipo.
+2. Da permiso de **edición** a los usuarios de Vértice (menos de 10).
+3. Cada usuario abre la biblioteca en el navegador y pulsa **Sincronizar** (o «Agregar acceso directo a Mis archivos»). Aparece como carpeta en el Explorador o en el Finder.
+4. Recomendado: clic derecho en la carpeta › **Mantener siempre en este dispositivo**, para que OneDrive no deje los ficheros solo en la nube.
+
+### 2. Compilar los instaladores
+
+Necesitas una cuenta de GitHub (gratuita).
+
+1. Crea un repositorio privado y sube el contenido de esta carpeta (`app/`, `escritorio/`, `.github/`).
+2. En el repositorio: **Actions › Escritorio › Run workflow**. Tarda unos 15 minutos.
+3. Al terminar, descarga los artefactos **Vertice-Windows** (`.msi` y `.exe`) y **Vertice-macOS** (`.dmg`, para Intel y Apple Silicon).
+
+Para compilar en local: Node 20, Rust y, en Windows, las herramientas de compilación de Visual Studio; en macOS, Xcode Command Line Tools. Después `cd escritorio && npm install && npx tauri build`.
+
+### 3. Instalar (versiones sin firmar)
+
+- **Windows:** abre el `.exe` (instalación solo para el usuario, sin permisos de administrador) o el `.msi`. SmartScreen avisará: **Más información › Ejecutar de todas formas**.
+- **macOS:** abre el `.dmg` y arrastra Vértice a Aplicaciones. La primera vez, macOS lo bloqueará: **Ajustes del Sistema › Privacidad y seguridad › Abrir igualmente**. Si dice que la app «está dañada», ejecuta en Terminal: `xattr -dr com.apple.quarantine "/Applications/Vértice.app"`.
+
+Para quitar estos avisos hace falta firmar: certificado de firma de código en Windows y cuenta de desarrollador de Apple con notarización en macOS.
+
+### 4. Primer uso
+
+1. Abre Vértice y, en la pantalla inicial, pulsa **Nuevo** en «Proyecto»: elige la carpeta del proyecto (en la biblioteca sincronizada), nombre y código. Quien lo crea es superusuario y administrador de Requisitos. Para traer un proyecto entero, pulsa **Importar** y elige un paquete `.vertice`. En «Usuarios y roles» da de alta a los demás con su cuenta `DOMINIO\usuario` y sus roles en los dos perfiles.
+2. Los dos perfiles usan el proyecto activo. En **V&V**, la primera vez pulsa «Usar … para este proyecto» o «Crear un proyecto de V&V vacío»; queda vinculado y guardado en `vv/`. Si V&V ya tenía roles con personas, adóptalos en «Usuarios y roles».
+3. En V&V, el primer usuario carga el ejemplo o sube sus proyectos desde el aviso «La base de datos compartida está vacía».
+4. Los demás verán los proyectos en unos segundos, más el tiempo que tarde OneDrive en sincronizar (normalmente menos de un minuto).
+
+El aviso de la cabecera muestra «Carpeta compartida · sincronizado», «guardando…» o el número de conflictos. Pulsándolo se abre el estado: carpeta, usuario, última lectura, conflictos y copias en conflicto de OneDrive.
+
+### 5. Estructura de la carpeta
+
+```
+Vertice-datos/
+  vertice/
+    proyectos/<proyecto>.json                 datos generales del proyecto
+    proyectos/<proyecto>/requisitos/<id>.json  (y ensayos, ejecuciones, firmantes, ncs, eventos, copias)
+    conflictos/<fecha>-<equipo>.json           versiones no aplicadas por un conflicto
+```
+
+Cada fichero es un sobre `{k, v, por, ts, d}`: ruta lógica, versión, autor, fecha y datos. No edites estos ficheros a mano. Para una copia completa usa **Datos › Guardar en disco (JSON)** o la copia de seguridad del proyecto.
+
+**Proyecto conectado (1.5).** Cuando V&V se vincula con Requisitos, todo cuelga de la carpeta del proyecto: `requisitos/` (almacén de Requisitos), `usuarios/` (usuarios y roles de los dos módulos), `vv/` (resumen de V&V y, en el escritorio, sus datos en `vv/vertice/…`), `mensajes/` (buzón) y `enlaces/` (asignaciones). Al conectar V&V en el escritorio se propone `<carpeta del proyecto>/vv`. Detalle en [requisitos/README.md](requisitos/README.md).
+
+### 6. Si un usuario no ve los proyectos
+
+1. Comprobad en la web de SharePoint que existe `vertice/proyectos` con ficheros dentro: si no, OneDrive del primer equipo no ha subido los datos.
+2. En el equipo que no los ve, pulsa el aviso de la cabecera › **Diagnóstico** y revisa «Datos en» y «contenidoCarpeta».
+3. En macOS, si la cabecera dice «no se puede leer», da permiso a Vértice en Ajustes del Sistema › Privacidad y seguridad › Archivos y carpetas (o Acceso total al disco) y vuelve a abrirla.
+
+### 7. Límites
+
+- Los cambios de otros tardan lo que tarde OneDrive en sincronizar. Sin conexión se puede seguir trabajando; al volver, OneDrive sube los cambios y Vértice avisa de los conflictos que haya.
+- Si OneDrive crea copias en conflicto (`…-NOMBRE-EQUIPO.json`), Vértice no las usa y las lista en el estado para que las borres.
+- Windows no distingue mayúsculas en los nombres de fichero: no uses dos identificadores que solo se diferencien en mayúsculas (por ejemplo `SYS-01` y `sys-01`).
+
+### 8. Redactar requisitos con el Redactor
+
+`herramientas/redactor-requisitos.html` es una app ligera para escribir los requisitos antes de llevarlos a Vértice. Se abre directamente en Chrome o Edge; guarda solo, en el navegador, y si se le da una carpeta escribe un `.md` por requisito, listo para versionar.
+
+- **EARS en inglés**: While / When / Where / If-then, sujeto, *shall*, acción y restricción (conector, ≤/≥, valor y unidad). La frase compuesta es el texto del requisito.
+- **Criterios con el modelo de Vértice**: de la restricción y de cada margen SWaP sale un criterio con objetivo, aceptable y límite.
+- **SWaP**: volumen, masa y potencia, con margen por madurez y reparto entre requisitos derivados.
+- **source_node**: el requisito del que deriva (el padre en Vértice) o un nodo externo (PBS, ADR…, que va a «origen»).
+- Diagrama de relaciones, manual y recorrido guiado.
+
+Flujo:
+
+1. En Vértice, **Configuración › Parámetros › Exportar configuración** e impórtala en el Redactor (niveles, subsistemas y criticidades del proyecto).
+2. Para partir de lo que ya hay: **Datos › Exportar requisitos actuales** e **Importar CSV** en el Redactor.
+3. En el Redactor, **Exportar a Vértice** genera `requisitos-vertice.csv`, `criterios-vertice.csv` y `presupuesto-swap.csv`.
+4. En Vértice, **Datos › Importar requisitos (CSV)** con `requisitos-vertice.csv` y después **Datos › Criterios de aceptación de requisitos** con `criterios-vertice.csv`.
+
+Los criterios se ven en la ficha del requisito y se copian a las actividades: al crearlas (también las «por definir»), o con **Traer de los requisitos** en el editor de la actividad. La primera vez que un requisito recibe criterios no cambia de revisión; si ya tenía y cambian, sube de revisión y sus ejecuciones quedan pendientes de re-verificación.
+
+### 9. Pruebas
+
+`node --test tests/logica.test.mjs` ejecuta las pruebas de lógica. `tests/fixtures/redactor/` guarda ficheros generados por el Redactor: si cambia el formato de un lado, las pruebas lo detectan.
