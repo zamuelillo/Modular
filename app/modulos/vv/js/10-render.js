@@ -2,7 +2,11 @@
 /* ---------- Render general ---------- */
 function renderAll(){
   applyNiveles(); if(DIRTY||!C||C._S!==S||C._stamp!==DATA_STAMP){C=compute(); C._S=S; C._stamp=DATA_STAMP; DIRTY=false;} prepFilters();
-  document.getElementById("projsel").innerHTML=DB.proyectos.map((x,i)=>x.archivado&&i!==DB.activo?"":`<option value="${i}" ${i===DB.activo?"selected":""}>${esc(x.proyecto.nombre)}</option>`).join(""); document.getElementById("proj").textContent=S.proyecto.fase;
+  /* En la carpeta del proyecto hay un solo proyecto de V&V (el del proyecto activo): el selector solo aparece si una carpeta antigua tiene varios. */
+  const ps=document.getElementById("projsel"), carpeta=SYNC.mode==="db", visibles=DB.proyectos.filter((x,i)=>!x.archivado||i===DB.activo);
+  ps.innerHTML=DB.proyectos.map((x,i)=>x.archivado&&i!==DB.activo?"":`<option value="${i}" ${i===DB.activo?"selected":""}>${esc(x.proyecto.nombre)}</option>`).join(""); ps.hidden=carpeta&&visibles.length<=1;
+  const bp=document.getElementById("btnproy"); if(bp){bp.textContent=carpeta||DESK.sinProyecto?"Proyecto…":"Proyectos"; bp.title=carpeta||DESK.sinProyecto?"El proyecto se abre, crea, importa o exporta en la pantalla inicial":"Gestión de proyectos";}
+  document.getElementById("proj").textContent=carpeta&&visibles.length<=1?`${S.proyecto.nombre} · ${S.proyecto.fase||""}`:S.proyecto.fase;
   renderKpis(); renderTabs(); renderMain(); renderDrawer(); setSt(); renderModal(); if(typeof TUT!=="undefined"&&TUT.on) tutPaint();
 }
 function renderKpis(){
@@ -62,7 +66,7 @@ function legend(){
 function renderMain(){
   const m=document.getElementById("main");
   const f={"vista-v":viewV,"salud":viewSalud,"ensayos":viewEnsayos,"requisitos":viewReqs,"nc":viewNC,"matriz":viewMatriz,"tendencias":viewTendencias,"checklists":viewChecklists,"roles":viewRoles,"tierra":viewTierra,"firmantes":viewFirmantes,"auditoria":viewAuditoria,"proyecto":viewProyecto,"parametros":viewParametros,"datos":viewDatos}[UI.tab]||viewV;
-  const bn=dbBanner(); m.innerHTML=bn+((SYNC.mode==="db"&&(SYNC.empty||S.id==="__loading"))?"":f());
+  const bn=dbBanner(); m.innerHTML=bn+((DESK.sinProyecto&&!TUT.on)||(SYNC.mode==="db"&&(SYNC.empty||S.id==="__loading"))?"":f());
   if(UI.tab==="vista-v"&&m.querySelector("svg.v")){
     const svg=m.querySelector("svg.v");
     const act=e=>{const g=e.target.closest(".vn,.vg"); if(!g) return; if(g.dataset.kind==="grp") vToggle(g.dataset.id); else select(g.dataset.kind,g.dataset.id);};

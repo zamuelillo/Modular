@@ -354,21 +354,27 @@ async function vincProyecto(){
   if(i<0&&SYNC.mode==="db"){ const j=DB.proyectos.findIndex(p=>p.vinculo&&p.vinculo.carpeta&&!p.archivado);
     if(j>=0){ const Q=DB.proyectos[j], antes=Q.vinculo.carpeta; Q.vinculo=Object.assign({},Q.vinculo,{carpeta:P}); if(DB.activo!==j) switchProject(j); markDirty(); persist(); toast(`Vínculo actualizado: ${antes} → ${P}.`); i=j; } }
   if(i>=0){ if(DB.activo!==i) switchProject(i); VINC.sinProyecto=false; vincSync({forzar:true,pintar:true}); vincSondeo(); return; }
+  /* Un proyecto de V&V por carpeta: el que hay (recién creado, el de ejemplo o uno anterior sin vincular) se vincula solo con su Requisitos. */
+  if(SYNC.mode==="db"){ const j=Math.max(0,DB.proyectos.findIndex(p=>!p.archivado));
+    if(DB.proyectos[j]){ if(DB.activo!==j) switchProject(j);
+      for(let k=0;k<80&&(SYNC.loading||S.id==="__loading");k++) await new Promise(r=>setTimeout(r,250));
+      VINC.sinProyecto=false; try{ await vincUsarParaProyecto(false,{silencioso:true}); }catch(e){ VINC.err=String(e&&e.message||e); VINC.sinProyecto=true; } renderAll(); return; } }
   VINC.sinProyecto=true; renderAll();
 }
 /* El proyecto activo aún no tiene parte de V&V: usar el abierto o crear uno vacío, ya vinculado. */
-async function vincUsarParaProyecto(nuevo){
+async function vincUsarParaProyecto(nuevo,{silencioso=false}={}){
   const V=vincV(), io=await vincIo(), P=VINC.P; if(!P) return;
-  const doc=await V.leerOficial(io,P); if(!doc){toast("En la carpeta del proyecto no hay almacén de Requisitos."); return;}
-  if(nuevo){const N={proyecto:{nombre:doc.proyecto.nombre||doc.proyecto.codigo,fase:"Prototipo"},subsistemas:[],requisitos:[],ensayos:[],plantillas:clone(S.plantillas),ejecuciones:[],
-      roles:(S.roles||[]).map(r=>({id:r.id,nombre:r.nombre,personas:[]})),aeronaves:[],niveles:clone(S.niveles),params:clone(S.params)}; addProject(N);}
-  else if(vincOn()&&!V.PR.mismaCarpeta(S.vinculo.carpeta,P)&&!await askConfirm({titulo:"Cambiar el vínculo",texto:`«${S.proyecto.nombre}» está vinculado con ${S.vinculo.carpeta}. Se vinculará con ${P}.`,accion:"Vincular",peligro:false})) return;
+  const doc=await V.leerOficial(io,P); if(!doc){ VINC.sinRequisitos=true; if(!silencioso) toast("En la carpeta del proyecto no hay almacén de Requisitos."); throw new Error("La carpeta del proyecto no tiene almacén de Requisitos"); }
+  VINC.sinRequisitos=false;
+  if(nuevo){addProject(vvProyectoVacio(doc.proyecto.nombre||doc.proyecto.codigo));}
+  else if(!silencioso&&vincOn()&&!V.PR.mismaCarpeta(S.vinculo.carpeta,P)&&!await askConfirm({titulo:"Cambiar el vínculo",texto:`«${S.proyecto.nombre}» está vinculado con ${S.vinculo.carpeta}. Se vinculará con ${P}.`,accion:"Vincular",peligro:false})) return;
   VINC.plan=Object.assign(vincPlanificar(doc),{carpeta:P}); VINC.sinProyecto=false; await vincAplicar();
 }
+/* Aviso solo si V&V no puede preparar su parte del proyecto (p. ej. la carpeta aún no tiene almacén de Requisitos). */
 function vincAvisoProyecto(){
   if(!VINC.sinProyecto||vincOn()||!VINC.P) return "";
-  return `<div class="note h-azul" id="vinc-pa"><b>Proyecto activo: <span class="mono">${esc(VINC.P)}</span>.</b> Todavía no tiene parte de V&amp;V. Cada carpeta de proyecto tiene un único proyecto de V&amp;V, vinculado con su Requisitos.
-    <div class="toolbar" style="margin-top:8px"><button class="btn sm primary" onclick="vincUsarParaProyecto(false)">Usar «${esc(S.proyecto.nombre)}» para este proyecto</button><button class="btn sm" onclick="vincUsarParaProyecto(true)">Crear un proyecto de V&amp;V vacío</button><a class="btn sm" href="../../inicio.html?elegir">Elegir otro proyecto</a></div></div>`;
+  return `<div class="note h-ambar" id="vinc-pa"><b>Proyecto activo: <span class="mono">${esc(VINC.P)}</span>.</b> ${VINC.sinRequisitos?"La carpeta del proyecto todavía no tiene almacén de Requisitos: ábrelo primero en el módulo Requisitos o crea el proyecto desde la pantalla inicial.":`No se ha podido vincular V&amp;V con el proyecto${VINC.err?": "+esc(VINC.err):"."}`}
+    <div class="toolbar" style="margin-top:8px"><button class="btn sm primary" onclick="vincProyecto()">Reintentar</button><a class="btn sm" href="../../inicio.html?elegir">Pantalla inicial</a></div></div>`;
 }
 function vincArranque(){vincBuzon(); vincPintarChip(); if(vincOn()){vincFoto(); vincIo().then(()=>{vincPintarChip(); return vincSync({pintar:true});}); vincSondeo();} vincProyecto();}
 if(window.VINCULO) vincArranque();

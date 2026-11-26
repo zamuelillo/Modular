@@ -115,12 +115,14 @@ function uploadDemo(){const P=demo(); migrateP(P,{fresh:true}); syncProject(P);}
 function nameOf(id){if(!id) return "—"; if(id in SYNC.names) return SYNC.names[id]||"Persona sin nombre visible";
   SYNC.names[id]=""; if(SYNC.user&&SYNC.user.profiles) SYNC.user.profiles([id]).then(ps=>{const n=ps&&ps[id]&&ps[id].name; SYNC.names[id]=n||""; if(n) scheduleRender();}).catch(()=>{});
   return "…";}
+/* Sin proyecto activo o mientras se prepara la parte de V&V del proyecto. */
 function dbBanner(){
+  if(typeof DESK!=="undefined"&&DESK.sinProyecto&&!(typeof TUT!=="undefined"&&TUT.on)) return `<div class="panel p stack"><h2 style="font-size:17px">No hay ningún proyecto abierto</h2><p class="muted" style="margin:0;font-size:13px">V&amp;V trabaja sobre el proyecto activo, que se abre, crea o importa en la pantalla inicial y vale para todos los módulos. Sus datos van en la subcarpeta <span class="mono">vv/</span> de la carpeta del proyecto.</p>
+    <div class="toolbar"><a class="btn primary" href="../../inicio.html?elegir">Ir a la pantalla inicial</a></div></div>`;
   if(SYNC.mode!=="db") return "";
-  if(SYNC.loading&&S.id==="__loading") return `<div class="panel p">Cargando los datos de V&amp;V de la carpeta del proyecto…</div>`;
-  if(!SYNC.empty) return "";
-  const n=SYNC.localDB?SYNC.localDB.proyectos.length:0;
-  return `<div class="panel p stack"><h2 style="font-size:17px">La carpeta del proyecto aún no tiene datos de V&amp;V</h2><p class="muted" style="margin:0;font-size:13px">V&amp;V guarda su proyecto en la subcarpeta <span class="mono">vv/</span> de la carpeta del proyecto, un fichero por elemento: todos los usuarios del proyecto ven los mismos datos y los cambios de los demás aparecen en unos segundos.</p>
-    <div class="toolbar">${n?`<button class="btn primary" onclick="uploadLocal()">${n===1?"Subir el proyecto guardado en este navegador":`Subir los ${n} proyectos guardados en este navegador`}</button>`:""}<button class="btn" onclick="uploadDemo()">Cargar el proyecto de ejemplo</button><button class="btn" onclick="wizOpen('nuevo')">Crear un proyecto nuevo</button></div></div>`;
+  if((SYNC.loading&&S.id==="__loading")||SYNC.empty) return `<div class="panel p">Preparando los datos de V&amp;V del proyecto…</div>`;
+  return "";
 }
+/* «Proyecto…»: el proyecto es el activo del motor; se cambia en la pantalla inicial. */
+function vvProyectos(){ if(SYNC.mode==="db"||DESK.sinProyecto) location.href="../../inicio.html?elegir"; else openModal("proyectos"); }
 

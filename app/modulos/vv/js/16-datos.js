@@ -36,7 +36,7 @@ function viewDatos(){
   <div class="panel p stack">
     <h2 style="font-size:17px">Prueba de escala</h2>
     <p class="muted" style="margin:0;font-size:13px">Crea un proyecto aparte con 1.000 requisitos, unas 800 actividades y sus ejecuciones, para comprobar el rendimiento. ${SYNC.mode==="db"?"Se guardará en la carpeta del proyecto (unos 2.500 ficheros, tarda varios minutos). Puedes eliminarlo después desde Proyecto y aeronaves.":"Se guarda solo en este navegador."}</p>
-    <div class="toolbar"><button class="btn" onclick="createSynthetic()">Crear proyecto sintético</button></div>
+    <div class="toolbar">${SYNC.mode==="db"?'<span class="muted" style="font-size:13px">En la carpeta del proyecto hay un solo proyecto de V&amp;V: el proyecto sintético se crea fuera de un proyecto (en local).</span>':'<button class="btn" onclick="createSynthetic()">Crear proyecto sintético</button>'}</div>
   </div>
   <div class="panel p stack">
     <h2 style="font-size:17px">Copia de seguridad</h2>

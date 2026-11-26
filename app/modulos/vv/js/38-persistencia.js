@@ -85,6 +85,11 @@ window.addEventListener("beforeunload",e=>{ if(PERS.dirtyDisk&&!(PERS.dir&&PERS.
 
 /* ---- Panel (Datos y diálogo de estado) ---- */
 function persPanel(){
+  /* Con proyecto activo los datos son los de la carpeta del proyecto (almacén del motor); la copia completa es el paquete del motor. */
+  if(SYNC.mode==="db") return `<div class="panel p stack" id="pers-panel"><h2 style="font-size:17px">Dónde están los datos</h2>
+    <p class="muted" style="margin:0;font-size:13px">Los datos de V&amp;V están en la carpeta del proyecto, en <span class="mono">${esc((typeof DESK!=="undefined"&&DESK.root)||"vv/")}</span>, un fichero por elemento, con control de versiones y conflictos. Los ven todos los usuarios del proyecto. Antes de cada cambio de formato o restauración se guarda una copia del proyecto (Configuración › Copias).</p>
+    <p class="muted" style="margin:0;font-size:13px">Para una copia completa o para llevar el proyecto a otro sitio (todos los módulos, usuarios y mensajes), usa <b>Exportar proyecto completo</b> en la pantalla inicial.</p>
+    <div class="toolbar"><a class="btn" href="../../inicio.html?elegir">Ir a la pantalla inicial</a><button class="btn" onclick="projDownload(S.id)">Descargar solo V&amp;V (JSON)</button></div></div>`;
   const linked=PERS.dir&&PERS.dirPerm==="granted";
   const dirRow=!PERS.fsApi?`<dd>No disponible en este navegador (solo Chrome y Edge). Usa «Guardar en disco».</dd>`
     :!PERS.dir?`<dd>Sin vincular. <button class="btn sm" onclick="dirLink()">Vincular carpeta…</button></dd>`

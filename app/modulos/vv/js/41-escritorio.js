@@ -38,12 +38,11 @@ async function conectarCarpeta(){
   DESK.who=(VINC.ident&&VINC.ident.cuenta)||c.who||"";
   /* Un proyecto de V&V por carpeta de proyecto: los datos de V&V van en <proyecto>/vv. */
   let P=""; try{P=await V.PR.carpetaProyecto(io)||"";}catch(e){}
-  let root=P?sepJoin(P,"vv"):(DESK.on?(c.root||""):"");
-  if(!root){ if(DESK.on){ UI.deskWho=DESK.who; openModal("escritorio"); } setSt(); return; }   // navegador sin proyecto: modo local
-  if(!DESK.who){ DESK.err="No se ha podido leer tu cuenta: vuelve a abrir Vértice."; if(DESK.on) openModal("escritorio"); setSt(); return; }
-  if(DESK.on&&!P){ try{ const fixed=await deskFixRoot(root); if(fixed&&fixed!==root){ deskSaveCfg({root:fixed}); root=fixed; toast("Se usa la carpeta "+fixed.split(/[\\/]/).pop()+", que es la que contiene los datos de Vértice."); } }catch(e){} }
-  if(DESK.on&&!P&&!await deskListar(root)){ DESK.err=`No se encuentra la carpeta ${root}. Comprueba que OneDrive está sincronizando la biblioteca.`; openModal("escritorio"); setSt(); return; }
-  DESK.root=root; DESK.carpeta=true; if(DESK.on&&c.root!==root) deskSaveCfg({root});
+  /* V&V trabaja siempre sobre el proyecto activo del motor (pantalla inicial): sin proyecto no hay datos que abrir. */
+  if(!P){ DESK.sinProyecto=true; setSt(); renderAll(); return; }
+  if(!DESK.who){ DESK.err="No se ha podido leer tu cuenta: vuelve a abrir Vértice."; setSt(); renderAll(); return; }
+  const root=sepJoin(P,"vv");
+  DESK.root=root; DESK.carpeta=true; DESK.sinProyecto=false;
   const db=V.abrirColeccion(io,root,{quien:()=>DESK.who,cliente:DESK.client,sondeoMs:DESK.pollMs,pendiente:p=>SYNC.q.has(p),
     alConflicto:r=>{DESK.conflicts.unshift(r); deskConflictToast(r);},
     alCambioEstado:()=>{DESK.err=db.estado.error?deskErrText(db.estado.error):""; DESK.copies=db.estado.copias; setSt();}});
@@ -53,22 +52,32 @@ async function conectarCarpeta(){
   try{const old=await db.collection("conflictos").get(); DESK.conflicts=old.docs.map(d=>Object.assign({id:d.id},d.data())).filter(x=>x&&x.k).sort((a,b)=>a.ts<b.ts?1:-1);}catch(e){}
   await deskMigrarSiVacia(io,P);
 }
-/* Migración automática la primera vez que V&V abre la carpeta del proyecto y no hay datos en vv/vertice:
-   1. la instantánea vv/proyecto.json (paquete de 1.6 importado, o proyecto guardado por Vértice 1.6 en el navegador);
-   2. en el navegador, los proyectos de V&V guardados en este navegador (el vinculado a esta carpeta o, si no hay, el activo).
-   Los datos del navegador se quedan como copia (IndexedDB). */
+/* La parte de V&V del proyecto, la primera vez que V&V abre su carpeta y no hay datos en vv/vertice:
+   1. la copia vv/proyecto.json de Vértice 1.6 (paquete importado o proyecto guardado por 1.6 en el navegador);
+   2. en el navegador, el proyecto de V&V guardado en él que ya estaba vinculado a esta carpeta (nunca otro);
+   3. en la carpeta de demostración, el proyecto de ejemplo;
+   4. si no, un proyecto de V&V vacío.
+   Después vincProyecto() lo vincula con el Requisitos del proyecto, sin preguntar: un proyecto de V&V por carpeta. */
 async function deskMigrarSiVacia(io,P){
   for(let i=0;i<80&&!SYNC.primeraLista;i++) await new Promise(r=>setTimeout(r,125));
   if(!SYNC.empty) return;
-  const subir=(Ps,origen)=>{Ps.forEach(p=>{if(!p.id) p.id=newPid(); migrateP(p); syncProject(p);}); SYNC.empty=false; DESK.migrado=origen; toast(`Datos de V&V copiados a la carpeta del proyecto desde ${origen}.`);};
-  if(P){ let snap=null; try{const l=await io.leer(sepJoin(P,"vv")+"/proyecto.json"); snap=l?JSON.parse(l.texto):null;}catch(e){}
-    if(snap&&snap.S){const N=clone(snap.S); N.vinculo=Object.assign({},N.vinculo||{},{carpeta:P,importado:snap.importado||null}); subir([N],"la copia vv/proyecto.json"); return;} }
-  if(DESK.on) return;
-  let L=SYNC.localDB; try{const j=await idbGet("db"); const d=j&&JSON.parse(j); if(d&&Array.isArray(d.proyectos)&&d.proyectos.length&&(!L||!L.proyectos.length||(d.guardado||"")>(L.guardado||""))) L=d;}catch(e){}
-  if(!L||!L.proyectos||!L.proyectos.length) return;
-  const mismo=p=>p.vinculo&&p.vinculo.carpeta&&P&&vincV().PR.mismaCarpeta(p.vinculo.carpeta,P);
-  const lig=L.proyectos.filter(mismo), act=L.proyectos[L.activo||0]||L.proyectos[0];
-  subir(clone(lig.length?lig:[act]).filter(p=>p&&p.id!=="__loading"),"este navegador");
+  const subir=(Ps,origen)=>{Ps.forEach(p=>{if(!p.id) p.id=newPid(); migrateP(p,{fresh:!p.schema}); syncProject(p);}); SYNC.empty=false; DESK.migrado=origen; if(origen) toast(`Datos de V&V copiados a la carpeta del proyecto desde ${origen}.`);};
+  let snap=null; try{const l=await io.leer(sepJoin(P,"vv")+"/proyecto.json"); snap=l?JSON.parse(l.texto):null;}catch(e){}
+  if(snap&&snap.S){const N=clone(snap.S); N.vinculo=Object.assign({},N.vinculo||{},{carpeta:P,importado:snap.importado||null}); subir([N],"la copia vv/proyecto.json"); return;}
+  const V=vincV();
+  if(!DESK.on){
+    let L=SYNC.localDB; try{const j=await idbGet("db"); const d=j&&JSON.parse(j); if(d&&Array.isArray(d.proyectos)&&d.proyectos.length&&(!L||!L.proyectos.length||(d.guardado||"")>(L.guardado||""))) L=d;}catch(e){}
+    const lig=((L&&L.proyectos)||[]).filter(p=>p&&p.id!=="__loading"&&p.vinculo&&p.vinculo.carpeta&&V.PR.mismaCarpeta(p.vinculo.carpeta,P));
+    if(lig.length){subir(clone(lig),"este navegador"); return;}
+    if(V.PR.mismaCarpeta(P,V.CARPETA_DEMO)){const D=demo(); subir([D],""); return;}
+  }
+  let inf=null; try{inf=await V.PR.infoProyecto(io,P);}catch(e){}
+  subir([vvProyectoVacio((inf&&(inf.nombre||inf.codigo))||P.split("/").pop())],"");
+}
+/* Proyecto de V&V vacío con los valores por defecto (los del asistente de proyecto nuevo). */
+function vvProyectoVacio(nombre){
+  return {id:newPid(),proyecto:{nombre,fase:"Prototipo"},niveles:clone(DEF_NIVELES),params:clone(DEF_PARAMS),subsistemas:[{id:"SYS",nombre:nombre+" (sistema completo)",padre:null}],
+    requisitos:[],ensayos:[],plantillas:demo().plantillas,ejecuciones:[],roles:demoRoles().map(r=>({...r,personas:[]})),aeronaves:[]};
 }
 /* Carpeta del proyecto activo (pantalla inicial). */
 async function deskProyecto(){try{const V=await vincListo(); return (await V.PR.carpetaProyecto(await vincIo()))||"";}catch(e){return "";}}
@@ -109,7 +118,7 @@ function deskPanel(){ if(!DESK.carpeta) return ""; DESK.lastScan=DESK.db&&DESK.d
     <h3 style="font-size:15px;margin:4px 0 0">Conflictos (${DESK.conflicts.length})</h3>${cf?`<div class="panel list">${cf}</div>`:'<p class="muted" style="margin:0;font-size:13px">Ninguno. Si dos personas cambian lo mismo a la vez, la segunda verá aquí su versión para aplicarla o descartarla.</p>'}
     ${cp?`<h3 style="font-size:15px;margin:4px 0 0">Copias en conflicto de OneDrive</h3><p class="muted" style="margin:0;font-size:12px">OneDrive creó estos ficheros al sincronizar cambios simultáneos. Vértice no los usa; revísalos y bórralos desde el Explorador o el Finder.</p><div class="panel list">${cp}</div>`:""}
     ${UI.deskDiag?`<label class="f" for="dk-diag">Diagnóstico (cópialo y envíalo a soporte)<textarea class="inp mono" id="dk-diag" rows="8" readonly>${esc(UI.deskDiag)}</textarea></label><div class="toolbar"><button class="btn sm" onclick="deskDiagCopy()">Copiar diagnóstico</button></div>`:""}
-    <div class="toolbar"><button class="btn sm" onclick="DESK.db&&DESK.db.pollNow().then(()=>renderModal())">Comprobar ahora</button><button class="btn sm" onclick="deskDiag()">Diagnóstico</button>${DESK.on?`<button class="btn sm" onclick="openModal('escritorio')">Cambiar carpeta o usuario…</button>`:""}</div>${DESK.migrado?`<p class="muted" style="margin:0;font-size:12px">Datos copiados a la carpeta desde ${esc(DESK.migrado)} al abrirla por primera vez.</p>`:""}</div>`;}
+    <div class="toolbar"><button class="btn sm" onclick="DESK.db&&DESK.db.pollNow().then(()=>renderModal())">Comprobar ahora</button><button class="btn sm" onclick="deskDiag()">Diagnóstico</button><a class="btn sm" href="../../inicio.html?elegir">Cambiar de proyecto…</a></div>${DESK.migrado?`<p class="muted" style="margin:0;font-size:12px">Datos copiados a la carpeta desde ${esc(DESK.migrado)} al abrirla por primera vez.</p>`:""}</div>`;}
 
 /* ---- Descargas en escritorio: diálogo Guardar como ---- */
 async function deskSave(name,data){
