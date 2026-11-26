@@ -85,7 +85,7 @@ export async function abrirCarpeta(carpeta, { silencioso } = {}) {
   const s = new Sincronizador({ io: C.io, local, ident: C.ident, carpeta: almacen });
   if (!ESCRITORIO) await PR.fijarProyecto(C.io, carpeta);
   C.sync = s; C.cfgApp.carpeta = carpeta; C.cfgApp.recientes = [carpeta, ...(C.cfgApp.recientes || []).filter(x => x !== carpeta)].slice(0, 6); await guardarCfgApp();
-  let t; const sched = () => { clearTimeout(t); t = setTimeout(render, 60); };
+  let t; const sched = () => { clearTimeout(t); t = setTimeout(renderSiNoEscribe, 60); };
   s.addEventListener('cambio', sched);
   s.addEventListener('oficial', e => { if (e.detail.por && e.detail.por.cuenta !== C.ident.cuenta) toast(`Nueva revisión ${e.detail.revision} publicada por ${PR.nombreDe(C.registro, e.detail.por.cuenta)}`); });
   s.addEventListener('publicado', e => { const x = e.detail; if (x.aplicadas) toast(`Publicado: revisión ${x.revision} (${x.aplicadas} cambio${x.aplicadas > 1 ? 's' : ''})`); if (x.conflictos) toast(`${x.conflictos} cambio(s) en conflicto: revísalos en Conflictos`, 'err'); (x.avisos || []).forEach(a => toast(a)); });
@@ -109,6 +109,12 @@ function accionesBuzon(m) {
   if (r) out.push({ etiqueta: `Abrir ${r.id}`, fn: () => C.irA('requisitos', r.uid) });
   return out;
 }
+/* Mientras escribes (un campo del módulo con el foco, o una ventana abierta) no se repinta: lo que llegue de la
+   carpeta se pinta al salir del campo. Así no se pierde lo que estás escribiendo. */
+const escribiendo = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && a.type !== 'radio' && (a.closest('#main') || a.closest('#cab'))) || !!document.querySelector('.modal, .vbz-panel textarea:focus'); };
+let renderPend = false;
+function renderSiNoEscribe() { if (escribiendo()) { renderPend = true; return; } renderPend = false; render(); }
+document.addEventListener('focusout', () => setTimeout(() => { if (renderPend && !escribiendo()) { renderPend = false; render(); } }, 80));
 /* Lo que publica el perfil V&V (resultados, asignaciones, mensajes). No se repinta mientras escribes. */
 let vvPend = false, vvTimer = null;
 function sondearVV() {
@@ -117,8 +123,7 @@ function sondearVV() {
     if (document.hidden) return;
     if (await cargarVV(C)) { vvPend = true; C.buzon.actualizar(); }
     if (await cargarRegistro()) vvPend = true;
-    const a = document.activeElement, escribiendo = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('#main') || document.querySelector('.modal');
-    if (vvPend && !escribiendo) { vvPend = false; render(); }
+    if (vvPend && !escribiendo()) { vvPend = false; render(); }
   }, 5000);
 }
 export function cambiarUsuarioDemo(cuenta) { PR.fijarIdentidadDemo(cuenta); location.href = location.pathname; }
@@ -187,7 +192,16 @@ function pantallaInicio() {
 
 // ------------------------------------------------ render
 const VISTAS = { requisitos: vistaRequisitos, diagrama: vistaDiagrama, baselines: vistaBaselines, conflictos: vistaConflictos, registro: vistaRegistro, copias: vistaCopias, usuarios: vistaUsuarios, config: vistaConfig, migracion: vistaMigracion, prueba: vistaPrueba };
+/* Repintar sin perder el sitio: si sigues en la misma pestaña y el mismo requisito, se conserva el desplazamiento
+   de la página y de los paneles con desplazamiento propio (árbol, ficha…). */
+let ultimaVista = '';
 export function render() {
+  const vista = C.tab + '|' + (C.sel || ''), misma = vista === ultimaVista; ultimaVista = vista;
+  const y = scrollY, paneles = misma ? [...document.querySelectorAll('#main [id], #main .scroll')].filter(e => e.scrollTop > 0).map(e => [e.id ? '#' + e.id : null, e.scrollTop]).filter(x => x[0]) : [];
+  pintar();
+  if (misma) { for (const [sel, top] of paneles) { const e = document.querySelector(sel); if (e) e.scrollTop = top; } if (Math.abs(scrollY - y) > 1) scrollTo(0, y); }
+}
+function pintar() {
   CAB ||= montarCabecera($('#cab'), { modulo: 'Requisitos', tutorial: abrirTutorialComun, buscar: buscarRequisitos, perfil: INICIO, antesDeSalir });
   CAB.ponerCentro(C.io ? cabecera() : '');
   CAB.ponerBuzon(C.buzon && C.proyecto ? C.buzon.boton : null);

@@ -141,7 +141,7 @@ async function vincSync(opts){
     const res=vincResumen(), h=sha256(JSON.stringify(res));
     if(h!==VINC.resumenHash){await V.escribirResumen(io,P,Object.assign({generado:new Date().toISOString()},res)); VINC.resumenHash=h;}
     VINC.err=""; VINC.ultimo=new Date();
-    if(cambio||opts.pintar) renderAll(); else vincPintarChip();
+    if(opts.pintar) renderAll(); else if(cambio) scheduleRender(); else vincPintarChip();
   }catch(e){VINC.err=e.message||String(e); vincPintarChip();}
   finally{VINC.ocupado=false;}
 }

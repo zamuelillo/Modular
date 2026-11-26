@@ -46,7 +46,10 @@ export class SincronizadorDocumento extends EventTarget {
     this.estado = { fase: 'inicio', red: null, ultimo: null, error: null, revision: 0, publicando: false };
     this._huella = null; this._timer = null; this._reintento = 0;
   }
-  emit(t, d) { this.dispatchEvent(new CustomEvent(t, { detail: d })); }
+  emit(t, d) { if (t === 'cambio') this._firma = this._firmaEstado(); this.dispatchEvent(new CustomEvent(t, { detail: d })); }
+  /* Un sondeo sin novedades no avisa: la aplicación no repinta (ni pierde lo que se está escribiendo) si nada ha cambiado. */
+  _firmaEstado() { const e = this.estado; return [e.fase, e.red, e.error, e.revision, e.publicando, this.pendientes.length, this.conflictos.length].join('|'); }
+  _avisarSiCambia() { if (this._firmaEstado() !== this._firma) this.emit('cambio'); }
   get ruta() { return unir(this.carpeta, this.fichero); }
 
   // ------------------------------------------------ arranque
@@ -64,9 +67,9 @@ export class SincronizadorDocumento extends EventTarget {
     try {
       const l = await this.io.leer(this.ruta);
       this.estado.red = true; this.estado.error = null;
-      if (!l) { this.estado.fase = this.oficial ? 'sin-oficial' : 'sin-almacen'; this.emit('cambio'); return false; }
+      if (!l) { this.estado.fase = this.oficial ? 'sin-oficial' : 'sin-almacen'; this._avisarSiCambia(); return false; }
       const h = `${l.m}:${l.t}`;
-      if (h === this._huella && this.oficial) { this.actualizarFase(); this.emit('cambio'); return false; }
+      if (h === this._huella && this.oficial) { this.actualizarFase(); this._avisarSiCambia(); return false; }
       const doc = this.modelo.migrarEsquema(JSON.parse(l.texto));
       const nueva = !this.oficial || doc.revision !== this.oficial.revision;
       this._huella = h; this.oficial = doc;
@@ -76,7 +79,7 @@ export class SincronizadorDocumento extends EventTarget {
       if (nueva) this.emit('oficial', { revision: doc.revision, por: doc.publicadoPor });
       this.emit('cambio'); return nueva;
     } catch (e) {
-      this.estado.red = false; this.estado.error = String(e.message || e); this.actualizarFase(); this.emit('cambio'); return false;
+      this.estado.red = false; this.estado.error = String(e.message || e); this.actualizarFase(); this._avisarSiCambia(); return false;
     }
   }
   /* Vista = oficial + pendientes aplicados (sin publicar). Los que chocan con la oficial se marcan. */

@@ -1,6 +1,15 @@
 "use strict";
 /* ---------- Render general ---------- */
+/* Repintar sin perder el sitio: en la misma pestaña se conserva el desplazamiento de la página y de los paneles con desplazamiento propio. */
+let _vistaAnt="";
 function renderAll(){
+  const vista=UI.tab+"|"+(UI.sel?UI.sel.kind+":"+UI.sel.id:""), misma=vista===_vistaAnt; _vistaAnt=vista;
+  const clave=e=>e.id?"#"+e.id:(e.matches("#drawerRoot aside")?"#drawerRoot aside":null);
+  const y=window.scrollY||0, pan=misma?[...document.querySelectorAll("#main [id], #drawerRoot [id], #drawerRoot aside")].filter(e=>e.scrollTop>0).map(e=>[clave(e),e.scrollTop]).filter(x=>x[0]):[];
+  pintarTodo();
+  if(misma){pan.forEach(([sel,t])=>{const e=document.querySelector(sel); if(e) e.scrollTop=t;}); if(Math.abs((window.scrollY||0)-y)>1) window.scrollTo(0,y);}
+}
+function pintarTodo(){
   applyNiveles(); if(DIRTY||!C||C._S!==S||C._stamp!==DATA_STAMP){C=compute(); C._S=S; C._stamp=DATA_STAMP; DIRTY=false;} prepFilters();
   /* En la carpeta del proyecto hay un solo proyecto de V&V (el del proyecto activo): el selector solo aparece si una carpeta antigua tiene varios. */
   const ps=document.getElementById("projsel"), carpeta=SYNC.mode==="db", visibles=DB.proyectos.filter((x,i)=>!x.archivado||i===DB.activo);
