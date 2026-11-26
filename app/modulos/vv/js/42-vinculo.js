@@ -268,9 +268,8 @@ function vincPintarChip(){
   if(vincOn()&&VINC.ident){if(!u){u=document.createElement("button"); u.id="vincusr"; u.className="chip syncbtn h-azul"; u.onclick=()=>openModal("identidad"); b.insertAdjacentElement("afterend",u);}
     const r=vincRoles(); u.textContent=`${vincAutor()} · ${vincSuper()?"Superusuario":r===null?"sin registro de usuarios":r.length?r.map(x=>vincV().PR.nombreRolVV(VINC.reg,x)).join(", "):"solo lectura"}`; u.className="chip syncbtn h-"+(vincSoloLectura()?"gris":"azul"); u.title=u.textContent;}
   else if(u&&u.remove) u.remove();
-  /* El sobre va pegado a la izquierda de «Tutorial», con su mismo tamaño. */
-  const tut=document.querySelector('header .btn[onclick="openModal(\'tutorial\')"]');
-  if(VINC.buzon){const bz=VINC.buzon.boton; if(vincOn()&&tut){if(bz.nextElementSibling!==tut) tut.insertAdjacentElement("beforebegin",bz);} else if(bz.remove) bz.remove();}
+  /* El sobre va en el hueco común de la cabecera (a la izquierda de «Tutorial»), solo con el proyecto vinculado. */
+  if(VINC.buzon&&window.MOTOR) window.MOTOR.acciones.ponerBuzon(vincOn()?VINC.buzon.boton:null);
   b.className="chip syncbtn h-"+(vincOn()?(VINC.err?"rojo":"verde"):"gris");
   b.textContent=vincOn()?`Requisitos: ${VINC.err?"sin acceso":"r"+S.vinculo.rev}${n?` · ${n} ${n===1?"petición":"peticiones"}`:""}`:"Vincular con Requisitos";
   b.title=vincOn()?(VINC.err||"Vinculado con el perfil Requisitos"):"Tomar los requisitos del perfil Requisitos";

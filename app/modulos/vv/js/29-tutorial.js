@@ -1,9 +1,9 @@
 "use strict";
 /* ---------- Tutorial interactivo ----------
-   Se practica sobre un proyecto de ejemplo local que nunca se guarda ni se sincroniza.
-   Cada itinerario es una lista de pasos (datos): título, texto, elemento a resaltar y una comprobación de que se hizo.
-   Los mismos datos sirven de base para la guía rápida. */
-var TUT={on:false,it:null,i:0,realS:null,realSel:null,realTab:null,base:{},saved:[],min:false,timer:null,lastTarget:null};
+   El motor del tutorial es común (motor/interfaz/tutorial.js); V&V aporta los itinerarios (datos: título, texto,
+   elemento a resaltar y una comprobación de que se hizo) y el modo práctica: se practica sobre un proyecto de
+   ejemplo local que nunca se guarda ni se sincroniza. TUT es el estado del modo práctica. */
+var TUT={on:false,realS:null,realSel:null,realTab:null,base:{},saved:[]};
 const TUT_KEY="vertice-tutorial";
 const tutProg=()=>{try{return JSON.parse(localStorage.getItem(TUT_KEY)||"{}");}catch(e){return {};}};
 const tutSaveProg=p=>{try{localStorage.setItem(TUT_KEY,JSON.stringify(p));}catch(e){}};
@@ -67,45 +67,26 @@ const TUT_ITIN=[
   {t:"Genera el paquete",x:"Revisa los filtros y lo que se incluye, y pulsa «Generar ZIP». Lleva informes, paquetes de verificación, Excel y un manifiesto con la huella SHA-256 de cada fichero.",sel:"#modalRoot .btn",txt:"Generar ZIP",ok:()=>TUT.saved.some(f=>/^Evidencias-/.test(f))},
   {t:"¡Listo!",x:"Ya conoces las exportaciones. Puedes repetir cualquier itinerario cuando quieras desde el botón «Tutorial»."}]}
 ];
-function tutStart(id){
-  const it=TUT_ITIN.find(x=>x.id===id); if(!it) return;
-  if(!TUT.on){ TUT.realS=S; TUT.realSel=UI.sel; TUT.realTab=UI.tab;
-    const P=demo(); P.id="__tutorial"; P._tut=true; migrateProject(P,{fresh:true}); S=P; markDirty(); }
-  Object.assign(TUT,{on:true,it,i:0,base:{},saved:[],min:false}); document.body.classList.add("tutmode");
-  UI.modal=null; UI.sel=null; UI.doc=null; UI.kpi=null; UI.f&&clearF&&Object.keys(UI.f).forEach(k=>UI.f[k]=""); go("vista-v"); tutEnter();
-  clearInterval(TUT.timer); TUT.timer=setInterval(tutTick,400);
+let TUTM=null;
+function tutMotor(){ if(TUTM||!window.MOTOR) return TUTM;
+  TUTM=window.MOTOR.crearTutorial({modulo:"V&V",intro:"Practica sobre un proyecto de ejemplo: nada de lo que hagas se guarda ni afecta a tus proyectos. Puedes salir en cualquier momento.",
+    itinerarios:TUT_ITIN,clave:TUT_KEY,practica:{entrar:tutEntrar,salir:tutSalir},alEntrarPaso:()=>renderAll()});
+  return TUTM; }
+function vvTutorial(){ const t=tutMotor(); if(t) t.abrirLista(); }
+function tutStart(id){ const t=tutMotor(); if(t) t.empezar(id); }
+function tutPaint(){ if(TUTM) TUTM.repintar(); }
+/* Modo práctica: al empezar se sustituye el proyecto por uno de ejemplo; al salir se recupera el real. */
+function tutEntrar(){
+  TUT.realS=S; TUT.realSel=UI.sel; TUT.realTab=UI.tab;
+  const P=demo(); P.id="__tutorial"; P._tut=true; migrateProject(P,{fresh:true}); S=P; markDirty();
+  Object.assign(TUT,{on:true,base:{},saved:[]}); document.body.classList.add("tutmode");
+  UI.modal=null; UI.sel=null; UI.doc=null; UI.kpi=null; UI.f&&clearF&&Object.keys(UI.f).forEach(k=>UI.f[k]=""); go("vista-v");
 }
-function tutEnter(){const st=TUT.it.pasos[TUT.i]; TUT.lastTarget=null; if(st.pre){try{st.pre();}catch(e){}} renderAll(); setTimeout(()=>{const el=tutTarget(st); if(el) el.scrollIntoView({block:"center",behavior:"smooth"});},60);}
-function tutTarget(st){if(!st||!st.sel) return null; const els=[...document.querySelectorAll(st.sel)].filter(e=>e.getClientRects().length>0);
-  return st.txt?(els.find(e=>(e.textContent||"").toLowerCase().includes(st.txt.toLowerCase()))||null):(els[0]||null);}
-const tutDone=st=>!st.ok||(()=>{try{return !!st.ok();}catch(e){return false;}})();
-function tutNext(d){const n=TUT.i+d; if(n<0) return; if(n>=TUT.it.pasos.length){const p=tutProg(); p[TUT.it.id]=true; tutSaveProg(p); tutExit(true); return;} TUT.i=n; tutEnter();}
-function tutExit(fin){
-  clearInterval(TUT.timer); const it=TUT.it; TUT.on=false; document.body.classList.remove("tutmode");
-  if(TUT.realS){S=TUT.realS; TUT.realS=null; markDirty();} UI.sel=null; UI.doc=null; UI.modal=fin?"tutorial":null; UI.imp=null; UI.impTxt="";
+function tutSalir(fin,it){
+  TUT.on=false; document.body.classList.remove("tutmode");
+  if(TUT.realS){S=TUT.realS; TUT.realS=null; markDirty();} UI.sel=null; UI.doc=null; UI.modal=null; UI.imp=null; UI.impTxt="";
   if(UI.search) closeSearch(); go(TUT.realTab||"vista-v"); if(fin) toast(`Itinerario «${it.titulo}» completado.`);
 }
-function tutTick(){ if(!TUT.on) return; tutPaint(); }
-function tutPaint(){
-  let root=document.getElementById("tutRoot"); if(!root){root=document.createElement("div"); root.id="tutRoot"; document.body.appendChild(root);}
-  if(!TUT.on){root.innerHTML=""; return;}
-  const st=TUT.it.pasos[TUT.i], el=tutTarget(st), ok=tutDone(st), last=TUT.i===TUT.it.pasos.length-1;
-  let ring=""; if(el&&!(st.ok&&ok)){const r=el.getBoundingClientRect(); if(r.width&&r.height) ring=`<div class="tutring" style="left:${r.left-6}px;top:${r.top-6}px;width:${r.width+12}px;height:${r.height+12}px"></div>`;}
-  const key=[TUT.it.id,TUT.i,ok,TUT.min,ring].join("|"); if(root.dataset.k===key) return; root.dataset.k=key;
-  root.innerHTML=`${ring}<div class="tutcard ${TUT.min?"min":""}" role="dialog" aria-label="Tutorial">
-    <div class="tuthd"><span class="mono">${esc(TUT.it.titulo)} · ${TUT.i+1}/${TUT.it.pasos.length}</span><span class="toolbar"><button class="btn sm" onclick="TUT.min=!TUT.min;tutPaint()" aria-label="${TUT.min?"Desplegar":"Plegar"}">${TUT.min?"▴":"▾"}</button><button class="btn sm" onclick="tutExit(false)">Salir</button></span></div>
-    ${TUT.min?"":`<div class="tutbar"><i style="width:${Math.round((TUT.i+(ok?1:0))/TUT.it.pasos.length*100)}%"></i></div>
-    <b class="tutt">${esc(st.t)}</b><p class="tutx">${esc(st.x)}</p>
-    ${st.act?`<div class="toolbar"><button class="btn sm" onclick="TUT_ITIN.find(x=>x.id==='${TUT.it.id}').pasos[${TUT.i}].act[1]()">${esc(st.act[0])}</button></div>`:""}
-    ${st.ok?`<div class="tutst ${ok?"ok":""}">${ok?"✓ Hecho":"Pendiente: haz lo que indica el paso"}</div>`:""}
-    <div class="toolbar" style="justify-content:space-between"><button class="btn sm" ${TUT.i?"":"disabled"} onclick="tutNext(-1)">Atrás</button><button class="btn sm ${ok?"primary":""}" ${ok?"":"disabled"} onclick="tutNext(1)">${last?"Terminar":"Siguiente"}</button></div>`}
-  </div><div class="tutflag">Modo práctica · los cambios no se guardan</div>`;
-}
-function tutorialDialog(){const p=tutProg(), n=TUT_ITIN.filter(x=>p[x.id]).length;
-  return `<p class="muted" style="margin:0 0 8px;font-size:13px">Practica sobre un proyecto de ejemplo: nada de lo que hagas se guarda ni afecta a tus proyectos. Puedes salir en cualquier momento. ${n?`Completados: ${n} de ${TUT_ITIN.length}.`:""}</p>
-  <div class="panel list">${TUT_ITIN.map(x=>`<div class="row" style="cursor:default"><span class="rowname"><b style="font-size:14px">${esc(x.titulo)}</b><span>${esc(x.desc)}<br><span class="sub">${x.pasos.length} pasos · unos ${x.min} min</span></span></span><span style="display:flex;gap:6px;align-items:center">${p[x.id]?chip("verde","Completado"):""}<button class="btn sm ${p[x.id]?"":"primary"}" onclick="tutStart('${x.id}')">${p[x.id]?"Repetir":"Empezar"}</button></span></div>`).join("")}</div>
-  ${n?`<div class="toolbar" style="margin-top:8px"><button class="btn sm" onclick="tutSaveProg({});renderModal()">Reiniciar progreso</button></div>`:""}`;}
 /* Protecciones del modo práctica */
 const _tutSave=saveFile; saveFile=async function(name,data){if(TUT.on) TUT.saved.push(name); return _tutSave(name,data);};
-window.addEventListener("resize",()=>{if(TUT.on){const r=document.getElementById("tutRoot"); if(r) r.dataset.k=""; tutPaint();}});
-window.addEventListener("scroll",()=>{if(TUT.on){const r=document.getElementById("tutRoot"); if(r) r.dataset.k=""; tutPaint();}},true);
+

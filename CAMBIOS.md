@@ -10,6 +10,16 @@
 | Integración continua | El workflow Escritorio ya no compila en cada push: solo a mano o con una etiqueta `v*` |
 | Comportamiento | Sin cambios: misma carpeta de proyecto, mismos datos y mismo paquete `.vertice` |
 
+## Modular · fase 3 (sin publicar)
+
+| Tema | Cambio |
+| --- | --- |
+| Cabecera común | `app/motor/interfaz/cabecera.js`: «Vértice · módulo · zona del módulo · ✉ · Tutorial · Buscar · Cambiar perfil», con los mismos ids en todos los módulos (`#vx-tut`, `#vx-buscar`, `#vx-perfil`). En pantallas anchas cabe en una línea: encogen el proyecto, el usuario y los chips, nunca las acciones. «Usuarios y roles» usa la misma estructura |
+| Buscador común | `buscador.js`: ventana, teclado (↑ ↓ Intro Esc), Ctrl K y «/», y accesos «Ir a» (pantalla inicial, el otro módulo, usuarios y roles). Cada módulo aporta `buscar(q)` con sus datos |
+| Tutorial común | `tutorial.js`: lista de itinerarios con progreso, anillo, tarjeta plegable, pasos que se completan (`ok`) y modo práctica. Requisitos aporta sus visitas guiadas; V&V sus itinerarios y el modo práctica sobre el proyecto de ejemplo |
+| Estilos | `interfaz.css` con las variables comunes; fuera los estilos duplicados de buscador, tutorial y cabecera de los dos módulos |
+| Corrección | En Requisitos el selector de usuario de la cabecera ya no se corta |
+
 ## Modular · fase 2 (sin publicar)
 
 | Tema | Cambio |

@@ -76,9 +76,13 @@ function observeMore(){
   document.querySelectorAll("[data-more]").forEach(el=>{const io=new IntersectionObserver(es=>{if(es.some(x=>x.isIntersecting)){io.disconnect(); moreRows(el.dataset.more,150);}},{rootMargin:"300px"}); io.observe(el);});
 }
 
-/* Búsqueda global (Ctrl+K o /). */
-function openSearch(){UI.search={q:"",i:0}; renderSearch(); setTimeout(()=>{const el=document.getElementById("gs-q"); if(el) el.focus();},0);}
-function closeSearch(){UI.search=null; const r=document.getElementById("searchRoot"); if(r) r.innerHTML="";}
+/* Buscador común del motor (motor/interfaz/buscador.js): V&V aporta sus resultados. */
+const VV_IR_A=[{titulo:"Pantalla inicial",sub:"Proyecto, usuario y módulos",href:"../../inicio.html?elegir"},{titulo:"Requisitos",sub:"Módulo de requisitos",href:"../requisitos/index.html"},
+  {titulo:"Usuarios y roles",sub:"Registro de usuarios del proyecto",href:"../../usuarios.html?volver=modulos/vv/index.html"}];
+function openSearch(){ if(!window.MOTOR||UI.search) return; UI.search={q:""};
+  window.MOTOR.abrirBuscador({placeholder:"Busca requisitos, actividades, subsistemas, no conformidades, campañas o ejecuciones",irA:VV_IR_A,vacio:"Sin resultados",alCerrar:()=>{UI.search=null;},
+    buscar:q=>{UI.search&&(UI.search.q=q); return searchResults(q).map(x=>({id:x.id,titulo:x.title,sub:x.sub,chip:x.h?{clase:"chip h-"+x.h,texto:HEALTH[x.h].lbl}:null,abrir:()=>pickResult(x)}));}});}
+function closeSearch(){ if(window.MOTOR) window.MOTOR.cerrarBuscador(); UI.search=null; }
 function searchResults(q){
   q=q.trim().toLowerCase(); if(!q) return [];
   const out=[], push=(score,kind,id,title,sub,h,extra)=>out.push({score,kind,id,title,sub,h,extra});
@@ -91,18 +95,5 @@ function searchResults(q){
   S.ejecuciones.forEach(e=>{const s=sc(e.id,[e.ensayo,e.sw,e.hw,e.aeronave].join(" ")); if(s>=0) push(s+0.5,"exec",e.id,`${e.ensayo} · ${fdate(e.fecha)}`,`Ejecución · ${e.sw||""} ${e.aeronave||""}`,null,e.ensayo);});
   return out.sort((a,b)=>a.score-b.score||a.id.localeCompare(b.id)).slice(0,40);
 }
-function renderSearch(){
-  const root=document.getElementById("searchRoot"); if(!root||!UI.search) return;
-  if(!document.getElementById("gs-q")) root.innerHTML=`<div class="docscrim" onclick="closeSearch()"></div><div class="gsearch" role="dialog" aria-label="Buscar"><input class="inp" id="gs-q" placeholder="Busca requisitos, actividades, subsistemas, no conformidades, campañas o ejecuciones" autocomplete="off" oninput="UI.search.q=this.value;UI.search.i=0;renderSearchList()" onkeydown="searchKey(event)"><div id="gs-list" class="gslist"></div><p class="muted" style="margin:0;padding:6px 12px;font-size:12px">↑ ↓ para moverte · Intro para abrir · Esc para cerrar</p></div>`;
-  renderSearchList();
-}
-function renderSearchList(){
-  const el=document.getElementById("gs-list"); if(!el) return; const res=searchResults(UI.search.q); UI.search.res=res;
-  el.innerHTML=res.length?res.map((x,i)=>`<div class="gsrow ${i===UI.search.i?"on":""}" onclick="pickSearch(${i})" onmouseenter="UI.search.i=${i}"><span class="mono" style="font-weight:600">${esc(x.id)}</span><span class="gstxt">${esc(x.title)}<br><span class="muted" style="font-size:12px">${esc(x.sub)}</span></span>${x.h?`<span class="chip h-${x.h}">${esc(HEALTH[x.h].lbl)}</span>`:""}</div>`).join(""):(UI.search.q.trim()?'<div class="p muted">Sin resultados.</div>':'');
-}
-function searchKey(ev){const s=UI.search; if(!s) return; const n=(s.res||[]).length;
-  if(ev.key==="ArrowDown"){ev.preventDefault(); s.i=Math.min(n-1,s.i+1); renderSearchList();}
-  else if(ev.key==="ArrowUp"){ev.preventDefault(); s.i=Math.max(0,s.i-1); renderSearchList();}
-  else if(ev.key==="Enter"){ev.preventDefault(); pickSearch(s.i);} else if(ev.key==="Escape"){closeSearch();}}
-function pickSearch(i){const x=(UI.search.res||[])[i]; if(!x) return; closeSearch(); if(x.kind==="exec"){UI.execSel[x.extra]=x.id; select("test",x.extra);} else if(x.kind==="camp"){UI.campOpen[x.id]=true; go("proyecto");} else select(x.kind,x.id);}
-document.addEventListener("keydown",ev=>{if((ev.key==="k"&&(ev.ctrlKey||ev.metaKey))||(ev.key==="/"&&!isEditing()&&!UI.search)){ev.preventDefault(); openSearch();}});
+function pickResult(x){ if(x.kind==="exec"){UI.execSel[x.extra]=x.id; select("test",x.extra);} else if(x.kind==="camp"){UI.campOpen[x.id]=true; go("proyecto");} else select(x.kind,x.id); }
+document.addEventListener("keydown",ev=>{if(UI.search) return; if((ev.key==="k"&&(ev.ctrlKey||ev.metaKey))||(ev.key==="/"&&!isEditing())){ev.preventDefault(); openSearch();}});

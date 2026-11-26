@@ -11,7 +11,10 @@ import { vistaRequisitos, hayBorradores } from './v-requisitos.js';
 import { cargarVV, VV, responderCambio } from './v-verificacion.js';
 import * as PR from '../../../motor/proyecto.js';
 import { crearBuzon } from '../../../motor/buzon.js';
-import { abrirBuscador, abrirTutorial } from './guia.js';
+import { resultados, ITINERARIOS } from './guia.js';
+import { montarCabecera } from '../../../motor/interfaz/cabecera.js';
+import { abrirBuscador } from '../../../motor/interfaz/buscador.js';
+import { crearTutorial } from '../../../motor/interfaz/tutorial.js';
 import { vistaDiagrama } from './v-diagrama.js';
 import { vistaBaselines } from './v-baselines.js';
 import { vistaConflictos } from './v-conflictos.js';
@@ -66,7 +69,7 @@ async function arrancar() {
   if (C.cfgApp.carpeta) await abrirCarpeta(C.cfgApp.carpeta, { silencioso: true });
   else render();
   window.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); C.tab === 'requisitos' && C._guardar && C._guardar(); }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (!document.querySelector('.gsearch')) abrirBuscador(C); } });
+  });
 }
 async function leerCfgAppDemo() { try { return JSON.parse(localStorage.getItem('vr-config') || '{}'); } catch { return {}; } }
 
@@ -126,22 +129,25 @@ function cabecera() {
   const fase = est?.publicando ? 'publicando' : est?.fase;
   const txt = !s ? '' : est.publicando ? 'Publicando…' : `${FASES[est.fase] || est.fase}${s.oficial ? ' · r' + s.oficial.revision : ''}${s.pendientes.length ? ' · ' + s.pendientes.length + ' pendiente' + (s.pendientes.length > 1 ? 's' : '') : ''}`;
   const roles = C.esSuper() ? 'Superusuario' : C.roles().map(r => M.ROLES[r]).join(', ') || 'solo lectura';
-  return `<h1>Vértice <span class="brandsub">Requisitos</span></h1>${d ? `<span class="proj">${esc(d.proyecto.codigo)} · ${esc(d.proyecto.nombre)}</span>` : ''}
+  return `${d ? `<span class="proj">${esc(d.proyecto.codigo)} · ${esc(d.proyecto.nombre)}</span>` : ''}
     ${s ? `<span class="chip sync" data-f="${fase}" id="chipSync" title="Estado de sincronización (independiente del estado de los requisitos)"><i></i>${esc(txt)}</span>` : ''}
-    <span style="flex:1"></span>
     ${!ESCRITORIO ? `<label class="who" title="Mismo usuario en los dos módulos. Roles en Requisitos: ${esc(roles)}">Usuario <select class="inp" id="demoUser" style="width:auto;display:inline-block;padding:3px 6px">${opciones(PR.DEMO_USUARIOS.map(u => [u.cuenta, u.nombre]), C.ident.cuenta)}</select> <span class="muted small">${esc(roles)}</span></label>`
       : `<span class="who" title="Identidad de la sesión de ${esc(C.ident.fuente)}: ${esc(C.ident.cuenta)}"><b>${esc(C.nombre())}</b> · ${esc(roles)}</span>`}
     ${s && d ? `<button class="btn sm" id="btnPub" ${s.pendientes.length && !est.publicando ? '' : 'disabled'}>Publicar ahora</button>` : ''}
-    <button class="btn sm ghost" id="btnCarpeta" title="Proyecto activo: ${esc(C.cfgApp.carpeta || '')}. Se cambia en la pantalla inicial.">Proyecto…</button>${acciones()}`;
+    <button class="btn sm ghost" id="btnCarpeta" title="Proyecto activo: ${esc(C.cfgApp.carpeta || '')}. Se cambia en la pantalla inicial.">Proyecto…</button>`;
 }
-/* Volver a la pantalla inicial para elegir perfil (Requisitos o V&V). Avisa si hay ediciones sin guardar. */
-const botonPerfil = '<button class="btn sm" id="btnPerfil" title="Volver a la pantalla inicial de Vértice">Cambiar perfil</button>';
-/* Mismo grupo que en V&V: mensajes, Tutorial, Buscar y Cambiar perfil, siempre en la misma línea. */
-const acciones = () => `<span class="hdracc"><button class="btn sm" id="btnTut">Tutorial</button><button class="btn sm" id="btnBuscar" aria-label="Buscar (Ctrl+K)">Buscar <kbd>Ctrl K</kbd></button>${botonPerfil}</span>`;
-async function cambiarPerfil() {
-  if (hayBorradores(C.d) && !await confirmar('Cambios sin guardar', 'Hay cambios sin guardar en la ficha de un requisito. ¿Salir igualmente?', { boton: 'Salir', peligro: true })) return;
-  location.href = '../../inicio.html?elegir';
+/* Cabecera común del motor: Vértice Requisitos · zona del módulo · ✉ · Tutorial · Buscar · Cambiar perfil. */
+const INICIO = '../../inicio.html?elegir';
+const IR_A = [{ titulo: 'Pantalla inicial', sub: 'Proyecto, usuario y módulos', href: INICIO }, { titulo: 'V&V', sub: 'Módulo de verificación y validación', href: '../vv/index.html' },
+  { titulo: 'Usuarios y roles', sub: 'Registro de usuarios del proyecto', href: '../../usuarios.html?volver=modulos/requisitos/index.html' }];
+const buscarRequisitos = () => abrirBuscador({ placeholder: 'Buscar requisitos por id, título o texto, y sistemas…', buscar: q => resultados(C, q), irA: IR_A });
+let tutorial = null;
+const abrirTutorialComun = () => (tutorial ||= crearTutorial({ modulo: 'Requisitos', intro: 'Visitas guiadas por el módulo Requisitos: te señalan cada parte y no cambian nada.', itinerarios: ITINERARIOS, clave: 'rq-tutorial', contexto: () => C })).abrirLista();
+async function antesDeSalir() {
+  return !hayBorradores(C.d) || await confirmar('Cambios sin guardar', 'Hay cambios sin guardar en la ficha de un requisito. ¿Salir igualmente?', { boton: 'Salir', peligro: true });
 }
+async function cambiarPerfil() { if (await antesDeSalir()) location.href = INICIO; }
+let CAB = null;
 const TABS = [['requisitos', 'Requisitos'], ['diagrama', 'Diagrama'], ['baselines', 'Baselines'], ['conflictos', 'Conflictos'], ['registro', 'Registro'], ['copias', 'Copias'], ['usuarios', 'Usuarios y roles'], ['config', 'Configuración'], ['migracion', 'Migración'], ['prueba', 'Prueba técnica']];
 function pestañas() {
   const n = C.sync?.conflictos.length || 0;
@@ -181,11 +187,9 @@ function pantallaInicio() {
 // ------------------------------------------------ render
 const VISTAS = { requisitos: vistaRequisitos, diagrama: vistaDiagrama, baselines: vistaBaselines, conflictos: vistaConflictos, registro: vistaRegistro, copias: vistaCopias, usuarios: vistaUsuarios, config: vistaConfig, migracion: vistaMigracion, prueba: vistaPrueba };
 export function render() {
-  $('#cab').innerHTML = C.io ? cabecera() : '<h1>Vértice <span class="brandsub">Requisitos</span></h1><span style="flex:1"></span>' + acciones();
-  $('#btnPerfil').onclick = cambiarPerfil;
-  $('#btnTut').onclick = () => abrirTutorial(C, modal);
-  $('#btnBuscar').onclick = () => abrirBuscador(C);
-  if (C.buzon && C.proyecto) $('#btnTut').insertAdjacentElement('beforebegin', C.buzon.boton);
+  CAB ||= montarCabecera($('#cab'), { modulo: 'Requisitos', tutorial: abrirTutorialComun, buscar: buscarRequisitos, perfil: INICIO, antesDeSalir });
+  CAB.ponerCentro(C.io ? cabecera() : '');
+  CAB.ponerBuzon(C.buzon && C.proyecto ? C.buzon.boton : null);
   const main = $('#main'), sinAlmacen = C.tab !== 'prueba' ? pantallaInicio() : null;
   $('#tabs').hidden = !C.sync?.vista; $('#tabs').innerHTML = pestañas();
   $('#banners').innerHTML = C.sync ? avisos() : '';

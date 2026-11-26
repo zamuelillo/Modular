@@ -41,4 +41,5 @@ legend{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:13px;z-index:60;max-width:min(560px,calc(100% - 24px))}
 #toast.err{background:var(--fail);color:#fff}
 .quien{display:inline-flex;gap:6px;align-items:center;font-size:13px}
-.quien select{width:auto;max-width:260px;padding:3px 6px}
+.quien{flex-wrap:wrap;max-width:100%}
+.quien select{width:auto;max-width:min(260px,100%);padding:3px 6px}

@@ -16,7 +16,7 @@ Con «Entrar siempre con este perfil en este equipo» se salta la pantalla; **Ca
 - **Baselines** de requisitos (propuesta y cerrada con hash) y reapertura de aprobados.
 - **Segmento tierra** en V&V (catapultas, boosters y configuraciones de lanzamiento por ejecución) y checklists plegables con pasos añadidos durante la ejecución.
 
-Cada perfil tiene su **Tutorial** y su **buscador** (Ctrl K). Novedades por versión en [CAMBIOS.md](CAMBIOS.md).
+Todos los módulos tienen la misma cabecera (✉, **Tutorial**, **Buscar** con Ctrl K o «/», y **Cambiar perfil**): el motor pone la cabecera, el buscador y el tutorial, y cada módulo aporta sus resultados de búsqueda y sus itinerarios (V&V, en modo práctica sobre un proyecto de ejemplo). Novedades por versión en [CAMBIOS.md](CAMBIOS.md).
 
 ## Estructura: motor + módulos
 
@@ -25,8 +25,10 @@ Modular organiza Vértice como un **motor común** y **módulos**. Hoy hay dos m
 ```
 app/
   inicio.html, usuarios.html   páginas del motor: pantalla inicial y «Usuarios y roles» (index.html redirige a inicio.html)
-  motor/                       proyecto activo y paquete .vertice, entrada y salida (io.js), utilidades (util.js),
-                               usuarios y roles, buzón de mensajes y vínculo entre módulos
+  motor/                       proyecto activo y paquete .vertice, utilidades (util.js), usuarios y roles,
+                               buzón de mensajes y vínculo entre módulos
+    almacen/                   io.js, documento.js (JSON con bloqueo) y coleccion.js (un sobre por elemento)
+    interfaz/                  cabecera común, buscador (Ctrl K) y motor del tutorial
   modulos/<id>/                cada módulo con su modulo.json (nombre, icono, entrada, datos, roles, mensajes, trazas, paquete)
     requisitos/                módulos ES
     vv/                        scripts globales js/00…99

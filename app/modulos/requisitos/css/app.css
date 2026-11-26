@@ -181,9 +181,7 @@ pre.code{background:var(--surface2);border:1px solid var(--line);border-radius:8
 .vvnc{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap}
 .kpi{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;background:var(--surface2)}.kpi b{font-size:20px;display:block}
 @media (max-width:900px){.vvgrid{grid-template-columns:1fr}}
-.hdracc{display:inline-flex;gap:6px;align-items:center;flex-wrap:nowrap;flex:none}
 kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--muted)}
-@media (min-width:900px){header.top{flex-wrap:nowrap;column-gap:12px} header.top>*{flex-shrink:0} header.top>.proj{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} header.top>.who{flex-shrink:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis} header.top>span[style*="flex:1"]{flex-shrink:1;min-width:0}}
 /* Diagrama: leyenda plegable, estadísticas abajo y ficha como panel lateral (no tapa los nodos) */
 .rd .legend{pointer-events:auto}
 .rd details.legend>summary{cursor:pointer;font-weight:600;list-style:none}
