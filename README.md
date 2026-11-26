@@ -16,9 +16,32 @@ Con «Entrar siempre con este perfil en este equipo» se salta la pantalla; **Ca
 - **Baselines** de requisitos (propuesta y cerrada con hash) y reapertura de aprobados.
 - **Segmento tierra** en V&V (catapultas, boosters y configuraciones de lanzamiento por ejecución) y checklists plegables con pasos añadidos durante la ejecución.
 
-Cada perfil tiene su **Tutorial** y su **buscador** (Ctrl K). Novedades por versión en [CAMBIOS.md](CAMBIOS.md).
+Todos los módulos tienen la misma cabecera (✉, **Tutorial**, **Buscar** con Ctrl K o «/», y **Cambiar perfil**): el motor pone la cabecera, el buscador y el tutorial, y cada módulo aporta sus resultados de búsqueda y sus itinerarios (V&V, en modo práctica sobre un proyecto de ejemplo). Novedades por versión en [CAMBIOS.md](CAMBIOS.md).
 
-`app/` es la aplicación web: `app/inicio.html` es la pantalla de perfil, `app/index.html` el perfil V&V y `app/requisitos/` el perfil Requisitos. `escritorio/` la empaqueta con Tauri 2 para Windows y macOS; `requisitos/almacen/` es el almacén en Rust del perfil Requisitos; `herramientas/` contiene el Redactor de requisitos; `tests/` contiene las pruebas automatizadas.
+## Estructura: motor + módulos
+
+Modular organiza Vértice como un **motor común** y **módulos**. Hoy hay dos módulos (Requisitos y V&V); vendrán Planificación (desde PBS) y Calificación (desde qualify). Todos están siempre activos y van en un solo instalador.
+
+```
+app/
+  inicio.html, usuarios.html   páginas del motor: pantalla inicial y «Usuarios y roles» (index.html redirige a inicio.html)
+  motor/                       proyecto activo y paquete .vertice, utilidades (util.js), usuarios y roles,
+                               buzón de mensajes y vínculo entre módulos
+    almacen/                   io.js, documento.js (JSON con bloqueo) y coleccion.js (un sobre por elemento)
+    interfaz/                  cabecera común, buscador (Ctrl K) y motor del tutorial
+  modulos/<id>/                cada módulo con su modulo.json (nombre, icono, entrada, datos, roles, mensajes, trazas, paquete)
+    requisitos/                módulos ES
+    vv/                        scripts globales js/00…99
+  vendor/                      librerías de exportación compartidas
+motor/almacen/                 almacén en Rust (bloqueo y publicación condicionada en la carpeta de red)
+escritorio/                    app de escritorio Tauri 2 (Windows y macOS)
+herramientas/                  Redactor de requisitos y empaquetado de la demo
+tests/motor, tests/requisitos, tests/vv   pruebas automatizadas
+```
+
+Pruebas: `node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs`. Demo web: `python3 herramientas/empaquetar-demo.py` (genera `dist/demo`).
+
+**Reglas del contrato**: un módulo nunca lee las carpetas de datos de otro; se comunica por mensajes, enlaces y un resumen público de solo lectura (como `vv/resumen.json`). En la fase 1 los manifiestos son descriptivos (un test comprueba que cuadran con el código); el motor aún importa el modelo y el Sincronizador de Requisitos, y eso se separa en las fases 2 y 4.
 
 
 Cada persona instala la app en su equipo. Todos trabajan sobre la **misma biblioteca de SharePoint**, sincronizada en cada equipo con OneDrive. Vértice guarda un JSON por elemento (requisito, actividad, ejecución, NC, firmante), detecta los cambios de los demás cada 3 segundos y nunca sobrescribe el trabajo de otro: si dos personas cambian lo mismo a la vez, la segunda ve su versión en **Conflictos** para aplicarla o descartarla.
@@ -35,7 +58,7 @@ Cada persona instala la app en su equipo. Todos trabajan sobre la **misma biblio
 Necesitas una cuenta de GitHub (gratuita).
 
 1. Crea un repositorio privado y sube el contenido de esta carpeta (`app/`, `escritorio/`, `.github/`).
-2. En el repositorio: **Actions › Escritorio › Run workflow**. Tarda unos 15 minutos.
+2. En el repositorio: **Actions › Escritorio › Run workflow** (solo se compila cuando se lanza a mano o con una etiqueta `v*`). Tarda unos 15 minutos.
 3. Al terminar, descarga los artefactos **Vertice-Windows** (`.msi` y `.exe`) y **Vertice-macOS** (`.dmg`, para Intel y Apple Silicon).
 
 Para compilar en local: Node 20, Rust y, en Windows, las herramientas de compilación de Visual Studio; en macOS, Xcode Command Line Tools. Después `cd escritorio && npm install && npx tauri build`.
@@ -51,28 +74,29 @@ Para quitar estos avisos hace falta firmar: certificado de firma de código en W
 
 1. Abre Vértice y, en la pantalla inicial, pulsa **Nuevo** en «Proyecto»: elige la carpeta del proyecto (en la biblioteca sincronizada), nombre y código. Quien lo crea es superusuario y administrador de Requisitos. Para traer un proyecto entero, pulsa **Importar** y elige un paquete `.vertice`. En «Usuarios y roles» da de alta a los demás con su cuenta `DOMINIO\usuario` y sus roles en los dos perfiles.
 2. Los dos perfiles usan el proyecto activo. En **V&V**, la primera vez pulsa «Usar … para este proyecto» o «Crear un proyecto de V&V vacío»; queda vinculado y guardado en `vv/`. Si V&V ya tenía roles con personas, adóptalos en «Usuarios y roles».
-3. En V&V, el primer usuario carga el ejemplo o sube sus proyectos desde el aviso «La base de datos compartida está vacía».
-4. Los demás verán los proyectos en unos segundos, más el tiempo que tarde OneDrive en sincronizar (normalmente menos de un minuto).
+3. Si la carpeta aún no tiene datos de V&V, al abrir V&V se copian solos: desde la copia `vv/proyecto.json` de Vértice 1.6 si la hay o, en el navegador, desde los proyectos guardados en él. Si no hay nada que copiar, el aviso «La carpeta del proyecto aún no tiene datos de V&V» permite cargar el ejemplo o crear un proyecto.
+4. Los demás verán los cambios en unos segundos, más el tiempo que tarde OneDrive en sincronizar (normalmente menos de un minuto).
 
-El aviso de la cabecera muestra «Carpeta compartida · sincronizado», «guardando…» o el número de conflictos. Pulsándolo se abre el estado: carpeta, usuario, última lectura, conflictos y copias en conflicto de OneDrive.
+El aviso de la cabecera de V&V muestra «Carpeta del proyecto · sincronizado», «guardando…» o el número de conflictos. Pulsándolo se abre el estado: carpeta, usuario, última lectura, conflictos y copias en conflicto de OneDrive.
 
-### 5. Estructura de la carpeta
+### 5. Estructura de la carpeta del proyecto
 
 ```
-Vertice-datos/
-  vertice/
-    proyectos/<proyecto>.json                 datos generales del proyecto
-    proyectos/<proyecto>/requisitos/<id>.json  (y ensayos, ejecuciones, firmantes, ncs, eventos, copias)
-    conflictos/<fecha>-<equipo>.json           versiones no aplicadas por un conflicto
+<carpeta del proyecto>/
+  requisitos/requisitos.json   almacén de Requisitos (un documento con bloqueo, revisión e historial)
+  usuarios/usuarios.json       usuarios y roles de todos los módulos
+  vv/vertice/proyectos/<id>.json                 V&V: datos generales del proyecto
+  vv/vertice/proyectos/<id>/<colección>/<id>.json  (requisitos, ensayos, ejecuciones, firmantes, ncs, eventos, copias)
+  vv/vertice/conflictos/<fecha>-<equipo>.json   versiones no aplicadas por un conflicto
+  vv/resumen.json              lo que V&V publica para los demás módulos
+  mensajes/, enlaces/          buzón y asignaciones entre módulos
 ```
 
-Cada fichero es un sobre `{k, v, por, ts, d}`: ruta lógica, versión, autor, fecha y datos. No edites estos ficheros a mano. Para una copia completa usa **Datos › Guardar en disco (JSON)** o la copia de seguridad del proyecto.
-
-**Proyecto conectado (1.5).** Cuando V&V se vincula con Requisitos, todo cuelga de la carpeta del proyecto: `requisitos/` (almacén de Requisitos), `usuarios/` (usuarios y roles de los dos módulos), `vv/` (resumen de V&V y, en el escritorio, sus datos en `vv/vertice/…`), `mensajes/` (buzón) y `enlaces/` (asignaciones). Al conectar V&V en el escritorio se propone `<carpeta del proyecto>/vv`. Detalle en [requisitos/README.md](requisitos/README.md).
+El almacén es del motor (`app/motor/almacen/`) y es el mismo en el escritorio y en el navegador: `documento.js` para los módulos con un JSON oficial (Requisitos, usuarios) y `coleccion.js` para los que guardan un fichero por elemento (V&V). En V&V cada fichero es un sobre `{k, v, por, ts, d}`: ruta lógica, versión, autor, fecha y datos. No edites estos ficheros a mano. El paquete `.vertice` lleva todo, incluidos los datos de V&V, sin los conflictos pendientes.
 
 ### 6. Si un usuario no ve los proyectos
 
-1. Comprobad en la web de SharePoint que existe `vertice/proyectos` con ficheros dentro: si no, OneDrive del primer equipo no ha subido los datos.
+1. Comprobad en la web de SharePoint que existe `vv/vertice/proyectos` en la carpeta del proyecto, con ficheros dentro: si no, OneDrive del primer equipo no ha subido los datos.
 2. En el equipo que no los ve, pulsa el aviso de la cabecera › **Diagnóstico** y revisa «Datos en» y «contenidoCarpeta».
 3. En macOS, si la cabecera dice «no se puede leer», da permiso a Vértice en Ajustes del Sistema › Privacidad y seguridad › Archivos y carpetas (o Acceso total al disco) y vuelve a abrirla.
 
@@ -103,4 +127,4 @@ Los criterios se ven en la ficha del requisito y se copian a las actividades: al
 
 ### 9. Pruebas
 
-`node --test tests/logica.test.mjs` ejecuta las pruebas de lógica. `tests/fixtures/redactor/` guarda ficheros generados por el Redactor: si cambia el formato de un lado, las pruebas lo detectan.
+`node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs` ejecuta las pruebas. `tests/fixtures/redactor/` guarda ficheros generados por el Redactor: si cambia el formato de un lado, las pruebas lo detectan.

@@ -1,0 +1,38 @@
+{
+  "formato": "vertice-modulo",
+  "version": 1,
+  "id": "vv",
+  "nombre": "V&V",
+  "descripcion": "Trazabilidad de la verificación y la validación.",
+  "icono": "verificacion",
+  "entrada": "index.html",
+  "tecla": "2",
+  "datos": "vv",
+  "roles": {
+    "chief": "Chief Engineer",
+    "resp": "Responsable del ensayo",
+    "ing": "Ingeniería de ensayos",
+    "vv": "Jefatura de V&V (aprobación)",
+    "dir": "Director de ensayo en vuelo",
+    "pil": "Piloto",
+    "insp": "Inspección de mantenimiento",
+    "seg": "Seguridad de vuelo",
+    "tlm": "Telemetría",
+    "rev": "Revisión independiente",
+    "cal": "Calidad",
+    "claves": "Gestor de claves"
+  },
+  "rolesAmpliables": true,
+  "gestionaRoles": "chief",
+  "atienden": { "peticion": ["chief", "resp", "ing", "vv"] },
+  "mensajes": {
+    "cambio": { "nombre": "Solicitud de cambio de requisito", "para": "requisitos" },
+    "nota": { "nombre": "Nota", "para": "*" }
+  },
+  "trazas": {
+    "prefijo": "vv",
+    "objetos": { "actividad": "Actividad (ensayo, análisis…), p. ej. vv:ACT-12", "ejecucion": "Ejecución de una actividad" }
+  },
+  "resumen": "vv/resumen.json",
+  "paquete": { "incluir": ["vv/**"], "excluir": ["vv/vertice/conflictos/**", "**/*.lock"] }
+}

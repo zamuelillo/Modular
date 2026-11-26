@@ -11,10 +11,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Vértice
-        run: node --test tests/logica.test.mjs
-      - name: Requisitos (núcleo, sincronización y migración)
-        run: node --test requisitos/tests/*.test.mjs
+      - name: Motor (proyecto, usuarios, mensajes y enlaces)
+        run: node --test tests/motor/*.test.mjs
+      - name: Módulo Requisitos (núcleo, sincronización, migración y baselines)
+        run: node --test tests/requisitos/*.test.mjs
+      - name: Módulo V&V
+        run: node --test tests/vv/*.test.mjs
   almacen:
     strategy:
       fail-fast: false
@@ -23,11 +25,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     defaults:
       run:
-        working-directory: requisitos/almacen
+        working-directory: motor/almacen
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
         with:
-          workspaces: requisitos/almacen
+          workspaces: motor/almacen
       - run: cargo test

@@ -7,7 +7,7 @@
 <script>
 /* Si el usuario pidió recordar su perfil, se entra directamente (salvo «Cambiar perfil», que llega con ?elegir). */
 (function () {
-  var DEST = { requisitos: 'requisitos/index.html', vv: 'index.html' }, p = null;
+  var DEST = { requisitos: 'modulos/requisitos/index.html', vv: 'modulos/vv/index.html' }, p = null;
   try { p = localStorage.getItem('vertice-perfil'); } catch (e) { }
   if (p && DEST[p] && !/[?&]elegir\b/.test(location.search)) location.replace(DEST[p]);
 })();
@@ -110,7 +110,7 @@ h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spa
 </main>
 <script>
 (function () {
-  var DEST = { requisitos: 'requisitos/index.html', vv: 'index.html' }, ultimo = null;
+  var DEST = { requisitos: 'modulos/requisitos/index.html', vv: 'modulos/vv/index.html' }, ultimo = null;
   try { ultimo = localStorage.getItem('vertice-perfil') || localStorage.getItem('vertice-perfil-ultimo'); } catch (e) { }
   var rec = document.getElementById('recordar');
   try { rec.checked = !!localStorage.getItem('vertice-perfil'); } catch (e) { }
@@ -142,6 +142,6 @@ h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spa
   }
 })();
 </script>
-<script type="module" src="comun/inicio.js"></script>
+<script type="module" src="motor/inicio.js"></script>
 </body>
 </html>

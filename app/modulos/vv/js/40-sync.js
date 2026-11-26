@@ -1,0 +1,126 @@
+"use strict";
+/* ---------- Datos compartidos de V&V (carpeta del proyecto, colección de sobres del motor) ---------- */
+const SYNC={sess:Math.random().toString(36).slice(2,8),events:{},sessKey:null,downloads:null,assets:null,mode:"local",db:null,user:null,uid:null,st:"",err:"",sent:{},ord:{},q:new Map(),busy:false,timer:null,unsub:[],listUnsub:null,loading:false,empty:false,deferred:false,pid:null,loaded:{},names:{},localDB:null,down:new Set()};
+function stable(o){if(Array.isArray(o)) return "["+o.map(stable).join(",")+"]"; if(o&&typeof o==="object") return "{"+Object.keys(o).filter(k=>o[k]!==undefined).sort().map(k=>JSON.stringify(k)+":"+stable(o[k])).join(",")+"}"; return JSON.stringify(o===undefined?null:o);}
+function encId(id){let x=String(id).replace(/[^A-Za-z0-9_\-.~:@+]/g,c=>"~"+c.charCodeAt(0).toString(16).padStart(2,"0")); if(!x||x==="."||x==="..") x="~"+x; return x;}
+const COLLS=["requisitos","ensayos","ejecuciones","firmantes","ncs"];
+const META_KEYS=["id","proyecto","niveles","params","plantillas","roles","aeronaves","subsistemas","rolesFirma","schema","archivado","campanas","tierra","vinculo"];
+function projBase(P){return "proyectos/"+encId(P.id);}
+function projDocs(P){const base=projBase(P), out={};
+  out[base]={id:P.id,proyecto:P.proyecto,niveles:P.niveles,params:P.params,plantillas:P.plantillas,roles:P.roles,aeronaves:P.aeronaves,subsistemas:P.subsistemas,rolesFirma:P.rolesFirma||null,schema:P.schema||0,archivado:P.archivado||null,campanas:P.campanas||[],tierra:P.tierra||null,vinculo:P.vinculo||null};
+  COLLS.forEach(k=>(P[k]||[]).forEach((x,i)=>{out[base+"/"+k+"/"+encId(x.id)]=Object.assign({},x,{orden:i});}));
+  return out;}
+function setSt(){const el=document.getElementById("syncst"); if(!el) return;
+  if(SYNC.err&&SYNC.down&&!SYNC.down.size&&/^Conexión con la carpeta del proyecto interrumpida/.test(SYNC.err)) SYNC.err="";
+  let t, h;
+  if(SYNC.mode!=="db"){const lk=typeof PERS!=="undefined"&&PERS.dir&&PERS.dirPerm==="granted"; t=lk?`Guardado en este equipo y en la carpeta ${PERS.dirName}`:(typeof PERS!=="undefined"&&PERS.dir?"Guardado en este equipo · carpeta pendiente de permiso":"Guardado en este equipo (sin copia en disco)"); h=lk?"verde":"gris";}
+  else if(typeof DESK!=="undefined"&&DESK.carpeta&&DESK.err){t="Carpeta del proyecto · no se puede leer"; h="rojo";}
+  else if(SYNC.err){t=SYNC.err; h="rojo";}
+  else if(SYNC.loading){t="Carpeta del proyecto"+" · cargando…"; h="azul";}
+  else if(SYNC.busy||SYNC.q.size||SYNC.timer){t="Carpeta del proyecto"+" · guardando…"+(SYNC.q.size>20?` (${SYNC.q.size} pendientes)`:""); h="azul";}
+  else if(typeof DESK!=="undefined"&&DESK.carpeta&&DESK.conflicts.length){t=`Carpeta del proyecto · ${DESK.conflicts.length} conflicto${DESK.conflicts.length>1?"s":""}`; h="ambar";}
+  else {t="Carpeta del proyecto"+" · sincronizado"; h="verde";}
+  el.className="chip syncbtn h-"+h; el.textContent=t; el.title=t+" · pulsa para ver el estado"; if(UI.modal==="sync") renderModal();}
+function syncProject(P){
+  if(P&&P._tut) return;
+  if(SYNC.mode!=="db"||!P||P.id==="__loading") return;
+  const docs=projDocs(P), base=projBase(P);
+  const prevJ=p=>{const q=SYNC.q.get(p); return q?(q.del?null:q.j):(SYNC.sent[p]??null);}; const evs=[];
+  Object.entries(docs).forEach(([p,b])=>{const j=stable(b); const pj=prevJ(p); if(pj!==j){evs.push({p,old:pj,neu:j}); SYNC.q.set(p,{body:b,j});}});
+  Object.keys(SYNC.sent).forEach(p=>{if(p.startsWith(base+"/")&&COLLS.includes(p.slice(base.length+1).split("/")[0])&&!(p in docs)&&!(SYNC.q.has(p)&&SYNC.q.get(p).del)){evs.push({p,old:prevJ(p),neu:null}); SYNC.q.set(p,{del:true});}});
+  auditFromChanges(P,base,evs);
+  COLLS.forEach(k=>(P[k]||[]).forEach((x,i)=>{(SYNC.ord[k]=SYNC.ord[k]||{})[x.id]=i;}));
+  drain();
+}
+async function drain(){
+  if(SYNC.busy) return; SYNC.busy=true; setSt();
+  while(SYNC.q.size){
+    const [p,op]=SYNC.q.entries().next().value;
+    try{ if(op.del) await SYNC.db.doc(p).delete(); else await SYNC.db.doc(p).set(JSON.parse(JSON.stringify(op.body)));
+      if(SYNC.q.get(p)===op) SYNC.q.delete(p); if(op.del) delete SYNC.sent[p]; else SYNC.sent[p]=op.j; SYNC.err=""; syncLog(op.del?"borrar":"guardar",p,true);
+    }catch(err){ const c=err&&err.code;
+      if(c==="unavailable"&&!op.retried){op.retried=true; await new Promise(r=>setTimeout(r,700+Math.random()*900)); continue;}
+      if(c==="resource_exhausted"&&(op.tries||0)<6){op.tries=(op.tries||0)+1; await new Promise(r=>setTimeout(r,1500*op.tries)); continue;}
+      if(SYNC.q.get(p)===op) SYNC.q.delete(p); syncLog(op.del?"borrar":"guardar",p,false,c);
+      SYNC.err=c==="invalid_argument"?"No se pudo guardar: sin permiso de escritura o documento demasiado grande":c==="quota_exceeded"?"Base de datos llena: "+(err.message||""):c==="revoked"?"Acceso a la base de datos retirado":"No se pudo guardar ("+(c||"error")+")";
+    }
+  }
+  SYNC.busy=false; setSt();
+}
+function isEditing(){const a=document.activeElement; return a&&["INPUT","TEXTAREA","SELECT"].includes(a.tagName)&&a.type!=="checkbox"&&a.type!=="radio";}
+function scheduleRender(){if(isEditing()){SYNC.deferred=true; return;} renderAll();}
+document.addEventListener("focusout",()=>{if(SYNC.deferred) setTimeout(()=>{if(SYNC.deferred&&!isEditing()){SYNC.deferred=false; renderAll();}},60);});
+function emptyProject(){return {id:"__loading",proyecto:{nombre:"Cargando…",fase:""},niveles:clone(DEF_NIVELES),params:clone(DEF_PARAMS),subsistemas:[{id:"SYS",nombre:"Sistema",padre:null}],requisitos:[],ensayos:[],ejecuciones:[],firmantes:[],plantillas:{},roles:[],aeronaves:[]};}
+function replaceS(n){Object.keys(S).forEach(k=>delete S[k]); Object.assign(S,n); markDirty();}
+function migrateP(P,opts){return migrateProject(P,opts);}
+function listenProject(P){
+  SYNC.unsub.forEach(u=>{try{u();}catch(e){}}); SYNC.unsub=[]; SYNC.pid=P.id; SYNC.loaded={}; [...SYNC.down].forEach(k=>{if(k!=='proyectos') SYNC.down.delete(k);}); SYNC.loading=true; setSt();
+  const base=projBase(P); Object.keys(SYNC.sent).forEach(p=>{if(p.startsWith(base+"/")) delete SYNC.sent[p];});
+  const timer=setTimeout(()=>{if(SYNC.pid===P.id&&SYNC.loading){SYNC.loading=false; SYNC.err="No se pudo confirmar la carga: los datos pueden estar desactualizados"; setSt(); scheduleRender();}},10000);
+  COLLS.forEach(k=>{
+    const u=SYNC.db.collection(base+"/"+k).onSnapshot(snap=>{ if(!P[k]) P[k]=[];
+      if(SYNC.pid!==P.id) return; if(SYNC.down.delete(k)) setSt(); let changed=false; const ord=SYNC.ord[k]=SYNC.ord[k]||{};
+      snap.docChanges().forEach(ch=>{const p=base+"/"+k+"/"+ch.doc.id; if(SYNC.q.has(p)) return;
+        if(ch.type==="removed"){ if(p in SYNC.sent){delete SYNC.sent[p]; const n=P[k].length; P[k]=P[k].filter(x=>encId(x.id)!==ch.doc.id); if(P[k].length!==n) changed=true;} return; }
+        const d=ch.doc.data(); if(!d) return; const j=stable(d); const i=P[k].findIndex(x=>encId(x.id)===ch.doc.id);
+        if(SYNC.sent[p]===j&&i>=0) return; SYNC.sent[p]=j;
+        const obj=JSON.parse(JSON.stringify(d)); ord[obj.id]=typeof obj.orden==="number"?obj.orden:1e9; delete obj.orden;
+        if(i>=0) P[k][i]=obj; else P[k].push(obj); changed=true;});
+      if(changed){const idx=new Map(P[k].map((x,i)=>[x.id,i])); P[k].sort((a,b)=>((ord[a.id]??idx.get(a.id))-(ord[b.id]??idx.get(b.id))));}
+      if(!snap.metadata.fromCache) SYNC.loaded[k]=true;
+      if(SYNC.loading&&COLLS.every(c=>SYNC.loaded[c])){SYNC.loading=false; clearTimeout(timer); const from=migrateP(P); if(from<SCHEMA_VERSION&&S===P) persist(); changed=true; setSt();}
+      if(changed){markDirty(); SYNC.lastRemote=new Date().toISOString();} if(changed&&S===P) scheduleRender();
+    },err=>{SYNC.down.add(k); SYNC.err="Conexión con la carpeta del proyecto interrumpida ("+(err&&err.code||"error")+")"; setSt();});
+    SYNC.unsub.push(u);
+  });
+  SYNC.events={}; SYNC.evBucket=null; SYNC.auditRes=null;
+  SYNC.unsub.push(SYNC.db.collection(base+"/eventos").onSnapshot(snap=>{ if(SYNC.pid!==P.id) return; if(SYNC.down.delete("eventos")) setSt(); const ev={}; snap.docs.forEach(d=>{ev[d.id]=d.data();}); SYNC.events=ev;
+    if(!SYNC.evBucket){const all=allEvents(); if(all.length) SYNC.lastEvH=all[all.length-1].h;} if(UI.tab==="auditoria") scheduleRender(); },()=>{SYNC.down.add("eventos"); setSt();}));
+}
+async function loadFull(P){
+  if(!P._partial||P._loadingFull) return; P._loadingFull=true; const base=projBase(P);
+  try{ for(const k of COLLS){const snap=await SYNC.db.collection(base+"/"+k).get(); const arr=snap.docs.map(d=>JSON.parse(JSON.stringify(d.data()))); arr.sort((a,b)=>(a.orden??1e9)-(b.orden??1e9)); arr.forEach(x=>delete x.orden); P[k]=arr;}
+    P._partial=false; migrateP(P);
+  }catch(e){} P._loadingFull=false; scheduleRender();
+}
+/* Los datos de V&V van en la carpeta del proyecto (escritorio y navegador), con la colección del motor.
+   Dentro de un artefacto de claude.ai solo se usan las descargas y los adjuntos del artefacto. */
+async function connectDB(){
+  if(typeof claude!=="undefined"&&claude&&typeof claude.use==="function"){ try{SYNC.downloads=await claude.use("downloads");}catch(e){} try{SYNC.assets=await claude.use("assets");}catch(e){} }
+  return connectFolder();
+}
+async function useDB(db,uid){
+  SYNC.db=db; SYNC.mode="db"; SYNC.localDB=DB; SYNC.uid=uid;
+  DB={activo:0,proyectos:[]}; S=emptyProject(); SYNC.loading=true; UI.sel=null; renderAll(); setSt();
+  let first=true;
+  SYNC.listUnsub=db.collection("proyectos").onSnapshot(snap=>{
+    SYNC.down.delete("proyectos"); const list=[];
+    snap.docs.forEach(d=>{const p="proyectos/"+d.id; const m=JSON.parse(JSON.stringify(d.data()||{})); if(!m.id) return; if(SYNC.deleting&&SYNC.deleting.has(m.id)){SYNC.db.doc(p).delete().catch(()=>{}); return;} const j=stable(m);
+      let P=DB.proyectos.find(x=>x.id===m.id);
+      if(!P){P=Object.assign({requisitos:[],ensayos:[],ejecuciones:[],firmantes:[],_partial:true},m);}
+      else if(!SYNC.q.has(p)&&SYNC.sent[p]!==j){markDirty(); META_KEYS.forEach(k=>{if(k in m) P[k]=m[k]; else delete P[k];}); if(P===S&&!SYNC.loading&&(P.schema||0)<SCHEMA_VERSION){SYNC.sent[p]=j; migrateP(P); persist();}}
+      if(!SYNC.q.has(p)) SYNC.sent[p]=j; list.push(P);});
+    DB.proyectos.forEach(P=>{if(!list.includes(P)&&SYNC.q.has(projBase(P))) list.push(P);});
+    list.sort((a,b)=>String(a.proyecto&&a.proyecto.nombre).localeCompare(String(b.proyecto&&b.proyecto.nombre)));
+    DB.proyectos=list;
+    SYNC.empty=!list.length&&!snap.metadata.fromCache; SYNC.primeraLista=true;
+    if(SYNC.empty){SYNC.loading=false; setSt();}
+    if(S.id==="__loading"&&list.length){let want=null; try{want=localStorage.getItem("vv-activo-pid");}catch(e){} const i=Math.max(0,list.findIndex(x=>x.id===want&&!x.archivado),list.findIndex(x=>!x.archivado)); switchProject(i); return;}
+    DB.activo=Math.max(0,DB.proyectos.indexOf(S));
+    if(first||!SYNC.loading) scheduleRender(); first=false;
+  },err=>{SYNC.down.add("proyectos"); SYNC.primeraLista=true; SYNC.err="No se pudo leer la carpeta del proyecto ("+(err&&err.code||"error")+")"; SYNC.loading=false; setSt(); scheduleRender();});
+}
+function uploadLocal(){const L=SYNC.localDB; if(!L) return; L.proyectos.forEach(P=>{migrateP(P); syncProject(P);}); }
+function uploadDemo(){const P=demo(); migrateP(P,{fresh:true}); syncProject(P);}
+function nameOf(id){if(!id) return "—"; if(id in SYNC.names) return SYNC.names[id]||"Persona sin nombre visible";
+  SYNC.names[id]=""; if(SYNC.user&&SYNC.user.profiles) SYNC.user.profiles([id]).then(ps=>{const n=ps&&ps[id]&&ps[id].name; SYNC.names[id]=n||""; if(n) scheduleRender();}).catch(()=>{});
+  return "…";}
+function dbBanner(){
+  if(SYNC.mode!=="db") return "";
+  if(SYNC.loading&&S.id==="__loading") return `<div class="panel p">Cargando los datos de V&amp;V de la carpeta del proyecto…</div>`;
+  if(!SYNC.empty) return "";
+  const n=SYNC.localDB?SYNC.localDB.proyectos.length:0;
+  return `<div class="panel p stack"><h2 style="font-size:17px">La carpeta del proyecto aún no tiene datos de V&amp;V</h2><p class="muted" style="margin:0;font-size:13px">V&amp;V guarda su proyecto en la subcarpeta <span class="mono">vv/</span> de la carpeta del proyecto, un fichero por elemento: todos los usuarios del proyecto ven los mismos datos y los cambios de los demás aparecen en unos segundos.</p>
+    <div class="toolbar">${n?`<button class="btn primary" onclick="uploadLocal()">${n===1?"Subir el proyecto guardado en este navegador":`Subir los ${n} proyectos guardados en este navegador`}</button>`:""}<button class="btn" onclick="uploadDemo()">Cargar el proyecto de ejemplo</button><button class="btn" onclick="wizOpen('nuevo')">Crear un proyecto nuevo</button></div></div>`;
+}
+

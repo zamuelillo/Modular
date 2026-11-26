@@ -1,5 +1,37 @@
 # Historial de cambios
 
+## Modular · fase 1 (sin publicar)
+
+| Tema | Cambio |
+| --- | --- |
+| Estructura | Motor común en `app/motor/` (antes `app/comun/`, más `io.js` y las utilidades de `modelo.js` en `util.js`) y módulos en `app/modulos/requisitos/` y `app/modulos/vv/`. Almacén en Rust en `motor/almacen/`. `app/index.html` redirige a la pantalla inicial |
+| Contrato de módulo | `modulo.json` en cada módulo (nombre, icono, entrada, datos, roles, quién los gestiona, mensajes, trazas, resumen y paquete); una prueba comprueba que coinciden con el código |
+| Pruebas | `tests/motor/`, `tests/requisitos/` y `tests/vv/` (72 pruebas) |
+| Integración continua | El workflow Escritorio ya no compila en cada push: solo a mano o con una etiqueta `v*` |
+| Comportamiento | Sin cambios: misma carpeta de proyecto, mismos datos y mismo paquete `.vertice` |
+
+## Modular · fase 3 (sin publicar)
+
+| Tema | Cambio |
+| --- | --- |
+| Cabecera común | `app/motor/interfaz/cabecera.js`: «Vértice · módulo · zona del módulo · ✉ · Tutorial · Buscar · Cambiar perfil», con los mismos ids en todos los módulos (`#vx-tut`, `#vx-buscar`, `#vx-perfil`). En pantallas anchas cabe en una línea: encogen el proyecto, el usuario y los chips, nunca las acciones. «Usuarios y roles» usa la misma estructura |
+| Buscador común | `buscador.js`: ventana, teclado (↑ ↓ Intro Esc), Ctrl K y «/», y accesos «Ir a» (pantalla inicial, el otro módulo, usuarios y roles). Cada módulo aporta `buscar(q)` con sus datos |
+| Tutorial común | `tutorial.js`: lista de itinerarios con progreso, anillo, tarjeta plegable, pasos que se completan (`ok`) y modo práctica. Requisitos aporta sus visitas guiadas; V&V sus itinerarios y el modo práctica sobre el proyecto de ejemplo |
+| Estilos | `interfaz.css` con las variables comunes; fuera los estilos duplicados de buscador, tutorial y cabecera de los dos módulos |
+| Corrección | En Requisitos el selector de usuario de la cabecera ya no se corta |
+
+## Modular · fase 2 (sin publicar)
+
+| Tema | Cambio |
+| --- | --- |
+| Almacén único | `app/motor/almacen/`: `io.js` (escritorio y carpeta simulada), `documento.js` (bloqueo y Sincronizador genérico; el de Requisitos es una subclase; el registro de usuarios usa `conBloqueo`) y `coleccion.js` (un sobre por elemento, el formato de la FolderDB de 1.6) |
+| V&V en la carpeta del proyecto | V&V usa la colección del motor en el escritorio y en el navegador: sus datos van siempre en `<proyecto>/vv/vertice/…`. En el escritorio los datos de 1.6 se leen tal cual. Sin proyecto activo, en el navegador sigue en local |
+| Migración automática | Si la carpeta no tiene datos de V&V, al abrir se copian desde `vv/proyecto.json` (1.6) o, en el navegador, desde los proyectos guardados en él; el navegador queda como copia |
+| Paquete `.vertice` | Lleva los datos reales de V&V (`vv/vertice/…`) sin los conflictos; la instantánea `vv/proyecto.json` ya no se escribe y solo se exporta si no hay datos reales. Al reemplazar un proyecto también se sustituyen los datos de V&V (la copia de seguridad los guarda) |
+| Corrección | En la carpeta compartida el vínculo con Requisitos no se guardaba (no estaba entre los datos del proyecto): en el escritorio de 1.6, V&V aparecía sin vincular tras reiniciar. Ahora se guarda, y un proyecto importado en otra carpeta se vuelve a vincular con ella |
+| Artefacto | Se quita el modo de base de datos del artefacto de claude.ai (`claude.use('db')`); se conservan descargas y adjuntos |
+| Pruebas | 85 pruebas: almacén (colección con dos equipos, bloqueo) y paquete `.vertice` |
+
 ## 1.6 · 26 de noviembre de 2026
 
 | Tema | Cambio |
