@@ -1,25 +1,25 @@
 "use strict";
-/* ---------- Base de datos JSON compartida ---------- */
+/* ---------- Datos compartidos de V&V (carpeta del proyecto, colección de sobres del motor) ---------- */
 const SYNC={sess:Math.random().toString(36).slice(2,8),events:{},sessKey:null,downloads:null,assets:null,mode:"local",db:null,user:null,uid:null,st:"",err:"",sent:{},ord:{},q:new Map(),busy:false,timer:null,unsub:[],listUnsub:null,loading:false,empty:false,deferred:false,pid:null,loaded:{},names:{},localDB:null,down:new Set()};
 function stable(o){if(Array.isArray(o)) return "["+o.map(stable).join(",")+"]"; if(o&&typeof o==="object") return "{"+Object.keys(o).filter(k=>o[k]!==undefined).sort().map(k=>JSON.stringify(k)+":"+stable(o[k])).join(",")+"}"; return JSON.stringify(o===undefined?null:o);}
 function encId(id){let x=String(id).replace(/[^A-Za-z0-9_\-.~:@+]/g,c=>"~"+c.charCodeAt(0).toString(16).padStart(2,"0")); if(!x||x==="."||x==="..") x="~"+x; return x;}
 const COLLS=["requisitos","ensayos","ejecuciones","firmantes","ncs"];
-const META_KEYS=["id","proyecto","niveles","params","plantillas","roles","aeronaves","subsistemas","rolesFirma","schema","archivado","campanas","tierra"];
+const META_KEYS=["id","proyecto","niveles","params","plantillas","roles","aeronaves","subsistemas","rolesFirma","schema","archivado","campanas","tierra","vinculo"];
 function projBase(P){return "proyectos/"+encId(P.id);}
 function projDocs(P){const base=projBase(P), out={};
-  out[base]={id:P.id,proyecto:P.proyecto,niveles:P.niveles,params:P.params,plantillas:P.plantillas,roles:P.roles,aeronaves:P.aeronaves,subsistemas:P.subsistemas,rolesFirma:P.rolesFirma||null,schema:P.schema||0,archivado:P.archivado||null,campanas:P.campanas||[],tierra:P.tierra||null};
+  out[base]={id:P.id,proyecto:P.proyecto,niveles:P.niveles,params:P.params,plantillas:P.plantillas,roles:P.roles,aeronaves:P.aeronaves,subsistemas:P.subsistemas,rolesFirma:P.rolesFirma||null,schema:P.schema||0,archivado:P.archivado||null,campanas:P.campanas||[],tierra:P.tierra||null,vinculo:P.vinculo||null};
   COLLS.forEach(k=>(P[k]||[]).forEach((x,i)=>{out[base+"/"+k+"/"+encId(x.id)]=Object.assign({},x,{orden:i});}));
   return out;}
 function setSt(){const el=document.getElementById("syncst"); if(!el) return;
-  if(SYNC.err&&SYNC.down&&!SYNC.down.size&&/^Conexión con la base de datos interrumpida/.test(SYNC.err)) SYNC.err="";
+  if(SYNC.err&&SYNC.down&&!SYNC.down.size&&/^Conexión con la carpeta del proyecto interrumpida/.test(SYNC.err)) SYNC.err="";
   let t, h;
   if(SYNC.mode!=="db"){const lk=typeof PERS!=="undefined"&&PERS.dir&&PERS.dirPerm==="granted"; t=lk?`Guardado en este equipo y en la carpeta ${PERS.dirName}`:(typeof PERS!=="undefined"&&PERS.dir?"Guardado en este equipo · carpeta pendiente de permiso":"Guardado en este equipo (sin copia en disco)"); h=lk?"verde":"gris";}
-  else if(typeof DESK!=="undefined"&&DESK.on&&DESK.err){t="Carpeta compartida · no se puede leer"; h="rojo";}
+  else if(typeof DESK!=="undefined"&&DESK.carpeta&&DESK.err){t="Carpeta del proyecto · no se puede leer"; h="rojo";}
   else if(SYNC.err){t=SYNC.err; h="rojo";}
-  else if(SYNC.loading){t=(typeof DESK!=="undefined"&&DESK.on?"Carpeta compartida":"Base de datos compartida")+" · cargando…"; h="azul";}
-  else if(SYNC.busy||SYNC.q.size||SYNC.timer){t=(typeof DESK!=="undefined"&&DESK.on?"Carpeta compartida":"Base de datos compartida")+" · guardando…"+(SYNC.q.size>20?` (${SYNC.q.size} pendientes)`:""); h="azul";}
-  else if(typeof DESK!=="undefined"&&DESK.on&&DESK.conflicts.length){t=`Carpeta compartida · ${DESK.conflicts.length} conflicto${DESK.conflicts.length>1?"s":""}`; h="ambar";}
-  else {t=(typeof DESK!=="undefined"&&DESK.on?"Carpeta compartida":"Base de datos compartida")+" · sincronizado"; h="verde";}
+  else if(SYNC.loading){t="Carpeta del proyecto"+" · cargando…"; h="azul";}
+  else if(SYNC.busy||SYNC.q.size||SYNC.timer){t="Carpeta del proyecto"+" · guardando…"+(SYNC.q.size>20?` (${SYNC.q.size} pendientes)`:""); h="azul";}
+  else if(typeof DESK!=="undefined"&&DESK.carpeta&&DESK.conflicts.length){t=`Carpeta del proyecto · ${DESK.conflicts.length} conflicto${DESK.conflicts.length>1?"s":""}`; h="ambar";}
+  else {t="Carpeta del proyecto"+" · sincronizado"; h="verde";}
   el.className="chip syncbtn h-"+h; el.textContent=t; el.title=t+" · pulsa para ver el estado"; if(UI.modal==="sync") renderModal();}
 function syncProject(P){
   if(P&&P._tut) return;
@@ -70,7 +70,7 @@ function listenProject(P){
       if(!snap.metadata.fromCache) SYNC.loaded[k]=true;
       if(SYNC.loading&&COLLS.every(c=>SYNC.loaded[c])){SYNC.loading=false; clearTimeout(timer); const from=migrateP(P); if(from<SCHEMA_VERSION&&S===P) persist(); changed=true; setSt();}
       if(changed){markDirty(); SYNC.lastRemote=new Date().toISOString();} if(changed&&S===P) scheduleRender();
-    },err=>{SYNC.down.add(k); SYNC.err="Conexión con la base de datos interrumpida ("+(err&&err.code||"error")+")"; setSt();});
+    },err=>{SYNC.down.add(k); SYNC.err="Conexión con la carpeta del proyecto interrumpida ("+(err&&err.code||"error")+")"; setSt();});
     SYNC.unsub.push(u);
   });
   SYNC.events={}; SYNC.evBucket=null; SYNC.auditRes=null;
@@ -83,14 +83,11 @@ async function loadFull(P){
     P._partial=false; migrateP(P);
   }catch(e){} P._loadingFull=false; scheduleRender();
 }
+/* Los datos de V&V van en la carpeta del proyecto (escritorio y navegador), con la colección del motor.
+   Dentro de un artefacto de claude.ai solo se usan las descargas y los adjuntos del artefacto. */
 async function connectDB(){
-  if(typeof DESK!=="undefined"&&DESK.on) return connectFolder();
-  if(typeof claude==="undefined"||!claude||typeof claude.use!=="function"){setSt(); return;}
-  try{SYNC.downloads=await claude.use("downloads");}catch(e){} try{SYNC.assets=await claude.use("assets");}catch(e){}
-  let db=null; try{db=await claude.use("db");}catch(e){db=null;}
-  if(!db){setSt(); return;}
-  let uid=null; try{SYNC.user=await claude.use("user"); uid=SYNC.user?await SYNC.user.id():null;}catch(e){}
-  return useDB(db,uid);
+  if(typeof claude!=="undefined"&&claude&&typeof claude.use==="function"){ try{SYNC.downloads=await claude.use("downloads");}catch(e){} try{SYNC.assets=await claude.use("assets");}catch(e){} }
+  return connectFolder();
 }
 async function useDB(db,uid){
   SYNC.db=db; SYNC.mode="db"; SYNC.localDB=DB; SYNC.uid=uid;
@@ -106,12 +103,12 @@ async function useDB(db,uid){
     DB.proyectos.forEach(P=>{if(!list.includes(P)&&SYNC.q.has(projBase(P))) list.push(P);});
     list.sort((a,b)=>String(a.proyecto&&a.proyecto.nombre).localeCompare(String(b.proyecto&&b.proyecto.nombre)));
     DB.proyectos=list;
-    SYNC.empty=!list.length&&!snap.metadata.fromCache;
+    SYNC.empty=!list.length&&!snap.metadata.fromCache; SYNC.primeraLista=true;
     if(SYNC.empty){SYNC.loading=false; setSt();}
     if(S.id==="__loading"&&list.length){let want=null; try{want=localStorage.getItem("vv-activo-pid");}catch(e){} const i=Math.max(0,list.findIndex(x=>x.id===want&&!x.archivado),list.findIndex(x=>!x.archivado)); switchProject(i); return;}
     DB.activo=Math.max(0,DB.proyectos.indexOf(S));
     if(first||!SYNC.loading) scheduleRender(); first=false;
-  },err=>{SYNC.down.add("proyectos"); SYNC.err="No se pudo leer la base de datos ("+(err&&err.code||"error")+")"; SYNC.loading=false; setSt(); scheduleRender();});
+  },err=>{SYNC.down.add("proyectos"); SYNC.primeraLista=true; SYNC.err="No se pudo leer la carpeta del proyecto ("+(err&&err.code||"error")+")"; SYNC.loading=false; setSt(); scheduleRender();});
 }
 function uploadLocal(){const L=SYNC.localDB; if(!L) return; L.proyectos.forEach(P=>{migrateP(P); syncProject(P);}); }
 function uploadDemo(){const P=demo(); migrateP(P,{fresh:true}); syncProject(P);}
@@ -120,10 +117,10 @@ function nameOf(id){if(!id) return "—"; if(id in SYNC.names) return SYNC.names
   return "…";}
 function dbBanner(){
   if(SYNC.mode!=="db") return "";
-  if(SYNC.loading&&S.id==="__loading") return `<div class="panel p">Cargando la base de datos compartida…</div>`;
+  if(SYNC.loading&&S.id==="__loading") return `<div class="panel p">Cargando los datos de V&amp;V de la carpeta del proyecto…</div>`;
   if(!SYNC.empty) return "";
   const n=SYNC.localDB?SYNC.localDB.proyectos.length:0;
-  return `<div class="panel p stack"><h2 style="font-size:17px">La base de datos compartida está vacía</h2><p class="muted" style="margin:0;font-size:13px">Los proyectos se guardan ahora como documentos JSON en una base de datos común: cualquiera con acceso al artefacto ve los mismos datos y los cambios aparecen en directo.</p>
+  return `<div class="panel p stack"><h2 style="font-size:17px">La carpeta del proyecto aún no tiene datos de V&amp;V</h2><p class="muted" style="margin:0;font-size:13px">V&amp;V guarda su proyecto en la subcarpeta <span class="mono">vv/</span> de la carpeta del proyecto, un fichero por elemento: todos los usuarios del proyecto ven los mismos datos y los cambios de los demás aparecen en unos segundos.</p>
     <div class="toolbar">${n?`<button class="btn primary" onclick="uploadLocal()">${n===1?"Subir el proyecto guardado en este navegador":`Subir los ${n} proyectos guardados en este navegador`}</button>`:""}<button class="btn" onclick="uploadDemo()">Cargar el proyecto de ejemplo</button><button class="btn" onclick="wizOpen('nuevo')">Crear un proyecto nuevo</button></div></div>`;
 }
 

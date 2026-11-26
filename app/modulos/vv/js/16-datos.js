@@ -35,7 +35,7 @@ function viewDatos(){
   ${backupsPanel()}
   <div class="panel p stack">
     <h2 style="font-size:17px">Prueba de escala</h2>
-    <p class="muted" style="margin:0;font-size:13px">Crea un proyecto aparte con 1.000 requisitos, unas 800 actividades y sus ejecuciones, para comprobar el rendimiento. ${SYNC.mode==="db"?"Se guardará en la base de datos compartida (unos 2.500 documentos, tarda varios minutos). Puedes eliminarlo después desde Proyecto y aeronaves.":"Se guarda solo en este navegador."}</p>
+    <p class="muted" style="margin:0;font-size:13px">Crea un proyecto aparte con 1.000 requisitos, unas 800 actividades y sus ejecuciones, para comprobar el rendimiento. ${SYNC.mode==="db"?"Se guardará en la carpeta del proyecto (unos 2.500 ficheros, tarda varios minutos). Puedes eliminarlo después desde Proyecto y aeronaves.":"Se guarda solo en este navegador."}</p>
     <div class="toolbar"><button class="btn" onclick="createSynthetic()">Crear proyecto sintético</button></div>
   </div>
   <div class="panel p stack">

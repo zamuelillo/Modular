@@ -1,118 +1,77 @@
 "use strict";
-/* ---------- App de escritorio (Tauri 2): base de datos en una carpeta compartida ----------
-   La carpeta es una biblioteca de SharePoint sincronizada en el equipo (OneDrive). Se emula la base de datos
-   del artefacto (doc/collection/onSnapshot) con un JSON por documento:
-     <carpeta>/vertice/proyectos/<id>.json              metadatos del proyecto
-     <carpeta>/vertice/proyectos/<id>/<colección>/<id>.json
-   Cada fichero es un sobre {k, v, por, ts, d}: k = ruta lógica, v = versión. Antes de escribir se compara la versión
-   con la última leída: si otro usuario cambió el mismo documento, no se sobrescribe; se guarda la versión propia en
-   <carpeta>/vertice/conflictos/ y se avisa. Los cambios de otros se detectan sondeando la carpeta cada pocos segundos. */
-const DESK={on:!!(window.__TAURI__&&window.__TAURI__.core),root:"",who:"",client:"",pollMs:3000,conflicts:[],copies:[],lastScan:null,err:""};
+/* ---------- Datos de V&V en la carpeta del proyecto (escritorio y navegador) ----------
+   V&V guarda sus datos con la colección de sobres del motor (motor/almacen/coleccion.js) sobre el io del
+   motor: en el escritorio, la carpeta de red real (SharePoint sincronizado con OneDrive); en el navegador,
+   la carpeta de proyecto simulada. Un JSON por documento:
+     <proyecto>/vv/vertice/proyectos/<id>.json              metadatos del proyecto
+     <proyecto>/vv/vertice/proyectos/<id>/<colección>/<id>.json
+   Cada fichero es un sobre {k, v, por, ts, d}. Si otro usuario cambió el mismo documento, no se sobrescribe:
+   la versión propia va a <proyecto>/vv/vertice/conflictos/ y se avisa. Los cambios de otros se detectan
+   sondeando la carpeta cada pocos segundos. Es el formato de la FolderDB de Vértice 1.6 (sin migración).
+   Sin proyecto activo, en el navegador V&V trabaja en local (IndexedDB). */
+const DESK={on:!!(window.__TAURI__&&window.__TAURI__.core),carpeta:false,root:"",who:"",client:"",pollMs:3000,conflicts:[],copies:[],lastScan:null,err:"",migrado:""};
 const IS_WIN=/Windows/i.test(navigator.userAgent);
 
-/* Operaciones de fichero: comandos Rust de src-tauri (las pruebas los sustituyen por window.__DESK_IO). */
+/* Diálogo «Guardar como» del escritorio (comandos Rust; las pruebas los sustituyen por window.__DESK_IO). */
 const deskIO={
   call(cmd,args){ if(window.__DESK_IO) return window.__DESK_IO(cmd,args); return window.__TAURI__.core.invoke(cmd,args); },
-  scan:dir=>deskIO.call("scan_dir",{path:dir}),          // → [{n:nombre, m:mtime ms, d:esDirectorio}]
-  read:p=>deskIO.call("read_text",{path:p}),             // → texto o null
   write:(p,t)=>deskIO.call("write_text",{path:p,text:t}),// escritura atómica (temporal + renombrar)
   writeB64:(p,b)=>deskIO.call("write_b64",{path:p,data:b}),
-  remove:p=>deskIO.call("remove_file",{path:p}),         // borra y, si queda vacía, la carpeta padre
-  exists:p=>deskIO.call("path_exists",{path:p}),
 };
 const fname=id=>String(id).replace(/:/g,"~3a")+".json";
-const unfname=n=>n.slice(0,-5).replace(/~3a/g,":");
 
-function FolderDB(root){
-  const base=root.replace(/[\\/]+$/,"")+"/vertice";
-  const seen=new Map();            // ruta lógica → versión en la que se basa el estado local
-  const subs=new Map();            // colección → {cbs:[], known:Map(nombre→{m,v,j,d})}
-  const fileOf=p=>{const a=p.split("/"); const last=a.pop(); return base+"/"+(a.length?a.join("/")+"/":"")+fname(last);};
-  const dirOf=c=>base+"/"+c;
-  const pending=p=>typeof SYNC!=="undefined"&&SYNC.q&&SYNC.q.has(p);
-  async function readEnv(file){const t=await deskIO.read(file); if(t==null) return null; try{return JSON.parse(t);}catch(e){return {corrupto:true};}}
-  async function conflict(p,mine,theirs,accion){
-    const ts=new Date().toISOString(), id=ts.replace(/[:.]/g,"-")+"-"+DESK.client;
-    const rec={k:p,accion,por:DESK.who,ts,mia:mine,suya:theirs?theirs.d:null,suyaPor:theirs?theirs.por:"",suyaTs:theirs?theirs.ts:""};
-    try{await deskIO.write(base+"/conflictos/"+id+".json",JSON.stringify(rec,null,1));}catch(e){}
-    DESK.conflicts.unshift(Object.assign({id},rec)); deskConflictToast(rec);
-  }
-  async function scanColl(c){
-    let list; try{list=await deskIO.scan(dirOf(c));}catch(e){DESK.err=deskErrText(e); DESK.scanErr=true; setSt(); throw e;}
-    return list.filter(e=>!e.d&&e.n.endsWith(".json")&&!e.n.startsWith("."));
-  }
-  async function readDocs(c,known,changes){
-    const files=await scanColl(c), now=new Set();
-    for(const e of files){
-      const id=unfname(e.n), p=c+"/"+id; now.add(e.n);
-      const k=known&&known.get(e.n); if(k&&k.m===e.m) continue;
-      const env=await readEnv(dirOf(c)+"/"+e.n); if(!env) continue;
-      if(env.corrupto||env.k!==p){ /* copia en conflicto de OneDrive (otro nombre, misma ruta lógica) o fichero dañado */
-        if(!DESK.copies.some(x=>x.file===dirOf(c)+"/"+e.n)) DESK.copies.push({file:dirOf(c)+"/"+e.n,k:env.k||"(dañado)",por:env.por||"",ts:env.ts||""}); continue; }
-      if(pending(p)) continue;
-      const j=stable(env.d); if(k&&k.j===j){k.m=e.m; k.v=env.v; seen.set(p,env.v); continue;}
-      if(known) known.set(e.n,{m:e.m,v:env.v,j,d:env.d}); seen.set(p,env.v);
-      if(changes) changes.push({type:k?"modified":"added",doc:mkDoc(id,env.d)});
-    }
-    if(known) [...known.keys()].forEach(n=>{ if(!now.has(n)){const id=unfname(n), p=c+"/"+id; if(pending(p)) return; const k=known.get(n); known.delete(n); seen.delete(p); if(changes) changes.push({type:"removed",doc:mkDoc(id,k.d)});}});
-    return files;
-  }
-  const mkDoc=(id,d)=>({id,exists:d!=null,data:()=>d==null?undefined:JSON.parse(JSON.stringify(d))});
-  const snapOf=(sub,changes)=>({docs:[...sub.known.entries()].map(([n,k])=>mkDoc(unfname(n),k.d)),docChanges:()=>changes,metadata:{fromCache:false}});
-  async function poll(c){const sub=subs.get(c); if(!sub||sub.busy) return; sub.busy=true;
-    try{const ch=[]; await readDocs(c,sub.known,ch); DESK.lastScan=new Date(); const rec=!!sub.failed; sub.failed=false; if(DESK.scanErr){DESK.scanErr=false; DESK.err=""; setSt();}
-      if(ch.length||!sub.first||rec){sub.first=true; const s=snapOf(sub,ch); sub.cbs.slice().forEach(x=>{try{x.cb(s);}catch(e){console.error(e);}});}}
-    catch(e){DESK.err=deskErrText(e); sub.failed=true; sub.cbs.forEach(x=>x.err&&x.err({code:"unavailable"}));}
-    sub.busy=false;}
-  let timer=null; const tick=async()=>{for(const c of [...subs.keys()]) await poll(c); timer=setTimeout(tick,DESK.pollMs);};
-  return {
-    base,
-    pollNow:async()=>{for(const c of [...subs.keys()]) await poll(c);},
-    doc(p){const file=fileOf(p); return {
-      async get(){const env=await readEnv(file); if(env&&!env.corrupto&&env.k===p){seen.set(p,env.v); return mkDoc(p.split("/").pop(),env.d);} return mkDoc(p.split("/").pop(),null);},
-      async set(data){const cur=await readEnv(file), j=stable(data);
-        if(cur&&!cur.corrupto&&stable(cur.d)===j){seen.set(p,cur.v); return;}
-        const base0=seen.get(p); const curV=cur&&!cur.corrupto?cur.v:0;
-        if(cur&&!cur.corrupto&&curV!==base0){ await conflict(p,data,cur,"guardar"); return; }
-        const env={k:p,v:curV+1,por:DESK.who,ts:new Date().toISOString(),d:data};
-        await deskIO.write(file,JSON.stringify(env)); seen.set(p,env.v);
-        const c=p.split("/").slice(0,-1).join("/"); if(subs.has(c)) setTimeout(()=>poll(c),30);},
-      async delete(){const cur=await readEnv(file); if(!cur){seen.delete(p); return;}
-        if(!cur.corrupto&&seen.has(p)&&cur.v!==seen.get(p)){ await conflict(p,null,cur,"borrar"); return; }
-        await deskIO.remove(file); seen.delete(p);
-        const c=p.split("/").slice(0,-1).join("/"), sub=subs.get(c); if(sub) sub.known.delete(fname(p.split("/").pop()));}
-    };},
-    collection(c){return {
-      async get(){const tmp=new Map(); await readDocs(c,tmp,null); return {docs:[...tmp.entries()].map(([n,k])=>mkDoc(unfname(n),k.d))};},
-      onSnapshot(cb,err){let sub=subs.get(c); if(!sub){sub={cbs:[],known:new Map(),first:false}; subs.set(c,sub);} const x={cb,err}; sub.cbs.push(x);
-        if(sub.first){const s=snapOf(sub,[...sub.known.entries()].map(([n,k])=>({type:"added",doc:mkDoc(unfname(n),k.d)}))); setTimeout(()=>cb(s),0);} else setTimeout(()=>poll(c),0);
-        if(!timer) timer=setTimeout(tick,DESK.pollMs);
-        return ()=>{const i=sub.cbs.indexOf(x); if(i>=0) sub.cbs.splice(i,1); if(!sub.cbs.length) subs.delete(c);};}
-    };},
-  };
-}
+/* Los módulos del motor (vinculo-carga.js, módulo ES) se cargan después de los scripts clásicos. */
+const vincListo=()=>window.VINCULO?Promise.resolve(window.VINCULO):new Promise(r=>window.addEventListener("vinculo-listo",()=>r(window.VINCULO),{once:true}));
+const deskListar=async dir=>{try{return await VINC.io.listar(dir);}catch(e){return null;}};
 
 /* ---- Conexión ---- */
 const DESK_KEY="vertice-escritorio";
 function deskCfg(){try{return JSON.parse(localStorage.getItem(DESK_KEY)||"{}");}catch(e){return {};}}
 function deskSaveCfg(o){try{localStorage.setItem(DESK_KEY,JSON.stringify(Object.assign(deskCfg(),o)));}catch(e){}}
 async function connectFolder(){
-  const c=deskCfg(); DESK.client=c.client||("pc"+Math.random().toString(36).slice(2,8)); if(!c.client) deskSaveCfg({client:DESK.client});
-  /* El usuario es siempre la cuenta de la sesión de Windows (DOMINIO\usuario): no se escribe a mano. */
-  try{const id=await window.__TAURI__.core.invoke("identidad"); if(id&&id.cuenta&&c.who!==id.cuenta){c.who=id.cuenta; deskSaveCfg({who:c.who});}}catch(e){}
+  try{ await conectarCarpeta(); } finally { DESK.conectado=true; }
+}
+async function conectarCarpeta(){
+  const V=await vincListo(); let io; try{io=await vincIo();}catch(e){DESK.err=String(e&&e.message||e); setSt(); return;}
+  const c=deskCfg(); DESK.client=c.client||((DESK.on?"pc":"nav")+Math.random().toString(36).slice(2,8)); if(!c.client) deskSaveCfg({client:DESK.client});
+  /* El usuario es la identidad del motor: en el escritorio, la cuenta de la sesión de Windows; en el navegador, el usuario de demostración. */
+  DESK.who=(VINC.ident&&VINC.ident.cuenta)||c.who||"";
   /* Un proyecto de V&V por carpeta de proyecto: los datos de V&V van en <proyecto>/vv. */
-  {const P0=await deskProyecto(); if(P0){const r=sepJoin(P0,"vv"); if(c.root!==r){c.root=r; deskSaveCfg({root:r});}}}
-  if(!c.root||!c.who){ const P=await deskProyecto(); if(P&&!UI.deskRoot) UI.deskRoot=sepJoin(P,"vv"); UI.deskWho=c.who||""; openModal("escritorio"); setSt(); return;}
-  DESK.root=c.root; DESK.who=c.who;
-  try{ const fixed=await deskFixRoot(c.root); if(fixed&&fixed!==c.root){ deskSaveCfg({root:fixed}); DESK.root=c.root=fixed; toast("Se usa la carpeta "+fixed.split(/[\\/]/).pop()+", que es la que contiene los datos de Vértice."); } }catch(e){}
-  try{ if(!await deskIO.exists(c.root)) throw new Error("no existe"); }catch(e){ DESK.err=`No se encuentra la carpeta ${c.root}. Comprueba que OneDrive está sincronizando la biblioteca.`; openModal("escritorio"); setSt(); return; }
-  const db=FolderDB(c.root); DESK.db=db;
-  SYNC.user={id:async()=>"pc:"+DESK.who,profiles:async ids=>Object.fromEntries(ids.map(i=>[i,{name:String(i).replace(/^pc:/,"")}]))};
+  let P=""; try{P=await V.PR.carpetaProyecto(io)||"";}catch(e){}
+  let root=P?sepJoin(P,"vv"):(DESK.on?(c.root||""):"");
+  if(!root){ if(DESK.on){ UI.deskWho=DESK.who; openModal("escritorio"); } setSt(); return; }   // navegador sin proyecto: modo local
+  if(!DESK.who){ DESK.err="No se ha podido leer tu cuenta: vuelve a abrir Vértice."; if(DESK.on) openModal("escritorio"); setSt(); return; }
+  if(DESK.on&&!P){ try{ const fixed=await deskFixRoot(root); if(fixed&&fixed!==root){ deskSaveCfg({root:fixed}); root=fixed; toast("Se usa la carpeta "+fixed.split(/[\\/]/).pop()+", que es la que contiene los datos de Vértice."); } }catch(e){} }
+  if(DESK.on&&!P&&!await deskListar(root)){ DESK.err=`No se encuentra la carpeta ${root}. Comprueba que OneDrive está sincronizando la biblioteca.`; openModal("escritorio"); setSt(); return; }
+  DESK.root=root; DESK.carpeta=true; if(DESK.on&&c.root!==root) deskSaveCfg({root});
+  const db=V.abrirColeccion(io,root,{quien:()=>DESK.who,cliente:DESK.client,sondeoMs:DESK.pollMs,pendiente:p=>SYNC.q.has(p),
+    alConflicto:r=>{DESK.conflicts.unshift(r); deskConflictToast(r);},
+    alCambioEstado:()=>{DESK.err=db.estado.error?deskErrText(db.estado.error):""; DESK.copies=db.estado.copias; setSt();}});
+  DESK.db=db;
+  SYNC.user={id:async()=>"pc:"+DESK.who,profiles:async ids=>Object.fromEntries(ids.map(i=>[i,{name:V.PR.nombreDe(VINC.reg,String(i).replace(/^pc:/,""),String(i).replace(/^pc:/,""))}]))};
   await useDB(db,"pc:"+DESK.who);
   try{const old=await db.collection("conflictos").get(); DESK.conflicts=old.docs.map(d=>Object.assign({id:d.id},d.data())).filter(x=>x&&x.k).sort((a,b)=>a.ts<b.ts?1:-1);}catch(e){}
+  await deskMigrarSiVacia(io,P);
 }
-/* Carpeta del proyecto elegida en el perfil Requisitos: los datos de V&V van en su subcarpeta vv/. */
-async function deskProyecto(){try{const inv=window.__TAURI__.core.invoke, d=await inv("dir_local"), l=await inv("leer",{path:d+"/config.json"}); return l?(JSON.parse(l.texto).carpeta||""):"";}catch(e){return "";}}
+/* Migración automática la primera vez que V&V abre la carpeta del proyecto y no hay datos en vv/vertice:
+   1. la instantánea vv/proyecto.json (paquete de 1.6 importado, o proyecto guardado por Vértice 1.6 en el navegador);
+   2. en el navegador, los proyectos de V&V guardados en este navegador (el vinculado a esta carpeta o, si no hay, el activo).
+   Los datos del navegador se quedan como copia (IndexedDB). */
+async function deskMigrarSiVacia(io,P){
+  for(let i=0;i<80&&!SYNC.primeraLista;i++) await new Promise(r=>setTimeout(r,125));
+  if(!SYNC.empty) return;
+  const subir=(Ps,origen)=>{Ps.forEach(p=>{if(!p.id) p.id=newPid(); migrateP(p); syncProject(p);}); SYNC.empty=false; DESK.migrado=origen; toast(`Datos de V&V copiados a la carpeta del proyecto desde ${origen}.`);};
+  if(P){ let snap=null; try{const l=await io.leer(sepJoin(P,"vv")+"/proyecto.json"); snap=l?JSON.parse(l.texto):null;}catch(e){}
+    if(snap&&snap.S){const N=clone(snap.S); N.vinculo=Object.assign({},N.vinculo||{},{carpeta:P,importado:snap.importado||null}); subir([N],"la copia vv/proyecto.json"); return;} }
+  if(DESK.on) return;
+  let L=SYNC.localDB; try{const j=await idbGet("db"); const d=j&&JSON.parse(j); if(d&&Array.isArray(d.proyectos)&&d.proyectos.length&&(!L||!L.proyectos.length||(d.guardado||"")>(L.guardado||""))) L=d;}catch(e){}
+  if(!L||!L.proyectos||!L.proyectos.length) return;
+  const mismo=p=>p.vinculo&&p.vinculo.carpeta&&P&&vincV().PR.mismaCarpeta(p.vinculo.carpeta,P);
+  const lig=L.proyectos.filter(mismo), act=L.proyectos[L.activo||0]||L.proyectos[0];
+  subir(clone(lig.length?lig:[act]).filter(p=>p&&p.id!=="__loading"),"este navegador");
+}
+/* Carpeta del proyecto activo (pantalla inicial). */
+async function deskProyecto(){try{const V=await vincListo(); return (await V.PR.carpetaProyecto(await vincIo()))||"";}catch(e){return "";}}
 async function deskPickFolder(){
   try{const dlg=window.__TAURI__&&window.__TAURI__.dialog; const r=dlg?await dlg.open({directory:true,multiple:false,title:"Carpeta sincronizada de SharePoint"}):prompt("Ruta de la carpeta");
     if(r){UI.deskRoot=String(r); renderModal();}}catch(e){toast("No se pudo abrir el selector: "+(e&&e.message||e));}}
@@ -138,19 +97,19 @@ async function deskApplyMine(id){const r=DESK.conflicts.find(x=>x.id===id); if(!
   if(a.length===2){ if(r.mia) META_KEYS.forEach(k=>{if(k in r.mia) P[k]=r.mia[k];}); }
   else if(COLLS.includes(a[2])){ const arr=P[a[2]]=P[a[2]]||[]; const i=arr.findIndex(x=>encId(x.id)===a[3]); if(r.mia){const o=JSON.parse(JSON.stringify(r.mia)); delete o.orden; if(i>=0) arr[i]=o; else arr.push(o);} else if(i>=0) arr.splice(i,1); }
   await deskDismiss(id,true); markDirty(); if(P===S) persist(); else syncProject(P); renderAll(); renderModal(); toast("Versión aplicada.");}
-async function deskDismiss(id,quiet){const i=DESK.conflicts.findIndex(x=>x.id===id); if(i<0) return; try{await deskIO.remove(DESK.db.base+"/conflictos/"+fname(id));}catch(e){} DESK.conflicts.splice(i,1); if(!quiet){renderModal(); setSt();}}
-function deskPanel(){ if(!DESK.on) return "";
+async function deskDismiss(id,quiet){const i=DESK.conflicts.findIndex(x=>x.id===id); if(i<0) return; try{await VINC.io.borrar(DESK.db.base+"/conflictos/"+fname(id));}catch(e){} DESK.conflicts.splice(i,1); if(!quiet){renderModal(); setSt();}}
+function deskPanel(){ if(!DESK.carpeta) return ""; DESK.lastScan=DESK.db&&DESK.db.estado.ultimaLectura;
   const cf=DESK.conflicts.map(r=>`<div class="row" style="cursor:default;display:block"><b>${esc(deskLabel(r.k))}</b> <span class="muted" style="font-size:12px">· ${esc(r.accion==="borrar"?"intentaste borrarlo":"tu cambio")} ${esc(fmtFecha(r.ts))}${r.suyaPor?` · versión vigente de ${esc(r.suyaPor)}`:""}</span>
     <div class="toolbar" style="margin-top:6px"><button class="btn sm" onclick="deskApplyMine('${esc(r.id)}')">${r.mia?"Aplicar mi versión":"Borrarlo igualmente"}</button><button class="btn sm" onclick="deskDismiss('${esc(r.id)}')">Descartar la mía</button></div></div>`).join("");
   const cp=DESK.copies.map(x=>`<div class="row" style="cursor:default"><span class="mono" style="font-size:12px">${esc(x.file.split(/[\\/]/).slice(-3).join("/"))}</span><span class="muted" style="font-size:12px">copia de OneDrive de ${esc(deskLabel(x.k))}</span></div>`).join("");
-  return `<div class="panel p stack" id="desk-panel"><h2 style="font-size:17px">Carpeta compartida (SharePoint)</h2>
+  return `<div class="panel p stack" id="desk-panel"><h2 style="font-size:17px">Carpeta del proyecto${DESK.on?" (SharePoint)":" (simulada en este navegador)"}</h2>
     <dl class="meta"><dt>Carpeta</dt><dd class="mono" style="word-break:break-all">${esc(DESK.root||"—")}</dd><dt>Datos en</dt><dd class="mono" style="word-break:break-all">${esc(DESK.db?DESK.db.base:"—")}</dd><dt>Proyectos</dt><dd>${DB.proyectos.length}</dd><dt>Usuario</dt><dd>${esc(DESK.who||"—")}</dd>
     <dt>Última lectura</dt><dd>${DESK.lastScan?fmtHora(DESK.lastScan):"—"} · se comprueba cada ${DESK.pollMs/1000} s</dd></dl>
     ${DESK.err?`<div class="note h-ambar">${esc(DESK.err)}</div>`:""}
     <h3 style="font-size:15px;margin:4px 0 0">Conflictos (${DESK.conflicts.length})</h3>${cf?`<div class="panel list">${cf}</div>`:'<p class="muted" style="margin:0;font-size:13px">Ninguno. Si dos personas cambian lo mismo a la vez, la segunda verá aquí su versión para aplicarla o descartarla.</p>'}
     ${cp?`<h3 style="font-size:15px;margin:4px 0 0">Copias en conflicto de OneDrive</h3><p class="muted" style="margin:0;font-size:12px">OneDrive creó estos ficheros al sincronizar cambios simultáneos. Vértice no los usa; revísalos y bórralos desde el Explorador o el Finder.</p><div class="panel list">${cp}</div>`:""}
     ${UI.deskDiag?`<label class="f" for="dk-diag">Diagnóstico (cópialo y envíalo a soporte)<textarea class="inp mono" id="dk-diag" rows="8" readonly>${esc(UI.deskDiag)}</textarea></label><div class="toolbar"><button class="btn sm" onclick="deskDiagCopy()">Copiar diagnóstico</button></div>`:""}
-    <div class="toolbar"><button class="btn sm" onclick="DESK.db&&DESK.db.pollNow().then(()=>renderModal())">Comprobar ahora</button><button class="btn sm" onclick="deskDiag()">Diagnóstico</button><button class="btn sm" onclick="openModal('escritorio')">Cambiar carpeta o usuario…</button></div></div>`;}
+    <div class="toolbar"><button class="btn sm" onclick="DESK.db&&DESK.db.pollNow().then(()=>renderModal())">Comprobar ahora</button><button class="btn sm" onclick="deskDiag()">Diagnóstico</button>${DESK.on?`<button class="btn sm" onclick="openModal('escritorio')">Cambiar carpeta o usuario…</button>`:""}</div>${DESK.migrado?`<p class="muted" style="margin:0;font-size:12px">Datos copiados a la carpeta desde ${esc(DESK.migrado)} al abrirla por primera vez.</p>`:""}</div>`;}
 
 /* ---- Descargas en escritorio: diálogo Guardar como ---- */
 async function deskSave(name,data){
@@ -166,22 +125,22 @@ function deskErrText(e){const m=String(e&&e.message||e);
   if(/not permitted|os error 1\b|denied|os error 13|os error 5\b/i.test(m)) return "Vértice no tiene permiso para leer la carpeta. "+(IS_WIN?"Comprueba que OneDrive ha descargado la biblioteca.":"En macOS: Ajustes del Sistema › Privacidad y seguridad › Archivos y carpetas (o Acceso total al disco) › activa Vértice, y vuelve a abrir la app.")+" ("+m+")";
   return m;}
 const sepJoin=(a,b)=>a.replace(/[\\/]+$/,"")+"/"+b;
-const hasData=async dir=>{try{return (await deskIO.scan(sepJoin(dir,"vertice/proyectos"))).length>0;}catch(e){return false;}};
+const hasData=async dir=>{const l=await deskListar(sepJoin(dir,"vertice/proyectos")); return !!(l&&l.length);};
 /* Si el usuario eligió la carpeta "vertice" de dentro, o la biblioteca está un nivel por encima o por debajo, usa la que tiene datos. */
 async function deskFixRoot(root){
   const name=root.replace(/[\\/]+$/,"").split(/[\\/]/).pop(), parent=root.replace(/[\\/]+$/,"").replace(/[\\/][^\\/]*$/,"");
-  if(name.toLowerCase()==="vertice"&&parent&&(await hasData(parent)||!(await hasData(root)))) { try{ if((await deskIO.scan(sepJoin(root,"proyectos"))).length||await hasData(parent)) return parent; }catch(e){} }
+  if(name.toLowerCase()==="vertice"&&parent&&(await hasData(parent)||!(await hasData(root)))) { if(((await deskListar(sepJoin(root,"proyectos")))||[]).length||await hasData(parent)) return parent; }
   if(await hasData(root)) return root;
   if(parent&&await hasData(parent)) return parent;
-  try{ for(const e of (await deskIO.scan(root)).filter(x=>x.d&&!x.n.startsWith(".")).slice(0,50)) if(await hasData(sepJoin(root,e.n))) return sepJoin(root,e.n); }catch(e){}
+  for(const e of ((await deskListar(root))||[]).filter(x=>x.d&&!x.n.startsWith(".")).slice(0,50)) if(await hasData(sepJoin(root,e.n))) return sepJoin(root,e.n);
   return root;
 }
 async function deskDiag(){
-  const out={version:"1.6.0",so:navigator.userAgent,carpeta:DESK.root,datos:DESK.db?DESK.db.base:"",usuario:DESK.who,error:DESK.err||"",ultimaLectura:DESK.lastScan?DESK.lastScan.toISOString():"",proyectosEnMemoria:DB.proyectos.length};
-  try{out.contenidoCarpeta=(await deskIO.scan(DESK.root)).map(e=>e.n+(e.d?"/":"")).slice(0,40);}catch(e){out.contenidoCarpeta="ERROR: "+deskErrText(e);}
-  try{const ps=await deskIO.scan(sepJoin(DESK.root,"vertice/proyectos")); out.ficherosProyectos=ps.map(e=>e.n+(e.d?"/":""));
-    for(const e of ps.filter(x=>x.d).slice(0,5)){ try{out["proyecto "+e.n]=(await deskIO.scan(sepJoin(DESK.root,"vertice/proyectos/"+e.n))).map(x=>x.n);}catch(er){out["proyecto "+e.n]="ERROR: "+deskErrText(er);} }
-    const meta=ps.find(x=>!x.d); if(meta){ try{const t=await deskIO.read(sepJoin(DESK.root,"vertice/proyectos/"+meta.n)); out.lecturaDePrueba=t==null?"no existe":(t.length+" caracteres, "+(()=>{try{const j=JSON.parse(t); return "k="+j.k+" v="+j.v;}catch(e){return "JSON no válido";}})());}catch(er){out.lecturaDePrueba="ERROR: "+deskErrText(er);} }
+  const io=VINC.io, out={version:"modular",modo:DESK.on?"escritorio":"navegador",so:navigator.userAgent,carpeta:DESK.root,datos:DESK.db?DESK.db.base:"",usuario:DESK.who,error:DESK.err||"",ultimaLectura:DESK.db&&DESK.db.estado.ultimaLectura?DESK.db.estado.ultimaLectura.toISOString():"",proyectosEnMemoria:DB.proyectos.length};
+  try{out.contenidoCarpeta=(await io.listar(DESK.root)).map(e=>e.n+(e.d?"/":"")).slice(0,40);}catch(e){out.contenidoCarpeta="ERROR: "+deskErrText(e);}
+  try{const ps=await io.listar(sepJoin(DESK.root,"vertice/proyectos")); out.ficherosProyectos=ps.map(e=>e.n+(e.d?"/":""));
+    for(const e of ps.filter(x=>x.d).slice(0,5)){ try{out["proyecto "+e.n]=(await io.listar(sepJoin(DESK.root,"vertice/proyectos/"+e.n))).map(x=>x.n);}catch(er){out["proyecto "+e.n]="ERROR: "+deskErrText(er);} }
+    const meta=ps.find(x=>!x.d); if(meta){ try{const l=await io.leer(sepJoin(DESK.root,"vertice/proyectos/"+meta.n)), t=l?l.texto:null; out.lecturaDePrueba=t==null?"no existe":(t.length+" caracteres, "+(()=>{try{const j=JSON.parse(t); return "k="+j.k+" v="+j.v;}catch(e){return "JSON no válido";}})());}catch(er){out.lecturaDePrueba="ERROR: "+deskErrText(er);} }
   }catch(e){out.ficherosProyectos="ERROR: "+deskErrText(e);}
   UI.deskDiag=JSON.stringify(out,null,1); renderModal();
 }

@@ -10,6 +10,18 @@
 | Integración continua | El workflow Escritorio ya no compila en cada push: solo a mano o con una etiqueta `v*` |
 | Comportamiento | Sin cambios: misma carpeta de proyecto, mismos datos y mismo paquete `.vertice` |
 
+## Modular · fase 2 (sin publicar)
+
+| Tema | Cambio |
+| --- | --- |
+| Almacén único | `app/motor/almacen/`: `io.js` (escritorio y carpeta simulada), `documento.js` (bloqueo y Sincronizador genérico; el de Requisitos es una subclase; el registro de usuarios usa `conBloqueo`) y `coleccion.js` (un sobre por elemento, el formato de la FolderDB de 1.6) |
+| V&V en la carpeta del proyecto | V&V usa la colección del motor en el escritorio y en el navegador: sus datos van siempre en `<proyecto>/vv/vertice/…`. En el escritorio los datos de 1.6 se leen tal cual. Sin proyecto activo, en el navegador sigue en local |
+| Migración automática | Si la carpeta no tiene datos de V&V, al abrir se copian desde `vv/proyecto.json` (1.6) o, en el navegador, desde los proyectos guardados en él; el navegador queda como copia |
+| Paquete `.vertice` | Lleva los datos reales de V&V (`vv/vertice/…`) sin los conflictos; la instantánea `vv/proyecto.json` ya no se escribe y solo se exporta si no hay datos reales. Al reemplazar un proyecto también se sustituyen los datos de V&V (la copia de seguridad los guarda) |
+| Corrección | En la carpeta compartida el vínculo con Requisitos no se guardaba (no estaba entre los datos del proyecto): en el escritorio de 1.6, V&V aparecía sin vincular tras reiniciar. Ahora se guarda, y un proyecto importado en otra carpeta se vuelve a vincular con ella |
+| Artefacto | Se quita el modo de base de datos del artefacto de claude.ai (`claude.use('db')`); se conservan descargas y adjuntos |
+| Pruebas | 85 pruebas: almacén (colección con dos equipos, bloqueo) y paquete `.vertice` |
+
 ## 1.6 · 26 de noviembre de 2026
 
 | Tema | Cambio |

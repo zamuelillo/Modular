@@ -34,5 +34,5 @@
     "objetos": { "actividad": "Actividad (ensayo, análisis…), p. ej. vv:ACT-12", "ejecucion": "Ejecución de una actividad" }
   },
   "resumen": "vv/resumen.json",
-  "paquete": { "incluir": ["vv/**"], "excluir": ["vv/vertice/**", "**/*.lock"] }
+  "paquete": { "incluir": ["vv/**"], "excluir": ["vv/vertice/conflictos/**", "**/*.lock"] }
 }

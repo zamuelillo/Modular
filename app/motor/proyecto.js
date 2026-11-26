@@ -4,7 +4,7 @@
      <proyecto>/
        requisitos/   almacén del perfil Requisitos (requisitos.json, bloqueo, historial)
        usuarios/     registro de usuarios y roles de los dos módulos (usuarios.json, bloqueo, historial)
-       vv/           lo que publica V&V (resumen.json) y, en el escritorio, sus datos (vv/vertice/…)
+       vv/           datos de V&V (vv/vertice/…, un sobre por elemento) y lo que publica (resumen.json)
        mensajes/     buzón: peticiones, solicitudes de cambio, notas, respuestas y comentarios
        enlaces/      asignaciones actividad ↔ requisito
 
@@ -107,17 +107,19 @@ export async function crearProyecto(io, P, ident, { nombre, codigo, nombreUsuari
 
 // ---------------------------------------------------------------- paquete de proyecto completo (.vertice)
 /* Un JSON con todos los ficheros de texto del proyecto (Requisitos, usuarios, V&V, mensajes y enlaces),
-   cada uno con su SHA-256, y un hash del conjunto. Los datos de trabajo de V&V del escritorio (vv/vertice/…)
-   no van: V&V guarda su proyecto completo en vv/proyecto.json. */
+   cada uno con su SHA-256, y un hash del conjunto. V&V va con sus datos reales (vv/vertice/…, un sobre por
+   elemento), sin los conflictos pendientes de cada equipo. La instantánea antigua vv/proyecto.json solo va
+   si V&V aún no tiene datos en vv/vertice (proyectos de 1.6 que no se han abierto todavía en Modular). */
 export const FORMATO_PAQ = 'vertice-paquete';
-const excluir = historial => (r, f) => /\.lock$/.test(f.n) || /^copia-/.test(f.n) || /(^|\/)prueba-concurrencia(\/|$)/.test(r) || r === 'vv/vertice' || r.startsWith('vv/vertice/') || (!historial && /(^|\/)historial(\/|$)/.test(r));
+const excluir = historial => (r, f) => /\.lock$/.test(f.n) || /^copia-/.test(f.n) || /(^|\/)prueba-concurrencia(\/|$)/.test(r) || r === 'vv/vertice/conflictos' || r.startsWith('vv/vertice/conflictos/') || (!historial && /(^|\/)historial(\/|$)/.test(r));
 async function recorrer(io, raiz, rel, out, fuera) {
   for (const f of await io.listar(rel ? raiz + '/' + rel : raiz)) { const r = rel ? rel + '/' + f.n : f.n; if (fuera(r, f)) continue; if (f.d) await recorrer(io, raiz, r, out, fuera); else out.push(r); }
 }
 export async function exportarPaquete(io, P, ident, { historial = false } = {}) {
   P = limpia(P); const R = await leerRegistro(io, P);
   if (R && !puedeGestionar(R, ident.cuenta, 'req')) throw new Error('Exportan el proyecto completo el superusuario y el administrador de Requisitos');
-  const rs = []; await recorrer(io, P, '', rs, excluir(historial));
+  let rs = []; await recorrer(io, P, '', rs, excluir(historial));
+  if (rs.some(r => r.startsWith('vv/vertice/proyectos/'))) rs = rs.filter(r => r !== 'vv/proyecto.json');
   const ficheros = [];
   for (const r of rs.sort()) { const l = await io.leer(P + '/' + r); if (l) ficheros.push({ ruta: r, sha256: await M.sha256(l.texto), texto: l.texto }); }
   const inf = await infoProyecto(io, P);
@@ -135,7 +137,7 @@ export async function comprobarPaquete(paq) {
   const doc = fr && jr(fr); if (!doc || doc.formato !== M.FORMATO) problemas.push('Falta el almacén de Requisitos (requisitos.json)');
   let R = null; if (fu) { R = jr(fu); if (!R || R.formato !== FORMATO_REG) problemas.push('El registro de usuarios no es válido'); else { const v = await verificarRegistro(normalizar(R)); if (!v.ok) problemas.push('Registro de usuarios: ' + v.problemas.join('; ')); } }
   const cuenta = p => (paq.ficheros || []).filter(f => f.ruta.startsWith(p)).length;
-  return { ok: !problemas.length, problemas, doc, R, resumen: { ficheros: (paq.ficheros || []).length, requisitos: doc ? Object.values(doc.requisitos || {}).filter(r => r.estado !== 'Eliminado').length : 0, usuarios: R ? Object.keys(R.usuarios).length : 0, vv: !!by('vv/proyecto.json'), mensajes: cuenta('mensajes/'), enlaces: cuenta('enlaces/'), baselines: cuenta('requisitos/baselines/') } };
+  return { ok: !problemas.length, problemas, doc, R, resumen: { ficheros: (paq.ficheros || []).length, requisitos: doc ? Object.values(doc.requisitos || {}).filter(r => r.estado !== 'Eliminado').length : 0, usuarios: R ? Object.keys(R.usuarios).length : 0, vv: !!by('vv/proyecto.json') || cuenta('vv/vertice/proyectos/') > 0, mensajes: cuenta('mensajes/'), enlaces: cuenta('enlaces/'), baselines: cuenta('requisitos/baselines/') } };
 }
 /* Importa en una carpeta vacía o, si es un superusuario del proyecto que ya hay, la reemplaza
    (antes copia lo que había en <carpeta>-copia-<fecha>). */
@@ -145,7 +147,7 @@ export async function importarPaquete(io, P, ident, paq, { reemplazar = false } 
   if (ya.almacen || ya.registro) {
     if (!reemplazar) throw new Error('En esa carpeta ya hay un proyecto');
     if (!ya.registro || !esSuper(ya.registro, ident.cuenta)) throw new Error('Solo un superusuario del proyecto que hay en la carpeta puede reemplazarlo');
-    const todos = []; await recorrer(io, P, '', todos, (r, f) => /\.lock$/.test(f.n) || r === 'vv/vertice' || r.startsWith('vv/vertice/'));
+    const todos = []; await recorrer(io, P, '', todos, (r, f) => /\.lock$/.test(f.n));
     copia = P + '-copia-' + M.ahora().slice(0, 19).replace(/[-:T]/g, '');
     for (const r of todos) { const l = await io.leer(P + '/' + r); if (l) await io.escribir(copia + '/' + r, l.texto); }
     rev.req = ya.revision || 0; rev.usu = ya.registro.revision || 0;

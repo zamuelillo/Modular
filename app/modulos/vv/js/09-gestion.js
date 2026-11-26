@@ -1,10 +1,10 @@
 "use strict";
-/* ---------- Gestión de proyectos y estado de la base de datos ---------- */
+/* ---------- Gestión de proyectos y estado de la carpeta del proyecto ---------- */
 function openModal(kind){if(kind==="proyectos"&&tutBlock()) return;UI.modal=kind; renderModal(); clearInterval(UI.modalTimer); if(kind==="sync") UI.modalTimer=setInterval(()=>{if(UI.modal==="sync") renderModal(); else clearInterval(UI.modalTimer);},1000);}
 function closeModal(){UI.modal=null; clearInterval(UI.modalTimer); const r=document.getElementById("modalRoot"); if(r) r.innerHTML="";}
 function renderModal(){
   const r=document.getElementById("modalRoot"); if(!r) return; if(!UI.modal){r.innerHTML=""; return;}
-  const M={sync:[syncDialog,"Estado de la base de datos"],proyectos:[projectsDialog,"Gestión de proyectos"],paquete:[zipDialog,"Paquete de evidencias (ZIP)"],escritorio:[deskDialog,"Carpeta compartida"],checklists:[chkDialog,"Importar checklists (CSV)"],importar:[importDialog,"Importar requisitos: diferencias"],criterios:[critDialog,"Importar criterios de requisitos"],tutorial:[tutorialDialog,"Tutorial interactivo"],vinculo:[vinculoDialog,"Vínculo con el perfil Requisitos"],bandeja:[bandejaDialog,"Bandeja: peticiones de Requisitos"],pedircambio:[pedirCambioDialog,"Pedir un cambio al perfil Requisitos"],identidad:[identidadDialog,"Tu usuario en el proyecto"]}[UI.modal]||[projectsDialog,"Gestión de proyectos"];
+  const M={sync:[syncDialog,"Estado de los datos de V&V"],proyectos:[projectsDialog,"Gestión de proyectos"],paquete:[zipDialog,"Paquete de evidencias (ZIP)"],escritorio:[deskDialog,"Carpeta del proyecto"],checklists:[chkDialog,"Importar checklists (CSV)"],importar:[importDialog,"Importar requisitos: diferencias"],criterios:[critDialog,"Importar criterios de requisitos"],tutorial:[tutorialDialog,"Tutorial interactivo"],vinculo:[vinculoDialog,"Vínculo con el perfil Requisitos"],bandeja:[bandejaDialog,"Bandeja: peticiones de Requisitos"],pedircambio:[pedirCambioDialog,"Pedir un cambio al perfil Requisitos"],identidad:[identidadDialog,"Tu usuario en el proyecto"]}[UI.modal]||[projectsDialog,"Gestión de proyectos"];
   const body=M[0](), title=M[1];
   const sc=r.querySelector(".mbody")?r.querySelector(".mbody").scrollTop:0;
   r.innerHTML=`<div class="docscrim" onclick="closeModal()"></div><div class="wiz modal" role="dialog" aria-label="${title}"><div class="dvbar"><b>${title}</b><button class="btn sm" onclick="closeModal()">Cerrar</button></div><div class="wbody mbody">${body}</div></div>`;
@@ -15,13 +15,13 @@ const ago=t=>{if(!t) return "—"; const s=Math.round((Date.now()-new Date(t).ge
 /* Estado real de la sincronización */
 function syncDialog(){
   if(SYNC.mode!=="db"){
-    return `<div class="note h-gris"><b>Guardado en este equipo.</b> Esta vista no tiene acceso a la base de datos compartida (por ejemplo, el archivo se ha abierto fuera de claude.ai o la plataforma no la ofrece aquí). Los cambios se guardan en la base de datos local del navegador (IndexedDB) y, si vinculas una carpeta, también en disco; no los ve nadie más.</div>
+    return `<div class="note h-gris"><b>Guardado en este equipo.</b> No hay un proyecto activo con carpeta: elígelo en la pantalla inicial. Los cambios se guardan en la base de datos local del navegador (IndexedDB) y, si vinculas una carpeta, también en disco; no los ve nadie más.</div>
       <dl class="meta"><dt>Proyectos locales</dt><dd>${DB.proyectos.length}</dd><dt>Tamaño aproximado</dt><dd>${Math.round(JSON.stringify(DB).length/1024)} KB</dd><dt>Descargas</dt><dd>${SYNC.downloads?"Disponibles":"Del navegador"}</dd></dl>${persPanel()}`;}
   const base=S.id!=="__loading"?projBase(S):null, pend=[...SYNC.q.entries()];
   const groups={}; pend.forEach(([p,op])=>{const parts=p.split("/"); const proj=parts[1]; const coll=parts[2]||"datos generales"; const k=(proj===(base||"").split("/")[1]?"":"otro proyecto · ")+coll+(op.del?" (borrar)":""); groups[k]=(groups[k]||0)+1;});
   const synced=base?Object.keys(SYNC.sent).filter(p=>p===base||p.startsWith(base+"/")).length:0;
   const counts=base?COLLS.map(k=>`${k}: ${(S[k]||[]).length}${SYNC.loaded[k]?" ✓":SYNC.loading?" (cargando)":""}`).join(" · "):"—";
-  let st,h; if(SYNC.err){st=SYNC.err; h="rojo";} else if(SYNC.loading){st="Cargando el proyecto desde la base de datos"; h="azul";} else if(SYNC.busy||pend.length||SYNC.timer){st=`Guardando: ${pl(pend.length,"documento","documentos")} pendientes`; h="azul";} else {st="Sincronizado: todos los cambios están guardados"; h="verde";}
+  let st,h; if(SYNC.err){st=SYNC.err; h="rojo";} else if(SYNC.loading){st="Cargando el proyecto desde la carpeta"; h="azul";} else if(SYNC.busy||pend.length||SYNC.timer){st=`Guardando: ${pl(pend.length,"documento","documentos")} pendientes`; h="azul";} else {st="Sincronizado: todos los cambios están guardados"; h="verde";}
   const log=(SYNC.log||[]).slice(-15).reverse();
   return `<div class="note h-${h}"><b>${esc(st)}</b></div>
     <dl class="meta"><dt>Modo</dt><dd>Base de datos compartida (documentos JSON del artefacto)</dd>
@@ -58,7 +58,7 @@ async function projDelete(pid){
   const P=DB.proyectos.find(x=>x.id===pid); if(!P) return;
   if(DB.proyectos.length<2){toast("No se puede eliminar el único proyecto."); return;}
   const c=projCounts(P);
-  if(!await askConfirm({titulo:`Eliminar el proyecto «${P.proyecto.nombre}»`,html:`Se borrará el proyecto completo${SYNC.mode==="db"?" de la base de datos compartida, para todos los usuarios, incluidas sus copias automáticas":""}: ${c?`${pl(c.r,"requisito")}, ${pl(c.a,"actividad","actividades")} y ${pl(c.e,"ejecución","ejecuciones")}`:"todo su contenido"}. No se puede deshacer. Si dudas, descárgalo antes en JSON o archívalo.`,escribir:P.proyecto.nombre})) return;
+  if(!await askConfirm({titulo:`Eliminar el proyecto «${P.proyecto.nombre}»`,html:`Se borrará el proyecto completo${SYNC.mode==="db"?" de la carpeta del proyecto, para todos los usuarios, incluidas sus copias automáticas":""}: ${c?`${pl(c.r,"requisito")}, ${pl(c.a,"actividad","actividades")} y ${pl(c.e,"ejecución","ejecuciones")}`:"todo su contenido"}. No se puede deshacer. Si dudas, descárgalo antes en JSON o archívalo.`,escribir:P.proyecto.nombre})) return;
   if(P===S){const other=DB.proyectos.find(x=>x!==P&&!x.archivado)||DB.proyectos.find(x=>x!==P); projOpen(other.id); openModal("proyectos");}
   if(SYNC.mode!=="db"){backupProject(P,"Antes de eliminar el proyecto"); DB.proyectos=DB.proyectos.filter(x=>x!==P); DB.activo=DB.proyectos.indexOf(S); persist(); renderAll(); renderModal(); toast("Proyecto eliminado. Queda una copia en Datos › Copias automáticas."); return;}
   await deleteProjectDB(P);
@@ -79,7 +79,7 @@ async function deleteProjectDB(P){
       const again=await SYNC.db.doc(base).get(); if(again.exists) await del(base);
       if(pass===0) await new Promise(r=>setTimeout(r,1500));
     }
-    toast(`«${P.proyecto.nombre}» eliminado de la base de datos.`);
+    toast(`«${P.proyecto.nombre}» eliminado de la carpeta del proyecto.`);
   }catch(e){toast("No se pudo eliminar por completo: "+(e.code||e.message)+". Vuelve a intentarlo desde la gestión de proyectos.");}
   UI.pmProg=null; renderModal(); renderAll();
 }
@@ -94,7 +94,7 @@ function projectsDialog(){
         <button class="btn sm" ${busy?"disabled":""} onclick="projDownload('${esc(P.id)}')">Descargar JSON</button>
         <button class="btn sm" onclick="projArchive('${esc(P.id)}',${P.archivado?"false":"true"})">${P.archivado?"Desarchivar":"Archivar"}</button>
         <button class="btn sm" onclick="projDelete('${esc(P.id)}')">${del?"Confirmar eliminación":"Eliminar"}</button></div>
-      ${del?`<div class="note h-rojo">Se borrará el proyecto completo${SYNC.mode==="db"?" de la base de datos compartida, para todos los usuarios, incluidas sus copias automáticas. Si quieres conservarlo, descarga antes el JSON":""}. Escribe <b>${esc(P.proyecto.nombre)}</b> y pulsa «Confirmar eliminación».<input class="inp" id="pm-confirm-${esc(P.id)}" style="width:100%;margin-top:6px" autocomplete="off" aria-label="Nombre del proyecto para confirmar"><button class="btn sm" style="margin-top:6px" onclick="UI.pmDel=null;renderModal()">Cancelar</button></div>`:""}
+      ${del?`<div class="note h-rojo">Se borrará el proyecto completo${SYNC.mode==="db"?" de la carpeta del proyecto, para todos los usuarios, incluidas sus copias automáticas. Si quieres conservarlo, descarga antes el JSON":""}. Escribe <b>${esc(P.proyecto.nombre)}</b> y pulsa «Confirmar eliminación».<input class="inp" id="pm-confirm-${esc(P.id)}" style="width:100%;margin-top:6px" autocomplete="off" aria-label="Nombre del proyecto para confirmar"><button class="btn sm" style="margin-top:6px" onclick="UI.pmDel=null;renderModal()">Cancelar</button></div>`:""}
     </div>`;}).join("");
   return `${UI.pmProg?`<div class="note h-azul">Eliminando «${esc(UI.pmProg.nombre)}»: ${UI.pmProg.done} de ${UI.pmProg.total||"…"} documentos borrados. Puedes seguir trabajando.</div>`:""}
     <div class="toolbar"><button class="btn sm primary" onclick="closeModal();wizOpen('nuevo')">Nuevo proyecto</button>${nArch?`<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" ${showArch?"checked":""} onchange="UI.pmArch=this.checked;renderModal()"> Mostrar archivados (${nArch})</label>`:""}</div>

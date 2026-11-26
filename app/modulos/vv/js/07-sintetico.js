@@ -32,7 +32,7 @@ function addProject(P){if(tutBlock()) return;
   persist(); DB.proyectos.push(P); switchProject(DB.proyectos.length-1); go("vista-v");
 }
 async function createSynthetic(){
-  if(!await askConfirm({titulo:"Crear proyecto sintético",texto:"Se crea un proyecto nuevo con 1.000 requisitos para pruebas de escala. En la base de datos compartida supone miles de escrituras.",accion:"Crear",peligro:false})) return;
+  if(!await askConfirm({titulo:"Crear proyecto sintético",texto:"Se crea un proyecto nuevo con 1.000 requisitos para pruebas de escala. En la carpeta del proyecto supone miles de ficheros.",accion:"Crear",peligro:false})) return;
   const t0=performance.now(); const P=synthProject(1000); P.id="p"+Math.random().toString(36).slice(2,9); addProject(P);
   toast(`Proyecto sintético creado en ${Math.round(performance.now()-t0)} ms: ${P.requisitos.length} requisitos, ${P.ensayos.length} ensayos, ${P.ejecuciones.length} ejecuciones.`);
 }

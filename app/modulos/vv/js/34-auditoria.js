@@ -36,7 +36,7 @@ async function verifyAudit(){
   res.fecha=new Date().toISOString(); SYNC.auditRes=res; UI.audBusy=false; renderAll();
 }
 function viewAuditoria(){
-  if(SYNC.mode!=="db") return `<div class="note h-gris">El registro de auditoría necesita la base de datos compartida. En esta vista los datos solo se guardan en el navegador.</div>`;
+  if(SYNC.mode!=="db") return `<div class="note h-gris">El registro de auditoría necesita la carpeta del proyecto. Sin proyecto activo, los datos solo se guardan en este navegador.</div>`;
   const all=allEvents().slice().reverse(), f=UI.audF.trim().toLowerCase(), res=SYNC.auditRes;
   const list=all.filter(ev=>!f||[ev.doc,ev.accion,(ev.campos||[]).join(" "),ev.autor&&ev.autor.nombre].join(" ").toLowerCase().includes(f)).slice(0,300);
   const stc=ev=>{const st=res&&res.estado[ev.bucket+"#"+ev.n]; if(st==="mal") return chip("rojo","Alterado"); if(st==="ok") return chip("verde","Firma verificada"); if(st==="sinfirma") return chip("gris","Sin firmar"); return ev.sig?chip("azul","Firmado"):chip("gris","Sin firmar");};

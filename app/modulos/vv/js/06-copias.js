@@ -2,7 +2,7 @@
 /* ---------- Copias de seguridad automáticas ---------- */
 const BKEY="vv-copias", COPIA_CHUNK=180000;
 function backupBeforeMigration(P,from){return backupProject(P,`Antes de actualizar los datos del esquema ${from} al ${SCHEMA_VERSION}`);}
-/* Guarda una copia completa del proyecto: en la base de datos compartida si está conectada
+/* Guarda una copia completa del proyecto: en la carpeta del proyecto si está conectada
    (troceada en documentos de menos de 256 KB) o, si no, en este navegador. */
 function backupProject(P,motivo){
   if(P&&P._tut) return null;

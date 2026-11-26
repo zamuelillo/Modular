@@ -134,7 +134,6 @@ async function vincSync(opts){
       if(r.nuevos||r.cambian||r.revisar) toast(`Requisitos (r${doc.revision}): ${[r.nuevos?pl(r.nuevos,"nuevo"):"",r.cambian?pl(r.cambian,"cambio","cambios"):"",r.revisar?r.revisar+" a revisar":""].filter(Boolean).join(", ")}.`);}
     if(await vincEnlaces(io)) cambio=true;
     VINC.mensajes=await V.leerMensajes(io,P); vincBuzon(); if(VINC.buzon) VINC.buzon.actualizar();
-    await vincGuardarProyecto(io,P);
     if(cambio){markDirty(); VINC.aplicando=true; try{persist();}finally{VINC.aplicando=false;}}
     vincFoto();
     const res=vincResumen(), h=sha256(JSON.stringify(res));
@@ -343,30 +342,17 @@ function identidadDialog(){
     ${!V.ESCRITORIO?`<label class="f" style="margin-top:12px">Usuario de demostración (el mismo en los dos módulos)<select class="inp" onchange="vincV().PR.fijarIdentidadDemo(this.value);location.reload()">${PR.DEMO_USUARIOS.map(d=>`<option value="${esc(d.cuenta)}" ${d.cuenta===vincCuenta()?"selected":""}>${esc(d.nombre)} · ${esc(d.nota)}</option>`).join("")}</select></label>`:""}`;
 }
 /* ---- Proyecto activo (pantalla inicial): un proyecto de V&V por carpeta de proyecto ---- */
-/* Copia completa del proyecto de V&V en la carpeta del proyecto (vv/proyecto.json): la usa el paquete
-   de proyecto completo y la carga V&V en otro equipo o tras importar. */
-async function vincGuardarProyecto(io,P){
-  if(vincSoloLectura()||(typeof TUT!=="undefined"&&TUT.on)) return; let txt; try{txt=JSON.stringify(S);}catch(e){return;}
-  if(txt===VINC.snapTxt) return;
-  await io.escribir(vincV().rutas(P).vv+"/proyecto.json",JSON.stringify({formato:"vertice-vv",version:1,guardado:new Date().toISOString(),por:vincAutor(),importado:(S.vinculo&&S.vinculo.importado)||null,S}));
-  VINC.snapTxt=txt;
-}
+/* Al abrir: el proyecto de V&V de la carpeta del proyecto activo. Los datos ya están en <proyecto>/vv
+   (colección del motor); la copia antigua vv/proyecto.json la migra connectFolder() si hace falta. */
 async function vincProyecto(){
   const V=vincV(); if(!V||(typeof TUT!=="undefined"&&TUT.on)) return; let io; try{io=await vincIo();}catch(e){return;}
   const P=await V.PR.carpetaProyecto(io); VINC.P=P||""; if(!P) return;
-  for(let i=0;i<80&&((typeof SYNC!=="undefined"&&SYNC.loading)||!S||S.id==="__loading");i++) await new Promise(r=>setTimeout(r,250));
-  let snap=null; try{const l=await io.leer(V.rutas(P).vv+"/proyecto.json"); snap=l?JSON.parse(l.texto):null;}catch(e){}
-  const i=DB.proyectos.findIndex(p=>p.vinculo&&p.vinculo.carpeta&&V.PR.mismaCarpeta(p.vinculo.carpeta,P));
-  if(i>=0){
-    if(DB.activo!==i) switchProject(i);
-    if(snap&&snap.S&&snap.importado&&snap.importado!==(S.vinculo&&S.vinculo.importado)){
-      backupProject(S,"Antes de cargar el proyecto importado"); const id=S.id; replaceS(Object.assign(clone(snap.S),{id}));
-      S.vinculo=Object.assign({},S.vinculo||{},{carpeta:P,importado:snap.importado,conocidos:(S.vinculo&&S.vinculo.conocidos)||[]});
-      VINC.aplicando=true; try{persist();}finally{VINC.aplicando=false;} toast("Cargado el proyecto de V&V importado en la pantalla inicial.");}
-    VINC.sinProyecto=false; vincSync({forzar:true,pintar:true}); vincSondeo(); return;
-  }
-  if(snap&&snap.S){const N=clone(snap.S); delete N.id; N.vinculo=Object.assign({},N.vinculo||{},{carpeta:P,importado:snap.importado||null}); addProject(N); VINC.sinProyecto=false;
-    toast(`Cargado el proyecto de V&V de ${P}.`); vincSync({forzar:true,pintar:true}); vincSondeo(); return;}
+  for(let i=0;i<120&&(!DESK.conectado||(typeof SYNC!=="undefined"&&(SYNC.loading||(SYNC.mode==="db"&&!SYNC.primeraLista)))||!S||S.id==="__loading");i++) await new Promise(r=>setTimeout(r,250));
+  let i=DB.proyectos.findIndex(p=>p.vinculo&&p.vinculo.carpeta&&V.PR.mismaCarpeta(p.vinculo.carpeta,P));
+  /* En la carpeta del proyecto, el proyecto de V&V vinculado es el de esa carpeta aunque venga de otra (paquete importado o carpeta movida). */
+  if(i<0&&SYNC.mode==="db"){ const j=DB.proyectos.findIndex(p=>p.vinculo&&p.vinculo.carpeta&&!p.archivado);
+    if(j>=0){ const Q=DB.proyectos[j], antes=Q.vinculo.carpeta; Q.vinculo=Object.assign({},Q.vinculo,{carpeta:P}); if(DB.activo!==j) switchProject(j); markDirty(); persist(); toast(`Vínculo actualizado: ${antes} → ${P}.`); i=j; } }
+  if(i>=0){ if(DB.activo!==i) switchProject(i); VINC.sinProyecto=false; vincSync({forzar:true,pintar:true}); vincSondeo(); return; }
   VINC.sinProyecto=true; renderAll();
 }
 /* El proyecto activo aún no tiene parte de V&V: usar el abierto o crear uno vacío, ya vinculado. */

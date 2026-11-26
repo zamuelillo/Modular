@@ -72,28 +72,29 @@ Para quitar estos avisos hace falta firmar: certificado de firma de código en W
 
 1. Abre Vértice y, en la pantalla inicial, pulsa **Nuevo** en «Proyecto»: elige la carpeta del proyecto (en la biblioteca sincronizada), nombre y código. Quien lo crea es superusuario y administrador de Requisitos. Para traer un proyecto entero, pulsa **Importar** y elige un paquete `.vertice`. En «Usuarios y roles» da de alta a los demás con su cuenta `DOMINIO\usuario` y sus roles en los dos perfiles.
 2. Los dos perfiles usan el proyecto activo. En **V&V**, la primera vez pulsa «Usar … para este proyecto» o «Crear un proyecto de V&V vacío»; queda vinculado y guardado en `vv/`. Si V&V ya tenía roles con personas, adóptalos en «Usuarios y roles».
-3. En V&V, el primer usuario carga el ejemplo o sube sus proyectos desde el aviso «La base de datos compartida está vacía».
-4. Los demás verán los proyectos en unos segundos, más el tiempo que tarde OneDrive en sincronizar (normalmente menos de un minuto).
+3. Si la carpeta aún no tiene datos de V&V, al abrir V&V se copian solos: desde la copia `vv/proyecto.json` de Vértice 1.6 si la hay o, en el navegador, desde los proyectos guardados en él. Si no hay nada que copiar, el aviso «La carpeta del proyecto aún no tiene datos de V&V» permite cargar el ejemplo o crear un proyecto.
+4. Los demás verán los cambios en unos segundos, más el tiempo que tarde OneDrive en sincronizar (normalmente menos de un minuto).
 
-El aviso de la cabecera muestra «Carpeta compartida · sincronizado», «guardando…» o el número de conflictos. Pulsándolo se abre el estado: carpeta, usuario, última lectura, conflictos y copias en conflicto de OneDrive.
+El aviso de la cabecera de V&V muestra «Carpeta del proyecto · sincronizado», «guardando…» o el número de conflictos. Pulsándolo se abre el estado: carpeta, usuario, última lectura, conflictos y copias en conflicto de OneDrive.
 
-### 5. Estructura de la carpeta
+### 5. Estructura de la carpeta del proyecto
 
 ```
-Vertice-datos/
-  vertice/
-    proyectos/<proyecto>.json                 datos generales del proyecto
-    proyectos/<proyecto>/requisitos/<id>.json  (y ensayos, ejecuciones, firmantes, ncs, eventos, copias)
-    conflictos/<fecha>-<equipo>.json           versiones no aplicadas por un conflicto
+<carpeta del proyecto>/
+  requisitos/requisitos.json   almacén de Requisitos (un documento con bloqueo, revisión e historial)
+  usuarios/usuarios.json       usuarios y roles de todos los módulos
+  vv/vertice/proyectos/<id>.json                 V&V: datos generales del proyecto
+  vv/vertice/proyectos/<id>/<colección>/<id>.json  (requisitos, ensayos, ejecuciones, firmantes, ncs, eventos, copias)
+  vv/vertice/conflictos/<fecha>-<equipo>.json   versiones no aplicadas por un conflicto
+  vv/resumen.json              lo que V&V publica para los demás módulos
+  mensajes/, enlaces/          buzón y asignaciones entre módulos
 ```
 
-Cada fichero es un sobre `{k, v, por, ts, d}`: ruta lógica, versión, autor, fecha y datos. No edites estos ficheros a mano. Para una copia completa usa **Datos › Guardar en disco (JSON)** o la copia de seguridad del proyecto.
-
-**Proyecto conectado (1.5).** Cuando V&V se vincula con Requisitos, todo cuelga de la carpeta del proyecto: `requisitos/` (almacén de Requisitos), `usuarios/` (usuarios y roles de los dos módulos), `vv/` (resumen de V&V y, en el escritorio, sus datos en `vv/vertice/…`), `mensajes/` (buzón) y `enlaces/` (asignaciones). Al conectar V&V en el escritorio se propone `<carpeta del proyecto>/vv`. Detalle en [requisitos/README.md](requisitos/README.md).
+El almacén es del motor (`app/motor/almacen/`) y es el mismo en el escritorio y en el navegador: `documento.js` para los módulos con un JSON oficial (Requisitos, usuarios) y `coleccion.js` para los que guardan un fichero por elemento (V&V). En V&V cada fichero es un sobre `{k, v, por, ts, d}`: ruta lógica, versión, autor, fecha y datos. No edites estos ficheros a mano. El paquete `.vertice` lleva todo, incluidos los datos de V&V, sin los conflictos pendientes.
 
 ### 6. Si un usuario no ve los proyectos
 
-1. Comprobad en la web de SharePoint que existe `vertice/proyectos` con ficheros dentro: si no, OneDrive del primer equipo no ha subido los datos.
+1. Comprobad en la web de SharePoint que existe `vv/vertice/proyectos` en la carpeta del proyecto, con ficheros dentro: si no, OneDrive del primer equipo no ha subido los datos.
 2. En el equipo que no los ve, pulsa el aviso de la cabecera › **Diagnóstico** y revisa «Datos en» y «contenidoCarpeta».
 3. En macOS, si la cabecera dice «no se puede leer», da permiso a Vértice en Ajustes del Sistema › Privacidad y seguridad › Archivos y carpetas (o Acceso total al disco) y vuelve a abrirla.
 
