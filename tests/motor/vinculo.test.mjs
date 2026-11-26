@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../../app/modulos/requisitos/js/modelo.js';
 import * as V from '../../app/motor/vinculo.js';
-import { IoSimulado, KvMemoria } from '../../app/motor/io.js';
+import { IoSimulado, KvMemoria } from '../../app/motor/almacen/io.js';
 
 const P = 'red/UAV-X1';
 const io = () => new IoSimulado(new KvMemoria());

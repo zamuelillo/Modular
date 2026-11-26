@@ -5,7 +5,7 @@
    ===================================================================== */
 import * as M from './modelo.js';
 import { Sincronizador } from './sync.js';
-import { IoTauri, IoSimulado, KvIdb, KvMemoria } from '../../../motor/io.js';
+import { IoTauri, IoSimulado, KvIdb, KvMemoria } from '../../../motor/almacen/io.js';
 import { esc, $, toast, modal, confirmar, opciones } from './ui.js';
 import { vistaRequisitos, hayBorradores } from './v-requisitos.js';
 import { cargarVV, VV, responderCambio } from './v-verificacion.js';

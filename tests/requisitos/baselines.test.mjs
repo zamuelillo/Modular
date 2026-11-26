@@ -5,7 +5,7 @@ import * as M from '../../app/modulos/requisitos/js/modelo.js';
 import * as B from '../../app/modulos/requisitos/js/baselines.js';
 import * as PR from '../../app/motor/proyecto.js';
 import * as V from '../../app/motor/vinculo.js';
-import { IoSimulado, KvMemoria } from '../../app/motor/io.js';
+import { IoSimulado, KvMemoria } from '../../app/motor/almacen/io.js';
 
 globalThis.location = globalThis.location || { search: '' };
 const P = 'red/UAV-X1', [ana, luis, eva] = PR.DEMO_USUARIOS;

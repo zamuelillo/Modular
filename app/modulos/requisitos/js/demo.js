@@ -1,7 +1,7 @@
 /* Datos de ejemplo para el modo demostración (navegador). */
 import * as M from './modelo.js';
 import { Sincronizador, LocalMemoria } from './sync.js';
-import { IoSimulado } from '../../../motor/io.js';
+import { IoSimulado } from '../../../motor/almacen/io.js';
 
 /* Proyecto de ejemplo: los mismos requisitos que el ejemplo del perfil V&V (UAV-X1), redactados en EARS.
    Cada uno lleva como alias su identificador en V&V, para que el vínculo los reconozca. Las necesidades de usuario

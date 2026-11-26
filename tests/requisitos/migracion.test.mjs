@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../../app/modulos/requisitos/js/modelo.js';
 import { Sincronizador, LocalMemoria } from '../../app/modulos/requisitos/js/sync.js';
-import { IoSimulado, KvMemoria } from '../../app/motor/io.js';
+import { IoSimulado, KvMemoria } from '../../app/motor/almacen/io.js';
 import { recolectar, leerOrigenes, opcionesPorDefecto, planificar, aplicarMigracion, informeCSV, informeAgrupado } from '../../app/modulos/requisitos/js/migracion.js';
 
 const ORIGEN = '//servidor/Vertice-datos';

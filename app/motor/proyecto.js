@@ -17,8 +17,9 @@
    solo lectura y puede comentar en el buzón. Sin dependencias del DOM.
    ===================================================================== */
 import * as M from '../modulos/requisitos/js/modelo.js';
-import { IoTauri, IoSimulado, KvIdb, KvMemoria } from './io.js';
+import { IoTauri, IoSimulado, KvIdb, KvMemoria } from './almacen/io.js';
 import { Sincronizador, LocalMemoria } from '../modulos/requisitos/js/sync.js';
+import { conBloqueo } from './almacen/documento.js';
 
 export const ESTRUCTURA = 2;
 export const CARPETA_DEMO = 'demo/UAV-X1';
@@ -218,9 +219,7 @@ const foto = u => ({ cuenta: u.cuenta || null, nombre: u.nombre, acceso: u.acces
 export async function modificarRegistro(io, P, ident, cambio, { crear = false } = {}) {
   const R0 = rutas(P), dir = R0.usuarios;
   if (crear) { try { await io.escribir(dir + '/LEEME.txt', 'Registro de usuarios y roles del proyecto Vértice. No edites usuarios.json a mano: usa la aplicación.\r\n'); } catch { } }
-  const b = await io.bloquear(dir, REG_L, ident.cuenta, ident.equipo || '', 30000, 40, 150);
-  if (!b.obtenido) throw new Error(`El registro de usuarios está ocupado por ${b.titular?.cuenta || 'otro equipo'}; inténtalo de nuevo`);
-  try {
+  return conBloqueo(io, dir, REG_L, ident, async token => {
     const l = await io.leer(R0.registro); let R = l ? normalizar(JSON.parse(l.texto)) : null;
     if (!R && !crear) throw new Error('El proyecto todavía no tiene registro de usuarios');
     if (R && crear) throw new Error('El proyecto ya tiene registro de usuarios');
@@ -231,10 +230,10 @@ export async function modificarRegistro(io, P, ident, cambio, { crear = false } 
     const t = M.ahora();
     for (const e of eventos) R.registro.push({ n: (R.registro.at(-1)?.n || 0) + 1, uid: M.uid('g'), fecha: t, cuenta: ident.cuenta, ...e, datos: e.objetivo && R.usuarios[e.objetivo] ? foto(R.usuarios[e.objetivo]) : e.datos ?? null });
     await sellar(R);
-    R.revision = anterior + 1; R.actualizado = t; R.publicadoPor = { cuenta: ident.cuenta, equipo: ident.equipo || '', fecha: t, sello: b.token + ':' + M.uid('p') };
-    await io.publicar(dir, REG_F, REG_L, b.token, anterior, JSON.stringify(R, null, 1), 50);
+    R.revision = anterior + 1; R.actualizado = t; R.publicadoPor = { cuenta: ident.cuenta, equipo: ident.equipo || '', fecha: t, sello: token + ':' + M.uid('p') };
+    await io.publicar(dir, REG_F, REG_L, token, anterior, JSON.stringify(R, null, 1), 50);
     return R;
-  } finally { try { await io.liberar(dir, REG_L, b.token); } catch { } }
+  }, { mensaje: tit => `El registro de usuarios está ocupado por ${tit?.cuenta || 'otro equipo'}; inténtalo de nuevo` });
 }
 /* Reglas que el registro cumple siempre. */
 export function comprobar(R) {
