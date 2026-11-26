@@ -16,7 +16,9 @@ const vincSuper=()=>{const V=vincV(); return !!(V&&VINC.reg&&V.PR.esSuper(VINC.r
 const vincSoloLectura=()=>vincOn()&&!!VINC.reg&&!vincRoles().length;
 const vincPuedeAtender=()=>{const r=vincRoles(); return !r||vincSuper()||r.some(x=>vincV().PR.ROLES_VV_ATIENDEN.includes(x));};
 const vincPuedePedir=()=>{const r=vincRoles(); return !r||r.length>0;};
-const vincRolesDelRegistro=()=>vincOn()&&!!(VINC.reg&&VINC.reg.vvAdoptado);
+/* El proyecto gobierna: las personas de cada rol de V&V salen del registro de usuarios del proyecto. Solo un proyecto
+   de V&V anterior al registro, con personas propias, espera a que se adopten (pantalla inicial › Usuarios y roles). */
+const vincRolesDelRegistro=()=>vincOn()&&!!VINC.reg&&(!!VINC.reg.vvAdoptado||!!(S.vinculo&&S.vinculo.rolesDelRegistro));
 
 async function vincIo(){
   if(VINC.io) return VINC.io; const V=vincV(); if(!V) throw new Error("El módulo del vínculo aún no se ha cargado");
@@ -128,6 +130,8 @@ async function vincSync(opts){
   try{
     const V=vincV(), io=await vincIo(), P=S.vinculo.carpeta; let cambio=false;
     try{const R=await V.PR.leerRegistro(io,P); if((R&&R.revision)!==(VINC.reg&&VINC.reg.revision)){VINC.reg=R; opts.pintar=true;}}catch(e){}
+    /* Sin personas propias en los roles de V&V no hay nada que adoptar: desde ya, los roles los gobierna el registro. */
+    if(VINC.reg&&!VINC.reg.vvAdoptado&&!S.vinculo.rolesDelRegistro&&!(S.roles||[]).some(r=>(r.personas||[]).length)){S.vinculo.rolesDelRegistro=true; cambio=true;}
     if(vincRolesDelRegistro()&&vincRolesEspejo()) cambio=true;
     const doc=await V.leerOficial(io,P);
     if(!doc) throw new Error("No hay requisitos publicados en la carpeta del proyecto");

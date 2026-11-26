@@ -50,7 +50,17 @@ async function iniciar() {
   X.io = await PR.abrirIo(PR.ESCRITORIO ? null : PR.identidadDemo()); X.ident = await PR.identidad(X.io); X.P = await PR.carpetaProyecto(X.io);
   if (!PR.ESCRITORIO && X.P === PR.CARPETA_DEMO) await PR.asegurarDemo(X.io, X.P);
   X.inf = X.P ? await PR.infoProyecto(X.io, X.P) : null; X.R = X.inf?.registro || null;
-  await pintarProyecto(); await pintarSesion();
+  await pintarProyecto(); await pintarSesion(); await pintarUsuarios();
+}
+/* Usuarios y roles del proyecto, aquí mismo: el registro común que aplican todos los módulos. */
+async function pintarUsuarios() {
+  const box = $('#usu'), inf = X.inf; if (!X.P || !inf || !(inf.almacen || inf.registro)) { box.hidden = true; return; }
+  box.hidden = false;
+  const cuenta = () => { const n = X.R ? Object.values(X.R.usuarios).filter(u => u.activo).length : 0; $('#usu-n').textContent = X.R ? `${n} personas · los aplican ${MOD.modulos().map(m => m.nombre).join(', ')}` : 'el proyecto todavía no tiene registro de usuarios'; };
+  cuenta();
+  if (!X.R || PR.esSuper(X.R, X.ident.cuenta) || MOD.modulos().some(m => PR.puedeGestionar(X.R, X.ident.cuenta, m.id))) box.open = true;
+  const { montarUsuarios } = await import('./v-usuarios.js');
+  await montarUsuarios($('#usu-c'), { compacto: true, alCambiar: async R => { X.R = R; cuenta(); await pintarSesion(); } });
 }
 
 async function pintarProyecto() {
@@ -67,7 +77,7 @@ async function pintarProyecto() {
 async function pintarSesion() {
   const box = $('#sesion'), R = X.R, ident = X.ident, u = PR.usuarioDe(R, ident.cuenta); box.hidden = false;
   const sel = !PR.ESCRITORIO ? `<label>Usuario de demostración <select id="quien">${PR.DEMO_USUARIOS.map(d => `<option value="${esc(d.cuenta)}" ${d.cuenta === ident.cuenta ? 'selected' : ''}>${esc(d.nombre)} · ${esc(d.nota)}</option>`).join('')}</select></label>` : `<span><b>${esc(u?.nombre || ident.cuenta)}</b> <span class="mono">${esc(ident.cuenta)}</span></span>`;
-  box.innerHTML = `${sel}<span class="sp"></span>${X.P ? '<a href="usuarios.html?volver=inicio.html%3Felegir">Usuarios y roles</a>' : ''}`;
+  box.innerHTML = `${sel}<span class="sp"></span>`;
   const q = $('#quien'); if (q) q.onchange = () => { PR.fijarIdentidadDemo(q.value); location.reload(); };
   const ms = X.P ? await V.leerMensajes(X.io, X.P).catch(() => []) : [];
   const pinta = (perfil, roles, nombres) => {

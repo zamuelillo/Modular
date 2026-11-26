@@ -142,3 +142,12 @@ test('novedades por módulo: lo de un módulo avisa a todo el otro hasta que alg
   await V.responder(io, P, m.uid, { estado: 'aceptada', perfil: 'requisitos', rol: true, por: 'Luis Gómez', cuenta: luis.cuenta });
   x = (await V.leerMensajes(io, P))[0]; assert.ok(!V.novedadPara(x, 'requisitos')); assert.ok(V.novedadPara(x, 'vv'), 'la respuesta es novedad para V&V');
 });
+
+test('el proyecto gobierna: un proyecto nuevo nace con los roles de todos los módulos en su registro, sin nada que adoptar', async () => {
+  const io = new IoSimulado(new KvMemoria());
+  const inf = await PR.crearProyecto(io, 'red/NUEVO', ana, { nombre: 'Nuevo', codigo: 'NV' });
+  const R = inf.registro;
+  assert.equal(R.vvAdoptado, true); assert.deepEqual(PR.catalogoVV(R).map(r => r.id), PR.ROLES_VV_DEF.map(r => r.id));
+  const R2 = await PR.modificarRegistro(io, 'red/NUEVO', ana, R => PR.guardarUsuario(R, ana.cuenta, { nombre: 'Pepe', cuenta: 'DEMO\\pepe', req: ['autor'], vv: ['ing'] }));
+  assert.deepEqual(PR.rolesReq(R2, 'DEMO\\pepe'), ['autor']); assert.deepEqual(PR.personasVV(R2).ing, ['Pepe']);
+});

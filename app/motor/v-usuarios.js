@@ -5,29 +5,35 @@ import * as PR from './proyecto.js';
 import * as MOD from './modulos.js';
 
 const $ = s => document.querySelector(s);
+/* Se monta en un contenedor: la página «Usuarios y roles» (completa) o el bloque del proyecto de la pantalla inicial (compacto). */
+let RAIZ = null, COMPACTO = false, AL_CAMBIAR = null;
+const PAGINA = !!document.getElementById('volver');
+const $m = s => RAIZ.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fecha = ts => { try { return new Date(ts).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }); } catch { return ts || ''; } };
-function toast(m, tipo) { const t = $('#toast'); t.textContent = m; t.className = tipo || ''; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 4500); }
+function toast(m, tipo) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); t.hidden = true; document.body.appendChild(t); } t.textContent = m; t.className = tipo || ''; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 4500); }
 const X = { io: null, ident: null, P: '', R: null, ver: null, semilla: null, resumenes: {}, q: '', bajas: false };
 const MODS = () => MOD.modulos(), clave = m => m.registro?.clave || m.id;
 const leerJSON = async r => { try { const l = await X.io.leer(r); return l ? JSON.parse(l.texto) : null; } catch { return null; } };
 
-const volver = new URLSearchParams(location.search).get('volver');
+const volver = PAGINA ? new URLSearchParams(location.search).get('volver') : null;
 if (volver && /^[\w\-/.]+\.html(\?[\w=&]*)?$/.test(volver)) $('#volver').href = volver;
 
 async function cargar() {
   X.io = await PR.abrirIo(PR.ESCRITORIO ? null : PR.identidadDemo());
   X.ident = await PR.identidad(X.io);
   X.P = await PR.carpetaProyecto(X.io);
-  if (!X.P) { $('#main').innerHTML = '<div class="note warn">Todavía no hay carpeta de proyecto: ábrela o créala en la pantalla inicial.</div>'; return; }
+  if (!X.P) { RAIZ.innerHTML = '<div class="note warn">Todavía no hay carpeta de proyecto: ábrela o créala en la pantalla inicial.</div>'; return; }
   if (!PR.ESCRITORIO) await PR.asegurarDemo(X.io, X.P);
   await recargar();
 }
 async function recargar() {
-  try { X.R = await PR.leerRegistro(X.io, X.P); X.ver = X.R ? await PR.verificarRegistro(X.R) : null; } catch (e) { $('#main').innerHTML = `<div class="note err">No se puede leer la carpeta del proyecto: ${esc(e.message)}</div>`; return; }
+  const rev0 = X.R?.revision;
+  try { X.R = await PR.leerRegistro(X.io, X.P); X.ver = X.R ? await PR.verificarRegistro(X.R) : null; } catch (e) { RAIZ.innerHTML = `<div class="note err">No se puede leer la carpeta del proyecto: ${esc(e.message)}</div>`; return; }
   /* Usuarios que ya tenía un módulo antes del registro común (gancho semillaRegistro) y resúmenes públicos (para adoptar roles). */
   X.semilla = null; for (const [id, x] of Object.entries(await MOD.llamar('semillaRegistro', X.io, X.P).catch(() => ({})))) if (x?.usuarios && !X.semilla) X.semilla = { modulo: id, ...x };
   X.resumenes = {}; for (const m of MODS()) if (m.resumen) X.resumenes[m.id] = await leerJSON(X.P + '/' + m.resumen);
+  if (AL_CAMBIAR && X.R?.revision !== rev0) { try { AL_CAMBIAR(X.R); } catch (e) { console.error(e); } }
   render();
 }
 const yo = () => X.ident.cuenta;
@@ -42,8 +48,8 @@ function sesion() {
 }
 
 function render() {
-  sesion();
-  $('#proj').textContent = X.R ? `${X.R.proyecto.codigo || ''} · ${X.R.proyecto.nombre || ''} · registro r${X.R.revision}` : X.P;
+  if (PAGINA) sesion();
+  if (PAGINA) $('#proj').textContent = X.R ? `${X.R.proyecto.codigo || ''} · ${X.R.proyecto.nombre || ''} · registro r${X.R.revision}` : X.P;
   if (!X.R) return renderSinRegistro();
   const p = permisos(), mios = MODS().filter(m => p.g[m.id]);
   const us = Object.values(X.R.usuarios).filter(u => (X.bajas || u.activo) && (!X.q || (u.nombre + ' ' + (u.cuenta || '')).toLowerCase().includes(X.q)))
@@ -51,10 +57,11 @@ function render() {
   const quePuedo = p.sup ? 'Eres <b>superusuario</b>: gestionas usuarios, acceso y roles de todos los módulos.'
     : mios.length ? `Gestionas ${mios.map(m => `los roles de ${esc(m.nombre)}`).join(' y ')} y puedes dar de alta personas.`
       : `Lo ves en solo lectura. Gestionan usuarios y roles el superusuario y, en cada módulo, ${MODS().map(m => `${esc(m.textoGestor || 'su gestor')} (${esc(m.nombre)})`).join(', ')}.`;
-  const adop = MODS().filter(m => m.registro?.adoptado && !X.R[m.registro.adoptado]).map(m => tarjetaAdopcion(p, m)).join('');
+  /* Adoptar solo tiene sentido si el módulo tenía personas propias (proyectos anteriores al registro común). */
+  const adop = MODS().filter(m => m.registro?.adoptado && !X.R[m.registro.adoptado] && (X.resumenes[m.id]?.roles || []).some(r => (r.personas || []).length)).map(m => tarjetaAdopcion(p, m)).join('');
   const celda = (u, m) => { const xs = u[clave(m)] || []; return xs.map(r => `<span class="rol m-${esc(m.id)}">${esc(PR.nombreRol(X.R, m.id, r))}</span>`).join('') || (u.super ? '<span class="muted small">todos (superusuario)</span>' : u.acceso ? '<span class="muted small">solo lectura</span>' : '<span class="muted small">—</span>'); };
-  $('#main').innerHTML = `
-    <div class="card"><div class="row"><h2 style="flex:1">Usuarios y roles del proyecto</h2>${p.alta ? '<button class="btn primary" id="nuevo">Añadir persona</button>' : ''}</div>
+  RAIZ.innerHTML = `
+    <div class="card"><div class="row"><h2 style="flex:1">Usuarios y roles del proyecto</h2>${COMPACTO ? `<span class="muted small">Los ven y aplican todos los módulos del proyecto</span>` : ''}${p.alta ? '<button class="btn primary" id="nuevo">Añadir persona</button>' : ''}</div>
       <p class="small muted" style="margin:0">Una sola lista para toda la aplicación: cada persona tiene sus roles en cada módulo. Quien no tiene rol en un módulo lo ve en <b>solo lectura</b> y puede comentar en el buzón. Las personas «sin acceso» no entran en la aplicación; solo figuran en los roles de los módulos que lo admiten (${esc(MODS().filter(m => m.registro?.sinAcceso).map(m => m.nombre).join(', ') || 'ninguno')}: firmas, briefings, informes).</p>
       <div class="note">${quePuedo}</div>
       ${X.ver && !X.ver.ok ? `<div class="note err"><b>El registro no cuadra:</b> ${X.ver.problemas.map(esc).join(' · ')}. Puede haberse editado fuera de la aplicación; revisa el historial en <span class="mono">usuarios/historial</span>.</div>` : X.ver ? `<div class="note ok">Registro íntegro: ${X.R.registro.length} cambios encadenados.</div>` : ''}
@@ -65,25 +72,26 @@ function render() {
         <td class="small">${!u.activo ? 'Baja' : u.acceso ? 'Con acceso' : 'Sin acceso'}</td><td><button class="btn sm" data-ed="${esc(u.clave)}">${gestionaAlgo(p) ? 'Editar' : 'Ver'}</button></td></tr>`).join('')}
       </tbody></table></div></div>
     ${adop}
+    ${COMPACTO ? `<p class="small" style="margin:0"><a href="usuarios.html?volver=inicio.html%3Felegir">Qué hace cada rol e historial de cambios →</a></p>` : `
     <div class="card"><h3>Qué hace cada rol</h3><div class="grid2 small">
       ${MODS().map(m => `<div><b>${esc(m.nombre)}</b><br>${esc(m.ayudaRoles || Object.values(m.roles || {}).join(', '))}${m.textoGestor ? `<br>Asigna sus roles ${esc(m.textoGestor)}.` : ''}</div>`).join('')}
       <div><b>Superusuario</b><br>Todos los roles de todos los módulos, alta y baja de personas, acceso y otros superusuarios. Debe haber siempre al menos uno.</div></div></div>
     <div class="card"><h3>Historial de cambios</h3><div class="tablewrap"><table class="t"><thead><tr><th>#</th><th>Fecha</th><th>Quién</th><th>Persona</th><th>Cambio</th></tr></thead><tbody>
       ${[...X.R.registro].reverse().slice(0, 60).map(e => `<tr><td class="small">${e.n}</td><td class="small">${esc(fecha(e.fecha))}</td><td class="small">${esc(PR.nombreDe(X.R, e.cuenta))}</td><td>${esc(e.datos?.nombre || (e.objetivo ? X.R.usuarios[e.objetivo]?.nombre : '') || '—')}</td><td class="small">${esc(e.detalle || e.tipo)}</td></tr>`).join('')}
-    </tbody></table></div></div>`;
-  $('#q').oninput = e => { X.q = e.target.value.toLowerCase(); const pos = e.target.selectionStart; render(); const i = $('#q'); i.focus(); i.setSelectionRange(pos, pos); };
-  $('#bajas').onchange = e => { X.bajas = e.target.checked; render(); };
-  const nv = $('#nuevo'); if (nv) nv.onclick = () => editor(null);
-  document.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editor(X.R.usuarios[b.dataset.ed]));
-  document.querySelectorAll('[data-adoptar]').forEach(b => b.onclick = () => adoptar(b.dataset.adoptar));
+    </tbody></table></div></div>`}`;
+  $m('#q').oninput = e => { X.q = e.target.value.toLowerCase(); const pos = e.target.selectionStart; render(); const i = $m('#q'); i.focus(); i.setSelectionRange(pos, pos); };
+  $m('#bajas').onchange = e => { X.bajas = e.target.checked; render(); };
+  const nv = $m('#nuevo'); if (nv) nv.onclick = () => editor(null);
+  RAIZ.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editor(X.R.usuarios[b.dataset.ed]));
+  RAIZ.querySelectorAll('[data-adoptar]').forEach(b => b.onclick = () => adoptar(b.dataset.adoptar));
 }
 
 function renderSinRegistro() {
   const sem = X.semilla, nom = sem ? MOD.nombre(sem.modulo) : '', puede = !sem || !(sem.gestores || []).length || (sem.gestores || []).some(c => c.toLowerCase() === yo().toLowerCase());
-  $('#main').innerHTML = `<div class="card"><h2>Este proyecto todavía no tiene registro de usuarios</h2>
+  RAIZ.innerHTML = `<div class="card"><h2>Este proyecto todavía no tiene registro de usuarios</h2>
     <p>El registro reúne en la carpeta del proyecto (<span class="mono">usuarios/</span>) a todas las personas con sus roles en cada módulo. ${sem ? `Los ${sem.usuarios.length} usuarios del almacén de ${esc(nom)} pasan con sus roles.` : ''} Quien lo crea queda como <b>superusuario</b>.</p>
     ${puede ? '<div class="row"><button class="btn primary" id="crear">Crear el registro de usuarios</button></div>' : `<div class="note warn">Lo crea quien gestiona el almacén de ${esc(nom)}.</div>`}</div>`;
-  const c = $('#crear'); if (c) c.onclick = async () => {
+  const c = $m('#crear'); if (c) c.onclick = async () => {
     c.disabled = true;
     try { await PR.crearRegistro(X.io, X.P, X.ident, { proyecto: sem?.proyecto, semilla: sem && { modulo: sem.modulo, usuarios: sem.usuarios }, nombre: sem?.usuarios.find(u => u.cuenta?.toLowerCase() === yo().toLowerCase())?.nombre }); toast('Registro creado: eres superusuario'); await recargar(); }
     catch (e) { c.disabled = false; toast(e.message, 'err'); }
@@ -99,7 +107,7 @@ function tarjetaAdopcion(p, m) {
     ${roles.length && p.g[m.id] ? `<div class="row"><button class="btn primary" data-adoptar="${esc(m.id)}">Adoptar los roles de ${N}</button></div>` : roles.length ? `<p class="muted small" style="margin:0">Los adopta un superusuario o ${esc(m.textoGestor || 'su gestor')}.</p>` : ''}</div>`;
 }
 async function adoptar(id) {
-  const b = document.querySelector(`[data-adoptar="${id}"]`); b.disabled = true;
+  const b = RAIZ.querySelector(`[data-adoptar="${id}"]`); b.disabled = true;
   try { await PR.modificarRegistro(X.io, X.P, X.ident, R => PR.adoptarRoles(R, yo(), id, X.resumenes[id].roles)); toast(`Roles de ${MOD.nombre(id)} adoptados: el módulo los tomará en su próxima sincronización`); await recargar(); }
   catch (e) { b.disabled = false; toast(e.message, 'err'); }
 }
@@ -138,5 +146,9 @@ function editor(u) {
   document.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { cerrar(); document.removeEventListener('keydown', k); } });
 }
 
-cargar().catch(e => { console.error(e); $('#main').innerHTML = `<div class="note err">No se pudo iniciar: ${esc(e.message)}</div>`; });
-setInterval(() => { if (!document.hidden && X.R && !document.querySelector('.scrim')) PR.leerRegistro(X.io, X.P).then(R => { if (R && R.revision !== X.R.revision) recargar(); }).catch(() => { }); }, 6000);
+export async function montarUsuarios(contenedor, { compacto = false, alCambiar = null } = {}) {
+  RAIZ = contenedor; COMPACTO = compacto; AL_CAMBIAR = alCambiar;
+  try { await cargar(); } catch (e) { console.error(e); RAIZ.innerHTML = `<div class="note err">No se pudo cargar: ${esc(e.message)}</div>`; }
+  setInterval(() => { if (!document.hidden && X.R && !document.querySelector('.scrim') && !RAIZ.contains(document.activeElement)) PR.leerRegistro(X.io, X.P).then(R => { if (R && R.revision !== X.R.revision) recargar(); }).catch(() => { }); }, 6000);
+}
+if (PAGINA) montarUsuarios($('#main'));

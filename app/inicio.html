@@ -15,14 +15,26 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="motor/comun.css">
 <style>
 :root{--bg:#eef2f2;--surface:#fff;--surface2:#f5f8f8;--ink:#142120;--muted:#566766;--line:#d3dcdb;--accent:#0d6870;--accent2:#e3f0f0;--pend:#3a62c8;
   --display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;--body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#0e1514;--surface:#162020;--surface2:#1b2727;--ink:#e2eae9;--muted:#93a4a2;--line:#2c3938;--accent:#4fb8c1;--accent2:#173236;--pend:#7f9bff;color-scheme:dark}}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;display:grid;place-items:center;padding:24px}
-main{width:min(880px,100%)}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;display:grid;padding:24px}
+main{width:min(880px,100%);margin:auto;display:block;padding:0;max-width:none}
+/* Usuarios y roles del proyecto (componente del motor, compacto) */
+.usu{margin:0 0 10px}
+.usu>summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:baseline;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 16px;font-size:14px}
+.usu>summary::-webkit-details-marker{display:none}
+.usu>summary::before{content:"▸";color:var(--muted)}
+.usu[open]>summary::before{content:"▾"}
+.usu>summary b{font-family:var(--display);font-size:16px}
+.usu[open]>summary{border-radius:12px 12px 0 0;border-bottom:0}
+.usu-c{display:grid;gap:10px}
+.usu-c>.card{border-radius:0 0 12px 12px}
+.usu-c>.card+.card{border-radius:12px}
 h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spacing:.01em}
 .lead{color:var(--muted);margin:6px 0 28px;font-size:16px}
 .perfiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
@@ -82,6 +94,7 @@ h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spa
   <p class="lead">¿Con qué perfil vas a trabajar?</p>
   <div class="proy" id="proy" hidden></div>
   <div class="sesion" id="sesion" hidden></div>
+  <details class="usu" id="usu" hidden><summary><b>Usuarios y roles</b><span class="muted small" id="usu-n"></span></summary><div class="usu-c" id="usu-c"></div></details>
   <div class="perfiles" id="perfiles"></div>
   <div class="pie">
     <label><input type="checkbox" id="recordar"> Entrar siempre con este perfil en este equipo</label>

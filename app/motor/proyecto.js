@@ -326,6 +326,8 @@ export function guardarUsuario(R, actor, datos) {
 export function crearRegistro(io, P, ident, { proyecto = {}, semilla = null, nombre } = {}) {
   return modificarRegistro(io, P, ident, R => {
     R.proyecto = { codigo: proyecto.codigo || '', nombre: proyecto.nombre || '' };
+    /* El proyecto gobierna los roles de todos los módulos desde el principio: catálogo del manifiesto y nada que adoptar. */
+    for (const m of MOD.modulos()) { const x = m.registro || {}; if (x.catalogo && !(R[x.catalogo] || []).length) R[x.catalogo] = MOD.catalogo(null, m.id).map(r => ({ ...r })); if (x.adoptado) R[x.adoptado] = true; }
     const ev = [];
     if (semilla?.modulo) {
       const k = clave(semilla.modulo), ok = validos(R, semilla.modulo), nom = MOD.nombre(semilla.modulo);

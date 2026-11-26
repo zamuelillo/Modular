@@ -10,6 +10,15 @@
 | Integración continua | El workflow Escritorio ya no compila en cada push: solo a mano o con una etiqueta `v*` |
 | Comportamiento | Sin cambios: misma carpeta de proyecto, mismos datos y mismo paquete `.vertice` |
 
+## Modular · el proyecto gobierna (sin publicar)
+
+| Tema | Cambio |
+| --- | --- |
+| Usuarios y roles en la pantalla inicial | Dentro del bloque del proyecto: lista, alta y edición de personas con roles de cualquier módulo (el componente del motor, también en su página completa con historial) |
+| Propagación | El registro del proyecto gobierna los roles de todos los módulos desde que se crea (catálogo del manifiesto, nada que adoptar). V&V toma siempre las personas de cada rol del registro y se actualiza solo; los proyectos anteriores sin personas propias en V&V pasan a gobernarse también desde el registro. La adopción solo se ofrece si hay personas antiguas que pasar |
+| V&V y el proyecto activo | V&V trabaja siempre sobre el proyecto activo y prepara y vincula su parte sola; fuera su gestión de proyectos y de datos propia |
+| Interfaz | No se vacían los campos ni se pierde el desplazamiento al llegar cambios de la carpeta |
+
 ## Modular · fase 4 (sin publicar)
 
 | Tema | Cambio |
