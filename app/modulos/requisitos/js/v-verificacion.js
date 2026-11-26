@@ -1,7 +1,7 @@
 /* Verificación vista desde Requisitos: lo que publica el perfil V&V del mismo proyecto (ensayos, ejecuciones, NC),
-   las asignaciones ensayo ↔ plan VV y los mensajes entre perfiles. Contrato en comun/vinculo.js. */
+   las asignaciones ensayo ↔ plan VV y los mensajes entre perfiles. Contrato en motor/vinculo.js. */
 import * as M from './modelo.js';
-import * as V from '../../comun/vinculo.js';
+import * as V from '../../../motor/vinculo.js';
 import { esc, toast, modal, confirmar, fechaCorta, chipVV } from './ui.js';
 
 /* Datos de V&V en memoria; se recargan al sincronizar y cada pocos segundos. */

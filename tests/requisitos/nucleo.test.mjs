@@ -1,10 +1,10 @@
 // Pruebas del núcleo: modelo, roles, decisiones, sincronización entre varios clientes, conflictos,
-// desconexión, idempotencia, registro encadenado y restauración. Ejecutar: node --test requisitos/tests/
+// desconexión, idempotencia, registro encadenado y restauración. Ejecutar: node --test tests/requisitos/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as M from '../../app/requisitos/js/modelo.js';
-import { Sincronizador, LocalMemoria, FICHERO } from '../../app/requisitos/js/sync.js';
-import { IoSimulado, KvMemoria } from '../../app/requisitos/js/io.js';
+import * as M from '../../app/modulos/requisitos/js/modelo.js';
+import { Sincronizador, LocalMemoria, FICHERO } from '../../app/modulos/requisitos/js/sync.js';
+import { IoSimulado, KvMemoria } from '../../app/motor/io.js';
 
 const CARPETA = '//servidor/requisitos';
 const ID = n => ({ cuenta: `DOM\\${n}`, usuario: n, dominio: 'DOM', equipo: `PC-${n}`, fuente: 'prueba' });

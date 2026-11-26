@@ -16,9 +16,9 @@
    solo figuran en los roles de V&V (firmas, briefings, informes). Quien no tiene rol en un módulo lo ve en
    solo lectura y puede comentar en el buzón. Sin dependencias del DOM.
    ===================================================================== */
-import * as M from '../requisitos/js/modelo.js';
-import { IoTauri, IoSimulado, KvIdb, KvMemoria } from '../requisitos/js/io.js';
-import { Sincronizador, LocalMemoria } from '../requisitos/js/sync.js';
+import * as M from '../modulos/requisitos/js/modelo.js';
+import { IoTauri, IoSimulado, KvIdb, KvMemoria } from './io.js';
+import { Sincronizador, LocalMemoria } from '../modulos/requisitos/js/sync.js';
 
 export const ESTRUCTURA = 2;
 export const CARPETA_DEMO = 'demo/UAV-X1';
@@ -357,7 +357,7 @@ export function crearRegistroDemo(io, P) {
 export async function asegurarDemo(io, P = CARPETA_DEMO, { cualquiera = false } = {}) {
   if (ESCRITORIO || (!cualquiera && limpia(P) !== CARPETA_DEMO)) return false; let hecho = false;
   const A = await carpetaAlmacen(io, P);
-  if (!await existe(io, A + '/requisitos.json')) { const { sembrarDemo } = await import('../requisitos/js/demo.js'); await sembrarDemo(io, A, DEMO_USUARIOS.slice(0, 3)); hecho = true; }
+  if (!await existe(io, A + '/requisitos.json')) { const { sembrarDemo } = await import('../modulos/requisitos/js/demo.js'); await sembrarDemo(io, A, DEMO_USUARIOS.slice(0, 3)); hecho = true; }
   if (!await existe(io, rutas(P).registro)) { await crearRegistroDemo(io, P); hecho = true; }
   return hecho;
 }

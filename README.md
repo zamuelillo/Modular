@@ -18,7 +18,28 @@ Con «Entrar siempre con este perfil en este equipo» se salta la pantalla; **Ca
 
 Cada perfil tiene su **Tutorial** y su **buscador** (Ctrl K). Novedades por versión en [CAMBIOS.md](CAMBIOS.md).
 
-`app/` es la aplicación web: `app/inicio.html` es la pantalla de perfil, `app/index.html` el perfil V&V y `app/requisitos/` el perfil Requisitos. `escritorio/` la empaqueta con Tauri 2 para Windows y macOS; `requisitos/almacen/` es el almacén en Rust del perfil Requisitos; `herramientas/` contiene el Redactor de requisitos; `tests/` contiene las pruebas automatizadas.
+## Estructura: motor + módulos
+
+Modular organiza Vértice como un **motor común** y **módulos**. Hoy hay dos módulos (Requisitos y V&V); vendrán Planificación (desde PBS) y Calificación (desde qualify). Todos están siempre activos y van en un solo instalador.
+
+```
+app/
+  inicio.html, usuarios.html   páginas del motor: pantalla inicial y «Usuarios y roles» (index.html redirige a inicio.html)
+  motor/                       proyecto activo y paquete .vertice, entrada y salida (io.js), utilidades (util.js),
+                               usuarios y roles, buzón de mensajes y vínculo entre módulos
+  modulos/<id>/                cada módulo con su modulo.json (nombre, icono, entrada, datos, roles, mensajes, trazas, paquete)
+    requisitos/                módulos ES
+    vv/                        scripts globales js/00…99
+  vendor/                      librerías de exportación compartidas
+motor/almacen/                 almacén en Rust (bloqueo y publicación condicionada en la carpeta de red)
+escritorio/                    app de escritorio Tauri 2 (Windows y macOS)
+herramientas/                  Redactor de requisitos y empaquetado de la demo
+tests/motor, tests/requisitos, tests/vv   pruebas automatizadas
+```
+
+Pruebas: `node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs`. Demo web: `python3 herramientas/empaquetar-demo.py` (genera `dist/demo`).
+
+**Reglas del contrato**: un módulo nunca lee las carpetas de datos de otro; se comunica por mensajes, enlaces y un resumen público de solo lectura (como `vv/resumen.json`). En la fase 1 los manifiestos son descriptivos (un test comprueba que cuadran con el código); el motor aún importa el modelo y el Sincronizador de Requisitos, y eso se separa en las fases 2 y 4.
 
 
 Cada persona instala la app en su equipo. Todos trabajan sobre la **misma biblioteca de SharePoint**, sincronizada en cada equipo con OneDrive. Vértice guarda un JSON por elemento (requisito, actividad, ejecución, NC, firmante), detecta los cambios de los demás cada 3 segundos y nunca sobrescribe el trabajo de otro: si dos personas cambian lo mismo a la vez, la segunda ve su versión en **Conflictos** para aplicarla o descartarla.
@@ -35,7 +56,7 @@ Cada persona instala la app en su equipo. Todos trabajan sobre la **misma biblio
 Necesitas una cuenta de GitHub (gratuita).
 
 1. Crea un repositorio privado y sube el contenido de esta carpeta (`app/`, `escritorio/`, `.github/`).
-2. En el repositorio: **Actions › Escritorio › Run workflow**. Tarda unos 15 minutos.
+2. En el repositorio: **Actions › Escritorio › Run workflow** (solo se compila cuando se lanza a mano o con una etiqueta `v*`). Tarda unos 15 minutos.
 3. Al terminar, descarga los artefactos **Vertice-Windows** (`.msi` y `.exe`) y **Vertice-macOS** (`.dmg`, para Intel y Apple Silicon).
 
 Para compilar en local: Node 20, Rust y, en Windows, las herramientas de compilación de Visual Studio; en macOS, Xcode Command Line Tools. Después `cd escritorio && npm install && npx tauri build`.
@@ -103,4 +124,4 @@ Los criterios se ven en la ficha del requisito y se copian a las actividades: al
 
 ### 9. Pruebas
 
-`node --test tests/logica.test.mjs` ejecuta las pruebas de lógica. `tests/fixtures/redactor/` guarda ficheros generados por el Redactor: si cambia el formato de un lado, las pruebas lo detectan.
+`node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs` ejecuta las pruebas. `tests/fixtures/redactor/` guarda ficheros generados por el Redactor: si cambia el formato de un lado, las pruebas lo detectan.

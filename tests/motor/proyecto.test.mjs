@@ -1,10 +1,10 @@
 // Proyecto común: subcarpetas, registro de usuarios (superusuario, gestores por módulo, sin acceso), buzón.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as M from '../../app/requisitos/js/modelo.js';
-import * as PR from '../../app/comun/proyecto.js';
-import * as V from '../../app/comun/vinculo.js';
-import { IoSimulado, KvMemoria } from '../../app/requisitos/js/io.js';
+import * as M from '../../app/modulos/requisitos/js/modelo.js';
+import * as PR from '../../app/motor/proyecto.js';
+import * as V from '../../app/motor/vinculo.js';
+import { IoSimulado, KvMemoria } from '../../app/motor/io.js';
 
 globalThis.location = globalThis.location || { search: '' };
 const P = 'red/UAV-X1';

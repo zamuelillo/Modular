@@ -62,25 +62,9 @@ const CAMPOS_SISTEMA = new Set(['ver', 'rev', 'modificado', 'modificadoPor', 'es
 
 export const COLECCIONES = ['sistemas', 'requisitos', 'relaciones', 'planesVV'];
 
-// ---------------------------------------------------------------- utilidades
-export const ahora = () => new Date().toISOString();
-export function uid(pre = 'u') {
-  const r = (globalThis.crypto && crypto.getRandomValues) ? [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('') : Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2);
-  return pre + Date.now().toString(36) + r.slice(0, 10);
-}
-export const clone = o => o == null ? o : JSON.parse(JSON.stringify(o));
-/* JSON canónico: claves ordenadas (para comparar y para el hash del registro). */
-export function canon(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v);
-  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
-  return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
-}
-export const igual = (a, b) => canon(a ?? null) === canon(b ?? null);
-export const natural = (a, b) => String(a).localeCompare(String(b), 'es', { numeric: true });
-export async function sha256(txt) {
-  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
-  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-}
+// ---------------------------------------------------------------- utilidades (del motor)
+import { ahora, uid, clone, canon, igual, natural, sha256 } from '../../../motor/util.js';
+export { ahora, uid, clone, canon, igual, natural, sha256 };
 
 // ---------------------------------------------------------------- documento
 export function documentoNuevo({ nombre, codigo, cuenta, nombreUsuario }) {
@@ -120,7 +104,7 @@ export const sujetoDe = (d, r) => { const s = d.sistemas[r.sistema]; return s ? 
 /* Comprobaciones de redacción, criterio y SWaP de un requisito. */
 export const comprobarRedaccion = (d, r) => E.comprobar(r, { hijos: hijosDe(d, r.uid).filter(h => h.estado !== 'Eliminado'), padre: d.requisitos[r.padre] || null, cfg: redaccionDe(d) });
 
-/* Roles desde el registro de usuarios del proyecto (comun/proyecto.js). Sin registro, los del propio almacén. */
+/* Roles desde el registro de usuarios del proyecto (motor/proyecto.js). Sin registro, los del propio almacén. */
 let ROLES_EXTERNOS = null;
 export function fijarRoles(fn) { ROLES_EXTERNOS = typeof fn === 'function' ? fn : null; }
 export const rolesExternos = () => !!ROLES_EXTERNOS;

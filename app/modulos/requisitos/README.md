@@ -3,13 +3,13 @@
 Perfil **Requisitos** de Vértice: al abrir Vértice se elige el perfil (Requisitos o V&V) en la pantalla inicial, y se puede cambiar desde la cabecera. Es un gestor de requisitos con un **único JSON oficial en una carpeta de red** y una copia local por usuario. Cada usuario trabaja en su copia; los cambios quedan pendientes y se publican en la carpeta. Si otro usuario publicó antes otra versión del mismo dato, se muestran ambas versiones para resolver el conflicto: nunca se sobrescribe. No necesita Entra ID ni ningún servicio interno.
 
 ```
-app/inicio.html     Pantalla inicial: elegir perfil Requisitos o V&V
-app/requisitos/     Interfaz web del perfil Requisitos (módulos ES). En un navegador funciona en modo demostración
-escritorio/         App de escritorio de Vértice (Tauri 2): incluye los comandos del almacén
-requisitos/
-  almacen/          Rust (sin dependencias de interfaz): bloqueo, publicación condicionada, copias, identidad,
-                    y el programa prueba-concurrencia para la prueba técnica
-  tests/            Pruebas de Node: núcleo, sincronización entre varios clientes y migración
+app/inicio.html                 Pantalla inicial del motor: proyecto, usuario y módulos
+app/modulos/requisitos/         Este módulo: interfaz web (módulos ES) y modulo.json. En un navegador funciona en modo demostración
+app/motor/                      Motor común (proyecto, entrada y salida, usuarios, buzón, vínculo)
+escritorio/                     App de escritorio (Tauri 2): incluye los comandos del almacén
+motor/almacen/                  Rust (sin dependencias de interfaz): bloqueo, publicación condicionada, copias, identidad,
+                                y el programa prueba-concurrencia para la prueba técnica
+tests/requisitos/               Pruebas de Node: núcleo, sincronización entre varios clientes, migración y baselines
 ```
 
 ## Cómo funciona
@@ -127,8 +127,8 @@ Reglas principales:
 ## Desarrollo
 
 ```
-node --test requisitos/tests/*.test.mjs          # núcleo, sincronización entre clientes, migración
-cd requisitos/almacen && cargo test              # bloqueo, publicación, varios procesos
+node --test tests/requisitos/*.test.mjs          # núcleo, sincronización entre clientes, migración
+cd motor/almacen && cargo test                   # bloqueo, publicación, varios procesos
 cd app && python3 -m http.server                 # http://localhost:8000/inicio.html (Requisitos en modo demostración)
 cd escritorio && npm install && npx tauri dev     # Vértice de escritorio con los dos perfiles
 ```
@@ -139,5 +139,5 @@ En el modo demostración la carpeta de proyecto está simulada en el navegador y
 
 ## Pendiente
 
-- **Integración con V&V:** hecha en 1.5 (contrato en `app/comun/vinculo.js`). V&V sugiere el estado VV de cada plan y el validador lo confirma.
+- **Integración con V&V:** hecha en 1.5 (contrato en `app/motor/vinculo.js`). V&V sugiere el estado VV de cada plan y el validador lo confirma.
 - **Piloto** con usuarios reales tras superar la prueba técnica.

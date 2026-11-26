@@ -2,7 +2,7 @@
 /* ---------- Vínculo con el perfil Requisitos ----------
    Un proyecto de V&V vinculado toma sus requisitos del perfil Requisitos (solo lectura aquí), comparte con él las
    asignaciones de actividades (enlaces) y publica un resumen de ensayos, ejecuciones y NC para que Requisitos vea
-   la verificación. El contrato está en comun/vinculo.js; aquí se adapta al modelo de V&V. */
+   la verificación. El contrato está en motor/vinculo.js; aquí se adapta al modelo de V&V. */
 const VINC={io:null,timer:null,poll:null,ocupado:false,aplicando:false,err:"",ultimo:null,rev:null,resumenHash:"",mensajes:[],enlaces:[],plan:null,cargando:false,reg:null,foto:null,buzon:null};
 const vincV=()=>window.VINCULO||null;
 const vincOn=()=>!!(S&&S.vinculo&&S.vinculo.carpeta);
@@ -326,20 +326,20 @@ function vincAccionesBuzon(m){
 }
 /* Roles y responsables cuando vienen del registro de usuarios del proyecto. */
 function vincVistaRoles(){
-  const volver=encodeURIComponent(location.pathname.split("/").pop()||"index.html"), PR=vincV().PR, gest=PR.puedeGestionar(VINC.reg,vincCuenta(),"vv");
+  const volver=encodeURIComponent("modulos/vv/"+(location.pathname.split("/").pop()||"index.html")), PR=vincV().PR, gest=PR.puedeGestionar(VINC.reg,vincCuenta(),"vv");
   const roles=(S.roles||[]).map(r=>`<div class="lrow prow" style="cursor:default"><b>${esc(r.nombre)}</b><span>${r.personas.length?r.personas.map(p=>{const u=Object.values(VINC.reg.usuarios).find(x=>x.nombre===p); return esc(p)+(u&&!u.acceso?' <span class="sub">(sin acceso)</span>':"");}).join(", "):'<span class="muted">Nadie</span>'}</span><span class="sub">${["chief","cal","claves"].includes(r.id)?"rol fijo":""}</span></div>`).join("");
   return `<div class="stack">${rolesSigBox()}
-    <div class="note h-azul">Las personas de cada rol vienen del <b>registro de usuarios del proyecto</b>, común a Requisitos y V&amp;V (revisión ${esc(VINC.reg.revision)}). Las asigna el Chief Engineer o un superusuario. <a class="btn sm${gest?" primary":""}" href="usuarios.html?volver=${volver}">${gest?"Gestionar usuarios y roles":"Ver usuarios y roles"}</a></div>
+    <div class="note h-azul">Las personas de cada rol vienen del <b>registro de usuarios del proyecto</b>, común a Requisitos y V&amp;V (revisión ${esc(VINC.reg.revision)}). Las asigna el Chief Engineer o un superusuario. <a class="btn sm${gest?" primary":""}" href="../../usuarios.html?volver=${volver}">${gest?"Gestionar usuarios y roles":"Ver usuarios y roles"}</a></div>
     <div class="panel"><div class="p"><h2 style="font-size:17px">Roles y responsables</h2><p class="muted" style="margin:4px 0 0;font-size:13px">En cada ejecución se elige, de estas listas, quién firma cada rol y quién asiste al briefing.</p></div><div class="list">${roles}</div></div></div>`;
 }
 function identidadDialog(){
   const V=vincV(); if(!V||!VINC.ident) return '<p class="muted">Sin identidad: vincula el proyecto con el perfil Requisitos.</p>';
-  const PR=V.PR, R=VINC.reg, u=vincUsuario(), volver=encodeURIComponent(location.pathname.split("/").pop()||"index.html");
+  const PR=V.PR, R=VINC.reg, u=vincUsuario(), volver=encodeURIComponent("modulos/vv/"+(location.pathname.split("/").pop()||"index.html"));
   return `<dl class="meta"><dt>Usuario</dt><dd><b>${esc(vincAutor())}</b> · <span class="mono">${esc(vincCuenta())}</span></dd>
     <dt>Requisitos</dt><dd>${R?esc(PR.rolesReq(R,vincCuenta()).map(r=>PR.ROLES_REQ[r]).join(", ")||"solo lectura"):"—"}</dd>
     <dt>V&amp;V</dt><dd>${R?esc(vincSuper()?"Superusuario (todos los roles)":(vincRoles().map(x=>PR.nombreRolVV(R,x)).join(", ")||"solo lectura")):"El proyecto no tiene registro de usuarios"}</dd></dl>
     ${R&&!u?'<div class="note h-ambar">Tu cuenta no está en el registro de usuarios del proyecto: ves todo en solo lectura.</div>':""}
-    <div class="toolbar" style="margin-top:10px"><a class="btn" href="usuarios.html?volver=${volver}">Usuarios y roles del proyecto</a></div>
+    <div class="toolbar" style="margin-top:10px"><a class="btn" href="../../usuarios.html?volver=${volver}">Usuarios y roles del proyecto</a></div>
     ${!V.ESCRITORIO?`<label class="f" style="margin-top:12px">Usuario de demostración (el mismo en los dos módulos)<select class="inp" onchange="vincV().PR.fijarIdentidadDemo(this.value);location.reload()">${PR.DEMO_USUARIOS.map(d=>`<option value="${esc(d.cuenta)}" ${d.cuenta===vincCuenta()?"selected":""}>${esc(d.nombre)} · ${esc(d.nota)}</option>`).join("")}</select></label>`:""}`;
 }
 /* ---- Proyecto activo (pantalla inicial): un proyecto de V&V por carpeta de proyecto ---- */
@@ -381,7 +381,7 @@ async function vincUsarParaProyecto(nuevo){
 function vincAvisoProyecto(){
   if(!VINC.sinProyecto||vincOn()||!VINC.P) return "";
   return `<div class="note h-azul" id="vinc-pa"><b>Proyecto activo: <span class="mono">${esc(VINC.P)}</span>.</b> Todavía no tiene parte de V&amp;V. Cada carpeta de proyecto tiene un único proyecto de V&amp;V, vinculado con su Requisitos.
-    <div class="toolbar" style="margin-top:8px"><button class="btn sm primary" onclick="vincUsarParaProyecto(false)">Usar «${esc(S.proyecto.nombre)}» para este proyecto</button><button class="btn sm" onclick="vincUsarParaProyecto(true)">Crear un proyecto de V&amp;V vacío</button><a class="btn sm" href="inicio.html?elegir">Elegir otro proyecto</a></div></div>`;
+    <div class="toolbar" style="margin-top:8px"><button class="btn sm primary" onclick="vincUsarParaProyecto(false)">Usar «${esc(S.proyecto.nombre)}» para este proyecto</button><button class="btn sm" onclick="vincUsarParaProyecto(true)">Crear un proyecto de V&amp;V vacío</button><a class="btn sm" href="../../inicio.html?elegir">Elegir otro proyecto</a></div></div>`;
 }
 function vincArranque(){vincBuzon(); vincPintarChip(); if(vincOn()){vincFoto(); vincIo().then(()=>{vincPintarChip(); return vincSync({pintar:true});}); vincSondeo();} vincProyecto();}
 if(window.VINCULO) vincArranque();

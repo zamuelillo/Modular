@@ -1,9 +1,9 @@
 // Redacción EARS, criterio de Vértice, márgenes SWaP y origen externo en el gestor.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as M from '../../app/requisitos/js/modelo.js';
-import * as E from '../../app/requisitos/js/ears.js';
-import { leerOrigenes, planificar, opcionesPorDefecto } from '../../app/requisitos/js/migracion.js';
+import * as M from '../../app/modulos/requisitos/js/modelo.js';
+import * as E from '../../app/modulos/requisitos/js/ears.js';
+import { leerOrigenes, planificar, opcionesPorDefecto } from '../../app/modulos/requisitos/js/migracion.js';
 
 const base = () => {
   const d = M.documentoNuevo({ nombre: 'P', codigo: 'P', cuenta: 'DOM\\ana' });

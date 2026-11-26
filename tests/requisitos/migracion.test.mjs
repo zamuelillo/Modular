@@ -1,10 +1,10 @@
 // Migración desde la carpeta compartida (formato de Vértice y del Redactor) con informe de discrepancias.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as M from '../../app/requisitos/js/modelo.js';
-import { Sincronizador, LocalMemoria } from '../../app/requisitos/js/sync.js';
-import { IoSimulado, KvMemoria } from '../../app/requisitos/js/io.js';
-import { recolectar, leerOrigenes, opcionesPorDefecto, planificar, aplicarMigracion, informeCSV, informeAgrupado } from '../../app/requisitos/js/migracion.js';
+import * as M from '../../app/modulos/requisitos/js/modelo.js';
+import { Sincronizador, LocalMemoria } from '../../app/modulos/requisitos/js/sync.js';
+import { IoSimulado, KvMemoria } from '../../app/motor/io.js';
+import { recolectar, leerOrigenes, opcionesPorDefecto, planificar, aplicarMigracion, informeCSV, informeAgrupado } from '../../app/modulos/requisitos/js/migracion.js';
 
 const ORIGEN = '//servidor/Vertice-datos';
 const env = (k, d, por = 'DOM\\marta', ts = '2026-10-01T10:00:00Z') => JSON.stringify({ k, v: 3, por, ts, d });

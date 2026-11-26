@@ -1,8 +1,8 @@
 // Carga los módulos de la app en un contexto aislado de Node con un DOM mínimo simulado.
 import fs from "node:fs"; import vm from "node:vm"; import path from "node:path"; import { webcrypto } from "node:crypto";
-const BASE=path.resolve(path.dirname(new URL(import.meta.url).pathname),"..");
-// La app vive en app/ desde la 1.2; se mantiene compatibilidad con la estructura anterior.
-const ROOT=fs.existsSync(path.join(BASE,"app","index.html"))?path.join(BASE,"app"):BASE;
+const BASE=path.resolve(path.dirname(new URL(import.meta.url).pathname),"..","..");
+// El módulo V&V vive en app/modulos/vv desde Modular (fase 1).
+const ROOT=path.join(BASE,"app","modulos","vv");
 export function loadApp(){
   const store=new Map();
   const el=()=>{const o={innerHTML:"",textContent:"",hidden:false,className:"",style:{},value:"",scrollTop:0,dataset:{},

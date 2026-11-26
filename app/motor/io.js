@@ -4,7 +4,7 @@
    - IoSimulado: carpeta simulada en memoria (pruebas) o en IndexedDB (modo navegador / demostración).
      Reproduce la semántica del almacén: bloqueo exclusivo, caducidad, publicación condicionada.
    ===================================================================== */
-import { ahora } from './modelo.js';
+import { ahora } from './util.js';
 
 export class IoTauri {
   constructor() { this.inv = window.__TAURI__.core.invoke; this.tipo = 'escritorio'; }

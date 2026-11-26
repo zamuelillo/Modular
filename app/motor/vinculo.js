@@ -1,7 +1,7 @@
 /* =====================================================================
    Vínculo entre los perfiles Requisitos y V&V de un mismo proyecto.
 
-   Carpeta del proyecto (ver comun/proyecto.js):
+   Carpeta del proyecto (ver motor/proyecto.js):
      requisitos/requisitos.json   dueño: Requisitos (JSON oficial con bloqueo)
      usuarios/usuarios.json       registro de usuarios y roles de los dos módulos
      vv/resumen.json              dueño: V&V (ensayos, ejecuciones, NC, roles y estado, publicado por V&V)
@@ -14,10 +14,10 @@
 
    Cada perfil solo escribe lo suyo; lo del otro lo lee. Sin dependencias del DOM.
    ===================================================================== */
-import * as M from '../requisitos/js/modelo.js';
-import * as E from '../requisitos/js/ears.js';
+import * as M from '../modulos/requisitos/js/modelo.js';
+import * as E from '../modulos/requisitos/js/ears.js';
 import * as PR from './proyecto.js';
-import * as BL from '../requisitos/js/baselines.js';
+import * as BL from '../modulos/requisitos/js/baselines.js';
 
 export const VERSION = 1;
 export const { CARPETA_DEMO, ESCRITORIO, abrirIo, carpetaAlmacen } = PR;

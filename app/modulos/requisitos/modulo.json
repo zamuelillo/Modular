@@ -1,0 +1,28 @@
+{
+  "formato": "vertice-modulo",
+  "version": 1,
+  "id": "requisitos",
+  "nombre": "Requisitos",
+  "descripcion": "Redactar, revisar y aprobar los requisitos del sistema.",
+  "icono": "documento",
+  "entrada": "index.html",
+  "tecla": "1",
+  "datos": "requisitos",
+  "roles": {
+    "autor": "Autor",
+    "validador": "Validador",
+    "autoridad": "Autoridad competente",
+    "admin": "Administrador"
+  },
+  "gestionaRoles": "admin",
+  "mensajes": {
+    "peticion": { "nombre": "Petición de verificación", "para": "vv" },
+    "nota": { "nombre": "Nota", "para": "*" }
+  },
+  "trazas": {
+    "prefijo": "req",
+    "objetos": { "requisito": "Requisito (por su ID, p. ej. req:EPS-L1-001)", "plan": "Plan VV de un requisito", "sistema": "Sistema o subsistema" }
+  },
+  "resumen": null,
+  "paquete": { "incluir": ["requisitos/**"], "excluir": ["**/*.lock", "**/copia-*", "**/prueba-concurrencia/**"], "historial": ["requisitos/historial/**"] }
+}

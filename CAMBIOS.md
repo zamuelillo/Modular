@@ -1,5 +1,15 @@
 # Historial de cambios
 
+## Modular · fase 1 (sin publicar)
+
+| Tema | Cambio |
+| --- | --- |
+| Estructura | Motor común en `app/motor/` (antes `app/comun/`, más `io.js` y las utilidades de `modelo.js` en `util.js`) y módulos en `app/modulos/requisitos/` y `app/modulos/vv/`. Almacén en Rust en `motor/almacen/`. `app/index.html` redirige a la pantalla inicial |
+| Contrato de módulo | `modulo.json` en cada módulo (nombre, icono, entrada, datos, roles, quién los gestiona, mensajes, trazas, resumen y paquete); una prueba comprueba que coinciden con el código |
+| Pruebas | `tests/motor/`, `tests/requisitos/` y `tests/vv/` (72 pruebas) |
+| Integración continua | El workflow Escritorio ya no compila en cada push: solo a mano o con una etiqueta `v*` |
+| Comportamiento | Sin cambios: misma carpeta de proyecto, mismos datos y mismo paquete `.vertice` |
+
 ## 1.6 · 26 de noviembre de 2026
 
 | Tema | Cambio |

@@ -1,7 +1,7 @@
 /* Registro, copias, usuarios y roles, configuración (proyecto, tipos, fases, sistemas). */
 import * as M from './modelo.js';
 import { esc, toast, modal, confirmar, fecha, opciones, descargar } from './ui.js';
-import * as PR from '../../comun/proyecto.js';
+import * as PR from '../../../motor/proyecto.js';
 
 export function vistaRegistro(main, C) {
   const d = C.d, v = C.sync._integridad;
@@ -91,7 +91,7 @@ function vistaRegistroProyecto(main, C) {
   main.innerHTML = `<div class="view"><h2>Usuarios y roles</h2>
     <div class="note">Los usuarios y sus roles son los mismos en Requisitos y en V&amp;V: están en el registro del proyecto (<span class="mono">usuarios/usuarios.json</span>, revisión ${R.revision}). Tu sesión: <b>${esc(C.nombre())}</b> · <span class="mono">${esc(C.ident.cuenta)}</span>${C.esSuper() ? ' · <b>superusuario</b>' : ''}.</div>
     <p class="muted small">Autor: crea y edita requisitos y los propone. Validador: revisa, acepta o rechaza, valida derivaciones y confirma el estado VV. Autoridad competente: aprueba formalmente. Administrador: sistemas, configuración, copias y roles de Requisitos. El superusuario lo controla todo. Quien no tiene rol en Requisitos lo ve en solo lectura y puede comentar en el buzón.</p>
-    <div class="row" style="margin:6px 0 10px"><a class="btn ${gestiona ? 'primary' : ''}" href="../usuarios.html?volver=requisitos/index.html">${gestiona ? 'Gestionar usuarios y roles' : 'Ver usuarios y roles del proyecto'}</a></div>
+    <div class="row" style="margin:6px 0 10px"><a class="btn ${gestiona ? 'primary' : ''}" href="../../usuarios.html?volver=modulos/requisitos/index.html">${gestiona ? 'Gestionar usuarios y roles' : 'Ver usuarios y roles del proyecto'}</a></div>
     <table class="t"><thead><tr><th>Nombre</th><th>Cuenta</th><th>Requisitos</th><th>V&amp;V</th><th>Estado</th></tr></thead><tbody>
     ${us.map(u => `<tr><td><b>${esc(u.nombre)}</b></td><td class="mono small">${esc(u.cuenta || '—')}</td>
       <td>${u.super ? '<span class="chiprol su">Superusuario</span>' : ''}${u.req.map(r => `<span class="chiprol">${esc(M.ROLES[r] || r)}</span>`).join('') || (u.super ? '' : '<span class="muted small">solo lectura</span>')}</td>

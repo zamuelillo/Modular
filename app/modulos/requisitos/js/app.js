@@ -5,12 +5,12 @@
    ===================================================================== */
 import * as M from './modelo.js';
 import { Sincronizador } from './sync.js';
-import { IoTauri, IoSimulado, KvIdb, KvMemoria } from './io.js';
+import { IoTauri, IoSimulado, KvIdb, KvMemoria } from '../../../motor/io.js';
 import { esc, $, toast, modal, confirmar, opciones } from './ui.js';
 import { vistaRequisitos, hayBorradores } from './v-requisitos.js';
 import { cargarVV, VV, responderCambio } from './v-verificacion.js';
-import * as PR from '../../comun/proyecto.js';
-import { crearBuzon } from '../../comun/buzon.js';
+import * as PR from '../../../motor/proyecto.js';
+import { crearBuzon } from '../../../motor/buzon.js';
 import { abrirBuscador, abrirTutorial } from './guia.js';
 import { vistaDiagrama } from './v-diagrama.js';
 import { vistaBaselines } from './v-baselines.js';
@@ -140,7 +140,7 @@ const botonPerfil = '<button class="btn sm" id="btnPerfil" title="Volver a la pa
 const acciones = () => `<span class="hdracc"><button class="btn sm" id="btnTut">Tutorial</button><button class="btn sm" id="btnBuscar" aria-label="Buscar (Ctrl+K)">Buscar <kbd>Ctrl K</kbd></button>${botonPerfil}</span>`;
 async function cambiarPerfil() {
   if (hayBorradores(C.d) && !await confirmar('Cambios sin guardar', 'Hay cambios sin guardar en la ficha de un requisito. ¿Salir igualmente?', { boton: 'Salir', peligro: true })) return;
-  location.href = '../inicio.html?elegir';
+  location.href = '../../inicio.html?elegir';
 }
 const TABS = [['requisitos', 'Requisitos'], ['diagrama', 'Diagrama'], ['baselines', 'Baselines'], ['conflictos', 'Conflictos'], ['registro', 'Registro'], ['copias', 'Copias'], ['usuarios', 'Usuarios y roles'], ['config', 'Configuración'], ['migracion', 'Migración'], ['prueba', 'Prueba técnica']];
 function pestañas() {

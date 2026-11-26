@@ -1,9 +1,9 @@
 // Vínculo entre perfiles: enlaces, mensajes, resumen, conversión a V&V y sugerencia de estado VV.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as M from '../../app/requisitos/js/modelo.js';
-import * as V from '../../app/comun/vinculo.js';
-import { IoSimulado, KvMemoria } from '../../app/requisitos/js/io.js';
+import * as M from '../../app/modulos/requisitos/js/modelo.js';
+import * as V from '../../app/motor/vinculo.js';
+import { IoSimulado, KvMemoria } from '../../app/motor/io.js';
 
 const P = 'red/UAV-X1';
 const io = () => new IoSimulado(new KvMemoria());
