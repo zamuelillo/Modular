@@ -1,0 +1,336 @@
+        // ---------- Módulo Planificación de Vértice (motor común + módulos) ----------
+        // El build (tools/build-app.mjs) marca la página con window.PBS_VERTICE. En la web independiente este módulo no hace nada.
+        //  · Motor: proyecto activo, identidad, registro de usuarios (roles estándar del módulo «planificacion»), ficha del
+        //    proyecto (código y nombre), cabecera común (buscador, tutorial, buzón) y almacén (bloqueo y revisión).
+        //  · Aspecto de Vértice: cabecera, pestañas, tipografía IBM Plex y paleta (css/vertice.css, clase vx en <html>).
+        //  · Proyecto compartido: la PBS del proyecto vive en <proyecto>/pbs/pbs.json (bloqueo + revisión, como Requisitos);
+        //    cada equipo trabaja en su copia local y publica sus cambios; si otro publicó antes, se fusionan por elemento
+        //    (filas del CSV, actividades, claves de datos) y lo que choca se resuelve con la versión publicada (queda en «Conflictos»).
+        //  · Usuarios: identidad de Windows (escritorio) o de demostración (navegador), roles de la PBS del registro común y
+        //    equipo = personas del registro.
+        const VERTICE_INICIO = '../../inicio.html?elegir', VX_MOD = 'planificacion';
+        const VX_FORMATO = 'vertice-pbs', VX_LOCK = 'pbs.json.lock';
+        const VX = { on: !!window.PBS_VERTICE, PR: null, io: null, ident: null, P: '', R: null, roles: [], estado: 'iniciando', err: '', rev: null,
+            busy: false, timer: null, conflictos: [], ultimo: null, applying: false, proyecto: null, acc: null, buzon: null, mensajes: [], enlaces: [] };
+        function verticeCambiarPerfil() { location.href = VERTICE_INICIO; }
+        function verticeDataHTML() {
+            return vxLinked()
+                ? `<div class="text-xs text-slate-400 border border-slate-700 rounded p-3">Esta es la PBS del proyecto: está en la <b class="text-slate-200">carpeta del proyecto</b> (<span class="font-mono">${esc(vxDir())}/pbs.json</span>), compartida con todo el equipo. Cada cambio se publica solo a los pocos segundos; en este equipo queda una copia para trabajar sin conexión. <button onclick="vxEstadoModal()" class="underline">Estado y conflictos</button></div>`
+                : `<div class="text-xs text-slate-400 border border-slate-700 rounded p-3">Este dashboard está guardado <b class="text-slate-200">solo en este equipo</b>. La PBS del proyecto de Vértice se guarda en la <b class="text-slate-200">carpeta del proyecto</b>, compartida con Requisitos y V&amp;V${VX.estado === 'sin-pbs' ? ': aún no existe; créala desde el aviso de la parte superior' : ''}. Usa «Exportar copia» para guardar o pasar los datos.</div>`;
+        }
+        const vxJ = o => JSON.stringify(o === undefined ? null : o);
+        const vxDir = () => VX.P.replace(/[\\/]+$/, '') + '/pbs';
+        const vxDash = () => VX.P ? DB.list.find(d => d.vertice && VX.PR.mismaCarpeta(d.vertice.P, VX.P)) || null : null;
+        const vxLinked = () => { const d = vxDash(); return !!d && d === cur(); };
+        const vxMe = () => (VX.PR && VX.R && VX.PR.usuarioDe(VX.R, VX.ident.cuenta)) || null;
+        // Roles estándar del módulo: editan el Técnico y el Responsable (el Administrador configura y asigna; el Revisor revisa).
+        // Sin registro de usuarios (proyecto antiguo) no hay control de roles.
+        const vxCanWrite = () => !VX.R || VX.roles.some(r => ['resp', 'tec'].includes(r));
+        // El responsable de un producto (dato del nodo: Owner = su nombre) edita ese producto aunque no tenga rol.
+        const vxOwner = id => { const me = vxMe(), p = id && globalNodes[id]; return !!(me && p && nameKey(p.owner) === nameKey(me.nombre)); };
+        const vxOwnsAny = () => { const me = vxMe(); return !!me && Object.values(globalNodes || {}).some(n => n.type === 'Product' && nameKey(n.owner) === nameKey(me.nombre)); };
+        const vxCanPublish = () => vxCanWrite() || vxOwnsAny();
+        function vxCanEditHere() {
+            if (!VX.on || !vxLinked()) return true;
+            return vxCanWrite() || vxOwner(currentRoot);
+        }
+        // Lo que se comparte de un dashboard (sin lo propio de este equipo)
+        const VX_LOCAL = ['id', 'vertice', 'lastGood', 'rejected', 'plans', 'planId'];
+        function vxShared(d) { const o = {}; Object.keys(d).sort().forEach(k => { if (!VX_LOCAL.includes(k) && d[k] !== undefined) o[k] = JSON.parse(vxJ(d[k])); }); return o; }
+
+        // ---------- Fusión a tres bandas (base = última versión común, l = local, r = publicada) ----------
+        function vxMerge(b, l, r) {
+            const conflicts = [];
+            const pick = (bv, lv, rv, what) => {
+                const sb = vxJ(bv), sl = vxJ(lv), sr = vxJ(rv);
+                if (sl === sb) return rv; if (sr === sb || sl === sr) return lv;
+                conflicts.push({ what, local: lv }); return rv;
+            };
+            const byKey = (bm, lm, rm, what, order) => {
+                const out = new Map(), keys = [...new Set([...rm.keys(), ...lm.keys(), ...bm.keys()])];
+                keys.forEach(k => { const v = pick(bm.get(k), lm.get(k), rm.get(k), what(k)); if (v !== undefined && v !== null) out.set(k, v); });
+                return order(out, rm, lm);
+            };
+            const keep = (out, rm, lm) => [...rm.keys(), ...lm.keys()].filter((k, i, a) => a.indexOf(k) === i && out.has(k)).map(k => out.get(k));
+            const csvMap = t => { const m = new Map(); if (!t) return m; csvRows(t).slice(1).forEach(x => { const id = x.cells[0]; if (id) m.set(id, x.cells.map(cellOut).join(SEP)); }); return m; };
+            const planMap = np => { const m = new Map(); Object.entries(np || {}).forEach(([nid, arr]) => (arr || []).forEach(i => m.set(nid + '\u0001' + i.id, i))); return m; };
+            const out = {}, keys = [...new Set([...Object.keys(r || {}), ...Object.keys(l || {}), ...Object.keys(b || {})])];
+            keys.forEach(k => {
+                const bv = (b || {})[k], lv = (l || {})[k], rv = (r || {})[k];
+                if (k === 'csv') {
+                    const rows = byKey(csvMap(bv), csvMap(lv), csvMap(rv), id => 'fila ' + id + ' del CSV', keep);
+                    out.csv = rows.length ? PBS_HEADER + '\n' + rows.join('\n') : '';
+                } else if (k === 'nodePlans') {
+                    const items = byKey(planMap(bv), planMap(lv), planMap(rv), id => 'actividad ' + id.split('\u0001')[1], (o, rm, lm) => {
+                        const np = {}; [...rm.keys(), ...lm.keys()].filter((x, i, a) => a.indexOf(x) === i && o.has(x)).forEach(x => { const nid = x.split('\u0001')[0]; (np[nid] = np[nid] || []).push(o.get(x)); });
+                        return np;
+                    });
+                    out.nodePlans = items;
+                } else if ([bv, lv, rv].every(v => v === undefined || (v && typeof v === 'object' && !Array.isArray(v)))) {
+                    const m = x => new Map(Object.entries(x || {}));
+                    const o = {}; byKey(m(bv), m(lv), m(rv), s => k + ' · ' + s, (res) => { res.forEach((v, s) => { o[s] = v; }); return o; });
+                    if (Object.keys(o).length || lv !== undefined || rv !== undefined) out[k] = o;
+                } else { const v = pick(bv, lv, rv, k); if (v !== undefined) out[k] = v; }
+            });
+            return { out, conflicts };
+        }
+
+        // ---------- Lectura y publicación en la carpeta del proyecto ----------
+        async function vxReadOfficial() {
+            const f = await VX.io.leer(vxDir() + '/pbs.json'); if (!f) return null;
+            const o = JSON.parse(f.texto); if (!o || o.formato !== VX_FORMATO) throw new Error('pbs/pbs.json no es una PBS de Vértice');
+            return o;
+        }
+        const vxPending = d => !!d && !!d.vertice && vxJ(vxShared(d)) !== d.vertice.base;
+        // Aplica una versión publicada en el dashboard local (y repinta conservando dónde estaba el usuario)
+        function vxApply(d, shared, rev) {
+            VX.applying = true;
+            try {
+                Object.keys(d).forEach(k => { if (!VX_LOCAL.includes(k)) delete d[k]; });
+                Object.assign(d, JSON.parse(vxJ(shared)));
+                d.vertice.rev = rev; d.vertice.base = vxJ(vxShared(d));
+                if (d === cur()) {
+                    const keep = { currentRoot, selectedId, planMode, hireMode, subMode, repMode, editMode };
+                    vxTeam(d); loadDash(d.id);
+                    if (keep.currentRoot && globalNodes[keep.currentRoot]) { currentRoot = keep.currentRoot; selectedId = keep.selectedId && globalNodes[keep.selectedId] ? keep.selectedId : null; }
+                    planMode = keep.planMode; hireMode = keep.hireMode; subMode = keep.subMode; repMode = keep.repMode; editMode = keep.editMode && vxCanEditHere();
+                    try { applyView(); if (currentRoot && selectedId) renderDashboard(selectedId, true); else if (planMode || hireMode || subMode || repMode) refreshPlanView(); } catch (e) { }
+                    d.vertice.base = vxJ(vxShared(d)); // la recarga normaliza el CSV
+                }
+                dbSave();
+            } finally { VX.applying = false; }
+        }
+        async function vxPublish() {
+            const d = vxDash(); if (!d || VX.busy || !vxCanPublish()) return;
+            VX.busy = true; VX.estado = 'guardando'; vxPaint();
+            let b = null;
+            try {
+                b = await VX.io.bloquear(vxDir(), VX_LOCK, VX.ident.cuenta, VX.ident.equipo || '', 30000, 40, 150);
+                if (!b.obtenido) throw new Error('La PBS está ocupada por ' + ((b.titular && b.titular.cuenta) || 'otro equipo') + '; se reintentará');
+                const off = await vxReadOfficial(), local = vxShared(d);
+                let next = local, conflicts = [];
+                if (off && off.revision !== d.vertice.rev) { const m = vxMerge(d.vertice.base ? JSON.parse(d.vertice.base) : {}, local, off.dash); next = m.out; conflicts = m.conflicts; }
+                // Nada nuevo que publicar (mismo contenido que la versión publicada): no se crea otra revisión
+                if (off && vxJ(next) === vxJ(off.dash)) { d.vertice.rev = off.revision; d.vertice.base = vxJ(local); VX.applying = true; try { dbSave(); } finally { VX.applying = false; } VX.rev = off.revision; VX.err = ''; VX.estado = 'ok'; VX.ultimo = new Date(); return; }
+                const me = vxMe(), t = new Date().toISOString(), rev = (off ? off.revision : 0) + 1;
+                const doc = { formato: VX_FORMATO, version: 1, revision: rev, actualizado: t, proyecto: VX.proyecto,
+                    publicadoPor: { cuenta: VX.ident.cuenta, nombre: (me && me.nombre) || VX.ident.nombre || VX.ident.cuenta, equipo: VX.ident.equipo || '', fecha: t }, dash: next };
+                await VX.io.publicar(vxDir(), 'pbs.json', VX_LOCK, b.token, off ? off.revision : 0, JSON.stringify(doc), 50);
+                if (vxJ(next) !== vxJ(local)) vxApply(d, next, rev); else { d.vertice.rev = rev; d.vertice.base = vxJ(local); VX.applying = true; try { dbSave(); } finally { VX.applying = false; } }
+                if (conflicts.length) { VX.conflictos.unshift(...conflicts.map(c => Object.assign(c, { fecha: t, por: off.publicadoPor && off.publicadoPor.nombre }))); toast(conflicts.length + ' cambio(s) tuyos coincidían con otros ya publicados: se ha mantenido la versión publicada (ver Conflictos).'); }
+                VX.rev = rev; VX.err = ''; VX.estado = 'ok'; VX.ultimo = new Date();
+            } catch (e) { VX.err = (e && e.message) || String(e); VX.estado = 'error'; }
+            finally { if (b && b.obtenido) { try { await VX.io.liberar(vxDir(), VX_LOCK, b.token); } catch (e) { } } VX.busy = false; vxPaint(); }
+        }
+        // Tras cada guardado local (dbSave): publica a los pocos segundos si es la PBS del proyecto
+        function vxChanged() {
+            if (!VX.on || VX.applying || !VX.io || !vxLinked()) return;
+            if (!vxCanPublish()) { VX.estado = 'solo-lectura'; vxPaint(); return; }
+            clearTimeout(VX.timer); VX.timer = setTimeout(() => { VX.timer = null; vxPublish(); }, 1500);
+            if (VX.estado !== 'guardando') { VX.estado = 'pendiente'; vxPaint(); }
+        }
+        // Sondeo: cambios de otros, del registro de usuarios o pendientes propios
+        async function vxSync() {
+            if (!VX.io || !VX.P || VX.busy) return;
+            try {
+                await vxRegistro();
+                const off = await vxReadOfficial(), d = vxDash();
+                if (!off) { if (!d) { VX.estado = 'sin-pbs'; vxPaint(); } return; }
+                if (!d) { vxCreateLocal(off); return; }
+                VX.rev = off.revision;
+                if (!vxCanPublish()) {
+                    if (off.revision !== d.vertice.rev || vxPending(d)) { if (vxPending(d)) toast('Solo lectura: no tienes rol en Planificación. Tus cambios no se publican.'); vxApply(d, off.dash, off.revision); }
+                    VX.estado = 'solo-lectura';
+                } else if (off.revision !== d.vertice.rev) { if (vxPending(d)) await vxPublish(); else vxApply(d, off.dash, off.revision); VX.estado = 'ok'; }
+                else if (vxPending(d) && !VX.timer) await vxPublish();
+                else if (VX.estado !== 'guardando') VX.estado = 'ok';
+                VX.err = ''; VX.ultimo = new Date();
+            } catch (e) { VX.err = (e && e.message) || String(e); VX.estado = 'error'; }
+            vxPaint();
+        }
+        function vxCreateLocal(off) {
+            const d = Object.assign({ id: newId() }, JSON.parse(vxJ(off.dash)), { vertice: { P: VX.P, rev: off.revision, base: '' } });
+            d.vertice.base = vxJ(vxShared(d));
+            DB.list.push(d); VX.rev = off.revision; VX.estado = vxCanPublish() ? 'ok' : 'solo-lectura';
+            loadDash(d.id); vxPaint();
+        }
+        // Primera vez: usar un dashboard de este equipo (o uno vacío) como la PBS del proyecto
+        async function vxAdopt(dashId) {
+            if (!vxCanWrite()) { toast('Crea la PBS del proyecto un técnico o el responsable de Planificación.'); return; }
+            if (await vxReadOfficial()) { await vxSync(); return; }
+            let d = dashId === 'nuevo' ? null : DB.list.find(x => x.id === dashId);
+            if (!d) { d = mkDash({ title: (VX.proyecto && VX.proyecto.nombre) || 'PBS del proyecto' }); DB.list.push(d); }
+            DB.list.forEach(x => { if (x !== d && x.vertice && VX.PR.mismaCarpeta(x.vertice.P, VX.P)) delete x.vertice; });
+            d.vertice = { P: VX.P, rev: 0, base: '{}' };
+            loadDash(d.id); vxTeam(d); persist(); dbSave();
+            await vxPublish();
+            if (VX.estado === 'ok') toast('La PBS ya está en la carpeta del proyecto.');
+        }
+        // Equipo = personas activas del registro; el perfil profesional (rol) es propio de la PBS
+        function vxTeam(d) {
+            if (!VX.R || !d) return false;
+            const prev = new Map((d.team || []).map(m => [nameKey(m.name), m.role || ''])), perf = d.perfiles = d.perfiles || {}, noms = d.nombres = d.nombres || {};
+            const us = Object.values(VX.R.usuarios).filter(u => u.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+            let ren = false;
+            us.forEach(u => {
+                if (noms[u.clave] && noms[u.clave] !== u.nombre && d === cur()) { renameRefs(noms[u.clave], u.nombre); ren = true; }
+                noms[u.clave] = u.nombre;
+                if (perf[u.clave] === undefined) perf[u.clave] = prev.get(nameKey(u.nombre)) || '';
+            });
+            const t = us.map(u => ({ name: u.nombre, role: perf[u.clave] || '' }));
+            const changed = vxJ(t) !== vxJ(d.team) || ren;
+            d.team = t; if (d === cur()) team = d.team;
+            if (ren) persist();
+            return changed;
+        }
+        async function vxRegistro() {
+            const R = await VX.PR.leerRegistro(VX.io, VX.P);
+            const changed = vxJ(R && R.revision) !== vxJ(VX.R && VX.R.revision);
+            VX.R = R; VX.roles = R ? VX.PR.rolesEn(R, VX.ident.cuenta, VX_MOD) : [];
+            // Código y nombre los gobierna el proyecto (ficha del motor)
+            try { const F = await VX.PR.leerFicha(VX.io, VX.P); if (F) VX.proyecto = { codigo: F.codigo, nombre: F.nombre }; } catch (e) { }
+            if (changed) { const d = vxDash(); if (d && vxTeam(d) && d === cur()) { dbSave(); try { if (document.getElementById('team-body')) renderTeam(); } catch (e) { } } vxGuard(); }
+        }
+        // El equipo se gestiona en «Usuarios y roles» de Vértice
+        const VX_TEAM_MSG = 'En Vértice, el equipo es el registro de usuarios del proyecto: altas, bajas, nombres y roles se gestionan en la pantalla inicial (Usuarios y roles).';
+        function vxTeamLocked() { if (VX.on && VX.R && vxLinked()) { toast(VX_TEAM_MSG); return true; } return false; }
+        function vxUsuarios() { location.href = '../../usuarios.html?volver=modulos/planificacion/index.html'; }
+
+        // ---------- Aspecto de Vértice ----------
+        function vxHeader() {
+            const old = document.querySelector('body > header') || document.querySelector('header');
+            if (!old || document.getElementById('vx-top')) return;
+            if (!document.getElementById('vx-interfaz-css')) { const l = document.createElement('link'); l.id = 'vx-interfaz-css'; l.rel = 'stylesheet'; l.href = '../../motor/interfaz/interfaz.css'; document.head.appendChild(l); }
+            // Cabecera común del motor: Vértice · Planificación · proyecto y estado · ✉ · Tutorial · Buscar · Cambiar perfil (acciones: vxBoot)
+            const top = document.createElement('div'); top.id = 'vx-top'; top.className = 'vx-top vx-cab';
+            top.innerHTML = `<h1>Vértice <span class="vx-sub">Planificación</span></h1>
+                <div class="vx-centro"><button type="button" class="vx-proj" id="vx-proj" onclick="openDashSwitcher()" title="Dashboards de la PBS"></button>
+                <button type="button" class="vx-chip" id="vx-chip" onclick="vxEstadoModal()"><span class="vx-dot"></span><span id="vx-chip-t">Iniciando…</span></button>
+                <button type="button" class="vx-btn" onclick="openManual()" title="Manual (F1)">Manual</button></div>
+                <span class="vx-acc" id="vx-acc"></span>`;
+            old.parentNode.insertBefore(top, old);
+            old.classList.add('vx-tabs');
+            const label = { 'openPlan()': 'Planificación', 'openHires()': 'Contrataciones', 'openSub()': 'Subcontratación', 'openValidation()': 'Validación', 'openWizard()': 'Asistente', 'openConfig()': 'Configuración' };
+            old.querySelectorAll('button[onclick]').forEach(b => { const k = b.getAttribute('onclick'); if (label[k]) { const badge = b.querySelector('#val-badge'); b.dataset.vxTab = k; b.innerHTML = label[k]; if (badge) b.appendChild(badge); } });
+            const home = document.createElement('button'); home.type = 'button'; home.dataset.vxTab = 'home'; home.textContent = 'PBS'; home.onclick = () => goHome();
+            const mb = document.getElementById('mode-btn'), bar = mb && mb.parentElement;
+            if (bar) { bar.insertBefore(home, bar.firstChild); bar.appendChild(mb); }
+            if (old.firstElementChild && old.firstElementChild !== bar) old.firstElementChild.classList.add('vx-hide');
+            ['theme-btn', 'man-btn', 'back-btn'].forEach(id => { const e = document.getElementById(id); if (e) e.classList.add('vx-hide'); });
+            const t = document.getElementById('app-title'); if (t) t.closest('div.min-w-0') && t.closest('div.min-w-0').classList.add('vx-hide');
+        }
+        function vxTabs() {
+            if (!VX.on) return;
+            const act = planMode ? 'openPlan()' : hireMode ? 'openHires()' : subMode ? 'openSub()' : repMode ? '' : 'home';
+            document.querySelectorAll('[data-vx-tab]').forEach(b => b.classList.toggle('vx-on', b.dataset.vxTab === act));
+            const p = document.getElementById('vx-proj'), d = cur();
+            if (p && d) p.innerHTML = `${VX.proyecto && VX.proyecto.codigo ? `<b>${esc(VX.proyecto.codigo)}</b> · ` : ''}${esc(d.title || '')}${d.vertice ? '' : ' <span class="vx-local">solo en este equipo</span>'} ▾`;
+            vxGuard();
+        }
+        // Edición según el rol: sin rol, solo lectura; responsable de producto, solo sus productos
+        function vxGuard() {
+            if (!VX.on) return;
+            const mb = document.getElementById('mode-btn'), ok = vxCanEditHere();
+            if (mb) { mb.disabled = !ok; mb.title = ok ? '' : !vxCanWrite() ? 'Solo lectura: no tienes rol en la PBS' : 'Solo editas los productos de los que eres responsable'; mb.classList.toggle('opacity-40', !ok); }
+            if (!ok && editMode) { editMode = false; try { if (currentRoot && selectedId) renderDashboard(selectedId, true); } catch (e) { } }
+        }
+        const VX_TXT = { iniciando: 'Iniciando…', 'sin-proyecto': 'Sin proyecto abierto', 'sin-pbs': 'El proyecto aún no tiene PBS', ok: 'Carpeta del proyecto · sincronizado', pendiente: 'Cambios por guardar', guardando: 'Guardando…', error: 'Sin conexión con la carpeta', 'solo-lectura': 'Solo lectura', local: 'Solo en este equipo' };
+        function vxPaint() {
+            if (!VX.on) return;
+            const linked = vxLinked(), st = VX.P && !linked && VX.estado !== 'sin-pbs' && VX.estado !== 'iniciando' && VX.estado !== 'error' ? 'local' : VX.estado;
+            const c = document.getElementById('vx-chip'), t = document.getElementById('vx-chip-t');
+            if (c && t) { t.textContent = VX_TXT[st] + (st === 'ok' && VX.rev ? ' · r' + VX.rev : '') + (VX.conflictos.length ? ' · ' + VX.conflictos.length + ' conflicto(s)' : ''); c.dataset.st = st; c.title = VX.err || ''; }
+            vxBanner(); vxTabs();
+        }
+        function vxBanner() {
+            let b = document.getElementById('vx-banner');
+            const need = VX.estado === 'sin-pbs' || VX.estado === 'sin-proyecto';
+            if (!need) { if (b) b.remove(); return; }
+            if (!b) { b = document.createElement('div'); b.id = 'vx-banner'; b.className = 'vx-banner'; const tabs = document.querySelector('header.vx-tabs'); tabs.parentNode.insertBefore(b, tabs.nextSibling); }
+            if (VX.estado === 'sin-proyecto') { b.innerHTML = `<b>No hay ningún proyecto abierto.</b> Ábrelo o créalo en la pantalla inicial de Vértice; mientras tanto, la PBS trabaja con datos de este equipo. <button class="vx-btn" onclick="verticeCambiarPerfil()">Ir a la pantalla inicial</button>`; return; }
+            b.innerHTML = `<b>Proyecto activo: ${esc((VX.proyecto && VX.proyecto.nombre) || VX.P)}.</b> Todavía no tiene PBS. La crea un técnico o el responsable de Planificación al abrir este módulo; la verás aquí en cuanto exista.`;
+        }
+        /* La PBS del proyecto se prepara sola: en la carpeta de demostración, con el ejemplo; si no, vacía con el nombre del proyecto. */
+        async function vxPrepararPBS() {
+            if (!vxCanWrite() || await vxReadOfficial()) return;
+            const demo = !VX.PR.ESCRITORIO && VX.PR.mismaCarpeta(VX.P, VX.PR.CARPETA_DEMO), d = cur();
+            await vxAdopt(demo && d ? d.id : 'nuevo');
+        }
+        /* Buscador común: productos, sistemas y componentes de la PBS. */
+        function vxBuscar(q) {
+            q = String(q || '').trim().toLowerCase();
+            const T = { Portfolio: 'Portfolio', Product: 'Producto', System: 'Sistema', Subsystem: 'Subsistema', Component: 'Componente' };
+            return Object.values(globalNodes || {}).filter(n => !q || (n.id + ' ' + n.name + ' ' + (n.owner || '')).toLowerCase().includes(q))
+                .sort((a, b) => (String(b.id).toLowerCase().startsWith(q) - String(a.id).toLowerCase().startsWith(q)) || String(a.id).localeCompare(String(b.id), 'es', { numeric: true })).slice(0, 60)
+                .map(n => ({ id: n.id, titulo: n.name, sub: (T[n.type] || n.type) + (n.owner ? ' · ' + n.owner : '') + (n.status ? ' · ' + n.status : ''), abrir: () => goNode(n.id) }));
+        }
+        const VX_TUT = [{ id: 'basico', titulo: 'Primeros pasos', desc: 'Cabecera, árbol PBS, planificación y manual.', pasos: [
+            { t: 'Planificación', x: 'Árbol de producto (PBS) con tareas e hitos, avance técnico y económico, planificación, recursos, contrataciones y subcontratación. La PBS es la del proyecto activo y la comparte todo el equipo.' },
+            { t: 'Pestañas', x: 'PBS (árbol y fichas), Planificación (Gantt), Contrataciones, Subcontratación y Configuración.', sel: 'header.vx-tabs' },
+            { t: 'Estado', x: 'Si tus cambios están guardados en la carpeta del proyecto, la revisión publicada y los conflictos.', sel: '#vx-chip' },
+            { t: 'Buscar', x: 'Pulsa «Buscar» o Ctrl K para ir a un producto, sistema o componente.', sel: '#vx-buscar' },
+            { t: 'Manual', x: 'El manual completo, también con F1.', sel: '#vx-top .vx-btn' }] }];
+        function vxEstadoModal() {
+            const d = vxDash(), me = vxMe();
+            const rows = [['Proyecto', VX.P || '—'], ['Usuario', ((me && me.nombre) || '') + ' · ' + ((VX.ident && VX.ident.cuenta) || '')], ['Roles en Planificación', VX.R ? (VX.roles.map(r => VX.PR.nombreRol(VX.R, VX_MOD, r)).join(', ') || (vxOwnsAny() ? 'responsable de producto (edita sus productos)' : 'ninguno: solo lectura')) : 'sin registro de usuarios'],
+                ['Datos en', VX.P ? vxDir() + '/pbs.json' : '—'], ['Revisión publicada', VX.rev || '—'], ['Cambios sin publicar', d && vxPending(d) ? 'sí' : 'no'], ['Última comprobación', VX.ultimo ? VX.ultimo.toLocaleTimeString('es-ES') : '—'], ['Error', VX.err || '—']];
+            document.getElementById('list-title').textContent = 'PBS · carpeta del proyecto';
+            document.getElementById('list-body').innerHTML = `<div class="text-xs">${rows.map(([k, v]) => `<div class="flex justify-between gap-3 border-t border-slate-800 py-1"><span class="text-slate-500">${k}</span><span class="text-right">${esc(String(v))}</span></div>`).join('')}</div>
+                <div class="flex flex-wrap gap-2"><button onclick="vxSync()" class="${ADD_BTN}">COMPROBAR AHORA</button><button onclick="vxUsuarios()" class="${ADD_BTN}">USUARIOS Y ROLES</button></div>
+                <div class="text-sm font-bold mt-2">Conflictos (${VX.conflictos.length})</div>
+                ${VX.conflictos.length ? `<div class="text-xs text-slate-400">Tus cambios en estos elementos coincidían con otros publicados antes; se ha mantenido la versión publicada.</div>${VX.conflictos.slice(0, 50).map(c => `<div class="text-xs border-t border-slate-800 py-1">${esc(c.what)} · ${esc(c.por || '')} · ${esc(String(c.fecha).slice(11, 16))}</div>`).join('')}<button onclick="VX.conflictos = []; vxPaint(); closeList()" class="${ADD_BTN} self-start">VACIAR LA LISTA</button>` : '<div class="text-xs text-slate-400">Ninguno.</div>'}`;
+            document.getElementById('list-modal').classList.remove('hidden');
+        }
+
+        if (VX.on) {
+            document.documentElement.classList.add('en-vertice', 'vx');
+            vxHeader();
+            // Las vistas y el equipo se envuelven para el aspecto de Vértice y los roles
+            const _applyView = applyView; applyView = function () { const r = _applyView.apply(this, arguments); vxTabs(); return r; };
+            const _toggleMode = toggleMode; toggleMode = function () { if (!editMode && !vxCanEditHere()) { toast(!vxCanWrite() ? 'Solo lectura: no tienes rol en la PBS.' : 'Solo editas los productos de los que eres responsable.'); return; } return _toggleMode.apply(this, arguments); };
+            ['renameMember', 'delMember', 'applyTeamCsv', 'addMember'].forEach(f => { if (typeof window[f] === 'function') { const o = window[f]; window[f] = function () { if (vxTeamLocked()) { try { renderTeam(); } catch (e) { } return; } return o.apply(this, arguments); }; } });
+            const _setRole = typeof setMemberRole === 'function' ? setMemberRole : null;
+            if (_setRole) setMemberRole = function (i, v) { const d = cur(); if (VX.R && vxLinked()) { const u = Object.values(VX.R.usuarios).filter(x => x.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))[i]; if (u) { d.perfiles = d.perfiles || {}; d.perfiles[u.clave] = clean(v); } } return _setRole.apply(this, arguments); };
+            const _renderTeam = typeof renderTeam === 'function' ? renderTeam : null;
+            if (_renderTeam) renderTeam = function () {
+                const r = _renderTeam.apply(this, arguments);
+                if (VX.R && vxLinked()) {
+                    document.querySelectorAll('#team-body input[aria-label="Nombre"]').forEach(i => { i.readOnly = true; i.title = 'Se cambia en «Usuarios y roles»'; });
+                    document.querySelectorAll('#team-body button[onclick^="delMember"]').forEach(b => b.classList.add('vx-hide'));
+                    const box = document.getElementById('team-body');
+                    if (box && !document.getElementById('vx-team-note')) box.insertAdjacentHTML('beforebegin', `<div id="vx-team-note" class="vx-note">${VX_TEAM_MSG} Aquí se edita el perfil profesional de cada persona. <button class="vx-btn" onclick="vxUsuarios()">Usuarios y roles</button></div>`);
+                }
+                return r;
+            };
+            (async function vxBoot() {
+                for (let k = 0; k < 200 && !(DB && DB.list && DB.list.length && cur()); k++) await new Promise(r => setTimeout(r, 50));
+                try {
+                    VX.PR = await import('../../motor/proyecto.js');
+                    const [CAB, BUS, TUT, BZ, MEN, ENL] = await Promise.all(['cabecera', 'buscador', 'tutorial'].map(f => import('../../motor/interfaz/' + f + '.js')).concat([import('../../motor/buzon.js'), import('../../motor/mensajes.js'), import('../../motor/enlaces.js')]));
+                    let tut = null;
+                    VX.acc = CAB.crearAcciones({ perfil: VERTICE_INICIO,
+                        buscar: () => BUS.abrirBuscador({ placeholder: 'Buscar productos, sistemas y componentes…', buscar: vxBuscar, irA: [{ titulo: 'Pantalla inicial', sub: 'Proyecto, usuarios y módulos', href: VERTICE_INICIO }] }),
+                        tutorial: () => (tut = tut || TUT.crearTutorial({ modulo: 'Planificación', intro: 'Visitas guiadas por el módulo Planificación: te señalan cada parte y no cambian nada.', itinerarios: VX_TUT, clave: 'plan-tutorial' })).abrirLista() });
+                    const hueco = document.getElementById('vx-acc'); if (hueco) hueco.replaceWith(VX.acc.el);
+                    CAB.atajoBuscar(() => document.getElementById('vx-buscar').click());
+                    VX.io = await VX.PR.abrirIo(VX.PR.ESCRITORIO ? null : VX.PR.identidadDemo());
+                    VX.ident = await VX.PR.identidad(VX.io);
+                    VX.P = await VX.PR.carpetaProyecto(VX.io);
+                    if (!VX.PR.ESCRITORIO && VX.P === VX.PR.CARPETA_DEMO) await VX.PR.asegurarDemo(VX.io, VX.P);
+                    if (!VX.P) { VX.estado = 'sin-proyecto'; vxPaint(); return; }
+                    await vxRegistro();
+                    VX.buzon = BZ.crearBuzon({ perfil: VX_MOD, io: () => VX.io, P: () => VX.P, ident: () => VX.ident, nombre: () => (vxMe() && vxMe().nombre) || VX.ident.cuenta,
+                        mensajes: () => VX.mensajes, enlaces: () => VX.enlaces, conRol: () => VX.roles.length > 0, claseBoton: 'btn sm',
+                        recargar: async () => { VX.mensajes = await MEN.leerMensajes(VX.io, VX.P).catch(() => []); VX.buzon.actualizar(); }, toast });
+                    VX.acc.ponerBuzon(VX.buzon.boton);
+                    const leerBuzon = async () => { VX.mensajes = await MEN.leerMensajes(VX.io, VX.P).catch(() => []); VX.enlaces = await ENL.leerEnlaces(VX.io, VX.P).catch(() => []); VX.buzon.actualizar(); };
+                    await leerBuzon(); setInterval(() => { if (!document.hidden) leerBuzon(); }, 8000);
+                    await vxPrepararPBS();
+                    const off = await vxReadOfficial(), d = vxDash();
+                    if (off) { if (!d) vxCreateLocal(off); else { if (d !== cur()) loadDash(d.id); vxTeam(d); await vxSync(); } }
+                    else { VX.estado = 'sin-pbs'; if (d) delete d.vertice; }
+                    vxPaint();
+                } catch (e) { VX.err = (e && e.message) || String(e); VX.estado = 'error'; vxPaint(); }
+                setInterval(() => { if (!document.hidden) vxSync(); }, 6000);
+            })();
+        }

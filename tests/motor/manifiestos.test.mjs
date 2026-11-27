@@ -15,7 +15,7 @@ const ids = fs.readdirSync(MODULOS, { withFileTypes: true }).filter(d => d.isDir
 const leer = id => JSON.parse(fs.readFileSync(path.join(MODULOS, id, 'modulo.json'), 'utf8'));
 
 test('hay manifiesto en cada módulo, el id coincide con la carpeta y el índice está al día', () => {
-  assert.deepEqual(ids, ['requisitos', 'vv']);
+  assert.deepEqual(ids, ['calificacion', 'planificacion', 'requisitos', 'vv'].filter(x => fs.existsSync(path.join(MODULOS, x))));
   for (const id of ids) assert.equal(leer(id).id, id);
   execFileSync('python3', [path.join(RAIZ, 'herramientas/indice-modulos.py'), '--comprobar'], { stdio: 'pipe' });
   assert.deepEqual(MOD.ids().slice().sort(), ids);

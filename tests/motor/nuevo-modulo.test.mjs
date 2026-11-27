@@ -18,44 +18,45 @@ test('nuevo módulo: se crea sin tocar el motor y el motor lo usa entero', async
   fs.cpSync(path.join(RAIZ, 'app/modulos'), path.join(tmp, 'app/modulos'), { recursive: true });
   fs.cpSync(path.join(RAIZ, 'herramientas'), path.join(tmp, 'herramientas'), { recursive: true });
   const antes = huella(path.join(tmp, 'app/motor'));
-  const salida = execFileSync('python3', [path.join(tmp, 'herramientas/nuevo-modulo.py'), 'planificacion', '--nombre', 'Planificación', '--prefijo', 'plan', '--icono', 'calendario', '--raiz', path.join(tmp, 'app')], { encoding: 'utf8' });
-  assert.match(salida, /Módulo «Planificación» creado/);
+  const salida = execFileSync('python3', [path.join(tmp, 'herramientas/nuevo-modulo.py'), 'prueba', '--nombre', 'Prueba', '--prefijo', 'prb', '--icono', 'calendario', '--raiz', path.join(tmp, 'app')], { encoding: 'utf8' });
+  assert.match(salida, /Módulo «Prueba» creado/);
   assert.equal(huella(path.join(tmp, 'app/motor')), antes, 'el generador no toca el motor');
-  for (const f of ['modulo.json', 'index.html', 'js/app.js', 'js/motor.js', 'js/publico.js', 'README.md']) assert.ok(fs.existsSync(path.join(tmp, 'app/modulos/planificacion', f)), f);
+  for (const f of ['modulo.json', 'index.html', 'js/app.js', 'js/motor.js', 'js/publico.js', 'README.md']) assert.ok(fs.existsSync(path.join(tmp, 'app/modulos/prueba', f)), f);
   assert.throws(() => execFileSync('python3', [path.join(tmp, 'herramientas/nuevo-modulo.py'), 'otro', '--nombre', 'Otro', '--prefijo', 'req', '--raiz', path.join(tmp, 'app')], { stdio: 'pipe' }), 'prefijo repetido');
 
   const imp = f => import(path.join(tmp, 'app', f));
   const MOD = await imp('motor/modulos.js'), PR = await imp('motor/proyecto.js'), { IoSimulado, KvMemoria } = await imp('motor/almacen/io.js');
-  assert.deepEqual(MOD.ids(), ['requisitos', 'vv', 'planificacion']);
-  assert.equal(MOD.modulo('planificacion').tecla, '3'); assert.equal(MOD.entrada('planificacion'), 'modulos/planificacion/index.html');
-  assert.equal(MOD.leerRef('plan:E-1').modulo, 'planificacion');
+  const previos = fs.readdirSync(path.join(RAIZ, 'app/modulos'), { withFileTypes: true }).filter(d => d.isDirectory()).length;
+  assert.ok(MOD.ids().includes('prueba') && MOD.ids().length === previos + 1);
+  assert.equal(MOD.modulo('prueba').tecla, String(previos + 1)); assert.equal(MOD.entrada('prueba'), 'modulos/prueba/index.html');
+  assert.equal(MOD.leerRef('prb:E-1').modulo, 'prueba');
 
   // Demo: la parte de cada módulo y el registro con los roles que declara el manifiesto
   const [ana, luis] = PR.DEMO_USUARIOS, io = new IoSimulado(new KvMemoria()), P = 'red/DEMO';
   await PR.asegurarDemo(io, P, { cualquiera: true });
-  assert.ok(await io.leer(P + '/planificacion/planificacion.json'), 'sembrarDemo del módulo');
-  let R = await PR.leerRegistro(io, P), k = MOD.claveRegistro('planificacion');
+  assert.ok(await io.leer(P + '/prueba/prueba.json'), 'sembrarDemo del módulo');
+  let R = await PR.leerRegistro(io, P), k = MOD.claveRegistro('prueba');
   assert.deepEqual(PR.usuarioDe(R, ana.cuenta)[k], ['admin']);
-  assert.deepEqual(PR.rolesEn(R, luis.cuenta, 'planificacion'), []);
-  assert.ok(PR.puedeGestionar(R, ana.cuenta, 'planificacion') && !PR.puedeGestionar(R, luis.cuenta, 'planificacion'));
-  await assert.rejects(PR.modificarRegistro(io, P, luis, R => PR.guardarUsuario(R, luis.cuenta, { clave: PR.usuarioDe(R, luis.cuenta).clave, [k]: ['tec'] })), /administrador de Planificación/);
+  assert.deepEqual(PR.rolesEn(R, luis.cuenta, 'prueba'), []);
+  assert.ok(PR.puedeGestionar(R, ana.cuenta, 'prueba') && !PR.puedeGestionar(R, luis.cuenta, 'prueba'));
+  await assert.rejects(PR.modificarRegistro(io, P, luis, R => PR.guardarUsuario(R, luis.cuenta, { clave: PR.usuarioDe(R, luis.cuenta).clave, [k]: ['tec'] })), /administrador de Prueba/);
   R = await PR.modificarRegistro(io, P, ana, R => PR.guardarUsuario(R, ana.cuenta, { clave: PR.usuarioDe(R, luis.cuenta).clave, [k]: ['tec', 'no-existe'] }));
-  assert.deepEqual(PR.rolesEn(R, luis.cuenta, 'planificacion'), ['tec']);
-  assert.ok(PR.resumenRoles(R, PR.usuarioDe(R, luis.cuenta)).includes('Técnico de Planificación'));
-  assert.deepEqual(MOD.catalogo(R, 'planificacion').map(r => r.nombre), ['Administrador', 'Responsable', 'Técnico', 'Revisor']);
+  assert.deepEqual(PR.rolesEn(R, luis.cuenta, 'prueba'), ['tec']);
+  assert.ok(PR.resumenRoles(R, PR.usuarioDe(R, luis.cuenta)).includes('Técnico de Prueba'));
+  assert.deepEqual(MOD.catalogo(R, 'prueba').map(r => r.nombre), ['Administrador', 'Responsable', 'Técnico', 'Revisor']);
   const v = await PR.verificarRegistro(await PR.leerRegistro(io, P)); assert.ok(v.ok, v.problemas.join('; '));
 
   // Proyecto nuevo: cada módulo crea su parte
   const inf = await PR.crearProyecto(io, 'red/NUEVO', ana, { nombre: 'Nuevo', codigo: 'NV' });
-  assert.ok(inf.modulos.requisitos.hay && inf.modulos.planificacion.hay && !inf.modulos.vv.hay);
+  assert.ok(inf.modulos.requisitos.hay && inf.modulos.prueba.hay && !inf.modulos.vv.hay);
   assert.deepEqual(await PR.listarDemo({ kv: { keys: async () => [] } }), []);
 
   // Paquete: el módulo nuevo viaja y se comprueba con su gancho
-  const pub = await imp('modulos/planificacion/js/publico.js');
+  const pub = await imp('modulos/prueba/js/publico.js');
   await pub.guardar(io, P, ana, d => { d.elementos.push({ id: 'E-1', titulo: 'Hito 1' }); });
   const paq = await PR.exportarPaquete(io, P, ana), c = await PR.comprobarPaquete(paq);
-  assert.ok(paq.ficheros.some(f => f.ruta === 'planificacion/planificacion.json'));
-  assert.ok(c.ok, c.problemas.join('; ')); assert.ok(c.resumen.textos.includes('1 elementos de Planificación'));
+  assert.ok(paq.ficheros.some(f => f.ruta === 'prueba/prueba.json'));
+  assert.ok(c.ok, c.problemas.join('; ')); assert.ok(c.resumen.textos.includes('1 elementos de Prueba'));
   await PR.importarPaquete(io, 'red/COPIA', ana, paq);
   assert.equal((await pub.leer(io, 'red/COPIA')).elementos[0].titulo, 'Hito 1');
   fs.rmSync(tmp, { recursive: true, force: true });

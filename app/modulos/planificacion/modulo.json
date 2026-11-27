@@ -1,0 +1,77 @@
+{
+  "formato": "vertice-modulo",
+  "version": 3,
+  "id": "planificacion",
+  "nombre": "Planificación",
+  "descripcion": "Árbol de producto (PBS), tareas e hitos, avance y planificación del proyecto.",
+  "icono": "calendario",
+  "entrada": "index.html",
+  "tecla": "3",
+  "datos": "pbs",
+  "tarjeta": {
+    "puntos": [
+      "Árbol PBS con tareas, hitos y responsables de producto",
+      "Avance técnico y económico, Gantt y recursos",
+      "Contrataciones y subcontratación"
+    ]
+  },
+  "exportaPaquete": false,
+  "mensajes": {},
+  "trazas": {
+    "prefijo": "plan",
+    "objetos": {
+      "nodo": "Producto, sistema, subsistema o componente de la PBS, p. ej. plan:P-01"
+    }
+  },
+  "resumen": null,
+  "marcadores": [
+    "pbs/pbs.json"
+  ],
+  "paquete": {
+    "incluir": [
+      "pbs/**"
+    ],
+    "excluir": [
+      "**/*.lock"
+    ],
+    "documentos": [
+      "pbs/pbs.json"
+    ]
+  },
+  "navegador": [
+    "pbs_portfolio"
+  ],
+  "ganchos": "js/motor.js",
+  "publico": "js/publico.js",
+  "roles": {
+    "admin": "admin",
+    "resp": "resp",
+    "tec": "tec",
+    "rev": "rev"
+  },
+  "ayudaRoles": {
+    "admin": "Configuración de la PBS (calendario y parámetros) y roles de Planificación.",
+    "resp": "Aprueba la planificación; edita toda la PBS.",
+    "tec": "Edita la PBS: productos, tareas, hitos, recursos, contrataciones y subcontratación.",
+    "rev": "Revisa la planificación (control de proyecto); no edita."
+  },
+  "registro": {
+    "clave": "plan",
+    "siempre": false
+  },
+  "atienden": {},
+  "demo": {
+    "porCuenta": {
+      "DEMO\\eva": [
+        "admin",
+        "resp"
+      ],
+      "DEMO\\luis": [
+        "tec"
+      ],
+      "DEMO\\mcastillo": [
+        "rev"
+      ]
+    }
+  }
+}

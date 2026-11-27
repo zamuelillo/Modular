@@ -1,0 +1,310 @@
+
+    <!-- HEADER -->
+    <header class="bg-slate-900 border-b border-slate-700 p-4 flex flex-wrap justify-between items-center gap-2 z-10 shadow-md">
+        <div class="flex items-center gap-3 min-w-0">
+            <button id="back-btn" onclick="goHome()" class="hidden bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded text-cyan-400 text-xs font-bold whitespace-nowrap">← DASHBOARD</button>
+            <div class="min-w-0"><h1 id="app-title" onclick="openDashSwitcher()" title="Gestor de dashboards" class="cursor-pointer hover:text-cyan-300 font-bold text-xs md:text-lg text-cyan-500 tracking-wider leading-tight">INGENIERIA DE SOLUCIONES - MISILES ▾</h1></div>
+        </div>
+        <div class="flex flex-wrap items-center justify-end gap-2 md:flex-nowrap md:shrink-0">
+            <button id="mode-btn" onclick="toggleMode()" class="px-3 py-2 rounded text-xs font-bold whitespace-nowrap border bg-slate-800 border-slate-600 text-cyan-400">✎ EDITAR</button>
+            <button onclick="openPlan()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded text-slate-200 text-xs font-bold whitespace-nowrap">📅<span class="hidden md:inline"> PLANIFICACIÓN</span></button>
+            <button onclick="openHires()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded text-amber-300 text-xs font-bold whitespace-nowrap">💼<span class="hidden md:inline"> CONTRATACIONES</span></button>
+            <button onclick="openSub()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded text-violet-300 text-xs font-bold whitespace-nowrap">🤝<span class="hidden md:inline"> SUBCONTRATACIÓN</span></button>
+            <button id="val-btn" onclick="openValidation()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded text-green-400 text-xs font-bold whitespace-nowrap" title="Validación de datos (Ctrl+Shift+D)">✓<span class="hidden md:inline"> VALIDAR</span><span id="val-badge" class="hidden"></span></button>
+            <button id="wiz-btn" onclick="openWizard()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded text-sky-300 text-xs font-bold whitespace-nowrap" title="Asistente de datos">🧭<span class="hidden md:inline"> ASISTENTE</span></button>
+            <button id="man-btn" onclick="openManual()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded text-slate-200 text-xs font-bold whitespace-nowrap" title="Manual (F1)">📖<span class="hidden md:inline"> MANUAL</span></button>
+            <button id="theme-btn" onclick="toggleTheme()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded text-amber-300 text-xs font-bold whitespace-nowrap" title="Cambiar tema" aria-label="Cambiar tema">☀</button>
+            <button onclick="openConfig()" class="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded text-white text-xs font-bold transition-colors whitespace-nowrap">⚙<span class="hidden md:inline"> CONFIGURACIÓN</span></button>
+        </div>
+    </header>
+
+    <!-- HOME: DASHBOARD DE PRODUCTOS -->
+    <div id="home-container" class="flex-1 overflow-y-auto p-4 md:p-8 bg-slate-950"></div>
+
+    <!-- PLANIFICACIÓN -->
+    <div id="plan-container" class="hidden flex-1 overflow-y-auto p-4 md:p-8 bg-slate-950"></div>
+    <div id="hire-container" class="hidden flex-1 overflow-y-auto p-4 md:p-8 bg-slate-950"></div>
+    <div id="sub-container" class="hidden flex-1 overflow-y-auto p-4 md:p-8 bg-slate-950"></div>
+    <div id="rep-container" class="hidden flex-1 overflow-y-auto p-4 md:p-8 bg-slate-950"></div>
+
+    <!-- MAIN LAYOUT (PRODUCTO) -->
+    <div id="main-layout" class="hidden flex flex-1 overflow-hidden">
+        <!-- SIDEBAR (TREE) -->
+        <aside class="shrink-0 bg-slate-900 overflow-y-auto p-4 flex flex-col gap-1" id="tree-container">
+            <div class="text-slate-500 italic text-xs mt-4">Cargando jerarquía...</div>
+        </aside>
+        <div id="resizer" title="Arrastra para cambiar el ancho" class="w-1.5 shrink-0 cursor-col-resize bg-slate-800 hover:bg-cyan-600 active:bg-cyan-500 transition-colors" style="touch-action:none"></div>
+
+        <!-- DASHBOARD PANEL -->
+        <main class="flex-1 p-8 overflow-y-auto bg-slate-950 relative" id="dashboard-container">
+            <div id="dashboard-content" class="h-full flex items-center justify-center text-center text-slate-600 border-2 border-dashed border-slate-800 rounded-lg p-4">
+                Selecciona un nodo del PBS en el panel lateral para visualizar la telemetría.
+            </div>
+        </main>
+    </div>
+
+    <!-- CONFIGURACIÓN (por dashboard) -->
+    <div id="data-modal" class="hidden fixed inset-0 bg-slate-950/90 flex items-center justify-center z-50 backdrop-blur-sm p-3">
+        <div class="bg-slate-800 border border-slate-600 rounded-lg shadow-2xl w-full max-w-5xl p-6 flex flex-col gap-4 max-h-full overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <h3 class="text-lg font-bold text-cyan-400">CONFIGURACIÓN <span id="app-ver" class="text-[10px] font-mono text-slate-500 align-middle">v1.0.1</span> <button type="button" onclick="openManual('datos')" title="Ayuda" class="ml-1 inline-flex items-center justify-center w-5 h-5 rounded-full border border-slate-600 text-slate-400 hover:text-cyan-300 text-[11px] align-middle">?</button></h3>
+                <button onclick="toggleModal(false)" class="text-slate-400 hover:text-white font-bold text-xl">✕</button>
+            </div>
+            <div class="text-[10px] text-slate-500 -mt-2">La configuración (cabecera, equipo y datos) es propia de cada dashboard.</div>
+            <div class="flex flex-wrap gap-2">
+                <button id="tab-base" onclick="showTab('base')" class="px-4 py-2 rounded text-xs font-bold border bg-cyan-600 text-white border-cyan-400">IMPORTAR DATOS</button>
+                <button id="tab-team" onclick="showTab('team')" class="px-4 py-2 rounded text-xs font-bold border bg-slate-800 text-slate-300 border-slate-600">EQUIPO</button>
+                <button id="tab-frame" onclick="showTab('frame')" class="px-4 py-2 rounded text-xs font-bold border bg-slate-800 text-slate-300 border-slate-600">CABECERA</button>
+                <button id="tab-prov" onclick="showTab('prov')" class="px-4 py-2 rounded text-xs font-bold border bg-slate-800 text-slate-300 border-slate-600">PROVEEDORES</button>
+                <button id="tab-data" onclick="showTab('data')" class="px-4 py-2 rounded text-xs font-bold border bg-slate-800 text-slate-300 border-slate-600">DATOS</button>
+                <button id="tab-dash" onclick="showTab('dash')" class="px-4 py-2 rounded text-xs font-bold border bg-slate-800 text-slate-300 border-slate-600">DASHBOARDS</button>
+            </div>
+
+            <div id="panel-base" class="flex flex-col gap-4">
+                <div class="text-xs text-slate-400 space-y-1">
+                    <p>Primera línea: cabecera. Las columnas se reconocen <b>por su nombre</b>, en cualquier orden y en inglés o español: <span class="text-cyan-400">ID;Parent_ID;Type;Name</span> y, opcionales, <span class="text-cyan-400">TRL;Budget;Status;Progress;Milestones;Family;Owner;Team;Start;Due;RDI;Spent;Weight;Description;Predecessors</span> (o <span class="text-cyan-400">Nombre, Padre, Tipo, Responsable, Inicio, Fin, Avance, Presupuesto, Peso, Descripción, Predecesoras…</span>). <b>Separador: punto y coma (;)</b> (también coma o tabulador); los textos con «;» van entre comillas, como en Excel.</p>
+                    <p><b>Tareas:</b> una fila por tarea con <span class="text-cyan-400">Type = Task</span> y el ID del nodo en <span class="text-cyan-400">Parent_ID</span>; su ID es estable. Fechas <span class="text-cyan-400">AAAA-MM-DD</span> o <span class="text-cyan-400">DD/MM/AAAA</span>; números como <span class="text-cyan-400">12.500</span> o <span class="text-cyan-400">0,3</span>; el avance se redondea a 0/25/50/75/100. <span class="text-cyan-400">Predecessors</span>: tareas de las que depende, separadas por <span class="text-cyan-400">|</span> (con desfase: <span class="text-cyan-400">T1:2</span>). Team separa personas con <span class="text-cyan-400">|</span>; hito: <span class="text-cyan-400">Título:AAAA-MM-DD</span>.</p>
+                    <p>«Importar datos» revisa el CSV antes de cargarlo: los errores (con su línea) impiden cargar; los avisos se confirman.</p>
+                    <p>Los cambios hechos en el panel se guardan solos aquí. Budget y Progress se recalculan a partir de las tareas y los subniveles.</p>
+                </div>
+                <textarea id="csv-input" class="w-full h-72 bg-slate-950 border border-slate-700 p-4 text-slate-300 text-xs rounded focus:outline-none focus:border-cyan-500 resize-none font-mono" spellcheck="false" placeholder="Pega aquí los datos CSV (separados por ;)..."></textarea>
+                <div id="csv-err" class="text-xs text-red-400 mt-1 min-h-[1rem] max-h-56 overflow-y-auto"></div>
+                <div class="flex flex-wrap justify-between items-center gap-3">
+                    <div class="flex flex-wrap items-center gap-4">
+                        <label class="text-cyan-400 hover:text-cyan-300 text-xs underline cursor-pointer">Abrir archivo CSV<input type="file" accept=".csv,.txt" class="hidden" onchange="readFileInto(this,'csv-input')"></label>
+                        <button onclick="loadSample()" class="text-cyan-400 hover:text-cyan-300 text-xs underline">Cargar ejemplo</button>
+                        <button onclick="toggleModal(false);openWizard('import')" class="text-cyan-400 hover:text-cyan-300 text-xs underline">Importación guiada</button>
+                        <button onclick="saveFile('pbs-' + today() + '.csv', document.getElementById('csv-input').value)" class="text-cyan-400 hover:text-cyan-300 text-xs underline">Descargar CSV</button>
+                        <button onclick="clearMemory()" class="text-red-400 hover:text-red-300 text-xs underline">Vaciar datos</button>
+                    </div>
+                    <div class="flex gap-3">
+                        <button onclick="toggleModal(false)" class="px-6 py-2 rounded text-slate-300 hover:bg-slate-700 transition-colors text-xs font-bold">CANCELAR</button>
+                        <button onclick="importCsv()" class="bg-cyan-600 hover:bg-cyan-500 px-6 py-2 rounded text-white text-xs font-bold transition-colors shadow-lg shadow-cyan-900/50">[+] IMPORTAR DATOS</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="panel-team" class="hidden flex flex-col gap-3">
+                <div id="team-body" class="space-y-2"></div>
+                <div class="flex flex-wrap gap-2 border-t border-slate-700 pt-3">
+                    <input id="tm-name" placeholder="Nombre" onkeydown="if(event.key==='Enter')addMember()" class="flex-1 min-w-[120px] bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-cyan-500">
+                    <input id="tm-role" placeholder="Rol" onkeydown="if(event.key==='Enter')addMember()" class="flex-1 min-w-[120px] bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-cyan-500">
+                    <button onclick="addMember()" class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold px-3 rounded">AÑADIR</button>
+                </div>
+                <div class="border-t border-slate-700 pt-3 flex flex-col gap-2">
+                    <div class="text-xs text-slate-400">Importar equipo desde CSV (<span class="text-cyan-400">Name;Role</span>, separado por «;», una persona por línea):</div>
+                    <textarea id="team-csv" class="w-full h-32 bg-slate-950 border border-slate-700 p-3 text-slate-300 text-xs rounded focus:outline-none focus:border-cyan-500 resize-none font-mono" spellcheck="false" placeholder="Name,Role&#10;Ana Pérez,Ing. de Sistemas"></textarea>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="text-cyan-400 hover:text-cyan-300 text-xs underline cursor-pointer">Abrir archivo CSV<input type="file" accept=".csv,.txt" class="hidden" onchange="readFileInto(this,'team-csv')"></label>
+                        <div class="flex gap-2">
+                            <button onclick="applyTeamCsv('add')" class="px-4 py-2 rounded text-slate-200 border border-slate-600 hover:bg-slate-700 text-xs font-bold">AÑADIR AL EQUIPO</button>
+                            <button onclick="applyTeamCsv('replace')" class="bg-cyan-600 hover:bg-cyan-500 px-4 py-2 rounded text-white text-xs font-bold">REEMPLAZAR EQUIPO</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="panel-prov" class="hidden flex flex-col gap-3">
+                <div class="text-xs text-slate-400">Proveedores con los que trabajamos (se usan en Subcontratación para solicitar ofertas y adjudicar).</div>
+                <div id="prov-body" class="space-y-2"></div>
+                <div class="flex flex-wrap gap-2 border-t border-slate-700 pt-3">
+                    <input id="pv-name" placeholder="Empresa" onkeydown="if(event.key==='Enter')addProv()" class="flex-1 min-w-[120px] bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-cyan-500">
+                    <input id="pv-area" placeholder="Especialidad" onkeydown="if(event.key==='Enter')addProv()" class="flex-1 min-w-[120px] bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-cyan-500">
+                    <input id="pv-contact" placeholder="Contacto" onkeydown="if(event.key==='Enter')addProv()" class="flex-1 min-w-[120px] bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-cyan-500">
+                    <button onclick="addProv()" class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold px-3 rounded">AÑADIR</button>
+                </div>
+                <div class="border-t border-slate-700 pt-3 flex flex-col gap-2">
+                    <div class="text-xs text-slate-400">Importar proveedores desde CSV (<span class="text-cyan-400">Name;Area;Contact</span>, separado por «;», uno por línea):</div>
+                    <textarea id="prov-csv" class="w-full h-32 bg-slate-950 border border-slate-700 p-3 text-slate-300 text-xs rounded focus:outline-none focus:border-cyan-500 resize-none font-mono" spellcheck="false" placeholder="Name,Area,Contact&#10;Aerotech SL,Estructuras CFRP,compras@aerotech.com"></textarea>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="text-cyan-400 hover:text-cyan-300 text-xs underline cursor-pointer">Abrir archivo CSV<input type="file" accept=".csv,.txt" class="hidden" onchange="readFileInto(this,'prov-csv')"></label>
+                        <div class="flex gap-2">
+                            <button onclick="applyProvCsv('add')" class="px-4 py-2 rounded text-slate-200 border border-slate-600 hover:bg-slate-700 text-xs font-bold">AÑADIR A LA LISTA</button>
+                            <button onclick="applyProvCsv('replace')" class="bg-cyan-600 hover:bg-cyan-500 px-4 py-2 rounded text-white text-xs font-bold">REEMPLAZAR LISTA</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="panel-data" class="hidden flex flex-col gap-3"><div id="data-body" class="flex flex-col gap-3"></div></div>
+
+            <div id="panel-frame" class="hidden flex flex-col gap-3">
+                <label class="text-xs text-slate-400 flex flex-col gap-1">Título del dashboard
+                    <input id="fr-title" onchange="setTitleCfg(this.value)" class="bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-2 text-sm focus:outline-none focus:border-cyan-500"></label>
+                <div class="text-xs text-slate-400 mt-2">Cabeceras de producto (familias): agrupan las tarjetas del dashboard, en este orden.</div>
+                <div id="fr-fams" class="space-y-2"></div>
+                <div class="flex gap-2">
+                    <input id="fr-new" placeholder="Nueva cabecera" onkeydown="if(event.key==='Enter')addFam()" class="flex-1 bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-cyan-500">
+                    <button onclick="addFam()" class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold px-3 rounded">AÑADIR</button>
+                </div>
+                <div class="text-[10px] text-slate-500">Al renombrar una cabecera se actualizan los nodos que la usan. La familia de cada producto se elige entre estas cabeceras.</div>
+            </div>
+
+            <div id="panel-dash" class="hidden flex flex-col gap-3">
+                <div id="dash-list" class="space-y-2"></div>
+                <button onclick="toggleNewDash(true)" class="self-start bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold px-4 py-2 rounded">+ NUEVO DASHBOARD</button>
+                <div id="newdash-form" class="hidden bg-slate-900 border border-slate-700 rounded p-4 flex flex-col gap-3">
+                    <div class="text-sm font-bold text-cyan-400">Nuevo dashboard</div>
+                    <label class="text-xs text-slate-400 flex flex-col gap-1">Título<input id="nd-title" class="bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-2 text-sm focus:outline-none focus:border-cyan-500"></label>
+                    <label class="text-xs text-slate-400 flex flex-col gap-1">Cabeceras de producto (una por línea)<textarea id="nd-fams" class="h-20 bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-cyan-500 resize-none"></textarea></label>
+                    <label class="text-xs text-slate-400 flex flex-col gap-1">Equipo (CSV <span class="text-cyan-400">Name;Role</span>, opcional)<textarea id="nd-team" class="h-20 bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs font-mono focus:outline-none focus:border-cyan-500 resize-none"></textarea></label>
+                    <label class="text-xs text-slate-400 flex items-center gap-2"><input id="nd-sample" type="checkbox" class="accent-cyan-500"> Partir de los datos de ejemplo</label>
+                    <div class="flex justify-end gap-2">
+                        <button onclick="toggleNewDash(false)" class="px-4 py-2 rounded text-slate-300 hover:bg-slate-700 text-xs font-bold">CANCELAR</button>
+                        <button onclick="createDash()" class="bg-cyan-600 hover:bg-cyan-500 px-4 py-2 rounded text-white text-xs font-bold">CREAR Y ABRIR</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- GESTOR DE DASHBOARDS -->
+    <div id="dash-modal" class="hidden fixed inset-0 bg-slate-950/90 flex items-center justify-center z-50 backdrop-blur-sm p-3">
+        <div class="bg-slate-800 border border-slate-600 rounded-lg shadow-2xl w-full max-w-md p-5 flex flex-col gap-3 max-h-full">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <h3 class="text-lg font-bold text-cyan-400">DASHBOARDS</h3>
+                <button onclick="closeDashSwitcher()" class="text-slate-400 hover:text-white font-bold text-xl">✕</button>
+            </div>
+            <div id="dash-switch-body" class="overflow-y-auto space-y-2"></div>
+            <button onclick="closeDashSwitcher();openConfig('dash')" class="text-cyan-400 hover:text-cyan-300 text-xs underline self-start">⚙ Gestionar dashboards / Nuevo dashboard</button>
+        </div>
+    </div>
+
+    <!-- LISTA DE NODOS (riesgo / retrasados) -->
+    <div id="list-modal" class="hidden fixed inset-0 bg-slate-950/90 flex items-center justify-center z-50 backdrop-blur-sm p-3">
+        <div class="bg-slate-800 border border-slate-600 rounded-lg shadow-2xl w-full max-w-4xl p-5 flex flex-col gap-3 max-h-full">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <h3 id="list-title" class="text-lg font-bold text-cyan-400"></h3>
+                <button onclick="closeList()" class="text-slate-400 hover:text-white font-bold text-xl">✕</button>
+            </div>
+            <div id="list-body" class="overflow-y-auto space-y-2"></div>
+        </div>
+    </div>
+
+    <!-- TRL -->
+    <div id="trl-modal" class="hidden fixed inset-0 bg-slate-950/90 flex items-center justify-center z-50 backdrop-blur-sm p-3">
+        <div class="bg-slate-800 border border-slate-600 rounded-lg shadow-2xl w-full max-w-lg p-5 flex flex-col gap-3 max-h-full">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <h3 class="text-lg font-bold text-cyan-400">NIVEL DE MADUREZ TECNOLÓGICA (TRL)</h3>
+                <button onclick="document.getElementById('trl-modal').classList.add('hidden')" class="text-slate-400 hover:text-white font-bold text-xl">✕</button>
+            </div>
+            <div id="trl-body" class="overflow-y-auto space-y-2"></div>
+        </div>
+    </div>
+
+    <!-- REASIGNAR AL QUITAR A UNA PERSONA -->
+    <div id="reassign-modal" class="hidden fixed inset-0 bg-slate-950/90 flex items-center justify-center z-50 backdrop-blur-sm p-3">
+        <div class="bg-slate-800 border border-slate-600 rounded-lg shadow-2xl w-full max-w-xl p-5 flex flex-col gap-3 max-h-full">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <h3 id="rs-title" class="text-base font-bold text-amber-400"></h3>
+                <button onclick="closeReassign()" class="text-slate-400 hover:text-white font-bold text-xl">✕</button>
+            </div>
+            <div id="rs-body" class="overflow-y-auto space-y-2"></div>
+            <div class="flex flex-wrap items-center gap-2 border-t border-slate-700 pt-3">
+                <span class="text-xs text-slate-400">Reasignar a</span>
+                <select id="rs-target" class="flex-1 min-w-[140px] bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs"></select>
+                <button onclick="closeReassign()" class="px-4 py-2 rounded text-slate-300 hover:bg-slate-700 text-xs font-bold">CANCELAR</button>
+                <button onclick="confirmReassign()" class="bg-amber-600 hover:bg-amber-500 px-4 py-2 rounded text-white text-xs font-bold">CONFIRMAR Y QUITAR</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NUEVO NODO -->
+    <div id="node-modal" class="hidden fixed inset-0 bg-slate-950/90 flex items-center justify-center z-50 backdrop-blur-sm p-3">
+        <div class="bg-slate-800 border border-slate-600 rounded-lg shadow-2xl w-full max-w-md p-5 flex flex-col gap-3 max-h-full overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <div class="flex items-center gap-2"><h3 id="nn-title" class="text-base font-bold text-cyan-400"></h3><button type="button" onclick="openManual('alta')" title="Ayuda" class="inline-flex items-center justify-center w-5 h-5 rounded-full border border-slate-600 text-slate-400 hover:text-cyan-300 text-[11px]">?</button></div>
+                <button onclick="closeNewNode()" class="text-slate-400 hover:text-white font-bold text-xl">✕</button>
+            </div>
+            <div id="nn-body" class="flex flex-col gap-3"></div>
+            <div class="flex justify-end gap-2 border-t border-slate-700 pt-3">
+                <button onclick="closeNewNode()" class="px-4 py-2 rounded text-slate-300 hover:bg-slate-700 text-xs font-bold">CANCELAR</button>
+                <button onclick="createNode()" class="bg-cyan-600 hover:bg-cyan-500 px-4 py-2 rounded text-white text-xs font-bold">CREAR</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BOCADILLO DE HITO (Gantt) -->
+    <div id="ms-bubble" class="hidden fixed z-[60] w-64 bg-slate-100 text-slate-900 border-2 border-slate-900 rounded-2xl p-3 shadow-xl"></div>
+
+    <!-- GENERAR / IMPORTAR PLANIFICACIÓN DE UN NODO -->
+    <div id="gen-modal" class="hidden fixed inset-0 bg-slate-950/90 flex items-center justify-center z-50 backdrop-blur-sm p-3">
+        <div class="bg-slate-800 border border-slate-600 rounded-lg shadow-2xl w-full max-w-xl p-5 flex flex-col gap-3 max-h-full overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <h3 class="text-base font-bold text-cyan-400">Generar / importar planificación</h3>
+                <button onclick="closeGen()" class="text-slate-400 hover:text-white font-bold text-xl">✕</button>
+            </div>
+            <label class="text-xs text-slate-400 flex flex-col gap-1">Nodo<select id="gn-node" class="w-full bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-2 text-sm focus:outline-none focus:border-cyan-500"></select></label>
+            <div class="grid grid-cols-2 gap-2">
+                <label class="text-xs text-slate-400 flex flex-col gap-1">Origen<select id="gn-src" onchange="genSrcChange()" class="w-full bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-2 text-sm focus:outline-none focus:border-cyan-500"><option value="tasks">Tareas de la PBS</option><option value="csv">CSV</option></select></label>
+                <label class="text-xs text-slate-400 flex flex-col gap-1">Si ya hay planificación<select id="gn-mode" class="w-full bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-2 text-sm focus:outline-none focus:border-cyan-500"><option value="add">Añadir</option><option value="replace">Reemplazar la de los nodos afectados</option></select></label>
+            </div>
+            <div id="gn-tasks" class="flex flex-col gap-2">
+                <label class="text-xs text-slate-400 flex items-center gap-2"><input id="gn-sub" type="checkbox" class="accent-cyan-500"> Incluir también los subniveles (cada nodo recibe sus propias actividades)</label>
+                <div class="text-[10px] text-slate-500">Cada tarea del nodo pasa a ser una actividad con las fechas del nodo (en días hábiles), su peso, su avance y su responsable; un nodo sin tareas es una sola actividad. Las dependencias las defines tú después.</div>
+            </div>
+            <div id="gn-csvbox" class="hidden flex flex-col gap-2">
+                <div class="text-[10px] text-slate-400">Columnas: <span class="text-cyan-400">ID;Name;Type;Start;Duration;Predecessors;Resources;Progress;Weight;Node</span> (separador «;»). Type = Task o Milestone; Duration en días hábiles; Predecessors = <span class="text-cyan-400">A1|A2:3</span> (retardo de 3 días hábiles); Resources = <span class="text-cyan-400">Ana:60|Luis</span>; Node opcional (por defecto, el nodo elegido).</div>
+                <textarea id="gn-csv" class="w-full h-36 bg-slate-950 border border-slate-700 p-3 text-slate-300 text-xs rounded font-mono resize-none focus:outline-none focus:border-cyan-500" spellcheck="false" placeholder="ID,Name,Type,Start,Duration,Predecessors,Resources,Progress,Weight&#10;A1,Diseño,Task,2027-01-11,15,,Ana Pérez:60,50,3&#10;A2,Fabricación,Task,,20,A1,Luis Gil,0,1&#10;H1,Revisión CDR,Milestone,,0,A2,,0,1"></textarea>
+                <label class="text-cyan-400 hover:text-cyan-300 text-xs underline cursor-pointer self-start">Abrir archivo CSV<input type="file" accept=".csv,.txt" class="hidden" onchange="readFileInto(this,'gn-csv')"></label>
+            </div>
+            <div id="gn-err" class="text-xs text-red-400"></div>
+            <div class="flex justify-end gap-2 border-t border-slate-700 pt-3">
+                <button onclick="closeGen()" class="px-4 py-2 rounded text-slate-300 hover:bg-slate-700 text-xs font-bold">CANCELAR</button>
+                <button onclick="runGen()" class="bg-cyan-600 hover:bg-cyan-500 px-4 py-2 rounded text-white text-xs font-bold">GENERAR</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ACTIVIDAD / HITO -->
+    <div id="act-modal" class="hidden fixed inset-0 bg-slate-950/90 flex items-center justify-center z-50 backdrop-blur-sm p-3">
+        <div class="bg-slate-800 border border-slate-600 rounded-lg shadow-2xl w-full max-w-lg p-5 flex flex-col gap-3 max-h-full overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <h3 id="act-title" class="text-base font-bold text-cyan-400 truncate"></h3>
+                <button onclick="closeAct()" class="text-slate-400 hover:text-white font-bold text-xl">✕</button>
+            </div>
+            <div id="act-body" class="flex flex-col gap-3"></div>
+            <div id="act-err" class="text-xs text-red-400"></div>
+            <div class="flex items-center gap-2 border-t border-slate-700 pt-3">
+                <button id="act-del" onclick="delAct()" class="text-red-400 hover:text-red-300 text-xs underline mr-auto">Eliminar</button>
+                <button onclick="closeAct()" class="px-4 py-2 rounded text-slate-300 hover:bg-slate-700 text-xs font-bold">CANCELAR</button>
+                <button onclick="saveAct()" class="bg-cyan-600 hover:bg-cyan-500 px-4 py-2 rounded text-white text-xs font-bold">GUARDAR</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONFIRMACIÓN -->
+    <div id="confirm-modal" class="hidden fixed inset-0 bg-slate-950/90 flex items-center justify-center z-[70] backdrop-blur-sm p-3">
+        <div class="bg-slate-800 border border-slate-600 rounded-lg shadow-2xl w-full max-w-sm p-5 flex flex-col gap-4">
+            <div id="cf-msg" class="text-sm text-slate-200"></div>
+            <div class="flex justify-end gap-2">
+                <button onclick="cfClose(false)" class="px-4 py-2 rounded text-slate-300 hover:bg-slate-700 text-xs font-bold">CANCELAR</button>
+                <button onclick="cfClose(true)" class="bg-cyan-600 hover:bg-cyan-500 px-4 py-2 rounded text-white text-xs font-bold">ACEPTAR</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CALENDARIO LABORAL -->
+    <div id="cal-modal" class="hidden fixed inset-0 bg-slate-950/90 flex items-center justify-center z-50 backdrop-blur-sm p-3">
+        <div class="bg-slate-800 border border-slate-600 rounded-lg shadow-2xl w-full max-w-xl p-5 flex flex-col gap-3 max-h-full overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+                <h3 class="text-base font-bold text-cyan-400">Calendario laboral <button type="button" onclick="openManual('planificacion')" title="Ayuda" class="ml-1 inline-flex items-center justify-center w-5 h-5 rounded-full border border-slate-600 text-slate-400 hover:text-cyan-300 text-[11px] align-middle">?</button></h3>
+                <button onclick="closeCal()" class="text-slate-400 hover:text-white font-bold text-xl">✕</button>
+            </div>
+            <div class="text-xs text-slate-400">Los planes cuentan días hábiles de lunes a viernes. Importa festivos (o laborables extra) en CSV: <span class="text-cyan-400">Date;Name;Type</span> (separador «;») con Type = <span class="text-cyan-400">Holiday</span> (por defecto) o <span class="text-cyan-400">Workday</span>. Una fecha por línea. El calendario es propio de cada dashboard.</div>
+            <textarea id="cal-text" class="w-full h-44 bg-slate-950 border border-slate-700 p-3 text-slate-300 text-xs rounded font-mono resize-none focus:outline-none focus:border-cyan-500" spellcheck="false" placeholder="Date,Name,Type&#10;2027-01-01,Año Nuevo,Holiday&#10;2027-03-27,Sábado de guardia,Workday"></textarea>
+            <div id="cal-info" class="text-[11px] text-slate-500"></div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex gap-4">
+                    <label class="text-cyan-400 hover:text-cyan-300 text-xs underline cursor-pointer">Abrir archivo CSV<input type="file" accept=".csv,.txt" class="hidden" onchange="readFileInto(this,'cal-text')"></label>
+                    <button onclick="document.getElementById('cal-text').value=CAL_SAMPLE" class="text-cyan-400 hover:text-cyan-300 text-xs underline">Ejemplo (festivos de España, orientativo)</button>
+                    <button onclick="document.getElementById('cal-text').value=''" class="text-red-400 hover:text-red-300 text-xs underline">Vaciar</button>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="closeCal()" class="px-4 py-2 rounded text-slate-300 hover:bg-slate-700 text-xs font-bold">CANCELAR</button>
+                    <button onclick="applyCal()" class="bg-cyan-600 hover:bg-cyan-500 px-4 py-2 rounded text-white text-xs font-bold">APLICAR CALENDARIO</button>
+                </div>
+            </div>
+        </div>
+    </div>
+

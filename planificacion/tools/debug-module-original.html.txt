@@ -1,0 +1,192 @@
+<!-- ===== DEBUG-MODULE:START — módulo aislado de depuración. Para producción: borrar TODO este bloque (hasta DEBUG-MODULE:END). No lo referencia ningún otro código. ===== -->
+<script id="dbg-module">
+(function () {
+    'use strict';
+    // Solo lectura: este módulo nunca escribe en DB, nodos, equipo ni planificación. Su única huella es el DOM con prefijo dbg- y la clave localStorage «pbs_debug».
+    var KEY = 'pbs_debug', LOG = [];
+    function on() { try { return /[#&?]debug\b/.test(location.hash + location.search) || localStorage.getItem(KEY) === '1'; } catch (e) { return /[#&?]debug\b/.test(location.hash); } }
+    function setOn(v) { try { localStorage.setItem(KEY, v ? '1' : '0'); } catch (e) { } }
+    // Registro pasivo de errores (sin envolver console ni funciones de la app)
+    window.addEventListener('error', function (e) { LOG.push({ t: new Date().toLocaleTimeString(), m: (e.message || 'error') + (e.lineno ? ' (línea ' + e.lineno + ')' : '') }); });
+    window.addEventListener('unhandledrejection', function (e) { LOG.push({ t: new Date().toLocaleTimeString(), m: 'Promesa rechazada: ' + (e.reason && e.reason.message || e.reason) }); });
+
+    var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+    var ISO = /^\d{4}-\d{2}-\d{2}$/, day = function (s) { return ISO.test(s || '') ? Math.round(Date.parse(s) / 864e5) : null; }, fmt = function (d) { return new Date(d * 864e5).toISOString().slice(0, 10); };
+    // Acceso de solo lectura a los globales de la app (sin eval: compatible con CSP estricta)
+    var ACC = {
+        globalNodes: function () { return typeof globalNodes !== 'undefined' ? globalNodes : undefined; }, treeRoots: function () { return typeof treeRoots !== 'undefined' ? treeRoots : undefined; },
+        team: function () { return typeof team !== 'undefined' ? team : undefined; }, DB: function () { return typeof DB !== 'undefined' ? DB : undefined; },
+        SUBC: function () { return typeof SUBC !== 'undefined' ? SUBC : undefined; }, HIRE_PREFIX: function () { return typeof HIRE_PREFIX !== 'undefined' ? HIRE_PREFIX : undefined; }, MIN_ALLOC: function () { return typeof MIN_ALLOC !== 'undefined' ? MIN_ALLOC : undefined; },
+        gplan: function () { return typeof gplan !== 'undefined' ? gplan : undefined; }, schedule: function () { return typeof schedule !== 'undefined' ? schedule : undefined; }, resInfo: function () { return typeof resInfo !== 'undefined' ? resInfo : undefined; },
+        agg: function () { return typeof agg !== 'undefined' ? agg : undefined; }, goNode: function () { return typeof goNode !== 'undefined' ? goNode : undefined; }
+    };
+    var g = function (name) { try { return ACC[name] && ACC[name](); } catch (e) { return undefined; } };
+
+    // ---------- Comprobaciones ----------
+    function run() {
+        var R = [], add = function (sev, area, msg, ref) { R.push({ sev: sev, area: area, msg: msg, ref: ref || {} }); };
+        var GN = g('globalNodes'), roots = g('treeRoots'), team = g('team') || [], DB = g('DB');
+        if (!GN || !roots) { add('error', 'Datos', 'La aplicación aún no ha cargado nodos (globalNodes/treeRoots no disponibles).'); return { R: R, ctx: null }; }
+        var SUBC = g('SUBC') || 'Subcontratación', HIRE = g('HIRE_PREFIX') || 'Contratación · ', MIN = g('MIN_ALLOC') || 40;
+        var isHire = function (n) { return String(n).indexOf(HIRE) === 0; }, isSub = function (n) { return n === SUBC; };
+        var nodes = Object.keys(GN).map(function (k) { return GN[k]; });
+        var names = {}; team.forEach(function (m) { names[m.name] = (names[m.name] || 0) + 1; });
+
+        // Equipo
+        Object.keys(names).forEach(function (n) { if (names[n] > 1) add('error', 'Equipo', 'Nombre duplicado en el equipo: ' + n, { res: n }); });
+        team.forEach(function (m) { if (!m.role) add('warn', 'Equipo', 'Sin perfil/rol: ' + m.name, { res: m.name }); });
+
+        // Nodos y tareas PBS
+        var badId = [];
+        nodes.forEach(function (n) {
+            var ref = { node: n.id }, p = GN[n.parentId];
+            if (n.parentId && !p) add('error', 'Nodos', n.id + ': su padre «' + n.parentId + '» no existe', ref);
+            var s = day(n.start), e = day(n.due);
+            if (n.start && s === null) add('error', 'Fechas', n.name + ': fecha de inicio no válida (' + n.start + ')', ref);
+            if (n.due && e === null) add('error', 'Fechas', n.name + ': fecha límite no válida (' + n.due + ')', ref);
+            if (s !== null && e !== null && e < s) add('error', 'Fechas', n.name + ': la fecha límite es anterior al inicio', ref);
+            if (p && s !== null && e !== null) { var ps = day(p.start), pe = day(p.due); if (ps !== null && pe !== null && (s < ps || e > pe)) add('warn', 'Fechas', n.name + ': sus fechas se salen de las de «' + p.name + '»', ref); }
+            if (n.tasks && n.tasks.length) {
+                var sw = n.tasks.reduce(function (a, t) { return a + (t.w || 0); }, 0);
+                if (Math.abs(sw - 1) > 0.02) add('warn', 'Tareas', n.name + ': los pesos de las tareas suman ' + sw.toFixed(3) + ' (deberían sumar 1)', ref);
+                n.tasks.forEach(function (t) {
+                    if (!(t.pr >= 0 && t.pr <= 100)) add('error', 'Tareas', n.name + ' › «' + t.text + '»: avance fuera de 0-100 (' + t.pr + ')', ref);
+                    if (t.w < 0) add('error', 'Tareas', n.name + ' › «' + t.text + '»: peso negativo', ref);
+                    if (t.o && !isSub(t.o) && !isHire(t.o) && !names[t.o]) add('warn', 'Asignaciones', n.name + ' › «' + t.text + '»: responsable «' + t.o + '» no está en el equipo', ref);
+                });
+            }
+            if (n.owner && !isSub(n.owner) && !isHire(n.owner) && !names[n.owner]) add('warn', 'Asignaciones', n.name + ': responsable «' + n.owner + '» no está en el equipo', ref);
+            (n.team || []).forEach(function (m) { if (!isSub(m) && !names[m]) add('info', 'Asignaciones', n.name + ': miembro «' + m + '» no está en el equipo', ref); });
+            var sib = {}; (n.children || []).forEach(function (c) { sib[c.name] = (sib[c.name] || 0) + 1; });
+            Object.keys(sib).forEach(function (k) { if (sib[k] > 1) add('warn', 'Nodos', n.name + ': tiene ' + sib[k] + ' hijos con el mismo nombre «' + k + '»', ref); });
+            if (!/^(PORT|CAT|PROD|SYS|SUB|COMP)-/.test(n.id)) badId.push(n.id);
+        });
+
+        if (badId.length) add('info', 'Nodos', badId.length + ' ID(s) no siguen la regla PREFIJO-NOMBRE (normal en los nodos de ejemplo): ' + badId.slice(0, 6).join(', ') + (badId.length > 6 ? '…' : ''));
+        // Planificación (lectura directa, sin helpers que escriban)
+        var d = DB && DB.list && (DB.list.find(function (x) { return x.id === DB.current; }) || DB.list[0]);
+        var np = (d && d.nodePlans) || {}, items = [], seen = {};
+        Object.keys(np).forEach(function (k) {
+            if (!GN[k]) add('error', 'Plan', 'Actividades colgando de un nodo inexistente «' + k + '» (' + np[k].length + ')');
+            np[k].forEach(function (i) { items.push(i); if (seen[i.id]) add('error', 'Plan', 'ID de actividad duplicado: ' + i.id, { item: i.id }); seen[i.id] = 1; });
+        });
+        var plan = null, sch = null, ri = null;
+        try { plan = g('gplan') && g('gplan')(); sch = plan && g('schedule')(plan); ri = sch && g('resInfo') && g('resInfo')(plan, sch); } catch (e) { add('error', 'Plan', 'Fallo al calcular la planificación: ' + e.message); }
+        if (sch && sch.cyc) add('error', 'Plan', 'La red de precedencias tiene un ciclo');
+        items.forEach(function (i) {
+            var ref = { item: i.id, node: i.nodeId || undefined }, n = GN[i.nodeId];
+            if (!n) { add('error', 'Plan', '«' + i.name + '»: su nodo «' + i.nodeId + '» no existe', ref); return; }
+            if (i.type !== 'task' && i.type !== 'ms') add('error', 'Plan', '«' + i.name + '»: tipo desconocido (' + i.type + ')', ref);
+            if (i.type === 'task' && !(Math.round(+i.dur) >= 1)) add('error', 'Plan', '«' + i.name + '»: duración no válida (' + i.dur + ')', ref);
+            if (i.start && day(i.start) === null) add('error', 'Plan', '«' + i.name + '»: fecha de inicio no válida (' + i.start + ')', ref);
+            (i.pred || []).forEach(function (p) { if (!seen[p.id]) add('error', 'Plan', '«' + i.name + '»: predecesora inexistente «' + p.id + '»', ref); if (p.id === i.id) add('error', 'Plan', '«' + i.name + '»: es predecesora de sí misma', ref); });
+            if (i.name && i.name.trim().toLowerCase() === String(n.name).trim().toLowerCase()) add('info', 'Plan', '«' + i.name + '»: la actividad se llama igual que su nodo', ref);
+            var r = sch && sch.res[i.id], ns = day(n.start), ne = day(n.due);
+            if (r && ns !== null && ne !== null && i.type === 'task' && (r.s < ns || r.e - 1 > ne)) add('warn', 'Plan', '«' + i.name + '» (' + fmt(r.s) + ' → ' + fmt(r.e - 1) + ') se sale de las fechas de su nodo «' + n.name + '»', ref);
+            // Recursos
+            var res = i.res || [], al = i.alloc || {};
+            if (i.type === 'task' && !res.length) add('warn', 'Asignaciones', '«' + i.name + '» (' + n.name + '): sin recurso asignado', ref);
+            var dup = {}; res.forEach(function (x) { if (dup[x]) add('warn', 'Asignaciones', '«' + i.name + '»: recurso repetido «' + x + '»', ref); dup[x] = 1; });
+            res.forEach(function (x) {
+                if (!isHire(x) && !isSub(x) && !names[x]) add('error', 'Recursos', '«' + i.name + '»: el recurso «' + x + '» no existe en el equipo', ref);
+                var a = al[x] == null ? 100 : al[x];
+                if (!(a >= 1 && a <= 100)) add('error', 'Recursos', '«' + i.name + '»: dedicación de «' + x + '» fuera de 1-100 (' + a + ')', ref);
+                else if (i.type === 'task' && !isSub(x) && a < MIN) add('warn', 'Recursos', '«' + i.name + '»: «' + x + '» tiene ' + a + ' % (mínimo ' + MIN + ' %)', ref);
+                if (isHire(x) && !/ #\d+$/.test(x)) add('info', 'Recursos', 'Contratación sin numerar: ' + x, ref);
+            });
+            Object.keys(al).forEach(function (k) { if (res.indexOf(k) < 0) add('warn', 'Asignaciones', '«' + i.name + '»: dedicación huérfana de «' + k + '» (no está en sus recursos)', ref); });
+            // Responsable de la PBS vs recurso del plan (actividades generadas NODO-T<n>/NODO-A)
+            var m = String(i.id).match(/^(.+?)_*-(T(\d+)|A)_*$/), sn = m && GN[m[1]], st = sn && m[3] ? sn.tasks[+m[3] - 1] : null, exp = (st && st.o) || (sn && sn.owner) || '';
+            if (i.type === 'task' && (i.pr || 0) < 100 && exp && res.length && res.every(function (x) { return x !== exp && !isHire(x) && !isSub(x); })) add('info', 'Asignaciones', '«' + i.name + '»: el plan asigna ' + res.join(', ') + ' pero en la PBS responde «' + exp + '»', ref);
+        });
+        // Sobrecargas
+        if (ri) Object.keys(ri).forEach(function (k) {
+            var o = ri[k]; if (isSub(k)) return;
+            if (o.over) add('error', isHire(k) ? 'Contrataciones' : 'Recursos', k + ': sobrecarga en ' + o.over + ' día(s) (esfuerzo ' + (+o.effort).toFixed(1) + ' d·p)', { res: k });
+        });
+        // Equipo sin ninguna asignación
+        team.forEach(function (m) {
+            var used = items.some(function (i) { return (i.res || []).indexOf(m.name) >= 0; }) || nodes.some(function (n) { return n.owner === m.name || (n.team || []).indexOf(m.name) >= 0 || (n.tasks || []).some(function (t) { return t.o === m.name; }); });
+            if (!used) add('info', 'Equipo', m.name + ': no tiene ninguna asignación', { res: m.name });
+        });
+        // Datos
+        if (!DB || !DB.list || !DB.list.length) add('error', 'Datos', 'No hay dashboards en DB');
+        else if (!d) add('error', 'Datos', 'DB.current no apunta a ningún dashboard');
+        var ord = { error: 0, warn: 1, info: 2 }; R.sort(function (x, y) { return ord[x.sev] - ord[y.sev]; });
+        return { R: R, ctx: { GN: GN, nodes: nodes, items: items, plan: plan, sch: sch, ri: ri, team: team, d: d, DB: DB, isHire: isHire, isSub: isSub } };
+    }
+
+    // ---------- Inspector ----------
+    function inspect(q, ctx) {
+        q = (q || '').trim(); if (!q || !ctx) return 'Escribe un ID de nodo, de actividad o el nombre de un recurso.';
+        var out = {}, n = ctx.GN[q], it = ctx.items.filter(function (i) { return i.id === q; })[0], r = ctx.ri && ctx.ri[q];
+        if (n) {
+            out.nodo = { id: n.id, tipo: n.type, nombre: n.name, padre: n.parentId, hijos: n.children.map(function (c) { return c.id; }), estado: n.status, avance: n.progress, inicio: n.start, fin: n.due, responsable: n.owner, equipo: n.team, presupuesto: n.budget, tareas: n.tasks, hitos: n.milestones };
+            try { var A = g('agg'); if (A) { var a = A(n); out.agregado = { b: a.b, bd: a.bd, ac: a.ac, nt: a.nt, nd: a.nd, pv: a.pv }; } } catch (e) { out.agregado = 'error: ' + e.message; }
+            out.actividades = ctx.items.filter(function (i) { return i.nodeId === n.id; }).map(function (i) { var x = ctx.sch && ctx.sch.res[i.id]; return { id: i.id, nombre: i.name, tipo: i.type, recursos: i.res, dedicacion: i.alloc, avance: i.pr, inicio: x && fmt(x.s), fin: x && fmt(x.e - 1), holgura: x && x.slack, critica: x && x.crit }; });
+        }
+        if (it) { var x = ctx.sch && ctx.sch.res[it.id]; out.actividad = it; if (x) out.calendario = { inicio: fmt(x.s), fin: fmt(x.e - 1), holgura: x.slack, critica: x.crit, retraso: x.lateDays }; }
+        if (r) out.recurso = { nombre: q, rol: (ctx.team.filter(function (m) { return m.name === q; })[0] || {}).role, tareas: r.list.map(function (x) { return { actividad: x.i.name, nodo: x.i.nodeId, dedicacion: x.a, inicio: fmt(x.r.s), fin: fmt(x.r.e - 1) }; }), esfuerzo: r.effort, diasSobrecarga: r.over };
+        if (!n && !it && !r) return 'Sin coincidencias para «' + q + '». Prueba con un ID de nodo, de actividad o un nombre de recurso exacto.';
+        return JSON.stringify(out, null, 2);
+    }
+
+    // ---------- Interfaz ----------
+    var S = 'font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#e2e8f0;';
+    var tab = 'res', filt = 'all', q = '';
+    function ui() {
+        var root = document.getElementById('dbg-root');
+        if (!on()) { if (root) root.remove(); return; }
+        if (!root) {
+            root = document.createElement('div'); root.id = 'dbg-root';
+            root.innerHTML = '<button id="dbg-fab" style="position:fixed;left:10px;bottom:10px;z-index:2147483000;background:#7c2d12;color:#fed7aa;border:1px solid #fb923c;border-radius:6px;padding:4px 10px;' + S + 'cursor:pointer">🐞 DEBUG</button>'
+                + '<div id="dbg-panel" style="display:none;position:fixed;left:10px;bottom:46px;width:min(640px,calc(100vw - 20px));height:min(70vh,640px);z-index:2147483000;background:#0b1220;border:1px solid #fb923c;border-radius:8px;box-shadow:0 10px 40px #000a;flex-direction:column;' + S + '"></div>';
+            document.body.appendChild(root);
+            root.querySelector('#dbg-fab').onclick = function () { var p = root.querySelector('#dbg-panel'); p.style.display = p.style.display === 'none' ? 'flex' : 'none'; if (p.style.display === 'flex') draw(); };
+        }
+    }
+    function draw() {
+        var p = document.getElementById('dbg-panel'); if (!p) return;
+        var res = run(), R = res.R, cnt = { error: 0, warn: 0, info: 0 }; R.forEach(function (x) { cnt[x.sev]++; });
+        var col = { error: '#f87171', warn: '#fbbf24', info: '#94a3b8' }, btn = function (id, t, act) { return '<button data-dbg="' + id + '" style="background:' + (act ? '#7c2d12' : '#1e293b') + ';color:#e2e8f0;border:1px solid #334155;border-radius:4px;padding:3px 8px;cursor:pointer;' + S + '">' + t + '</button>'; };
+        var body = '';
+        if (tab === 'res') {
+            var list = R.filter(function (x) { return (filt === 'all' || x.sev === filt) && (!q || (x.area + ' ' + x.msg).toLowerCase().indexOf(q.toLowerCase()) >= 0); });
+            var by = {}; list.forEach(function (x) { (by[x.area] = by[x.area] || []).push(x); });
+            body = '<div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap">' + ['all', 'error', 'warn', 'info'].map(function (f) { return btn('f-' + f, f === 'all' ? 'todo' : f, filt === f); }).join('') + '<input id="dbg-q" value="' + esc(q) + '" placeholder="filtrar…" style="flex:1;min-width:90px;background:#020617;border:1px solid #334155;color:#e2e8f0;border-radius:4px;padding:3px 6px;' + S + '"></div>'
+                + (Object.keys(by).map(function (a) { return '<div style="color:#fb923c;margin:8px 0 2px;font-weight:bold">' + esc(a) + ' (' + by[a].length + ')</div>' + by[a].map(function (x) { var r = x.ref; return '<div style="padding:2px 0;border-top:1px solid #1e293b"><span style="color:' + col[x.sev] + '">● ' + x.sev + '</span> ' + esc(x.msg) + (r.node && g('goNode') ? ' <a href="#" data-go="' + esc(r.node) + '" style="color:#22d3ee">[ir]</a>' : '') + (r.item || r.res || r.node ? ' <a href="#" data-ins="' + esc(r.item || r.res || r.node) + '" style="color:#a5b4fc">[inspeccionar]</a>' : '') + '</div>'; }).join(''); }).join('') || '<div style="color:#4ade80">✔ Sin hallazgos con este filtro.</div>');
+        } else if (tab === 'ins') {
+            body = '<div style="display:flex;gap:6px;margin-bottom:6px"><input id="dbg-ins" value="' + esc(q) + '" list="dbg-ids" placeholder="ID de nodo / actividad / recurso" style="flex:1;background:#020617;border:1px solid #334155;color:#e2e8f0;border-radius:4px;padding:3px 6px;' + S + '">' + btn('go', 'ver') + '</div><datalist id="dbg-ids">' + (res.ctx ? res.ctx.nodes.map(function (n) { return '<option value="' + esc(n.id) + '">'; }).join('') + res.ctx.items.map(function (i) { return '<option value="' + esc(i.id) + '">'; }).join('') + res.ctx.team.map(function (m) { return '<option value="' + esc(m.name) + '">'; }).join('') : '') + '</datalist><pre style="white-space:pre-wrap;word-break:break-word;margin:0">' + esc(inspect(q, res.ctx)) + '</pre>';
+        } else if (tab === 'rec' && res.ctx) {
+            var c = res.ctx, rows = Object.keys(c.ri || {}).sort().map(function (k) { var o = c.ri[k]; return '<tr style="border-top:1px solid #1e293b"><td style="padding:2px 6px 2px 0">' + esc(k) + '</td><td align="right">' + o.list.length + '</td><td align="right">' + (+o.effort).toFixed(1) + '</td><td align="right" style="color:' + (o.over ? '#f87171' : '#4ade80') + '">' + o.over + '</td></tr>'; }).join('');
+            var idle = c.team.filter(function (m) { return !c.ri || !c.ri[m.name]; }).map(function (m) { return esc(m.name); }).join(', ');
+            body = '<table style="width:100%;border-collapse:collapse"><tr style="color:#94a3b8"><th align="left">Recurso</th><th align="right">Actividades</th><th align="right">d·p</th><th align="right">Días sobrecarga</th></tr>' + (rows || '<tr><td colspan="4" style="color:#94a3b8;padding:6px 0">No hay recursos asignados en la planificación.</td></tr>') + '</table>' + (idle ? '<div style="margin-top:8px;color:#94a3b8">Sin actividades planificadas: ' + idle + '</div>' : '');
+        } else if (tab === 'log') {
+            body = LOG.length ? LOG.map(function (l) { return '<div style="padding:2px 0;border-top:1px solid #1e293b"><span style="color:#94a3b8">' + l.t + '</span> <span style="color:#f87171">' + esc(l.m) + '</span></div>'; }).join('') : '<div style="color:#4ade80">Sin errores de ejecución capturados desde que se cargó la página.</div>';
+        } else if (tab === 'dat' && res.ctx) {
+            var DBx = res.ctx.DB, sz = 0; try { sz = JSON.stringify(DBx).length; } catch (e) { }
+            body = '<div>Dashboards: <b>' + (DBx.list || []).length + '</b> · activo: <b>' + esc(res.ctx.d && res.ctx.d.title) + '</b></div><div>Nodos: <b>' + res.ctx.nodes.length + '</b> · actividades: <b>' + res.ctx.items.length + '</b> · equipo: <b>' + res.ctx.team.length + '</b></div><div>Tamaño de DB: <b>' + (sz / 1024).toFixed(1) + ' KB</b> · última grabación: <b>' + esc(res.ctx.d && res.ctx.d.savedAt || '—') + '</b></div><div>Esquema: <b>' + esc(res.ctx.d && res.ctx.d.schema || '—') + '</b></div>';
+        }
+        p.innerHTML = '<div style="display:flex;align-items:center;gap:6px;padding:8px;border-bottom:1px solid #1e293b;flex-wrap:wrap"><b style="color:#fb923c">🐞 DEBUG</b>' + btn('t-res', 'Comprobaciones', tab === 'res') + btn('t-rec', 'Recursos', tab === 'rec') + btn('t-ins', 'Inspector', tab === 'ins') + btn('t-dat', 'Datos', tab === 'dat') + btn('t-log', 'Errores (' + LOG.length + ')', tab === 'log') + '<span style="margin-left:auto;color:#f87171">' + cnt.error + ' err</span><span style="color:#fbbf24">' + cnt.warn + ' avisos</span><span style="color:#94a3b8">' + cnt.info + ' info</span>' + btn('rf', '↻') + btn('cp', 'Copiar informe') + btn('off', 'Desactivar') + '</div><div id="dbg-body" style="padding:8px;overflow:auto;flex:1">' + body + '</div>';
+        p.onclick = function (e) {
+            var t = e.target, id = t.getAttribute && t.getAttribute('data-dbg');
+            if (t.getAttribute && t.getAttribute('data-go')) { e.preventDefault(); try { g('goNode')(t.getAttribute('data-go')); } catch (x) { } return; }
+            if (t.getAttribute && t.getAttribute('data-ins')) { e.preventDefault(); tab = 'ins'; q = t.getAttribute('data-ins'); draw(); return; }
+            if (!id) return;
+            if (id.indexOf('t-') === 0) { tab = id.slice(2); q = tab === 'ins' ? q : ''; }
+            else if (id.indexOf('f-') === 0) filt = id.slice(2);
+            else if (id === 'go') { q = document.getElementById('dbg-ins').value; }
+            else if (id === 'off') { setOn(false); try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]debug\b/, '')); } catch (x) { } ui(); return; }
+            else if (id === 'cp') { var r2 = run().R, txt = 'INFORME DEBUG ' + new Date().toISOString() + '\n' + r2.map(function (x) { return '[' + x.sev + '] ' + x.area + ': ' + x.msg; }).join('\n'); try { navigator.clipboard.writeText(txt); } catch (x) { } var ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'width:100%;height:160px;background:#020617;color:#e2e8f0;border:1px solid #334155;margin-top:8px'; document.getElementById('dbg-body').appendChild(ta); ta.select(); return; }
+            draw();
+        };
+        var qi = p.querySelector('#dbg-q'); if (qi) qi.oninput = function () { q = qi.value; var pos = qi.selectionStart; draw(); var n2 = document.getElementById('dbg-q'); if (n2) { n2.focus(); n2.setSelectionRange(pos, pos); } };
+        var ii = p.querySelector('#dbg-ins'); if (ii) ii.onkeydown = function (e) { if (e.key === 'Enter') { q = ii.value; draw(); } };
+    }
+    document.addEventListener('keydown', function (e) { if (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) { setOn(!on()); ui(); } });
+    window.addEventListener('hashchange', ui);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ui); else ui();
+    window.__DBG__ = { run: function () { return run().R; }, inspect: function (x) { return inspect(x, run().ctx); }, open: function () { setOn(true); ui(); } };
+})();
+</script>
+<!-- ===== DEBUG-MODULE:END ===== -->

@@ -1,0 +1,121 @@
+ID;Parent_ID;Type;Name;TRL;Budget;Status;Progress;Tasks;Milestones;Family;Owner;Team;Start;Due;RDI;Spent;Weight
+PORTFOLIO;;Portfolio;Programas I+D Aeroespacial;9;7630000;At Risk;48;;Q1-26:2026-03-31|Q2-26:2026-06-30|Comité Dirección:2026-12-15;;Laura Méndez;;2026-06-23;2027-03-01;;
+PORTFOLIO-T1;PORTFOLIO;Task;Revisión Estratégica;;0;;100;;;;Laura Méndez;;;;;0;0.6
+PORTFOLIO-T2;PORTFOLIO;Task;Informe a Dirección;;0;;0;;;;Laura Méndez;;;;;0;0.4
+CAT-UAS;PORTFOLIO;Category;Sistemas Aéreos Autónomos;9;4070000;At Risk;58;;CDR:2026-11-15;;Laura Méndez;;2026-06-23;2027-01-30;;
+CAT-UAS-T1;CAT-UAS;Task;Campaña de Vuelos;;0;;100;;;;Laura Méndez;;;;;0;0.6667
+CAT-UAS-T2;CAT-UAS;Task;Revisión de Seguridad;;0;;0;;;;Laura Méndez;;;;;0;0.3333
+PROD-CRUISE;CAT-UAS;Product;Prototipo Alta Precisión;5;4070000;At Risk;51;;FDR:2026-12-01;Plataformas Autónomas;Raúl Ortega;Raúl Ortega|Carlos Ruiz|Marta Vidal|Diego Santos|Sofía Navarro;2026-06-28;2027-01-20;;
+PROD-CRUISE-T1;PROD-CRUISE;Task;Integración de Sistemas;;420000;;0;;;;Sofía Navarro;;;;;0;0.5556
+PROD-CRUISE-T2;PROD-CRUISE;Task;Validación en Tierra;;300000;;0;;;;Sofía Navarro;;;;;0;0.4444
+CRUISE-AERO;PROD-CRUISE;System;Fuselaje y Aerodinámica;6;830000;On Track;92;;PDR:2026-08-15|CDR:2026-10-30;;Carlos Ruiz;;2026-06-28;2026-12-10;;
+CRUISE-AERO-T1;CRUISE-AERO;Task;Simulación CFD;;150000;;100;;;;Carlos Ruiz;;;;;142000;0.3333
+CRUISE-AERO-T2;CRUISE-AERO;Task;Pruebas Túnel de Viento;;260000;;100;;;;Sofía Navarro;;;;;247000;0.4445
+CRUISE-AERO-T3;CRUISE-AERO;Task;Informe Certificación Aerodinámica;;60000;;75;;;;Sofía Navarro;;;;;43000;0.2222
+AERO-FUS;CRUISE-AERO;Subsystem;Estructura de Fuselaje CFRP;7;230000;On Track;91;;Ensayo Estático:2026-11-25;;Carlos Ruiz;;2026-06-28;2026-11-25;;
+AERO-FUS-T1;AERO-FUS;Task;Diseño Estructural CFRP;;90000;;100;;;;Carlos Ruiz;;;;;86000;0.375
+AERO-FUS-T2;AERO-FUS;Task;Fabricación de Utillaje;;70000;;100;;;;Carlos Ruiz;;;;;66000;0.25
+AERO-FUS-T3;AERO-FUS;Task;Ensayo Estático;;70000;;75;;;;Sofía Navarro;;;;;50000;0.375
+AERO-CTL;CRUISE-AERO;Subsystem;Superficies de Control;6;130000;On Track;85;;Entrega Actuadores:2026-12-10;;Carlos Ruiz;;2026-07-13;2026-12-10;;
+AERO-CTL-T1;AERO-CTL;Task;Diseño de Superficies;;50000;;100;;;;Carlos Ruiz;;;;;48000;0.4
+AERO-CTL-T2;AERO-CTL;Task;Actuadores Servo;;80000;;75;;;;Carlos Ruiz;;;;;57000;0.6
+CRUISE-PROP;PROD-CRUISE;System;Planta Motriz y Lanzamiento;4;1130000;Delayed;27;;TRR:2027-01-15;;Marta Vidal;;2026-07-03;2027-01-08;;
+CRUISE-PROP-T1;CRUISE-PROP;Task;Ensayo en Banco;;180000;;25;;;;Sofía Navarro;;;;;50000;0.4
+CRUISE-PROP-T2;CRUISE-PROP;Task;Análisis Térmico;;90000;;0;;;;Marta Vidal;;;;;0;0.3
+CRUISE-PROP-T3;CRUISE-PROP;Task;Integración RATO;;120000;;0;;;;Sofía Navarro;;;;;0;0.3
+PROP-RATO;CRUISE-PROP;Subsystem;Módulo Booster RATO;4;480000;Delayed;27;;PDR:2026-12-01;;Marta Vidal;;2026-07-03;2026-11-30;;
+PROP-RATO-T1;PROP-RATO;Task;Diseño Tobera;;110000;;100;;;;Marta Vidal;;;;;121000;0.3
+PROP-RATO-T2;PROP-RATO;Task;Perfil Ignición;;90000;;25;;;;Marta Vidal;;;;;25000;0.3
+PROP-RATO-T3;PROP-RATO;Task;Calificación Propelente;;140000;;0;;;;Marta Vidal;;;;;0;0.4
+RATO-SEQ;PROP-RATO;Component;Secuenciador Escalonado;3;140000;At Risk;0;;SRR:2026-11-30;;Marta Vidal;;2026-07-03;2026-11-30;;
+RATO-SEQ-T1;RATO-SEQ;Task;Selección de Microcontrolador;;25000;;0;;;;Marta Vidal;;;;;0;0.25
+RATO-SEQ-T2;RATO-SEQ;Task;Diseño PCB;;60000;;0;;;;Marta Vidal;;;;;0;0.375
+RATO-SEQ-T3;RATO-SEQ;Task;Firmware de Secuenciación;;55000;;0;;;;Marta Vidal;;;;;0;0.375
+PROP-FUEL;CRUISE-PROP;Subsystem;Sistema de Combustible;5;260000;On Track;53;;Prueba Presión:2027-01-08;;Marta Vidal;;2026-08-11;2027-01-08;;
+PROP-FUEL-T1;PROP-FUEL;Task;Diseño de Depósito;;80000;;100;;;;Marta Vidal;;;;;76000;0.25
+PROP-FUEL-T2;PROP-FUEL;Task;Bomba y Líneas;;110000;;75;;;;Marta Vidal;;;;;78000;0.375
+PROP-FUEL-T3;PROP-FUEL;Task;Pruebas de Presión;;70000;;0;;;;Sofía Navarro;;;;;0;0.375
+CRUISE-AVI;PROD-CRUISE;System;Aviónica y Guiado;5;920000;On Track;74;;HIL Ready:2026-12-20;;Diego Santos;;2026-07-01;2027-01-20;;
+CRUISE-AVI-T1;CRUISE-AVI;Task;Arquitectura Aviónica;;120000;;100;;;;Diego Santos;;;;;114000;0.4286
+CRUISE-AVI-T2;CRUISE-AVI;Task;Integración HIL;;150000;;75;;;;Sofía Navarro;;;;;107000;0.5714
+AVI-GNC;CRUISE-AVI;Subsystem;Computador de Vuelo y GNC;5;390000;On Track;93;;SIL Completo:2026-11-28;;Diego Santos;;2026-07-01;2026-11-28;;
+AVI-GNC-T1;AVI-GNC;Task;Leyes de Control;;140000;;100;;;;Diego Santos;;;;;133000;0.3637
+AVI-GNC-T2;AVI-GNC;Task;Software de Vuelo v1;;160000;;100;;;;Diego Santos;;;;;152000;0.3636
+AVI-GNC-T3;AVI-GNC;Task;Pruebas SIL;;90000;;75;;;;Sofía Navarro;;;;;64000;0.2727
+AVI-NAV;CRUISE-AVI;Subsystem;Navegación Inercial y GNSS;5;260000;Delayed;33;;Pruebas GNSS:2027-01-20;;Diego Santos;;2026-08-23;2027-01-20;;
+AVI-NAV-T1;AVI-NAV;Task;Selección de IMU;;40000;;100;;;;Diego Santos;;;;;44000;0.2222
+AVI-NAV-T2;AVI-NAV;Task;Fusión Sensorial;;120000;;25;;;;Diego Santos;;;;;33000;0.4445
+AVI-NAV-T3;AVI-NAV;Task;Pruebas de Interferencia GNSS;;100000;;0;;;;Sofía Navarro;;;;;0;0.3333
+CRUISE-PAY;PROD-CRUISE;System;Carga Útil y Sensores;6;470000;On Track;66;;Entrega Gimbal:2026-12-15;;Sofía Navarro;;2026-07-18;2026-12-15;;
+CRUISE-PAY-T1;CRUISE-PAY;Task;Selección Cámara EO/IR;;60000;;100;;;;Sofía Navarro;;;;;57000;0.1818
+CRUISE-PAY-T2;CRUISE-PAY;Task;Gimbal Estabilizado;;180000;;100;;;;Sofía Navarro;;;;;171000;0.2728
+CRUISE-PAY-T3;CRUISE-PAY;Task;Calibración Radiométrica;;90000;;75;;;;Sofía Navarro;;;;;64000;0.2727
+CRUISE-PAY-T4;CRUISE-PAY;Task;Enlace de Datos;;140000;;0;;;;Sofía Navarro;;;;;0;0.2727
+PROD-TAC;CAT-UAS;Product;Dron Táctico de Reconocimiento;7;2200000;On Track;56;;Entrega Piloto:2027-03-15;Plataformas Autónomas;Javier Prieto;Javier Prieto|Carlos Ruiz|Diego Santos|Sofía Navarro;2026-06-23;2027-01-30;RDI;780000
+PROD-TAC-T1;PROD-TAC;Task;Campaña de Certificación;;0;;75;;;;Sofía Navarro;;;;;0;0.625
+PROD-TAC-T2;PROD-TAC;Task;Entrega a Cliente Piloto;;0;;0;;;;Javier Prieto;;;;;0;0.375
+TAC-AIR;PROD-TAC;System;Célula y Propulsión Eléctrica;7;0;On Track;91;;Ensayos Vuelo:2026-12-05;;Carlos Ruiz;;2026-06-23;2026-11-20;;
+TAC-AIR-T1;TAC-AIR;Task;Diseño Aerodinámico;;0;;100;;;;Carlos Ruiz;;;;;0;0.2727
+TAC-AIR-T2;TAC-AIR;Task;Prototipo Fabricado;;0;;100;;;;Carlos Ruiz;;;;;0;0.3637
+TAC-AIR-T3;TAC-AIR;Task;Ensayos de Vuelo;;0;;75;;;;Sofía Navarro;;;;;0;0.3636
+TAC-BAT;TAC-AIR;Subsystem;Pack de Baterías;6;0;On Track;91;;Pruebas Térmicas:2026-11-20;;Carlos Ruiz;;2026-06-23;2026-11-20;;
+TAC-BAT-T1;TAC-BAT;Task;Selección de Celdas;;0;;100;;;;Carlos Ruiz;;;;;0;0.25
+TAC-BAT-T2;TAC-BAT;Task;Diseño BMS;;0;;100;;;;Carlos Ruiz;;;;;0;0.375
+TAC-BAT-T3;TAC-BAT;Task;Pruebas Térmicas;;0;;75;;;;Sofía Navarro;;;;;0;0.375
+TAC-GCS;PROD-TAC;System;Estación de Control en Tierra;6;0;Delayed;30;;GCS Beta:2027-01-30;;Diego Santos;;2026-09-02;2027-01-30;;
+TAC-GCS-T1;TAC-GCS;Task;Requisitos de Operador;;0;;100;;;;Diego Santos;;;;;0;0.2
+TAC-GCS-T2;TAC-GCS;Task;Interfaz Cartográfica;;0;;25;;;;Diego Santos;;;;;0;0.4
+TAC-GCS-T3;TAC-GCS;Task;Enlace Seguro;;0;;0;;;;Diego Santos;;;;;0;0.4
+CAT-SPACE;PORTFOLIO;Category;Sistemas Espaciales;7;2960000;At Risk;31;;Revisión ESA:2027-02-20;;Laura Méndez;;2026-07-11;2027-03-01;;
+CAT-SPACE-T1;CAT-SPACE;Task;Revisión de Programa Espacial;;0;;0;;;;Laura Méndez;;;;;0;1
+PROD-NANOSAT;CAT-SPACE;Product;Nanosatélite de Observación 6U;6;1990000;At Risk;38;;Lanzamiento:2027-06-30;Espacio y Propulsión;Elena Soto;Elena Soto|Sofía Navarro|Javier Prieto;2026-08-21;2027-03-01;;
+PROD-NANOSAT-T1;PROD-NANOSAT;Task;Lanzamiento Compartido;;300000;;0;;;;Elena Soto;;;;;0;0.6667
+PROD-NANOSAT-T2;PROD-NANOSAT;Task;Operaciones LEOP;;100000;;0;;;;Elena Soto;;;;;0;0.3333
+SAT-BUS;PROD-NANOSAT;System;Plataforma 6U;7;710000;On Track;66;;Vibración:2026-12-12;;Elena Soto;;2026-08-21;2027-01-18;;
+SAT-BUS-T1;SAT-BUS;Task;Diseño Estructural;;110000;;100;;;;Elena Soto;;;;;104000;0.3
+SAT-BUS-T2;SAT-BUS;Task;Integración EPS;;160000;;100;;;;Sofía Navarro;;;;;152000;0.3
+SAT-BUS-T3;SAT-BUS;Task;Pruebas de Vibración;;140000;;75;;;;Sofía Navarro;;;;;100000;0.4
+SAT-ADCS;SAT-BUS;Subsystem;Control de Actitud;5;300000;Delayed;33;;Mesa de Aire:2027-01-18;;Elena Soto;;2026-08-21;2027-01-18;;
+SAT-ADCS-T1;SAT-ADCS;Task;Selección de Ruedas de Reacción;;60000;;100;;;;Elena Soto;;;;;66000;0.2222
+SAT-ADCS-T2;SAT-ADCS;Task;Algoritmo de Apuntado;;130000;;25;;;;Elena Soto;;;;;36000;0.4445
+SAT-ADCS-T3;SAT-ADCS;Task;Pruebas en Mesa de Aire;;110000;;0;;;;Sofía Navarro;;;;;0;0.3333
+SAT-PLD;PROD-NANOSAT;System;Carga Útil Hiperespectral;4;660000;At Risk;15;;CDR Carga Útil:2026-12-18;;Elena Soto;;2026-09-08;2027-02-05;;
+SAT-PLD-T1;SAT-PLD;Task;Diseño Óptico;;200000;;0;;;;Elena Soto;;;;;0;0.5714
+SAT-PLD-T2;SAT-PLD;Task;Calibración;;120000;;0;;;;Sofía Navarro;;;;;0;0.4286
+PLD-DET;SAT-PLD;Subsystem;Detector y Electrónica de Lectura;3;340000;At Risk;30;;Detector:2027-02-05;;Elena Soto;;2026-09-08;2027-02-05;;
+PLD-DET-T1;PLD-DET;Task;Selección de Sensor;;80000;;100;;;;Elena Soto;;;;;96000;0.3
+PLD-DET-T2;PLD-DET;Task;Diseño de Lectura;;140000;;0;;;;Elena Soto;;;;;0;0.4
+PLD-DET-T3;PLD-DET;Task;Pruebas Criogénicas;;120000;;0;;;;Sofía Navarro;;;;;0;0.3
+SAT-GND;PROD-NANOSAT;System;Segmento Terreno;6;220000;On Track;88;;Estación Operativa:2027-03-01;;Javier Prieto;;2026-10-02;2027-03-01;;
+SAT-GND-T1;SAT-GND;Task;Estación Banda X;;120000;;100;;;;Javier Prieto;;;;;114000;0.5
+SAT-GND-T2;SAT-GND;Task;Software de Misión;;100000;;75;;;;Javier Prieto;;;;;71000;0.5
+PROD-HALL;CAT-SPACE;Product;Propulsor Eléctrico Hall 1.5 kW;5;970000;On Track;64;;Calificación:2027-04-30;Espacio y Propulsión;Marta Vidal;Marta Vidal|Sofía Navarro;2026-07-11;2026-12-22;;
+PROD-HALL-T1;PROD-HALL;Task;Campaña de Vida Útil 1000 h;;250000;;75;;;;Marta Vidal;;;;;178000;0.7143
+PROD-HALL-T2;PROD-HALL;Task;Informe de Calificación;;40000;;0;;;;Marta Vidal;;;;;0;0.2857
+HALL-THR;PROD-HALL;System;Cabeza Propulsora;5;360000;On Track;90;;Ensayo Vacío:2026-12-08;;Marta Vidal;;2026-07-11;2026-12-08;;
+HALL-THR-T1;HALL-THR;Task;Diseño Canal de Descarga;;90000;;100;;;;Marta Vidal;;;;;86000;0.3
+HALL-THR-T2;HALL-THR;Task;Circuito Magnético;;110000;;100;;;;Marta Vidal;;;;;104000;0.3
+HALL-THR-T3;HALL-THR;Task;Ensayo en Cámara de Vacío;;160000;;75;;;;Sofía Navarro;;;;;114000;0.4
+HALL-PPU;PROD-HALL;System;Unidad de Potencia PPU;4;320000;Delayed;45;;EMC:2027-01-22;;Marta Vidal;;2026-07-25;2026-12-22;;
+HALL-PPU-T1;HALL-PPU;Task;Topología DC-DC;;70000;;100;;;;Marta Vidal;;;;;77000;0.3334
+HALL-PPU-T2;HALL-PPU;Task;Diseño Magnético;;90000;;25;;;;Marta Vidal;;;;;25000;0.3333
+HALL-PPU-T3;HALL-PPU;Task;Pruebas EMC;;80000;;0;;;;Sofía Navarro;;;;;0;0.3333
+PPU-CTL;HALL-PPU;Component;Controlador Digital;4;80000;Delayed;55;;Firmware v1:2026-12-22;;Marta Vidal;;2026-07-25;2026-12-22;;
+PPU-CTL-T1;PPU-CTL;Task;Selección de FPGA;;20000;;100;;;;Marta Vidal;;;;;22000;0.4
+PPU-CTL-T2;PPU-CTL;Task;Firmware de Control;;60000;;25;;;;Marta Vidal;;;;;16000;0.6
+CAT-GNC;PORTFOLIO;Category;Navegación y Guiado;6;600000;At Risk;16;;Revisión GNC:2027-01-12;;Laura Méndez;;2026-07-05;2026-12-18;;
+CAT-GNC-T1;CAT-GNC;Task;Revisión Técnica de Categoría;;0;;0;;;;Laura Méndez;;;;;0;1
+PROD-INS;CAT-GNC;Product;Navegación Inercial Anti-Interferencia;4;600000;At Risk;32;;Ensayo en Vuelo:2027-03-10;Navegación y Guiado;Diego Santos;Diego Santos|Sofía Navarro;2026-07-05;2026-12-18;;
+PROD-INS-T1;PROD-INS;Task;Plan de Ensayos en Vuelo;;50000;;0;;;;Sofía Navarro;;;;;0;0.6
+PROD-INS-T2;PROD-INS;Task;Documentación de Seguridad;;30000;;0;;;;Diego Santos;;;;;0;0.4
+INS-IMU;PROD-INS;System;Sensor Inercial MEMS;5;160000;On Track;66;;Calibración:2026-12-02;;Diego Santos;;2026-07-05;2026-12-02;;
+INS-IMU-T1;INS-IMU;Task;Caracterización de Sesgo;;40000;;100;;;;Diego Santos;;;;;38000;0.375
+INS-IMU-T2;INS-IMU;Task;Calibración Térmica;;70000;;75;;;;Sofía Navarro;;;;;50000;0.375
+INS-IMU-T3;INS-IMU;Task;Pruebas de Vibración;;50000;;0;;;;Sofía Navarro;;;;;0;0.25
+INS-FUS;PROD-INS;System;Fusión Multisensor;3;360000;At Risk;25;;Spoofing v1:2027-01-25;;Diego Santos;;2026-07-21;2026-12-18;;
+INS-FUS-T1;INS-FUS;Task;Arquitectura de Filtro;;70000;;100;;;;Diego Santos;;;;;84000;0.3333
+INS-FUS-T2;INS-FUS;Task;Detección de Spoofing;;120000;;0;;;;Diego Santos;;;;;0;0.4167
+INS-FUS-T3;INS-FUS;Task;Validación en Banco;;80000;;0;;;;Sofía Navarro;;;;;0;0.25
+FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;;KF Beta:2026-12-18;;Diego Santos;;2026-07-21;2026-12-18;;
+FUS-KF-T1;FUS-KF;Task;Modelo de Error;;30000;;0;;;;Diego Santos;;;;;0;0.4286
+FUS-KF-T2;FUS-KF;Task;Implementación en C++;;60000;;0;;;;Diego Santos;;;;;0;0.5714
