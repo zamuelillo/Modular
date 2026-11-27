@@ -13,12 +13,14 @@ export function loadApp(){
     document:{getElementById:()=>el(),querySelector:()=>el(),querySelectorAll:()=>[],createElement:()=>el(),addEventListener(){},head:el(),body:el(),activeElement:null}};
   ctx.window=ctx; ctx.self=ctx; ctx.addEventListener=()=>{}; ctx.scrollTo=()=>{};
   vm.createContext(ctx);
-  const html=fs.readFileSync(path.join(ROOT,"index.html"),"utf8");
-  const files=[...html.matchAll(/<script src="(js\/[^"]+)"><\/script>/g)].map(m=>m[1]).filter(f=>!f.endsWith("99-arranque.js"));
-  // Los scripts clásicos comparten el ámbito léxico global: se concatenan para reproducirlo.
-  const code=files.map(f=>fs.readFileSync(path.join(ROOT,f),"utf8").replace(/^"use strict";\n/,"")).join("\n;\n");
+  // V&V son módulos ES (fase 6): el orden es el del módulo central js/vv.js, que los reexporta en el orden de evaluación.
+  const files=[...fs.readFileSync(path.join(ROOT,"js","vv.js"),"utf8").matchAll(/export \* from '\.\/([^']+)'/g)].map(m=>"js/"+m[1]).filter(f=>!f.endsWith("99-arranque.js"));
+  // Cada contexto de prueba carga una copia nueva: se quitan la cabecera de importaciones y los «export», y se concatenan
+  // (los módulos no repiten nombres, así que comparten un único ámbito igual que en la página).
+  const comoScript=t=>{const i=t.indexOf("exponer(__este);\n"); if(i<0) throw new Error("cabecera de módulo no encontrada"); return t.slice(i+17).replace(/(^|[;{}\s])export (?=(?:async )?function|const |let |var |class )/g,"$1");};
+  const code=files.map(f=>comoScript(fs.readFileSync(path.join(ROOT,f),"utf8"))).join("\n;\n");
   vm.runInContext('"use strict";\n'+code+`
-  ;globalThis.__api={get S(){return S;},set S(v){S=v;},get DB(){return DB;},set DB(v){DB=v;},get C(){return C;},UI,SYNC,
+  ;globalThis.__api={get S(){return S;},set S(v){set_S(v);},get DB(){return DB;},set DB(v){set_DB(v);},get C(){return C;},UI,SYNC,
     demo,migrate,migrateProject,compute,evalCrit,execEval,validity,validityInfo,preClosed,measured,stable,sha256,sha256Bytes,execHash,execContent,
     createKeyPair,unlockKey,signStr,verifyStr,firmaPayload,firmaState,isClosed,rolesNeeded,firmaIssues,suspectInfo,currentRevs,
     reqToCsv,testToCsv,parseReqs,parseTests,synthProject,lastExec,execsOf,renderAll,go,select,TABS,SCHEMA_VERSION,MIGRACIONES,

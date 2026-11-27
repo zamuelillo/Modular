@@ -1,19 +1,37 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './26-importacion.js';
+import {
+  DEF_NIVELES, DEF_PARAMS, LVL_REQ, METODO, TIPO_ACT, TIPO_PLANTILLA, // 00-config.js
+  S, UI, persist, // 02-estado.js
+  chip, esc, fdt, pl, // 03-utilidades.js
+  backupProject, // 06-copias.js
+  DATA_STAMP, // 08-indices.js
+  askConfirm, openModal, renderModal, // 09-gestion.js
+  renderAll, // 10-render.js
+  parseNum, // 20-asistente.js
+  fileStamp, toCSV, // 24-matriz.js
+  curAuthor, toast, // 30-cripto.js
+  recordEvents, // 34-auditoria.js
+  saveFile, // 35-exportacion.js
+  projSlug, // 36-informes.js
+  SYNC, projBase, stable, // 40-sync.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Fase D1: importación de requisitos con CSV propio ----------
    La app solo entiende este formato; el preprocesado desde DOORS u otra herramienta se hace fuera.
    Flujo: validar -> previsualizar diferencias -> aplicar (copia de seguridad previa).
    Los requisitos que ya no vienen pasan a «Retirado · revisar» y siguen contando hasta que se decide:
    reincorporar (vuelve a vigente) o confirmar retirada (sale de cobertura e indicadores, conserva historial y evidencias). */
-const IMP_COLS={id:["id","identificador"],texto:["texto","requisito","descripcion","descripción"],nivel:["nivel"],ss:["subsistema","ss"],padre:["padre","deriva de","deriva_de"],crit:["criticidad","crit"],metodo:["metodo","método"],acts:["actividades","verificado por","verificado_por"],origen:["origen","referencia"]};
-const IMP_OBL=["id","texto","nivel","ss"];
-const IMP_LBL={texto:"texto",nivel:"nivel",ss:"subsistema",padre:"padre",crit:"criticidad",metodo:"método",origen:"origen"};
-const METODO_TIPO1={T:"ensayo",A:"analisis",I:"inspeccion",D:"demostracion"};
-const esRetirado=r=>!!r&&r.estado==="retirado", esRevisar=r=>!!r&&r.estado==="revisar";
-let RQ_MEMO={stamp:-1,pid:null,list:[]};
+export const IMP_COLS={id:["id","identificador"],texto:["texto","requisito","descripcion","descripción"],nivel:["nivel"],ss:["subsistema","ss"],padre:["padre","deriva de","deriva_de"],crit:["criticidad","crit"],metodo:["metodo","método"],acts:["actividades","verificado por","verificado_por"],origen:["origen","referencia"]};
+export const IMP_OBL=["id","texto","nivel","ss"];
+export const IMP_LBL={texto:"texto",nivel:"nivel",ss:"subsistema",padre:"padre",crit:"criticidad",metodo:"método",origen:"origen"};
+export const METODO_TIPO1={T:"ensayo",A:"analisis",I:"inspeccion",D:"demostracion"};
+export const esRetirado=r=>!!r&&r.estado==="retirado", esRevisar=r=>!!r&&r.estado==="revisar";
+export let RQ_MEMO={stamp:-1,pid:null,list:[]};
 /* Requisitos que cuentan (vigentes y en revisión). */
-function reqActivos(){if(RQ_MEMO.stamp!==DATA_STAMP||RQ_MEMO.pid!==S.id) RQ_MEMO={stamp:DATA_STAMP,pid:S.id,list:S.requisitos.filter(r=>!esRetirado(r))}; return RQ_MEMO.list;}
+export function reqActivos(){if(RQ_MEMO.stamp!==DATA_STAMP||RQ_MEMO.pid!==S.id) RQ_MEMO={stamp:DATA_STAMP,pid:S.id,list:S.requisitos.filter(r=>!esRetirado(r))}; return RQ_MEMO.list;}
 
-function parseCsvText(txt){
+export function parseCsvText(txt){
   txt=String(txt||"").replace(/^﻿/,""); const first=txt.split(/\r?\n/)[0]||"";
   const d=[";","\t",","].map(x=>[x,first.split(x).length]).sort((a,b)=>b[1]-a[1])[0][0];
   const rows=[]; let row=[], cell="", q=false;
@@ -26,8 +44,8 @@ function parseCsvText(txt){
   row.push(cell); if(row.some(x=>x.trim()!=="")) rows.push(row);
   return rows.map(r=>r.map(x=>x.trim()));
 }
-const normKey=s=>String(s||"").trim().toLowerCase();
-function analyzeImport(txt){
+export const normKey=s=>String(s||"").trim().toLowerCase();
+export function analyzeImport(txt){
   const A={errs:[],avisos:[],total:0,nuevos:[],modificados:[],iguales:0,ausentes:[],reincorporados:[],enlaces:[],porDefinir:[],cols:[]};
   const rows=parseCsvText(txt); if(rows.length<2){A.errs.push("El fichero necesita una cabecera y al menos una fila."); return A;}
   const hdr=rows[0].map(normKey), ix={}; Object.entries(IMP_COLS).forEach(([k,al])=>{ix[k]=hdr.findIndex(h=>al.includes(h));});
@@ -76,13 +94,13 @@ function analyzeImport(txt){
   A.rows=[...seen.values()];
   return A;
 }
-function stubActivity(d,now){
+export function stubActivity(d,now){
   const reqs=d.reqs.map(id=>S.requisitos.find(r=>r.id===id)).filter(Boolean), r0=reqs[0], lv=S.niveles||DEF_NIVELES, par=lv.find(n=>n.req===(r0&&r0.nivel))||lv[lv.length-1];
   const fuera=new Set(Object.values(TIPO_PLANTILLA)), ent=d.tipo==="ensayo"?(Object.keys(S.plantillas||{}).find(k=>!fuera.has(k))||Object.keys(S.plantillas||{})[0]||"Banco"):TIPO_PLANTILLA[d.tipo];
   return {id:d.id,nombre:`Por definir · verifica ${d.reqs.slice(0,3).join(", ")}${d.reqs.length>3?"…":""}`,tipo:d.tipo,nivel:par.test,entorno:ent,verifica:d.reqs.slice(),subsistemas:[...new Set(reqs.map(r=>r.ss))],criterios:critsFromReqs(d.reqs,[]),porDefinir:true,rev:1,
     hist:[{rev:1,fecha:now,autor:curAuthor(),cambios:"Alta por importación CSV (por definir)",motivo:""}]};
 }
-function applyImport(A,opts){
+export function applyImport(A,opts){
   opts=opts||{}; if(!A||A.errs.length) return null;
   backupProject(S,"Antes de importar requisitos por CSV");
   const now=new Date().toISOString(), au=curAuthor(), cur=new Map(S.requisitos.map(r=>[r.id,r])), res={nuevos:0,modificados:0,revisar:0,reincorporados:0,enlaces:0,actividades:0};
@@ -103,37 +121,37 @@ function applyImport(A,opts){
 }
 
 /* ---- Retirada: revisar -> reincorporar o confirmar ---- */
-function reqReincorporar(id,silent){const r=S.requisitos.find(x=>x.id===id); if(!r||!r.estado) return; const was=r.estado;
+export function reqReincorporar(id,silent){const r=S.requisitos.find(x=>x.id===id); if(!r||!r.estado) return; const was=r.estado;
   if(r.padre&&esRetirado(S.requisitos.find(x=>x.id===r.padre))) r.padre=null;
   delete r.estado; delete r.revisarDesde; delete r.retiradoEn; (r.hist=r.hist||[]).push({rev:r.rev||1,fecha:new Date().toISOString(),autor:curAuthor(),cambios:was==="retirado"?"Reincorporado desde retirado":"Reincorporado: se mantiene vigente",motivo:""});
   if(!silent){persist(); renderAll(); toast(`${id} vuelve a estar vigente.`);}}
-function reqConfirmarRetirada(id,silent){const r=S.requisitos.find(x=>x.id===id); if(!r||r.estado!=="revisar") return; const now=new Date().toISOString(), au=curAuthor();
+export function reqConfirmarRetirada(id,silent){const r=S.requisitos.find(x=>x.id===id); if(!r||r.estado!=="revisar") return; const now=new Date().toISOString(), au=curAuthor();
   S.requisitos.filter(k=>k.padre===id).forEach(k=>{k.padre=r.padre||null; (k.hist=k.hist||[]).push({rev:k.rev||1,fecha:now,autor:au,cambios:`Su padre ${id} se retira: pasa a derivar de ${r.padre||"ninguno (raíz)"}`,motivo:""});});
   r.estado="retirado"; r.retiradoEn=now; delete r.revisarDesde; (r.hist=r.hist||[]).push({rev:r.rev||1,fecha:now,autor:au,cambios:"Retirada confirmada: sale de cobertura e indicadores",motivo:""});
   if(!silent){if(UI.sel&&UI.sel.id===id) UI.sel=null; persist(); renderAll(); toast(`${id} retirado. Conserva su historial y sus evidencias.`);}}
-async function reqRevisarTodos(acc){const ids=S.requisitos.filter(esRevisar).map(r=>r.id); if(!ids.length) return;
+export async function reqRevisarTodos(acc){const ids=S.requisitos.filter(esRevisar).map(r=>r.id); if(!ids.length) return;
   if(!await askConfirm(acc==="retirar"?{titulo:`Confirmar la retirada de ${pl(ids.length,"requisito")}`,texto:"Saldrán de cobertura e indicadores. Conservan su historial y evidencias y se pueden reincorporar.",accion:"Retirar"}:{titulo:`Reincorporar ${pl(ids.length,"requisito")}`,texto:"Vuelven a estar vigentes.",accion:"Reincorporar",peligro:false})) return;
   if(acc==="retirar") backupProject(S,"Antes de confirmar la retirada de requisitos");
   ids.forEach(id=>acc==="retirar"?reqConfirmarRetirada(id,true):reqReincorporar(id,true)); UI.sel=null; persist(); renderAll();
   toast(acc==="retirar"?`${pl(ids.length,"requisito","requisitos")} retirados.`:`${pl(ids.length,"requisito","requisitos")} reincorporados.`);}
-function reqEstadoNote(r){
+export function reqEstadoNote(r){
   if(esRevisar(r)) return `<div class="note h-ambar"><b>Retirado · revisar.</b> Dejó de venir en el CSV importado el ${fdt(r.revisarDesde)}. Sigue contando en cobertura e indicadores hasta que decidas.<div class="toolbar" style="margin-top:6px"><button class="btn sm" onclick="reqReincorporar('${esc(r.id)}')">Reincorporar (mantener vigente)</button><button class="btn sm" onclick="reqConfirmarRetirada('${esc(r.id)}')">Confirmar retirada</button></div></div>`;
   if(esRetirado(r)) return `<div class="note h-gris"><b>Retirado</b> el ${fdt(r.retiradoEn)}. No cuenta en cobertura ni en indicadores; conserva su historial y las evidencias de sus actividades.<div class="toolbar" style="margin-top:6px"><button class="btn sm" onclick="reqReincorporar('${esc(r.id)}')">Reincorporar</button></div></div>`;
   return "";}
-function revisarBanner(){const n=S.requisitos.filter(esRevisar).length, nr=S.requisitos.length-reqActivos().length; if(!n&&!nr) return "";
+export function revisarBanner(){const n=S.requisitos.filter(esRevisar).length, nr=S.requisitos.length-reqActivos().length; if(!n&&!nr) return "";
   return `<div class="note h-${n?"ambar":"gris"}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between"><span>${n?`<b>${n} ${n===1?"requisito":"requisitos"} en «Retirado · revisar»</b>: ya no vienen en el CSV y siguen contando hasta que decidas.`:""}${nr?` ${nr} ${nr===1?"retirado":"retirados"} fuera de cobertura.`:""}</span>
     <span class="toolbar" style="flex-wrap:wrap">${n?`<button class="btn sm" onclick="UI.reqVer=UI.reqVer==='revisar'?'':'revisar';UI.listLimit={};renderAll()">${UI.reqVer==="revisar"?"Ver todos":"Ver solo estos"}</button><button class="btn sm" onclick="reqRevisarTodos('reincorporar')">Reincorporar todos</button><button class="btn sm" onclick="reqRevisarTodos('retirar')">Confirmar retirada de todos</button>`:""}${nr?`<button class="btn sm" onclick="UI.reqVer=UI.reqVer==='retirado'?'':'retirado';UI.listLimit={};renderAll()">${UI.reqVer==="retirado"?"Ver vigentes":"Ver retirados"}</button>`:""}</span></div>`;}
 
 /* ---- Exportación al mismo formato y plantilla ---- */
-const IMP_HEAD=["id","texto","nivel","subsistema","padre","criticidad","metodo","actividades","origen"];
-function reqCanonRows(){const by={}; S.ensayos.forEach(t=>t.verifica.forEach(r=>(by[r]=by[r]||[]).push(t.id)));
+export const IMP_HEAD=["id","texto","nivel","subsistema","padre","criticidad","metodo","actividades","origen"];
+export function reqCanonRows(){const by={}; S.ensayos.forEach(t=>t.verifica.forEach(r=>(by[r]=by[r]||[]).push(t.id)));
   return reqActivos().map(r=>[r.id,r.texto,r.nivel,r.ss,r.padre||"",r.crit,r.metodo,(by[r.id]||[]).join(","),r.origen||""]);}
-function exportReqCSV(){saveFile(`Requisitos-${projSlug()}-${fileStamp()}.csv`,toCSV(IMP_HEAD,reqCanonRows()));}
-function templateReqCSV(){const lv=S.niveles||DEF_NIVELES, ss=S.subsistemas, a=lv[0].req, b=(lv[1]||lv[0]).req, s0=ss[0].id, s1=(ss[1]||ss[0]).id;
+export function exportReqCSV(){saveFile(`Requisitos-${projSlug()}-${fileStamp()}.csv`,toCSV(IMP_HEAD,reqCanonRows()));}
+export function templateReqCSV(){const lv=S.niveles||DEF_NIVELES, ss=S.subsistemas, a=lv[0].req, b=(lv[1]||lv[0]).req, s0=ss[0].id, s1=(ss[1]||ss[0]).id;
   saveFile("Plantilla-requisitos.csv",toCSV(IMP_HEAD,[["REQ-001","El sistema debe completar la misión tipo con una autonomía mínima de 45 min",a,s0,"","Alta","T","","DOORS-1234"],["REQ-002","La batería debe entregar 22 A continuos durante 45 min",b,s1,"REQ-001","Media","T","I-02","DOORS-1250"],["REQ-003","El margen de fase del lazo de actitud debe ser de al menos 45°",b,s1,"REQ-001","Alta","A","AN-10","DOORS-1251"]]));}
 
 /* ---- Interfaz ---- */
-function importPanel(){
+export function importPanel(){
   const lv=S.niveles||DEF_NIVELES;
   return `<div class="panel p stack">
     <h2 style="font-size:17px">Importar requisitos (CSV)</h2>
@@ -143,10 +161,10 @@ function importPanel(){
     <div class="toolbar" style="flex-wrap:wrap"><label class="btn" for="imp-file">Elegir fichero .csv</label><input type="file" id="imp-file" accept=".csv,text/csv,text/plain" hidden onchange="importFile(this)">
       <button class="btn primary" onclick="importPreview()">Validar y ver diferencias</button><button class="btn" onclick="exportReqCSV()">Exportar requisitos actuales</button><button class="btn" onclick="templateReqCSV()">Descargar plantilla</button></div>
   </div>`;}
-async function importFile(inp){const f=inp.files&&inp.files[0]; if(!f) return; UI.impTxt=await f.text(); const ta=document.getElementById("imp-in"); if(ta) ta.value=UI.impTxt; importPreview();}
-function importPreview(){const ta=document.getElementById("imp-in"); if(ta) UI.impTxt=ta.value; if(!String(UI.impTxt||"").trim()){toast("Pega el CSV o elige un fichero."); return;}
+export async function importFile(inp){const f=inp.files&&inp.files[0]; if(!f) return; UI.impTxt=await f.text(); const ta=document.getElementById("imp-in"); if(ta) ta.value=UI.impTxt; importPreview();}
+export function importPreview(){const ta=document.getElementById("imp-in"); if(ta) UI.impTxt=ta.value; if(!String(UI.impTxt||"").trim()){toast("Pega el CSV o elige un fichero."); return;}
   UI.imp={A:analyzeImport(UI.impTxt),crearActs:true,res:null}; openModal("importar");}
-function importDialog(){
+export function importDialog(){
   const I=UI.imp; if(!I) return ""; const A=I.A;
   if(I.res){const r=I.res; return `<div class="note h-verde"><b>Importación aplicada.</b> ${r.nuevos} nuevos · ${r.modificados} modificados · ${r.revisar} a «Retirado · revisar» · ${r.reincorporados} reincorporados · ${r.enlaces} enlaces añadidos · ${r.actividades} actividades creadas.</div><p class="muted" style="font-size:13px">Se guardó una copia de seguridad antes de aplicar. ${r.modificados?"Las ejecuciones de los requisitos modificados quedan pendientes de re-verificación. ":""}</p><div class="toolbar"><button class="btn primary" onclick="closeModal();go('requisitos')">Ver requisitos</button></div>`;}
   if(A.errs.length) return `<div class="note h-rojo"><b>No se puede importar: ${A.errs.length>=200?"200 o más":A.errs.length} ${A.errs.length===1?"error":"errores"}.</b> Corrige el fichero y vuelve a validarlo; no se ha aplicado nada.</div><div class="panel list" style="max-height:60vh;overflow:auto">${A.errs.slice(0,200).map(e=>`<div class="row" style="cursor:default"><span>${esc(e)}</span></div>`).join("")}</div>`;
@@ -165,7 +183,7 @@ function importDialog(){
     ${A.porDefinir.length?`<label class="zchk"><input type="checkbox" ${I.crearActs?"checked":""} onchange="UI.imp.crearActs=this.checked"> Crear las ${pl(A.porDefinir.length,"actividad","actividades")} por definir, vacías y del tipo que corresponde al método</label>`:""}
     ${A.yaRevisar?`<p class="muted" style="margin:0;font-size:12.5px">${A.yaRevisar} requisitos ya estaban en «Retirado · revisar» y siguen igual.</p>`:""}
     <div class="toolbar" style="margin-top:10px">${nada?'<span class="muted">El fichero coincide con el proyecto: no hay nada que aplicar.</span>':`<button class="btn primary" onclick="importApply()">Aplicar importación</button>`}<button class="btn" onclick="closeModal()">Cancelar</button></div>`;}
-function importApply(){const I=UI.imp; if(!I||I.res) return; I.res=applyImport(I.A,{crearActs:I.crearActs}); UI.impTxt=""; renderModal();}
+export function importApply(){const I=UI.imp; if(!I||I.res) return; I.res=applyImport(I.A,{crearActs:I.crearActs}); UI.impTxt=""; renderModal();}
 
 /* ---------- Criterios de aceptación de los requisitos (CSV) ----------
    Formato del Redactor de requisitos (herramientas/redactor-requisitos.html):
@@ -174,10 +192,10 @@ function importApply(){const I=UI.imp; if(!I||I.res) return; I.res=applyImport(I
    Los requisitos que vienen en el fichero sustituyen sus criterios; los que no vienen no cambian.
    Al crear una actividad que verifica requisitos con criterios, se copian; en el editor de
    actividades, «Traer de los requisitos» añade los que falten. */
-const CRQ_HEAD=["requisito","criterio","unidad","sentido","objetivo","aceptable","limite","fuente"];
-const critOrderOk=c=>c.dir==="<="?(c.obj<=c.acc&&c.acc<=c.lim):(c.obj>=c.acc&&c.acc>=c.lim);
-const critCanon=l=>stable((l||[]).map(c=>({nombre:c.nombre,unidad:c.unidad||"",dir:c.dir,obj:c.obj,acc:c.acc,lim:c.lim})));
-function analyzeCritImport(txt){
+export const CRQ_HEAD=["requisito","criterio","unidad","sentido","objetivo","aceptable","limite","fuente"];
+export const critOrderOk=c=>c.dir==="<="?(c.obj<=c.acc&&c.acc<=c.lim):(c.obj>=c.acc&&c.acc>=c.lim);
+export const critCanon=l=>stable((l||[]).map(c=>({nombre:c.nombre,unidad:c.unidad||"",dir:c.dir,obj:c.obj,acc:c.acc,lim:c.lim})));
+export function analyzeCritImport(txt){
   const A={errs:[],avisos:[],porReq:new Map(),cambian:[],iguales:0,total:0};
   const rows=parseCsvText(txt); if(rows.length<2){A.errs.push("El fichero necesita una cabecera y al menos una fila."); return A;}
   const h=rows[0].map(normKey), ix=k=>h.indexOf(k);
@@ -203,7 +221,7 @@ function analyzeCritImport(txt){
 }
 /* La primera vez que un requisito recibe criterios no sube de revisión (no invalida evidencias);
    si ya tenía y cambian, sube de revisión y las ejecuciones que lo verifican quedan pendientes de re-verificación. */
-function applyCritImport(A){
+export function applyCritImport(A){
   if(!A||A.errs.length) return null;
   backupProject(S,"Antes de importar criterios de requisitos por CSV");
   const now=new Date().toISOString(), au=curAuthor(), res={nuevos:0,cambiados:0,iguales:A.iguales};
@@ -219,29 +237,29 @@ function applyCritImport(A){
   return res;
 }
 /* Criterios de los requisitos indicados que aún no están en «existing» (por nombre), con ids nuevos. */
-function critsFromReqs(ids,existing){
+export function critsFromReqs(ids,existing){
   existing=existing||[]; const seen=new Set(existing.map(c=>normKey(c.nombre))), out=[];
   let m=existing.reduce((k,c)=>Math.max(k,parseInt(String(c.id).replace(/\D/g,""))||0),0);
   (ids||[]).forEach(id=>{const r=S.requisitos.find(x=>x.id===id); ((r&&r.criterios)||[]).forEach(c=>{const k=normKey(c.nombre); if(seen.has(k)) return; seen.add(k);
     out.push({id:"c"+(++m),nombre:c.nombre,unidad:c.unidad||"",dir:c.dir,obj:c.obj,acc:c.acc,lim:c.lim});});});
   return out;
 }
-function critReqRows(){const out=[]; reqActivos().forEach(r=>(r.criterios||[]).forEach(c=>out.push([r.id,c.nombre,c.unidad||"",c.dir,c.obj,c.acc,c.lim,c.fuente||""]))); return out;}
-function exportCritReqCSV(){saveFile(`Criterios-requisitos-${projSlug()}-${fileStamp()}.csv`,toCSV(CRQ_HEAD,critReqRows()));}
-function critReqTable(r){const cs=r.criterios||[]; if(!cs.length) return "";
+export function critReqRows(){const out=[]; reqActivos().forEach(r=>(r.criterios||[]).forEach(c=>out.push([r.id,c.nombre,c.unidad||"",c.dir,c.obj,c.acc,c.lim,c.fuente||""]))); return out;}
+export function exportCritReqCSV(){saveFile(`Criterios-requisitos-${projSlug()}-${fileStamp()}.csv`,toCSV(CRQ_HEAD,critReqRows()));}
+export function critReqTable(r){const cs=r.criterios||[]; if(!cs.length) return "";
   return `<div class="sec"><h3>Criterios de aceptación</h3><div class="tblwrap"><table class="ct"><thead><tr><th>Criterio</th><th>Objetivo</th><th>Aceptable</th><th>Límite</th><th>Fuente</th></tr></thead><tbody>${cs.map(c=>{const s=c.dir==="<="?"≤":"≥";
     return `<tr><td>${esc(c.nombre)}${c.unidad?` <span class="muted">(${esc(c.unidad)})</span>`:""}</td><td class="mono">${s} ${esc(c.obj)}</td><td class="mono">${s} ${esc(c.acc)}</td><td class="mono">${s} ${esc(c.lim)}</td><td class="muted">${esc(c.fuente||"")}</td></tr>`;}).join("")}</tbody></table></div>
     <p class="muted" style="font-size:12px;margin:6px 0 0">Se copian a las actividades que lo verifican al crearlas, o con «Traer de los requisitos» en el editor de la actividad.</p></div>`;}
-function critPanel(){const n=reqActivos().filter(r=>(r.criterios||[]).length).length;
+export function critPanel(){const n=reqActivos().filter(r=>(r.criterios||[]).length).length;
   return `<div class="panel p stack">
     <h2 style="font-size:17px">Criterios de aceptación de requisitos (CSV)</h2>
     <p class="muted" style="margin:0;font-size:13px">El fichero <span class="mono">criterios-vertice.csv</span> del Redactor de requisitos: <span class="mono">requisito; criterio; unidad; sentido; objetivo; aceptable; limite; fuente</span>. Los requisitos que vienen sustituyen sus criterios; los demás no cambian. Importa antes los requisitos. ${n?`Ahora hay ${pl(n,"requisito","requisitos")} con criterios.`:""}</p>
     <div class="toolbar" style="flex-wrap:wrap"><label class="btn" for="crq-file">Elegir fichero .csv</label><input type="file" id="crq-file" accept=".csv,text/csv,text/plain" hidden onchange="critFile(this)">
       <button class="btn" onclick="exportCritReqCSV()">Exportar criterios actuales</button></div>
   </div>`;}
-async function critFile(inp){const f=inp.files&&inp.files[0]; inp.value=""; if(!f) return; critPreview(await f.text());}
-function critPreview(txt){UI.crq={A:analyzeCritImport(txt),res:null}; openModal("criterios");}
-function critDialog(){
+export async function critFile(inp){const f=inp.files&&inp.files[0]; inp.value=""; if(!f) return; critPreview(await f.text());}
+export function critPreview(txt){UI.crq={A:analyzeCritImport(txt),res:null}; openModal("criterios");}
+export function critDialog(){
   const I=UI.crq; if(!I) return ""; const A=I.A;
   if(I.res){const r=I.res; return `<div class="note h-verde"><b>Criterios aplicados.</b> ${r.nuevos} requisitos con criterios nuevos · ${r.cambiados} con criterios cambiados · ${r.iguales} sin cambios${r.actividades?` · ${pl(r.actividades,"actividad por definir completada","actividades por definir completadas")}`:""}.</div><p class="muted" style="font-size:13px">Se guardó una copia de seguridad antes de aplicar.${r.cambiados?" Los requisitos con criterios cambiados suben de revisión: sus ejecuciones quedan pendientes de re-verificación.":""}</p><div class="toolbar"><button class="btn primary" onclick="closeModal();go('requisitos')">Ver requisitos</button></div>`;}
   if(A.errs.length) return `<div class="note h-rojo"><b>No se puede importar: ${A.errs.length>=200?"200 o más":A.errs.length} ${A.errs.length===1?"error":"errores"}.</b> Corrige el fichero; no se ha aplicado nada.</div><div class="panel list" style="max-height:60vh;overflow:auto">${A.errs.slice(0,200).map(e=>`<div class="row" style="cursor:default"><span>${esc(e)}</span></div>`).join("")}</div>`;
@@ -251,4 +269,8 @@ function critDialog(){
     ${A.cambian.length?`<div class="panel list" style="max-height:50vh;overflow:auto">${A.cambian.map(c=>`<div class="row" style="cursor:default"><span class="rowname"><span class="mono" style="font-weight:600">${esc(c.id)}</span><span>${c.antes.length?`<span class="sub">Antes: ${fx(c.antes)}</span><br>`:""}<span class="sub">${c.antes.length?"Después":"Nuevos"}: ${fx(c.despues)}</span></span></span></div>`).join("")}</div>
       <p class="muted" style="font-size:12.5px;margin:0">Los requisitos que ya tenían criterios y cambian suben de revisión. Las actividades existentes conservan sus criterios: usa «Traer de los requisitos» en su editor si quieres actualizarlos.</p>`:""}
     <div class="toolbar" style="margin-top:10px">${A.cambian.length?`<button class="btn primary" onclick="critApply()">Aplicar criterios</button>`:'<span class="muted">Coinciden con el proyecto: no hay nada que aplicar.</span>'}<button class="btn" onclick="closeModal()">Cancelar</button></div>`;}
-function critApply(){const I=UI.crq; if(!I||I.res) return; I.res=applyCritImport(I.A); renderModal();}
+export function critApply(){const I=UI.crq; if(!I||I.res) return; I.res=applyCritImport(I.A); renderModal();}
+
+/* Asignación desde otros módulos (ES: un módulo no reasigna lo que importa). */
+export function set_applyImport(v) { applyImport = v; return v; }
+export function set_applyCritImport(v) { applyCritImport = v; return v; }

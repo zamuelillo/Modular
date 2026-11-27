@@ -1,17 +1,29 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './20-asistente.js';
+import {
+  DEF_NIVELES, DEF_PARAMS, METODO, // 00-config.js
+  demo, // 01-demo.js
+  DB, S, UI, persist, set_S, // 02-estado.js
+  esc, pl, tutBlock, // 03-utilidades.js
+  clone, demoRoles, // 05-esquema.js
+  go, renderAll, // 10-render.js
+  switchProject, // 19-proyecto.js
+  SYNC, listenProject, loadFull, migrateP, syncProject, // 40-sync.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Asistente de proyecto ---------- */
-const WSTEPS=["Origen","V y parámetros","Subsistemas","Entornos y checklists","Requisitos y ensayos","Roles","Aeronaves","Resumen"];
-function wizOpen(origen){UI.sel=null; UI.doc=null; UI.wiz={step:0,max:0,origen,src:DB.activo,nombre:origen==="dup"?S.proyecto.nombre+" (copia)":"",fase:origen==="dup"?S.proyecto.fase:"",copy:{ss:true,req:true,tpl:true,roles:true,ac:true},P:null,errs:[],reqCsv:"",testCsv:""}; renderAll();}
-function wizClose(){UI.wiz=null; renderAll();}
-const csvCell=x=>String(x??"").replace(/[;\n\r]/g,",");
-function reqToCsv(P){return ["id;nivel;texto;subsistema;criticidad;metodo;padre",...P.requisitos.map(r=>[r.id,r.nivel,r.texto,r.ss,r.crit,r.metodo,r.padre||""].map(csvCell).join(";"))].join("\n");}
-function testToCsv(P){const rows=["id;nivel;nombre;entorno;verifica;subsistemas;criterio;unidad;sentido;objetivo;aceptable;limite"];
+export const WSTEPS=["Origen","V y parámetros","Subsistemas","Entornos y checklists","Requisitos y ensayos","Roles","Aeronaves","Resumen"];
+export function wizOpen(origen){UI.sel=null; UI.doc=null; UI.wiz={step:0,max:0,origen,src:DB.activo,nombre:origen==="dup"?S.proyecto.nombre+" (copia)":"",fase:origen==="dup"?S.proyecto.fase:"",copy:{ss:true,req:true,tpl:true,roles:true,ac:true},P:null,errs:[],reqCsv:"",testCsv:""}; renderAll();}
+export function wizClose(){UI.wiz=null; renderAll();}
+export const csvCell=x=>String(x??"").replace(/[;\n\r]/g,",");
+export function reqToCsv(P){return ["id;nivel;texto;subsistema;criticidad;metodo;padre",...P.requisitos.map(r=>[r.id,r.nivel,r.texto,r.ss,r.crit,r.metodo,r.padre||""].map(csvCell).join(";"))].join("\n");}
+export function testToCsv(P){const rows=["id;nivel;nombre;entorno;verifica;subsistemas;criterio;unidad;sentido;objetivo;aceptable;limite"];
   P.ensayos.forEach(t=>{const base=[t.id,t.nivel,t.nombre,t.entorno,t.verifica.join(","),t.subsistemas.join(",")].map(csvCell);
     if(!t.criterios.length) rows.push(base.concat(["","","","","",""]).join(";"));
     t.criterios.forEach(c=>rows.push(base.concat([csvCell(c.nombre),csvCell(c.unidad),c.dir,c.obj,c.acc,c.lim]).join(";")));});
   return rows.join("\n");}
-function leafConfig(P){const par=new Set(P.subsistemas.map(x=>x.padre).filter(Boolean)); return P.subsistemas.filter(x=>x.padre&&!par.has(x.id)).map(x=>({ss:x.id,pn:"",ns:"",ver:""}));}
-function wizBuild(){
+export function leafConfig(P){const par=new Set(P.subsistemas.map(x=>x.padre).filter(Boolean)); return P.subsistemas.filter(x=>x.padre&&!par.has(x.id)).map(x=>({ss:x.id,pn:"",ns:"",ver:""}));}
+export function wizBuild(){
   const w=UI.wiz, src=w.origen==="dup"?DB.proyectos[w.src]:null, c=w.copy;
   const P={proyecto:{nombre:w.nombre.trim(),fase:w.fase.trim()||"Prototipo"},
     niveles:clone(src&&src.niveles||DEF_NIVELES), params:clone(src&&src.params||DEF_PARAMS),
@@ -24,8 +36,8 @@ function wizBuild(){
   if(src&&c.ac&&!c.ss){const ids=new Set(P.subsistemas.map(x=>x.id)); P.aeronaves.forEach(a=>a.config=a.config.filter(x=>ids.has(x.ss)));}
   w.P=P; w.reqCsv=reqToCsv(P); w.testCsv=testToCsv(P);
 }
-function parseNum(v){v=String(v??"").trim().replace(",","."); return v===""?NaN:Number(v);}
-function parseReqs(txt,P){
+export function parseNum(v){v=String(v??"").trim().replace(",","."); return v===""?NaN:Number(v);}
+export function parseReqs(txt,P){
   const errs=[], out=[], lines=txt.split(/\r?\n/).filter(l=>l.trim()); if(!lines.length) return {out,errs};
   const start=/^id;/i.test(lines[0])?1:0; const lv=new Set(P.niveles.map(n=>n.req)), ss=new Set(P.subsistemas.map(x=>x.id)), cr=P.params.criticidades;
   lines.slice(start).forEach((l,i)=>{const c=l.split(";").map(x=>x.trim()); const [id,nivel,texto,s1,crit,metodo,padre]=c; const n=i+start+1;
@@ -39,7 +51,7 @@ function parseReqs(txt,P){
   out.forEach(r=>{if(r.padre&&!out.some(x=>x.id===r.padre)) errs.push(`Requisito ${r.id}: el padre ${r.padre} no existe`);});
   return {out,errs};
 }
-function parseTests(txt,P,reqs){
+export function parseTests(txt,P,reqs){
   const errs=[], map=new Map(), lines=txt.split(/\r?\n/).filter(l=>l.trim()); if(!lines.length) return {out:[],errs};
   const start=/^id;/i.test(lines[0])?1:0; const lv=new Set(P.niveles.map(n=>n.test)), ss=new Set(P.subsistemas.map(x=>x.id)), rq=new Set(reqs.map(r=>r.id)), env=new Set(Object.keys(P.plantillas));
   lines.slice(start).forEach((l,i)=>{const c=l.split(";").map(x=>x.trim()); const [id,nivel,nombre,entorno,ver,sub,crit,unidad,dir,o,a,li]=c; const n=i+start+1;
@@ -59,7 +71,7 @@ function parseTests(txt,P,reqs){
   });
   return {out:[...map.values()],errs};
 }
-function wizValidate(step){
+export function wizValidate(step){
   const w=UI.wiz, P=w.P, e=[];
   if(step===0){ if(!w.nombre.trim()) e.push("Indica el nombre del proyecto."); if(DB.proyectos.some(x=>x.proyecto.nombre.trim().toLowerCase()===w.nombre.trim().toLowerCase())) e.push("Ya existe un proyecto con ese nombre."); }
   if(step===1&&P){ if(!P.niveles.length) e.push("Define al menos un nivel de la V.");
@@ -86,29 +98,29 @@ function wizValidate(step){
   if(step===6&&P){ const sns=P.aeronaves.map(a=>a.sn.trim()); if(sns.some(x=>!x)) e.push("Todas las aeronaves necesitan número de serie."); if(new Set(sns).size!==sns.length) e.push("Hay números de serie repetidos."); }
   return e;
 }
-function wizGo(n){const w=UI.wiz;
+export function wizGo(n){const w=UI.wiz;
   if(n>w.step){ for(let k=w.step;k<n;k++){ if(k===0&&(!w.P||w.dirty0)){ const e0=wizValidate(0); if(e0.length){w.errs=e0; renderAll(); return;} wizBuild(); w.dirty0=false; }
       const e=wizValidate(k); if(e.length){w.step=k; w.errs=e; renderAll(); return;} } }
   w.errs=[]; w.step=n; w.max=Math.max(w.max,n); renderAll(); const b=document.querySelector(".wbody"); if(b) b.scrollTop=0;
 }
-function wizCreate(){if(tutBlock()) return;const w=UI.wiz; for(let k=0;k<7;k++){const e=wizValidate(k); if(e.length){w.step=k; w.errs=e; renderAll(); return;}}
+export function wizCreate(){if(tutBlock()) return;const w=UI.wiz; for(let k=0;k<7;k++){const e=wizValidate(k); if(e.length){w.step=k; w.errs=e; renderAll(); return;}}
   const P=w.P; P.roles.forEach(r=>{r.nombre=r.nombre.trim(); if(!r.id) r.id="r"+Math.random().toString(36).slice(2,8);});
   migrateP(P,{fresh:true});
-  if(SYNC.mode==="db"){ syncProject(P); DB.proyectos.push(P); UI.wiz=null; SYNC.empty=false; DB.activo=DB.proyectos.length-1; S=P; try{localStorage.setItem("vv-activo-pid",P.id);}catch(e){} listenProject(P); go("vista-v"); return; }
+  if(SYNC.mode==="db"){ syncProject(P); DB.proyectos.push(P); UI.wiz=null; SYNC.empty=false; DB.activo=DB.proyectos.length-1; set_S(P); try{localStorage.setItem("vv-activo-pid",P.id);}catch(e){} listenProject(P); go("vista-v"); return; }
   persist(); DB.proyectos.push(P); UI.wiz=null; switchProject(DB.proyectos.length-1); go("vista-v");}
 /* mutadores del borrador */
-function wf(k,v){UI.wiz[k]=v; if(["origen","src","nombre"].includes(k)) UI.wiz.dirty0=true; renderAll();}
-function wcopy(k,v){UI.wiz.copy[k]=v; if(k==="ss"&&!v) UI.wiz.copy.req=false; if(k==="req"&&v) UI.wiz.copy.ss=true; UI.wiz.dirty0=true; renderAll();}
-function wset(list,i,k,v){const P=UI.wiz.P; P[list][i][k]=typeof v==="string"?v.trim():v; renderAll();}
-function wadd(list,obj){UI.wiz.P[list].push(obj); renderAll();}
-function wdel(list,i){UI.wiz.P[list].splice(i,1); renderAll();}
-function wmove(i,d){const L=UI.wiz.P.niveles; const j=i+d; if(j<0||j>=L.length) return; [L[i],L[j]]=[L[j],L[i]]; renderAll();}
-function wparam(k,v){const P=UI.wiz.P; if(k==="criticidades"){P.params.criticidades=v.split(",").map(x=>x.trim()).filter(Boolean); if(!P.params.criticidades.includes(P.params.critRojo)) P.params.critRojo=P.params.criticidades[0]||"";} else P.params[k]=v; renderAll();}
-function wenvAdd(){const n=document.getElementById("wz-env").value.trim(), base=document.getElementById("wz-envb").value; const P=UI.wiz.P; if(!n||P.plantillas[n]) return; P.plantillas[n]=base?clone(P.plantillas[base]):[]; renderAll();}
-function wenvDel(k){delete UI.wiz.P.plantillas[k]; renderAll();}
-function wrol(i,k,v){const r=UI.wiz.P.roles[i]; if(k==="personas") r.personas=v.split(",").map(x=>x.trim()).filter(Boolean); else r.nombre=v; renderAll();}
-function wacCfg(i){const P=UI.wiz.P; P.aeronaves[i].config=leafConfig(P); renderAll();}
-function wizView(){
+export function wf(k,v){UI.wiz[k]=v; if(["origen","src","nombre"].includes(k)) UI.wiz.dirty0=true; renderAll();}
+export function wcopy(k,v){UI.wiz.copy[k]=v; if(k==="ss"&&!v) UI.wiz.copy.req=false; if(k==="req"&&v) UI.wiz.copy.ss=true; UI.wiz.dirty0=true; renderAll();}
+export function wset(list,i,k,v){const P=UI.wiz.P; P[list][i][k]=typeof v==="string"?v.trim():v; renderAll();}
+export function wadd(list,obj){UI.wiz.P[list].push(obj); renderAll();}
+export function wdel(list,i){UI.wiz.P[list].splice(i,1); renderAll();}
+export function wmove(i,d){const L=UI.wiz.P.niveles; const j=i+d; if(j<0||j>=L.length) return; [L[i],L[j]]=[L[j],L[i]]; renderAll();}
+export function wparam(k,v){const P=UI.wiz.P; if(k==="criticidades"){P.params.criticidades=v.split(",").map(x=>x.trim()).filter(Boolean); if(!P.params.criticidades.includes(P.params.critRojo)) P.params.critRojo=P.params.criticidades[0]||"";} else P.params[k]=v; renderAll();}
+export function wenvAdd(){const n=document.getElementById("wz-env").value.trim(), base=document.getElementById("wz-envb").value; const P=UI.wiz.P; if(!n||P.plantillas[n]) return; P.plantillas[n]=base?clone(P.plantillas[base]):[]; renderAll();}
+export function wenvDel(k){delete UI.wiz.P.plantillas[k]; renderAll();}
+export function wrol(i,k,v){const r=UI.wiz.P.roles[i]; if(k==="personas") r.personas=v.split(",").map(x=>x.trim()).filter(Boolean); else r.nombre=v; renderAll();}
+export function wacCfg(i){const P=UI.wiz.P; P.aeronaves[i].config=leafConfig(P); renderAll();}
+export function wizView(){
   const w=UI.wiz, P=w.P; let body="";
   const opt=(v,cur,l)=>`<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(l??v)}</option>`;
   if(w.step===0){

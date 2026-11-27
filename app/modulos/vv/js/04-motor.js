@@ -1,6 +1,17 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './04-motor.js';
+import {
+  DEF_PARAMS, LV_ORDER, METODO_TIPOS, TEST_ST, VEREDICTO_LVL, esVeredicto, tipoOf, // 00-config.js
+  C, S, UI, // 02-estado.js
+  byId, worst, // 03-utilidades.js
+  clone, // 05-esquema.js
+  exIndex, // 08-indices.js
+  suspectInfo, // 22-revisiones.js
+  ncById, ncCerrada, ncRestringe, // 27-nc.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Motor de evaluación y propagación ---------- */
-function evalCrit(c,m){
+export function evalCrit(c,m){
   if(m===null||m===undefined||m===""||isNaN(m)) return null;
   m=Number(m);
   const pass=(lim)=>c.dir==="<="?m<=lim:m>=lim;
@@ -9,7 +20,7 @@ function evalCrit(c,m){
   if(pass(c.lim)) return "DEG";
   return "FALLO";
 }
-function execEval(t,e){
+export function execEval(t,e){
   if(!e||e.bloqueado) return {lvl:null,score:null,per:{}};
   if(esVeredicto(t)){const lvl=VEREDICTO_LVL[e.veredicto]||null; return {lvl,score:lvl?TEST_ST[lvl].score:null,per:{},complete:!!lvl};}
   const per={}; let lvl=null, sum=0, k=0;
@@ -18,11 +29,11 @@ function execEval(t,e){
   const complete = t.criterios.every(c=>per[c.id]);
   return {lvl:complete?lvl:null,score:k?Math.round(sum/k):null,per,complete};
 }
-function okItem(i){return i.estado==="ok"||(i.estado==="na"&&String(i.nota||"").trim());}
-function preClosed(e){return e.checklist.filter(i=>i.ob&&i.fase==="pre").every(okItem);}
-function measured(e){return !!(e.medidoEn&&e.preCerradaEn&&e.medidoEn>=e.preCerradaEn);}
-function syncPre(e){const c=preClosed(e); if(c&&!e.preCerradaEn){e.preCerradaEn=new Date().toISOString(); const a=(S.aeronaves||[]).find(x=>x.sn===e.aeronave); if(a) e.configSnap=clone(a.config);} if(!c) e.preCerradaEn=null;}
-function validityInfo(e){
+export function okItem(i){return i.estado==="ok"||(i.estado==="na"&&String(i.nota||"").trim());}
+export function preClosed(e){return e.checklist.filter(i=>i.ob&&i.fase==="pre").every(okItem);}
+export function measured(e){return !!(e.medidoEn&&e.preCerradaEn&&e.medidoEn>=e.preCerradaEn);}
+export function syncPre(e){const c=preClosed(e); if(c&&!e.preCerradaEn){e.preCerradaEn=new Date().toISOString(); const a=(S.aeronaves||[]).find(x=>x.sn===e.aeronave); if(a) e.configSnap=clone(a.config);} if(!c) e.preCerradaEn=null;}
+export function validityInfo(e){
   const ob=e.checklist.filter(i=>i.ob);
   if(ob.some(i=>i.estado==="ko")) return ["INVAL","Hay un punto obligatorio en KO: el ensayo es inválido, no propaga rojo y debe repetirse."];
   if(!preClosed(e)) return ["PEND","La preparación no está cerrada: aún no se pueden registrar medidas y el resultado no cuenta."];
@@ -30,12 +41,12 @@ function validityInfo(e){
   if(ob.some(i=>!okItem(i))) return ["PEND","Faltan puntos obligatorios de ejecución o de cierre: el resultado no cuenta todavía."];
   return ["OK","Preparación cerrada antes de medir y checklist completo: el resultado cuenta como evidencia y propaga su estado."];
 }
-function validity(e){return validityInfo(e)[0];}
-function progress(e){const tot=e.checklist.length; const done=e.checklist.filter(i=>i.estado!=="pend").length; return tot?done/tot:0;}
-function execsOf(tid){return (exIndex().get(tid)||[]).slice();}
-function lastExec(tid){const a=execsOf(tid); return a.length?a[a.length-1]:null;}
+export function validity(e){return validityInfo(e)[0];}
+export function progress(e){const tot=e.checklist.length; const done=e.checklist.filter(i=>i.estado!=="pend").length; return tot?done/tot:0;}
+export function execsOf(tid){return (exIndex().get(tid)||[]).slice();}
+export function lastExec(tid){const a=execsOf(tid); return a.length?a[a.length-1]:null;}
 
-function compute(){
+export function compute(){
   const R=byId(S.requisitos), SS=byId(S.subsistemas);
   const test={}, reqOwn={}, reqEff={}, reqCause={}, ssOwn={}, ssEff={}, ssCause={}, ssCrit={};
   /* No conformidades: las abiertas restringen; las cerradas con concesión aceptan su ejecución de origen. */
@@ -108,17 +119,17 @@ function compute(){
   S.subsistemas.forEach(s=>{const x=seff(s.id); ssEff[s.id]=x.h; ssCrit[s.id]=x.crit; ssCause[s.id]=[...x.causes]; ssNc[s.id]=[...x.ncs];});
   return {TT,reqCov,R,SS,test,reqOwn,reqEff,reqCause,ssOwn,ssEff,ssCause,ssCrit,testsOfReq,kidsReq,kidsSS,reqNc,reqNcOwn,reqNcH,reqConc,ssNc,ssNcOwn};
 }
-function ancestorsReq(id){const out=[]; let r=C.R[id]; while(r&&r.padre){out.push(r.padre); r=C.R[r.padre];} return out;}
-function descendantsReq(id){const out=[]; (C.kidsReq[id]||[]).forEach(k=>{out.push(k,...descendantsReq(k));}); return out;}
-function ancestorsSS(id){const out=[]; let s=C.SS[id]; while(s&&s.padre){out.push(s.padre); s=C.SS[s.padre];} return out;}
-function impactOfTest(tid){
+export function ancestorsReq(id){const out=[]; let r=C.R[id]; while(r&&r.padre){out.push(r.padre); r=C.R[r.padre];} return out;}
+export function descendantsReq(id){const out=[]; (C.kidsReq[id]||[]).forEach(k=>{out.push(k,...descendantsReq(k));}); return out;}
+export function ancestorsSS(id){const out=[]; let s=C.SS[id]; while(s&&s.padre){out.push(s.padre); s=C.SS[s.padre];} return out;}
+export function impactOfTest(tid){
   const t=S.ensayos.find(x=>x.id===tid); const reqs=new Set(), ss=new Set();
   t.verifica.forEach(r=>{reqs.add(r); ancestorsReq(r).forEach(a=>reqs.add(a));});
   const base=new Set(t.subsistemas); t.verifica.forEach(r=>C.R[r]&&base.add(C.R[r].ss));
   base.forEach(s=>{ss.add(s); ancestorsSS(s).forEach(a=>ss.add(a));});
   return {reqs,ss};
 }
-function highlight(){
+export function highlight(){
   if(!UI.sel) return null;
   const ids=new Set(), links=new Set(); const {kind,id}=UI.sel;
   if(kind==="test"){
@@ -134,3 +145,6 @@ function highlight(){
   return {ids,links};
 }
 
+
+/* Asignación desde otros módulos (ES: un módulo no reasigna lo que importa). */
+export function set_syncPre(v) { syncPre = v; return v; }

@@ -1,9 +1,28 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './36-informes.js';
+import {
+  HEALTH, LVL_REQ, LVL_TEST, METODO, TEST_ST, TIPO_ACT, VEREDICTO, esVeredicto, tipoOf, // 00-config.js
+  C, S, UI, // 02-estado.js
+  esc, fdt, fmt, pl, sym, tchip, // 03-utilidades.js
+  execEval, execsOf, validity, validityInfo, // 04-motor.js
+  openModal, renderModal, // 09-gestion.js
+  exById, // 17-detalle.js
+  rolName, // 18-roles-aeronaves.js
+  buildFinal, // 21-documentos.js
+  ensureXlsx, fileStamp, matrixRows, toCSV, // 24-matriz.js
+  campById, campExecs, campName, // 25-campanas.js
+  reqActivos, // 26-importacion.js
+  ncCsvRows, // 27-nc.js
+  sha256Bytes, toast, // 30-cripto.js
+  execHash, firmaState, isClosed, // 32-firmas.js
+  ensurePdf, latin, loadScript, packageOf, saveFile, // 35-exportacion.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Fase C: PDF con portada, índice y hoja de firmas · Word editable · Excel de resultados · ZIP de evidencias ---------- */
-const PDF_ACC=[13,104,112], PDF_GR=[95,105,104];
+export const PDF_ACC=[13,104,112], PDF_GR=[95,105,104];
 
 /* ===== PDF ===== */
-function docToPdf(J,d){
+export function docToPdf(J,d){
   const doc=new J({unit:"pt",format:"a4",compress:true}), W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight();
   const M=50, TOP=72, BOT=H-52, CW=W-2*M;
   const parts=d.secciones.filter(s=>s.part&&!s.hoja), hoja=d.secciones.filter(s=>s.hoja);
@@ -102,20 +121,20 @@ function docToPdf(J,d){
 }
 
 /* ===== Word (.docx) sin dependencias salvo JSZip ===== */
-const CDN_JSZIP="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
-async function ensureZip(){if(!window.JSZip) await loadScript(CDN_JSZIP); if(!window.JSZip) throw new Error("No se pudo cargar el compresor ZIP."); return window.JSZip;}
-const xe=s=>String(s??"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-function wRun(t,o){o=o||{}; const pr=(o.b?"<w:b/>":"")+(o.i?"<w:i/>":"")+(o.c?`<w:color w:val="${o.c}"/>`:"")+(o.sz?`<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>`:"");
+export const CDN_JSZIP="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+export async function ensureZip(){if(!window.JSZip) await loadScript(CDN_JSZIP); if(!window.JSZip) throw new Error("No se pudo cargar el compresor ZIP."); return window.JSZip;}
+export const xe=s=>String(s??"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+export function wRun(t,o){o=o||{}; const pr=(o.b?"<w:b/>":"")+(o.i?"<w:i/>":"")+(o.c?`<w:color w:val="${o.c}"/>`:"")+(o.sz?`<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>`:"");
   return String(t??"").split("\n").map((l,i)=>(i?"<w:r><w:br/></w:r>":"")+`<w:r>${pr?`<w:rPr>${pr}</w:rPr>`:""}<w:t xml:space="preserve">${xe(l)}</w:t></w:r>`).join("");}
-function wP(t,o){o=o||{}; const pp=(o.style?`<w:pStyle w:val="${o.style}"/>`:"")+(o.keep?"<w:keepNext/>":"")+(o.pb?"<w:pageBreakBefore/>":"")+(o.jc?`<w:jc w:val="${o.jc}"/>`:"")+(o.sp!==undefined?`<w:spacing w:after="${o.sp}"/>`:"")+(o.ind?`<w:ind w:left="${o.ind}" w:hanging="300"/>`:"");
+export function wP(t,o){o=o||{}; const pp=(o.style?`<w:pStyle w:val="${o.style}"/>`:"")+(o.keep?"<w:keepNext/>":"")+(o.pb?"<w:pageBreakBefore/>":"")+(o.jc?`<w:jc w:val="${o.jc}"/>`:"")+(o.sp!==undefined?`<w:spacing w:after="${o.sp}"/>`:"")+(o.ind?`<w:ind w:left="${o.ind}" w:hanging="300"/>`:"");
   return `<w:p>${pp?`<w:pPr>${pp}</w:pPr>`:""}${o.raw||wRun(t,o)}</w:p>`;}
-const W_TW=9638;
-function wTable(cols,rows,o){o=o||{}; const n=Math.max(1,(cols||rows[0]||[""]).length); const widths=o.widths||Array(n).fill(Math.floor(W_TW/n));
+export const W_TW=9638;
+export function wTable(cols,rows,o){o=o||{}; const n=Math.max(1,(cols||rows[0]||[""]).length); const widths=o.widths||Array(n).fill(Math.floor(W_TW/n));
   const b=`<w:tblBorders>${["top","left","bottom","right","insideH","insideV"].map(k=>`<w:${k} w:val="single" w:sz="4" w:space="0" w:color="C9D3D2"/>`).join("")}</w:tblBorders>`;
   const cell=(t,i,hdr,first)=>`<w:tc><w:tcPr><w:tcW w:w="${widths[i]||widths[0]}" w:type="dxa"/>${hdr?'<w:shd w:val="clear" w:color="auto" w:fill="E6EFEF"/>':first&&o.kv?'<w:shd w:val="clear" w:color="auto" w:fill="F4F8F8"/>':""}</w:tcPr>${wP(t,{b:hdr||(first&&o.kv),sz:18,sp:0})}</w:tc>`;
   const tr=(r,hdr)=>`<w:tr>${hdr?"<w:trPr><w:tblHeader/></w:trPr>":o.h?`<w:trPr><w:trHeight w:val="${o.h}"/></w:trPr>`:""}${r.map((c,i)=>cell(c,i,hdr,i===0)).join("")}</w:tr>`;
   return `<w:tbl><w:tblPr><w:tblW w:w="${W_TW}" w:type="dxa"/>${b}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w=>`<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${cols?tr(cols,true):""}${rows.map(r=>tr(r.map(c=>c??""),false)).join("")}</w:tbl>`+wP("",{sp:80});}
-function docXml(d){
+export function docXml(d){
   const pt=d.portada||{}, proj=pt.proyecto||(S.proyecto&&S.proyecto.nombre)||"", parts=d.secciones.filter(s=>s.part&&!s.hoja), hoja=d.secciones.filter(s=>s.hoja);
   const cover=!!d.portada||parts.length>=2, conHoja=hoja.length>0||!!d.hojaFirmas; let x="";
   const sec=sc=>{let o="";
@@ -151,7 +170,7 @@ function docXml(d){
   }
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${x}<w:sectPr><w:headerReference w:type="default" r:id="rIdH"/><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/>${cover?"<w:titlePg/>":""}</w:sectPr></w:body></w:document>`;
 }
-const DOCX_STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="es-ES"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="100" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+export const DOCX_STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="es-ES"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="100" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
 <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>
 <w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:before="240" w:after="120"/></w:pPr><w:rPr><w:b/><w:sz w:val="52"/><w:szCs w:val="52"/><w:color w:val="142120"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="Subtitle"><w:name w:val="Subtitle"/><w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="240"/></w:pPr><w:rPr><w:sz w:val="28"/><w:szCs w:val="28"/><w:color w:val="2D3736"/></w:rPr></w:style>
@@ -161,7 +180,7 @@ const DOCX_STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:sty
 <w:style w:type="paragraph" w:styleId="TOC1"><w:name w:val="toc 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="9628"/></w:tabs><w:spacing w:after="60"/></w:pPr></w:style>
 <w:style w:type="paragraph" w:styleId="Header"><w:name w:val="header"/><w:basedOn w:val="Normal"/><w:rPr><w:sz w:val="16"/><w:color w:val="5F6968"/></w:rPr></w:style>
 <w:style w:type="paragraph" w:styleId="Footer"><w:name w:val="footer"/><w:basedOn w:val="Normal"/><w:rPr><w:sz w:val="16"/><w:color w:val="5F6968"/></w:rPr></w:style></w:styles>`;
-async function docToDocx(d,Z){
+export async function docToDocx(d,Z){
   Z=Z||await ensureZip(); const z=new Z(), proj=(d.portada&&d.portada.proyecto)||(S.proyecto&&S.proyecto.nombre)||"";
   const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
   z.file("[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`);
@@ -175,14 +194,14 @@ async function docToDocx(d,Z){
   z.file("word/document.xml",docXml(d));
   return z.generateAsync({type:"blob",mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",compression:"DEFLATE"});
 }
-function reportOf(t,e){const d=buildFinal(t,e); const v=(e.informe&&e.informe.v)||1; d.codigo=`INF-${t.id}-${e.id}-v${v}`; d.v=v; d.en=new Date().toISOString(); d.huella=execHash(t,e); return d;}
-async function exportWord(eid){const e=exById(eid), t=e&&S.ensayos.find(x=>x.id===e.ensayo); if(!t) return;
+export function reportOf(t,e){const d=buildFinal(t,e); const v=(e.informe&&e.informe.v)||1; d.codigo=`INF-${t.id}-${e.id}-v${v}`; d.v=v; d.en=new Date().toISOString(); d.huella=execHash(t,e); return d;}
+export async function exportWord(eid){const e=exById(eid), t=e&&S.ensayos.find(x=>x.id===e.ensayo); if(!t) return;
   try{const d=reportOf(t,e); await saveFile(d.codigo+".docx",await docToDocx(d));}catch(err){toast(err.message||"No se pudo generar el Word.");}}
-async function exportDocWord(){const d=UI.doc&&UI.doc.d; if(!d) return; try{await saveFile((d.codigo||"documento")+".docx",await docToDocx(d));}catch(err){toast(err.message||"No se pudo generar el Word.");}}
+export async function exportDocWord(){const d=UI.doc&&UI.doc.d; if(!d) return; try{await saveFile((d.codigo||"documento")+".docx",await docToDocx(d));}catch(err){toast(err.message||"No se pudo generar el Word.");}}
 
 /* ===== Excel de resultados ===== */
-function execState(t,e){const ev=execEval(t,e), v=validity(e); return e.bloqueado?"BLOQ":v==="INVAL"?"INVAL":v==="PEND"?"PEND":(ev.lvl||"PEND");}
-function resultsSheets(execs){
+export function execState(t,e){const ev=execEval(t,e), v=validity(e); return e.bloqueado?"BLOQ":v==="INVAL"?"INVAL":v==="PEND"?"PEND":(ev.lvl||"PEND");}
+export function resultsSheets(execs){
   const R=reqActivos(), A=S.ensayos, inSet=execs?new Set(execs.map(e=>e.id)):null, E=(S.ejecuciones||[]).filter(e=>!inSet||inSet.has(e.id));
   const ver=R.filter(r=>C.reqEff[r.id]==="verde").length, sinc=R.filter(r=>!C.reqCov[r.id]).length;
   const resumen=[["Proyecto",S.proyecto.nombre],["Fase",S.proyecto.fase||""],["Generado",fdt(new Date().toISOString())],[],["Requisitos",R.length],["Verificados",ver],["Sin cobertura",sinc],["Actividades",A.length],["Ejecuciones incluidas",E.length],["Ejecuciones cerradas (firmadas)",E.filter(e=>{const t=C.TT[e.ensayo]; return t&&isClosed(t,e);}).length]];
@@ -196,30 +215,30 @@ function resultsSheets(execs){
     (e.firmas||[]).forEach(f=>fir.push([e.id,t.id,rolName(f.rol),f.nombre||"",fdt(f.fecha),firmaState(t,e,f,h)[1],f.fp||""]));});
   return [["Resumen",resumen,[34,40]],["Matriz",[mh,...mr],null],["Requisitos",req,[12,60,14,12,12,14,14,18,14,12,30,9]],["Actividades",act,[12,40,14,14,12,30,24,16,11,14]],["Ejecuciones",ej,[14,12,30,12,12,14,14,12,16,11,12,9,8,66]],["Campañas",campSheet(inSet),[10,34,40,12,12,20,12,12,10,10,10,12]],["Medidas",med,[14,12,12,12,30,10,12,12,12,10,16]],["Firmas",fir,[14,12,28,22,18,26,30]],["No conformidades",(r=>[r.head,...r.rows])(ncCsvRows()),[9,40,50,14,18,24,16,12,11,11,10,12,24,20,10,30,30,30,12,16,9]]];
 }
-function campSheet(inSet){const rows=[["Campaña","Nombre","Objetivo","Desde","Hasta","Aeronaves","Estado","Ejecuciones","OK","Degradado","Fallo","Cerradas"]];
+export function campSheet(inSet){const rows=[["Campaña","Nombre","Objetivo","Desde","Hasta","Aeronaves","Estado","Ejecuciones","OK","Degradado","Fallo","Cerradas"]];
   (S.campanas||[]).forEach(c=>{const E=campExecs(c.id).filter(e=>!inSet||inSet.has(e.id)); if(inSet&&!E.length) return; let ok=0,dg=0,fa=0,cl=0;
     E.forEach(e=>{const t=C.TT[e.ensayo]; if(!t) return; const s=execState(t,e); if(s==="OK"||s==="DESV") ok++; else if(s==="DEG") dg++; else if(s==="FALLO") fa++; if(isClosed(t,e)) cl++;});
     rows.push([c.id,c.nombre,c.objetivo||"",c.desde||"",c.hasta||"",(c.aeronaves||[]).join(", "),c.estado==="cerrada"?"Cerrada":"Abierta",E.length,ok,dg,fa,cl]);});
   return rows;}
-function resultsWorkbook(X,execs){const wb=X.utils.book_new();
+export function resultsWorkbook(X,execs){const wb=X.utils.book_new();
   resultsSheets(execs).forEach(([name,aoa,w])=>{const ws=X.utils.aoa_to_sheet(aoa); const nc=Math.max(...aoa.map(r=>r.length));
     ws["!cols"]=(w||Array(nc).fill(16)).map(x=>({wch:x})); if(name!=="Resumen"&&aoa.length>1) ws["!autofilter"]={ref:X.utils.encode_range({s:{r:0,c:0},e:{r:aoa.length-1,c:nc-1}})};
     X.utils.book_append_sheet(wb,ws,name);});
   return X.write(wb,{type:"array",bookType:"xlsx"});}
-const projSlug=()=>(S.proyecto.nombre||"proyecto").replace(/[^A-Za-z0-9]+/g,"_");
-async function exportResultsXLSX(){try{const X=await ensureXlsx(); await saveFile(`Resultados-${projSlug()}-${fileStamp()}.xlsx`,new Blob([resultsWorkbook(X)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));}catch(e){toast(e.message||"No se pudo generar el Excel.");}}
+export const projSlug=()=>(S.proyecto.nombre||"proyecto").replace(/[^A-Za-z0-9]+/g,"_");
+export async function exportResultsXLSX(){try{const X=await ensureXlsx(); await saveFile(`Resultados-${projSlug()}-${fileStamp()}.xlsx`,new Blob([resultsWorkbook(X)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));}catch(e){toast(e.message||"No se pudo generar el Excel.");}}
 
 /* ===== ZIP de evidencias por campaña o número de serie ===== */
 UI.zip=UI.zip||{camp:"",sn:"",ent:"",tipo:"",desde:"",hasta:"",ultima:false,nombre:"",pdf:true,docx:true,xlsx:true,json:true};
-function zipExecs(){const z=UI.zip; let E=(S.ejecuciones||[]).filter(e=>{const t=C.TT[e.ensayo]; if(!t) return false;
+export function zipExecs(){const z=UI.zip; let E=(S.ejecuciones||[]).filter(e=>{const t=C.TT[e.ensayo]; if(!t) return false;
     if(z.camp==="__ninguna"){if(e.campana) return false;} else if(z.camp&&e.campana!==z.camp) return false;
     if(z.sn==="__ninguna"){if(e.aeronave) return false;} else if(z.sn&&e.aeronave!==z.sn) return false;
     if(z.ent&&t.entorno!==z.ent) return false; if(z.tipo&&tipoOf(t)!==z.tipo) return false;
     if(z.desde&&(e.fecha||"")<z.desde) return false; if(z.hasta&&(e.fecha||"")>z.hasta) return false; return true;});
   if(z.ultima){const last={}; E.forEach(e=>{const p=last[e.ensayo]; if(!p||(e.fecha||"")>=(p.fecha||"")) last[e.ensayo]=e;}); E=Object.values(last);}
   return E.sort((a,b)=>String(a.ensayo).localeCompare(String(b.ensayo))||String(a.fecha).localeCompare(String(b.fecha)));}
-function setZip(k,v){UI.zip[k]=v; renderModal();}
-function zipDialog(){const z=UI.zip, E=zipExecs(), ents=[...new Set(S.ensayos.map(t=>t.entorno).filter(Boolean))].sort(), tipos=[...new Set(S.ensayos.map(tipoOf))];
+export function setZip(k,v){UI.zip[k]=v; renderModal();}
+export function zipDialog(){const z=UI.zip, E=zipExecs(), ents=[...new Set(S.ensayos.map(t=>t.entorno).filter(Boolean))].sort(), tipos=[...new Set(S.ensayos.map(tipoOf))];
   const sel=(k,opts)=>`<select class="inp" onchange="setZip('${k}',this.value)">${opts.map(([v,l])=>`<option value="${esc(v)}" ${z[k]===v?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
   const chk=(k,l)=>`<label class="zchk"><input type="checkbox" ${z[k]?"checked":""} onchange="setZip('${k}',this.checked)"> ${esc(l)}</label>`;
   const nPdf=E.length*((z.pdf?1:0)+(z.docx?1:0)), busy=UI.zipBusy;
@@ -238,7 +257,7 @@ function zipDialog(){const z=UI.zip, E=zipExecs(), ents=[...new Set(S.ensayos.ma
   <div class="note h-${E.length?"azul":"gris"}"><b>${pl(E.length,"ejecución","ejecuciones")}</b> de ${new Set(E.map(e=>e.ensayo)).size} actividades${nPdf>300?` · ${nPdf} documentos: puede tardar unos minutos`:""}.</div>
   ${E.length?`<div class="panel list" style="max-height:220px;overflow:auto">${E.slice(0,60).map(e=>{const t=C.TT[e.ensayo]; return `<div class="row" style="cursor:default"><span class="rowname"><span class="mono" style="font-weight:600">${esc(e.id)}</span><span>${esc(t.id)} · ${esc(e.fecha||"")}${e.aeronave?" · "+esc(e.aeronave):""}</span></span>${tchip(execState(t,e))}</div>`;}).join("")}${E.length>60?`<div class="p muted">…y ${E.length-60} más</div>`:""}</div>`:""}
   <div class="toolbar" style="margin-top:10px"><button class="btn primary" ${!E.length||busy?"disabled":""} onclick="buildZip()">${busy?esc(busy):"Generar ZIP"}</button></div>`;}
-async function buildZip(){
+export async function buildZip(){
   const z=UI.zip, E=zipExecs(); if(!E.length||UI.zipBusy) return;
   const prog=m=>{UI.zipBusy=m; renderModal();};
   try{prog("Cargando generadores…"); const Z=await ensureZip(); const J=z.pdf?await ensurePdf():null; const X=z.xlsx?await ensureXlsx():null;
@@ -276,4 +295,4 @@ async function buildZip(){
     if(await saveFile(`Evidencias-${projSlug()}-${tag}-${fileStamp()}.zip`,blob)) toast(`ZIP generado: ${pl(E.length,"ejecución","ejecuciones")}, ${man.length+1} ficheros.`);
   }catch(err){UI.zipBusy=null; renderModal(); toast(err.message||"No se pudo generar el ZIP.");}
 }
-function openZip(pre){UI.zip=Object.assign({},UI.zip,{camp:"",sn:"",ent:"",tipo:"",desde:"",hasta:"",nombre:""},pre||{}); openModal("paquete");}
+export function openZip(pre){UI.zip=Object.assign({},UI.zip,{camp:"",sn:"",ent:"",tipo:"",desde:"",hasta:"",nombre:""},pre||{}); openModal("paquete");}

@@ -37,7 +37,7 @@ app/
     <id>/modulo.json           manifiesto del módulo
     <id>/js/motor.js           ganchos para el motor (crear su parte, demo, información, paquete)
     <id>/js/publico.js         API pública de solo lectura para los demás módulos
-    requisitos/, vv/, planificacion/, calificacion/
+    requisitos/, vv/, planificacion/, calificacion/   (V&V: módulos ES con entrada js/vv.js)
   vendor/                      librerías de exportación compartidas
 motor/almacen/                 almacén en Rust (bloqueo y publicación condicionada en la carpeta de red)
 escritorio/                    app de escritorio Tauri 2 (Windows y macOS)

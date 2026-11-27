@@ -60,7 +60,7 @@ test('los roles declarados coinciden con los del código', () => {
   assert.ok(PR.ROLES_VV_DEF.some(f => f.id === 'chief') && PR.ROLES_VV_DEF.some(f => f.id === 'claves'), 'las funciones de ensayo de V&V');
 });
 
-/* Importaciones de los ficheros ES (los scripts clásicos de V&V no importan nada). */
+/* Importaciones de los ficheros ES (también los de V&V, que importan del módulo central js/vv.js). */
 function importaciones(f) {
   const s = fs.readFileSync(f, 'utf8'), out = [];
   for (const re of [/(?:^|\n)\s*import\s[^'"]*?from\s*['"]([^'"]+)['"]/g, /(?:^|\n)\s*export\s[^'"]*?from\s*['"]([^'"]+)['"]/g, /import\(\s*['"]([^'"]+)['"]\s*\)/g])

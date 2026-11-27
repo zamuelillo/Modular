@@ -1,7 +1,22 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './23-editores.js';
+import {
+  DEF_NIVELES, DEF_PARAMS, LVL_REQ, METODO, METODO_TIPOS, TIPO_ACT, TIPO_PLANTILLA, TIPO_PREFIJO, tipoOf, // 00-config.js
+  S, UI, persist, // 02-estado.js
+  esc, pl, // 03-utilidades.js
+  clone, // 05-esquema.js
+  askConfirm, // 09-gestion.js
+  closeDrawer, renderAll, select, // 10-render.js
+  closeBtn, // 17-detalle.js
+  parseNum, // 20-asistente.js
+  critsFromReqs, reqActivos, // 26-importacion.js
+  curAuthor, toast, // 30-cripto.js
+  stable, // 40-sync.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Editores de requisitos y ensayos ---------- */
-const lvlIndexReq=c=>(S.niveles||DEF_NIVELES).findIndex(n=>n.req===c);
-function openReqEditor(id,preset){
+export const lvlIndexReq=c=>(S.niveles||DEF_NIVELES).findIndex(n=>n.req===c);
+export function openReqEditor(id,preset){
   const r=id?S.requisitos.find(x=>x.id===id):null;
   const lv=(S.niveles||DEF_NIVELES);
   UI.form=r?{mode:"req",isNew:false,orig:r.id,id:r.id,nivel:r.nivel,texto:r.texto,ss:r.ss,crit:r.crit,metodo:r.metodo,padre:r.padre||"",motivo:"",errs:[]}
@@ -9,12 +24,12 @@ function openReqEditor(id,preset){
   UI.doc=null; UI.newExec=null; UI.sel={kind:"editReq",id:id||"__new"}; renderAll();
   const b=document.querySelector("aside.drawer"); if(b) b.scrollTop=0;
 }
-function deriveReq(pid){const p=S.requisitos.find(x=>x.id===pid); const lv=S.niveles||DEF_NIVELES; const i=lvlIndexReq(p.nivel); const next=lv[Math.min(i+1,lv.length-1)];
+export function deriveReq(pid){const p=S.requisitos.find(x=>x.id===pid); const lv=S.niveles||DEF_NIVELES; const i=lvlIndexReq(p.nivel); const next=lv[Math.min(i+1,lv.length-1)];
   const sameLevel=S.requisitos.filter(r=>r.nivel===next.req).length+1;
   openReqEditor(null,{nivel:next.req,padre:p.id,ss:p.ss,crit:p.crit,id:`${next.req}-${String(sameLevel).padStart(2,"0")}`});}
-function fset(k,v,rerender){UI.form[k]=v; if(rerender) renderAll();}
-function descendantsOf(id){const out=[]; S.requisitos.filter(r=>r.padre===id).forEach(k=>out.push(k.id,...descendantsOf(k.id))); return out;}
-function editReqView(){
+export function fset(k,v,rerender){UI.form[k]=v; if(rerender) renderAll();}
+export function descendantsOf(id){const out=[]; S.requisitos.filter(r=>r.padre===id).forEach(k=>out.push(k.id,...descendantsOf(k.id))); return out;}
+export function editReqView(){
   const f=UI.form, lv=S.niveles||DEF_NIVELES, P=S.params||DEF_PARAMS;
   const li=lvlIndexReq(f.nivel), blocked=new Set(f.orig?[f.orig,...descendantsOf(f.orig)]:[]);
   const padres=reqActivos().filter(r=>lvlIndexReq(r.nivel)<li&&!blocked.has(r.id));
@@ -36,7 +51,7 @@ function editReqView(){
     <div class="toolbar"><button class="btn primary" onclick="saveReq()">Guardar</button><button class="btn" onclick="${f.orig?`select('req','${f.orig}')`:"closeDrawer()"}">Cancelar</button>
     ${f.isNew?"":`<button class="btn" style="margin-left:auto" onclick="delReq()">Eliminar requisito</button>`}</div></div>`;
 }
-function saveReq(){
+export function saveReq(){
   const f=UI.form, P=S.params||DEF_PARAMS, errs=[];
   ["id","texto"].forEach(k=>{const el=document.getElementById(k==="id"?"fr-id":"fr-tx"); if(el) f[k]=k==="id"?el.value.trim():el.value;});
   const mo=document.getElementById("fr-mo"); if(mo) f.motivo=mo.value;
@@ -62,14 +77,14 @@ function saveReq(){
   Object.assign(r,{nivel:f.nivel,texto:f.texto.trim(),ss:f.ss,crit:f.crit,metodo:f.metodo,padre:f.padre||null});
   persist(); select("req",r.id);
 }
-async function delReq(){
+export async function delReq(){
   const f=UI.form; const kids=S.requisitos.filter(r=>r.padre===f.orig);
   if(kids.length){f.errs=[`Tiene requisitos derivados (${kids.map(k=>k.id).join(", ")}): reasígnalos o elimínalos antes.`]; renderAll(); return;}
   if(!await askConfirm({titulo:`Eliminar el requisito ${f.orig}`,texto:"Se quita de la lista y de las actividades que lo verifican. Si viene de un CSV, es preferible retirarlo."})) return;
   S.requisitos=S.requisitos.filter(r=>r.id!==f.orig); S.ensayos.forEach(t=>t.verifica=t.verifica.filter(x=>x!==f.orig));
   UI.form=null; persist(); closeDrawer();
 }
-function openTestEditor(id,preset){
+export function openTestEditor(id,preset){
   const t=id?S.ensayos.find(x=>x.id===id):null; const lv=S.niveles||DEF_NIVELES; const envs=Object.keys(S.plantillas||{});
   let base={mode:"test",isNew:true,orig:null,id:"",nivel:lv.length?lv[lv.length-1].test:"",nombre:"",entorno:envs[0]||"",verifica:[],subsistemas:[],criterios:[{id:"c1",nombre:"",unidad:"",dir:"<=",obj:"",acc:"",lim:""}],motivo:"",errs:[],tipo:"ensayo",conCrit:true};
   if(t) base={mode:"test",isNew:false,orig:t.id,id:t.id,nivel:t.nivel,nombre:t.nombre,entorno:t.entorno,verifica:[...t.verifica],subsistemas:[...t.subsistemas],criterios:clone(t.criterios),motivo:"",errs:[],tipo:tipoOf(t),conCrit:t.criterios.length>0};
@@ -80,22 +95,22 @@ function openTestEditor(id,preset){
   UI.form=base; UI.doc=null; UI.newExec=null; UI.sel={kind:"editTest",id:id||"__new"}; renderAll();
   const b=document.querySelector("aside.drawer"); if(b) b.scrollTop=0;
 }
-function nextActId(f){const pre=f.tipo==="ensayo"?f.nivel:TIPO_PREFIJO[f.tipo]; const k=S.ensayos.filter(x=>x.id.startsWith(pre+"-")).length+1; let id; let n=k; do{id=`${pre}-${String(n).padStart(2,"0")}`; n++;}while(S.ensayos.some(x=>x.id===id)); return id;}
-function applyTipo(f,ty){f.tipo=ty; const envs=Object.keys(S.plantillas||{});
+export function nextActId(f){const pre=f.tipo==="ensayo"?f.nivel:TIPO_PREFIJO[f.tipo]; const k=S.ensayos.filter(x=>x.id.startsWith(pre+"-")).length+1; let id; let n=k; do{id=`${pre}-${String(n).padStart(2,"0")}`; n++;}while(S.ensayos.some(x=>x.id===id)); return id;}
+export function applyTipo(f,ty){f.tipo=ty; const envs=Object.keys(S.plantillas||{});
   if(ty!=="ensayo"&&TIPO_PLANTILLA[ty]&&S.plantillas[TIPO_PLANTILLA[ty]]) f.entorno=TIPO_PLANTILLA[ty];
   else if(ty==="ensayo"&&Object.values(TIPO_PLANTILLA).includes(f.entorno)) f.entorno=envs.find(k=>!Object.values(TIPO_PLANTILLA).includes(k))||envs[0]||"";
   f.conCrit=ty==="ensayo";}
-function ftipo(ty){const f=UI.form; const auto=f.isNew&&(!f.id||f.id===nextActId(f)); applyTipo(f,ty); if(auto) f.id=nextActId(f); renderAll();}
-function fcrit(i,k,v){UI.form.criterios[i][k]=v;}
-function fcritAdd(){const c=UI.form.criterios; let m=0; c.forEach(x=>{const n=parseInt(String(x.id).replace(/\D/g,""))||0; if(n>m) m=n;}); c.push({id:"c"+(m+1),nombre:"",unidad:"",dir:"<=",obj:"",acc:"",lim:""}); renderAll();}
-function fcritDel(i){UI.form.criterios.splice(i,1); renderAll();}
+export function ftipo(ty){const f=UI.form; const auto=f.isNew&&(!f.id||f.id===nextActId(f)); applyTipo(f,ty); if(auto) f.id=nextActId(f); renderAll();}
+export function fcrit(i,k,v){UI.form.criterios[i][k]=v;}
+export function fcritAdd(){const c=UI.form.criterios; let m=0; c.forEach(x=>{const n=parseInt(String(x.id).replace(/\D/g,""))||0; if(n>m) m=n;}); c.push({id:"c"+(m+1),nombre:"",unidad:"",dir:"<=",obj:"",acc:"",lim:""}); renderAll();}
+export function fcritDel(i){UI.form.criterios.splice(i,1); renderAll();}
 /* Añade los criterios de aceptación de los requisitos que verifica la actividad (sin duplicar por nombre). */
-function fcritFromReqs(){const f=UI.form, keep=f.criterios.filter(c=>String(c.nombre).trim()||String(c.obj).trim()), add=critsFromReqs(f.verifica,keep);
+export function fcritFromReqs(){const f=UI.form, keep=f.criterios.filter(c=>String(c.nombre).trim()||String(c.obj).trim()), add=critsFromReqs(f.verifica,keep);
   if(!add.length){toast("Los requisitos que verifica no tienen criterios nuevos que traer."); return;}
   f.criterios=keep.concat(add); f.conCrit=true; renderAll(); toast(`${pl(add.length,"criterio añadido","criterios añadidos")} desde los requisitos.`);}
-function fver(rid,on){const f=UI.form; f.verifica=f.verifica.filter(x=>x!==rid); if(on) f.verifica.push(rid); renderAll();}
-function fss(id,on){const f=UI.form; f.subsistemas=f.subsistemas.filter(x=>x!==id); if(on) f.subsistemas.push(id); renderAll();}
-function editTestView(){
+export function fver(rid,on){const f=UI.form; f.verifica=f.verifica.filter(x=>x!==rid); if(on) f.verifica.push(rid); renderAll();}
+export function fss(id,on){const f=UI.form; f.subsistemas=f.subsistemas.filter(x=>x!==id); if(on) f.subsistemas.push(id); renderAll();}
+export function editTestView(){
   const f=UI.form, lv=S.niveles||DEF_NIVELES, envs=Object.keys(S.plantillas||{});
   const o=(v,cur,l)=>`<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(l??v)}</option>`;
   const hasEv=!f.isNew&&S.ejecuciones.some(e=>e.ensayo===f.orig&&e.medidoEn);
@@ -123,7 +138,7 @@ function editTestView(){
     <div class="toolbar"><button class="btn primary" onclick="saveTest()">Guardar</button><button class="btn" onclick="${f.orig?`select('test','${f.orig}')`:"closeDrawer()"}">Cancelar</button>
     ${f.isNew?"":`<button class="btn" style="margin-left:auto" onclick="delTest()">Eliminar actividad</button>`}</div></div>`;
 }
-function saveTest(){
+export function saveTest(){
   const f=UI.form, errs=[], lv=S.niveles||DEF_NIVELES;
   const g=id=>{const el=document.getElementById(id); return el?el.value:null;};
   if(g("ft-id")!==null&&f.isNew) f.id=g("ft-id").trim(); if(g("ft-no")!==null) f.nombre=g("ft-no"); if(g("ft-mo")!==null) f.motivo=g("ft-mo");
@@ -150,6 +165,11 @@ function saveTest(){
   Object.assign(t,{tipo:f.tipo,nivel:f.nivel,nombre:f.nombre.trim(),entorno:f.entorno,verifica:f.verifica,subsistemas:f.subsistemas,criterios:crit});
   persist(); select("test",t.id);
 }
-async function delTest(){const f=UI.form; const nEx=S.ejecuciones.filter(e=>e.ensayo===f.orig).length; if(!await askConfirm({titulo:`Eliminar la actividad ${f.orig}`,texto:nEx?`Se borran también ${pl(nEx,"ejecución","ejecuciones")} con sus firmas y evidencias. No se puede deshacer.`:"La actividad no tiene ejecuciones."})) return;
+export async function delTest(){const f=UI.form; const nEx=S.ejecuciones.filter(e=>e.ensayo===f.orig).length; if(!await askConfirm({titulo:`Eliminar la actividad ${f.orig}`,texto:nEx?`Se borran también ${pl(nEx,"ejecución","ejecuciones")} con sus firmas y evidencias. No se puede deshacer.`:"La actividad no tiene ejecuciones."})) return;
   S.ensayos=S.ensayos.filter(t=>t.id!==f.orig); S.ejecuciones=S.ejecuciones.filter(e=>e.ensayo!==f.orig); UI.form=null; persist(); closeDrawer();}
 
+
+/* Asignación desde otros módulos (ES: un módulo no reasigna lo que importa). */
+export function set_openReqEditor(v) { openReqEditor = v; return v; }
+export function set_deriveReq(v) { deriveReq = v; return v; }
+export function set_saveTest(v) { saveTest = v; return v; }

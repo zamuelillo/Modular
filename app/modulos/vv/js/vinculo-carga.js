@@ -1,4 +1,4 @@
-/* Carga los módulos del motor para V&V (scripts clásicos) y la API pública de Requisitos: registro de usuarios,
+/* Carga los módulos del motor para V&V (window.VINCULO y window.MOTOR, que usan los módulos de V&V) y la API pública de Requisitos: registro de usuarios,
    mensajes, enlaces, buzón, colección de sobres (almacén de los datos de V&V) e interfaz común. Avisa con «vinculo-listo».
    De Requisitos solo se usa su API pública (modulos/requisitos/js/publico.js). */
 import * as PR from '../../../motor/proyecto.js';

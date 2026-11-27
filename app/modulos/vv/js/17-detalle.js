@@ -1,6 +1,27 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './17-detalle.js';
+import {
+  DEF_PARAMS, LVL_TEST, TEST_ST, TIPO_ACT, VEREDICTO, esVeredicto, tipoOf, // 00-config.js
+  C, S, UI, persist, // 02-estado.js
+  chip, esc, fdate, fdt, fmt, pl, sym, tchip, // 03-utilidades.js
+  execEval, execsOf, impactOfTest, measured, preClosed, progress, syncPre, validityInfo, // 04-motor.js
+  ESTL, clone, subDefault, syncSub, // 05-esquema.js
+  renderAll, // 10-render.js
+  newChecklist, nextExecId, // 16-datos.js
+  aircraftBlock, firmaIssues, teamSection, // 18-roles-aeronaves.js
+  wizView, // 20-asistente.js
+  DOC_TYPES, NOTE_DOCS, docOf, docViewer, drawerReq, drawerSS, // 21-documentos.js
+  currentRevs, suspectBlock, // 22-revisiones.js
+  editReqView, editTestView, // 23-editores.js
+  campOptions, defaultCamp, // 25-campanas.js
+  drawerNC, execNcBlock, ncExecWarn, // 27-nc.js
+  curAuthor, fpShort, gv, sha256Bytes, toast, // 30-cripto.js
+  isClosed, lockGuard, qualState, requiresQualified, signatureSection, // 32-firmas.js
+  SYNC, // 40-sync.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Cajón de detalle ---------- */
-function renderDrawer(){
+export function renderDrawer(){
   const root=document.getElementById("drawerRoot");
   if(!UI.sel){root.innerHTML=UI.wiz?wizView():""; return;}
   const {kind,id}=UI.sel;
@@ -9,8 +30,8 @@ function renderDrawer(){
   root.innerHTML=`<div class="scrim" onclick="closeDrawer()"></div><aside class="drawer" role="dialog" aria-label="Detalle">${body}</aside>${UI.doc?docViewer():""}${UI.wiz?wizView():""}`;
   root.querySelector("aside").scrollTop=keepScroll;
 }
-const closeBtn=`<button class="btn sm x" onclick="closeDrawer()" aria-label="Cerrar detalle">Cerrar</button>`;
-function drawerTest(id){
+export const closeBtn=`<button class="btn sm x" onclick="closeDrawer()" aria-label="Cerrar detalle">Cerrar</button>`;
+export function drawerTest(id){
   const t=S.ensayos.find(x=>x.id===id); if(!t) return "";
   const ct=C.test[id]; const ex=execsOf(id);
   const selId=UI.execSel[id]&&ex.find(e=>e.id===UI.execSel[id])?UI.execSel[id]:(ex.length?ex[ex.length-1].id:null);
@@ -58,7 +79,7 @@ function drawerTest(id){
   html+=`</fieldset>`+signatureSection(t,e)+execNcBlock(t,e)+`</div>`;
   return html;
 }
-function newExecForm(t,last){
+export function newExecForm(t,last){
   const today=new Date().toISOString().slice(0,10);
   return `<div class="panel p stack" style="border-color:var(--accent)">${ncExecWarn(t)}
     <h3 style="font-size:15px">Nueva ejecución de ${t.id}</h3>
@@ -76,7 +97,7 @@ function newExecForm(t,last){
     <div class="toolbar"><button class="btn primary" onclick="saveExec('${t.id}')">Guardar ejecución</button><button class="btn" onclick="UI.newExec=null;renderAll()">Cancelar</button></div>
   </div>`;
 }
-function saveExec(tid){
+export function saveExec(tid){
   const t=S.ensayos.find(x=>x.id===tid); const g=k=>document.getElementById(k).value;
   const valores={};
   const e={id:nextExecId(),ensayo:tid,fecha:g("ne-fecha")||new Date().toISOString().slice(0,10),hw:g("ne-hw")||"—",sw:g("ne-sw")||"—",operador:g("ne-op")||"—",valores,checklist:newChecklist(t.entorno,"pend"),bloqueado:document.getElementById("ne-bloq").checked,motivo:g("ne-mot"),importado:false,medidoEn:null,preCerradaEn:null,firmantes:Object.assign({},(execsOf(tid).slice(-1)[0]||{}).firmantes||{}),asistentes:[],aeronave:"",configSnap:null};
@@ -87,45 +108,45 @@ function saveExec(tid){
   UI.flash="Ejecución abierta. Cierra la preparación (paso 1) para habilitar el registro de medidas.";
   persist(); renderAll();
 }
-function findItem(eid,iid){const e=S.ejecuciones.find(x=>x.id===eid); return e?e.checklist.find(i=>i.id===iid):null;}
-const exById=eid=>S.ejecuciones.find(x=>x.id===eid);
-function cycleChk(eid,iid){if(lockGuard(eid)) return;const it=findItem(eid,iid); if(!it) return; if(it.sub&&it.sub.length){toggleSub(eid,iid); return;} const o=["pend","ok","ko","na"]; it.estado=o[(o.indexOf(it.estado)+1)%o.length]; syncPre(exById(eid)); UI.flash=""; persist(); renderAll();}
-const ESTOPT=[["pend","PEND"],["ok","OK"],["ko","KO"],["na","N/A"]];
-function selEstado(cur,dis,on,lbl){return `<select class="csel ${cur}" ${dis?"disabled":""} onchange="${on}" onkeydown="const k={'1':'pend','2':'ok','3':'ko','4':'na'}[event.key]; if(k){event.preventDefault(); this.value=k; this.dispatchEvent(new Event('change'));}" aria-label="Estado de ${esc(lbl)}">${ESTOPT.map(([k,l])=>`<option value="${k}" ${k===cur?"selected":""}>${l}</option>`).join("")}</select>`;}
-function setChk(eid,iid,v){if(lockGuard(eid)) return;const it=findItem(eid,iid); if(!it||it.sub&&it.sub.length) return; it.estado=v; syncPre(exById(eid)); UI.flash=""; persist(); renderAll();}
-function setSub(eid,iid,n,v){if(lockGuard(eid)) return;const e=exById(eid), it=findItem(eid,iid); if(!it||!it.sub[n]) return; it.sub[n].estado=v; syncSub(it); syncPre(e); UI.flash=""; persist(); renderAll();}
+export function findItem(eid,iid){const e=S.ejecuciones.find(x=>x.id===eid); return e?e.checklist.find(i=>i.id===iid):null;}
+export const exById=eid=>S.ejecuciones.find(x=>x.id===eid);
+export function cycleChk(eid,iid){if(lockGuard(eid)) return;const it=findItem(eid,iid); if(!it) return; if(it.sub&&it.sub.length){toggleSub(eid,iid); return;} const o=["pend","ok","ko","na"]; it.estado=o[(o.indexOf(it.estado)+1)%o.length]; syncPre(exById(eid)); UI.flash=""; persist(); renderAll();}
+export const ESTOPT=[["pend","PEND"],["ok","OK"],["ko","KO"],["na","N/A"]];
+export function selEstado(cur,dis,on,lbl){return `<select class="csel ${cur}" ${dis?"disabled":""} onchange="${on}" onkeydown="const k={'1':'pend','2':'ok','3':'ko','4':'na'}[event.key]; if(k){event.preventDefault(); this.value=k; this.dispatchEvent(new Event('change'));}" aria-label="Estado de ${esc(lbl)}">${ESTOPT.map(([k,l])=>`<option value="${k}" ${k===cur?"selected":""}>${l}</option>`).join("")}</select>`;}
+export function setChk(eid,iid,v){if(lockGuard(eid)) return;const it=findItem(eid,iid); if(!it||it.sub&&it.sub.length) return; it.estado=v; syncPre(exById(eid)); UI.flash=""; persist(); renderAll();}
+export function setSub(eid,iid,n,v){if(lockGuard(eid)) return;const e=exById(eid), it=findItem(eid,iid); if(!it||!it.sub[n]) return; it.sub[n].estado=v; syncSub(it); syncPre(e); UI.flash=""; persist(); renderAll();}
 UI.phOpen=UI.phOpen||{};
-function phaseOpen(eid,f){const k=eid+":"+f; return k in UI.phOpen?UI.phOpen[k]:true;}
-function phaseAll(eid,open){["pre","dur","post"].forEach(f=>{UI.phOpen[eid+":"+f]=open;}); const e=exById(eid); if(e) e.checklist.forEach(i=>{if(i.sub&&i.sub.length) UI.subOpen[subKey(eid,i.id)]=open;}); renderAll();}
+export function phaseOpen(eid,f){const k=eid+":"+f; return k in UI.phOpen?UI.phOpen[k]:true;}
+export function phaseAll(eid,open){["pre","dur","post"].forEach(f=>{UI.phOpen[eid+":"+f]=open;}); const e=exById(eid); if(e) e.checklist.forEach(i=>{if(i.sub&&i.sub.length) UI.subOpen[subKey(eid,i.id)]=open;}); renderAll();}
 /* Pasos y subtareas añadidos al ejecutar: solo en esta ejecución o, si se marca, también en la plantilla del entorno. */
-function addItemForm(e,f){const k=e.id+":"+f; if(UI.addStep!==k) return `<div class="addstep"><button class="btn sm" onclick="UI.addStep='${k}';renderAll()">+ Añadir paso</button></div>`;
+export function addItemForm(e,f){const k=e.id+":"+f; if(UI.addStep!==k) return `<div class="addstep"><button class="btn sm" onclick="UI.addStep='${k}';renderAll()">+ Añadir paso</button></div>`;
   return `<div class="addstep panel p stack" style="gap:6px"><label class="f">Nuevo paso<input class="inp" id="as-t" placeholder="Qué hay que comprobar"></label>
     <label class="f">Subtareas (una por línea, opcional)<textarea class="inp" id="as-s" rows="2"></textarea></label>
     <div class="toolbar"><label class="zchk"><input type="checkbox" id="as-o"> Obligatorio</label><label class="zchk"><input type="checkbox" id="as-p"> Añadir también a la checklist del entorno (permanente)</label></div>
     <div class="toolbar"><button class="btn sm primary" onclick="addStep('${e.id}','${f}')">Añadir</button><button class="btn sm" onclick="UI.addStep=null;renderAll()">Cancelar</button></div></div>`;}
-function addStep(eid,f){if(lockGuard(eid)) return; const e=exById(eid), t=e&&S.ensayos.find(x=>x.id===e.ensayo), txt=gv("as-t").trim(); if(!txt){toast("Escribe el paso."); return;}
+export function addStep(eid,f){if(lockGuard(eid)) return; const e=exById(eid), t=e&&S.ensayos.find(x=>x.id===e.ensayo), txt=gv("as-t").trim(); if(!txt){toast("Escribe el paso."); return;}
   const subs=gv("as-s").split("\n").map(x=>x.trim()).filter(Boolean), perm=document.getElementById("as-p").checked, ob=document.getElementById("as-o").checked, id="e"+Date.now().toString(36);
   const it={id,fase:f,texto:txt,ob,estado:"pend",nota:"",extra:perm?"permanente":"puntual",por:curAuthor()||"",en:new Date().toISOString()}; if(subs.length) it.sub=subs.map(s=>({t:s,estado:"pend",nota:""}));
   e.checklist.push(it); if(perm&&t&&S.plantillas[t.entorno]) S.plantillas[t.entorno].push({id,fase:f,texto:txt,ob,doc:null,sub:subs});
   UI.addStep=null; syncPre(e); persist(); renderAll(); toast(perm?`Paso añadido a esta ejecución y a la checklist de ${t.entorno}.`:"Paso añadido solo a esta ejecución.");}
-function addSubForm(e,i){const k=e.id+":"+i.id; if(UI.addSub!==k) return `<div class="addsub"><button class="btn sm ghostl" onclick="UI.addSub='${k}';renderAll()">+ subtarea</button></div>`;
+export function addSubForm(e,i){const k=e.id+":"+i.id; if(UI.addSub!==k) return `<div class="addsub"><button class="btn sm ghostl" onclick="UI.addSub='${k}';renderAll()">+ subtarea</button></div>`;
   return `<div class="addsub stack" style="gap:6px;grid-column:1/-1"><input class="inp" id="ss-t" placeholder="Nueva subtarea"><div class="toolbar"><label class="zchk"><input type="checkbox" id="ss-p"> Añadir también a la checklist del entorno</label><button class="btn sm primary" onclick="addSubTask('${e.id}','${i.id}')">Añadir</button><button class="btn sm" onclick="UI.addSub=null;renderAll()">Cancelar</button></div></div>`;}
-function addSubTask(eid,iid){if(lockGuard(eid)) return; const e=exById(eid), it=findItem(eid,iid), t=e&&S.ensayos.find(x=>x.id===e.ensayo), txt=gv("ss-t").trim(); if(!it||!txt){toast("Escribe la subtarea."); return;}
+export function addSubTask(eid,iid){if(lockGuard(eid)) return; const e=exById(eid), it=findItem(eid,iid), t=e&&S.ensayos.find(x=>x.id===e.ensayo), txt=gv("ss-t").trim(); if(!it||!txt){toast("Escribe la subtarea."); return;}
   const perm=document.getElementById("ss-p").checked;
   if(!(it.sub&&it.sub.length)) it.sub=[]; it.sub.push({t:txt,estado:"pend",nota:"",extra:perm?"permanente":"puntual"}); syncSub(it);
   if(perm&&t){const tp=(S.plantillas[t.entorno]||[]).find(x=>x.id===iid); if(tp){tp.sub=(subDefault(tp)||[]).concat([txt]);} else toast("Ese punto no está en la plantilla: la subtarea queda solo en esta ejecución.");}
   UI.addSub=null; UI.subOpen[subKey(eid,iid)]=true; syncPre(e); persist(); renderAll();}
-function setNota(eid,iid,v){if(lockGuard(eid)) return;const it=findItem(eid,iid); if(!it) return; it.nota=v; syncPre(exById(eid)); persist(); renderAll();}
-function subKey(eid,iid){return eid+":"+iid;}
-function toggleSub(eid,iid){const k=subKey(eid,iid); UI.subOpen[k]=!isSubOpen(eid,iid); renderAll();}
-function isSubOpen(eid,iid){const k=subKey(eid,iid); if(k in UI.subOpen) return UI.subOpen[k]; const it=findItem(eid,iid); return !!(it&&it.estado!=="ok");}
-function cycleSub(eid,iid,n){if(lockGuard(eid)) return;const e=exById(eid), it=findItem(eid,iid); if(!it||!it.sub[n]) return; const o=["pend","ok","ko","na"]; const x=it.sub[n]; x.estado=o[(o.indexOf(x.estado)+1)%o.length]; syncSub(it); syncPre(e); UI.flash=""; persist(); renderAll();}
-function setSubNota(eid,iid,n,v){if(lockGuard(eid)) return;const e=exById(eid), it=findItem(eid,iid); if(!it||!it.sub[n]) return; it.sub[n].nota=v; syncSub(it); syncPre(e); persist(); renderAll();}
-function markPhase(eid,f){if(lockGuard(eid)) return;const e=exById(eid); if(!e) return; e.checklist.forEach(i=>{if(i.fase===f&&i.estado==="pend"&&!(i.sub&&i.sub.length)) i.estado="ok";}); syncPre(e); UI.flash=""; persist(); renderAll();}
-function saveMeasures(eid){if(lockGuard(eid)) return;const e=exById(eid); if(!e||!preClosed(e)||e.bloqueado) return; const t=S.ensayos.find(x=>x.id===e.ensayo);
+export function setNota(eid,iid,v){if(lockGuard(eid)) return;const it=findItem(eid,iid); if(!it) return; it.nota=v; syncPre(exById(eid)); persist(); renderAll();}
+export function subKey(eid,iid){return eid+":"+iid;}
+export function toggleSub(eid,iid){const k=subKey(eid,iid); UI.subOpen[k]=!isSubOpen(eid,iid); renderAll();}
+export function isSubOpen(eid,iid){const k=subKey(eid,iid); if(k in UI.subOpen) return UI.subOpen[k]; const it=findItem(eid,iid); return !!(it&&it.estado!=="ok");}
+export function cycleSub(eid,iid,n){if(lockGuard(eid)) return;const e=exById(eid), it=findItem(eid,iid); if(!it||!it.sub[n]) return; const o=["pend","ok","ko","na"]; const x=it.sub[n]; x.estado=o[(o.indexOf(x.estado)+1)%o.length]; syncSub(it); syncPre(e); UI.flash=""; persist(); renderAll();}
+export function setSubNota(eid,iid,n,v){if(lockGuard(eid)) return;const e=exById(eid), it=findItem(eid,iid); if(!it||!it.sub[n]) return; it.sub[n].nota=v; syncSub(it); syncPre(e); persist(); renderAll();}
+export function markPhase(eid,f){if(lockGuard(eid)) return;const e=exById(eid); if(!e) return; e.checklist.forEach(i=>{if(i.fase===f&&i.estado==="pend"&&!(i.sub&&i.sub.length)) i.estado="ok";}); syncPre(e); UI.flash=""; persist(); renderAll();}
+export function saveMeasures(eid){if(lockGuard(eid)) return;const e=exById(eid); if(!e||!preClosed(e)||e.bloqueado) return; const t=S.ensayos.find(x=>x.id===e.ensayo);
   const v={}; t.criterios.forEach(c=>{const el=document.getElementById(`m-${eid}-${c.id}`); if(el&&el.value!=="") v[c.id]=Number(el.value);});
   e.valores=v; e.medidoEn=new Date().toISOString(); e.importado=false; e.revs=currentRevs(t); UI.flash=""; persist(); renderAll();}
-function measureBlock(t,e,ev,pc,ms){
+export function measureBlock(t,e,ev,pc,ms){
   if(esVeredicto(t)) return verdictBlock(t,e,pc,ms);
   const lock=!pc||e.bloqueado;
   const head=e.bloqueado?`<div class="note h-azul">Ensayo bloqueado: no se registran medidas.</div>`
@@ -140,7 +161,7 @@ function measureBlock(t,e,ev,pc,ms){
 
 
 /* Paso 2 para análisis, inspecciones y demostraciones sin criterios numéricos: veredicto, conclusión e informe. */
-function verdictBlock(t,e,pc,ms){
+export function verdictBlock(t,e,pc,ms){
   const lock=!pc||e.bloqueado;
   const head=e.bloqueado?`<div class="note h-azul">Actividad bloqueada: no se registra veredicto.</div>`
     :!pc?`<div class="note h-gris">Bloqueado hasta cerrar la preparación del paso 1.</div>`
@@ -155,11 +176,14 @@ function verdictBlock(t,e,pc,ms){
       ${lock?"":`<label class="btn sm" for="rp-${esc(e.id)}">${e.adjunto?"Sustituir informe":"Adjuntar informe (PDF)"}</label><input type="file" id="rp-${esc(e.id)}" accept="application/pdf" hidden onchange="uploadReport('${esc(e.id)}',this)">`}</div>
     <p class="muted" style="margin:0;font-size:12px">La huella del informe adjunto forma parte del contenido firmado.</p></div>`;
 }
-function saveVerdict(eid){if(lockGuard(eid)) return; const e=exById(eid); if(!e||!preClosed(e)||e.bloqueado) return; const t=S.ensayos.find(x=>x.id===e.ensayo);
+export function saveVerdict(eid){if(lockGuard(eid)) return; const e=exById(eid); if(!e||!preClosed(e)||e.bloqueado) return; const t=S.ensayos.find(x=>x.id===e.ensayo);
   const v=gv("vd-"+eid); if(!VEREDICTO[v]) return toast("Elige un veredicto.");
   e.veredicto=v; e.conclusion=gv("vc-"+eid).trim(); e.medidoEn=new Date().toISOString(); e.importado=false; e.revs=currentRevs(t); persist(); renderAll();}
-async function uploadReport(eid,inp){if(lockGuard(eid)) return; const f=inp.files&&inp.files[0]; if(!f) return; const e=exById(eid);
+export async function uploadReport(eid,inp){if(lockGuard(eid)) return; const f=inp.files&&inp.files[0]; if(!f) return; const e=exById(eid);
   if(!SYNC.assets) return toast("Adjuntar ficheros no está disponible en esta vista (requiere permiso de colaborador o editor en el artefacto).");
   try{const buf=new Uint8Array(await f.arrayBuffer()); if(String.fromCharCode(...buf.slice(0,4))!=="%PDF") return toast("El fichero no es un PDF.");
     const r=await SYNC.assets.upload(f,{type:"application/pdf"}); e.adjunto={assetId:r.id,nombre:f.name,sha256:sha256Bytes(buf),fecha:new Date().toISOString()}; persist(); renderAll(); toast("Informe adjuntado.");}
   catch(err){toast("No se pudo subir: "+(err.code||err.message));}}
+
+/* Asignación desde otros módulos (ES: un módulo no reasigna lo que importa). */
+export function set_drawerTest(v) { drawerTest = v; return v; }

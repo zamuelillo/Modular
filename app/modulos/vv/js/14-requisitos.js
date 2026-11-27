@@ -1,10 +1,21 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './14-requisitos.js';
+import {
+  HEALTH, LVL_REQ, METODO, METODO_TIPOS, TIPO_ACT, // 00-config.js
+  C, S, UI, // 02-estado.js
+  chip, esc, hchip, pl, // 03-utilidades.js
+  filterBar, listChunk, reqMatch, // 08-indices.js
+  legend, // 10-render.js
+  esRetirado, esRevisar, reqActivos, revisarBanner, // 26-importacion.js
+  reqNcMarks, // 27-nc.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Requisitos ---------- */
-const MOC_NOMBRE=["Declaración de cumplimiento","Revisión de diseño","Cálculo / análisis","Análisis de seguridad","Ensayos de laboratorio","Ensayos en tierra","Ensayos en vuelo","Inspección de diseño / auditoría","Simulación","Cualificación de equipos"];
+export const MOC_NOMBRE=["Declaración de cumplimiento","Revisión de diseño","Cálculo / análisis","Análisis de seguridad","Ensayos de laboratorio","Ensayos en tierra","Ensayos en vuelo","Inspección de diseño / auditoría","Simulación","Cualificación de equipos"];
 /* MoV y MOC de los planes VV del perfil Requisitos (o el método propio si no está vinculado). */
-function movMoc(r,txt){const ps=(r.planes||[]).filter(p=>p.estadoVV!=="Eliminado"); if(!ps.length) return txt?(METODO[r.metodo]||""):esc(METODO[r.metodo]||"");
+export function movMoc(r,txt){const ps=(r.planes||[]).filter(p=>p.estadoVV!=="Eliminado"); if(!ps.length) return txt?(METODO[r.metodo]||""):esc(METODO[r.metodo]||"");
   return ps.map(p=>txt?`${p.metodo} · MOC ${p.moc??"—"}`:`<span title="${esc((METODO[p.metodo]||p.metodo)+" · "+(MOC_NOMBRE[p.moc]||""))}">${esc(p.metodo)} · MOC ${esc(p.moc??"—")}</span>`).join(txt?" / ":"<br>");}
-function viewReqs(){
+export function viewReqs(){
   const lvls=Object.keys(LVL_REQ), items=[];
   lvls.forEach(lv=>{const ver=UI.reqVer||""; const rs=S.requisitos.filter(r=>r.nivel===lv&&(ver==="retirado"?esRetirado(r):(reqMatch(r)&&(ver!=="revisar"||esRevisar(r))))); if(rs.length){items.push({hd:lv,n:rs.length}); rs.forEach(r=>items.push(r));}});
   const nReq=items.filter(x=>!x.hd).length;
@@ -21,3 +32,6 @@ function viewReqs(){
   return `${filterBar(`${nReq} de ${pl(reqActivos().length,"requisito","requisitos")}`)}${revisarBanner()}<div class="toolbar"><button class="btn primary" onclick="openReqEditor(null)">Nuevo requisito</button></div>${legend()}<div class="panel list">
     <div class="lrow rrow head"><span>ID</span><span>Requisito</span><span>MoV · MOC</span><span>Criticidad</span><span>Estado</span><span>Actividades</span></div>${items.length?listChunk("req",items,row,200):'<div class="p muted">Ningún requisito con estos filtros.</div>'}</div>`;
 }
+
+/* Asignación desde otros módulos (ES: un módulo no reasigna lo que importa). */
+export function set_viewReqs(v) { viewReqs = v; return v; }

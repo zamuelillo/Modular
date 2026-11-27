@@ -1,6 +1,21 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './19-proyecto.js';
+import {
+  C, DB, S, UI, persist, set_S, // 02-estado.js
+  chip, esc, fdate, pl, tchip, tutBlock, // 03-utilidades.js
+  execEval, lastExec, validity, // 04-motor.js
+  SCHEMA_VERSION, clone, migrate, // 05-esquema.js
+  askConfirm, // 09-gestion.js
+  renderAll, select, // 10-render.js
+  allPeople, configDiff, // 18-roles-aeronaves.js
+  campPanel, // 25-campanas.js
+  policyPanel, rolesSigBox, // 33-roles-firma.js
+  SYNC, listenProject, syncProject, // 40-sync.js
+  VINC, // 42-vinculo.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Proyecto ---------- */
-function viewRoles(){
+export function viewRoles(){
   const roles=(S.roles||[]).map((r,i)=>`<div class="lrow prow" style="cursor:default"><input class="inp" aria-label="Nombre del rol" value="${esc(r.nombre)}" onchange="setRol(${i},'nombre',this.value)"><input class="inp" aria-label="Responsables de ${esc(r.nombre)}" value="${esc(r.personas.join(", "))}" placeholder="Nombres separados por comas" onchange="setRol(${i},'personas',this.value)">${["chief","cal","claves"].includes(r.id)?'<span class="sub" style="align-self:center">Rol fijo</span>':`<button class="btn sm" onclick="delRol(${i})">Quitar</button>`}</div>`).join("");
   const people=allPeople().map(pp=>{const asign=S.ejecuciones.filter(e=>Object.values(e.firmantes||{}).includes(pp.nombre));
     const pend=asign.filter(e=>{const t=S.ensayos.find(x=>x.id===e.ensayo); return t&&lastExec(t.id)===e&&validity(e)!=="OK";}).length;
@@ -12,7 +27,7 @@ function viewRoles(){
     <div class="list">${people||'<div class="p muted">Todavía no hay personas asignadas a ningún rol.</div>'}</div></div>
   </div>`;
 }
-function viewProyecto(){
+export function viewProyecto(){
   const ssOpts=cur=>S.subsistemas.map(x=>`<option value="${x.id}" ${x.id===cur?"selected":""}>${x.id} · ${esc(x.nombre)}</option>`).join("");
   const acs=(S.aeronaves||[]).map((a,ai)=>{const nEx=S.ejecuciones.filter(e=>e.aeronave===a.sn).length;
     const nRe=S.ejecuciones.filter(e=>e.aeronave===a.sn&&lastExec(e.ensayo)===e&&configDiff(e).length).length;
@@ -31,7 +46,7 @@ function viewProyecto(){
     <div class="panel p formgrid"><label class="f" for="na-sn">Nuevo número de serie<input class="inp" id="na-sn" placeholder="Ej.: P2-03"></label><label class="f" for="na-m">Modelo<input class="inp" id="na-m" placeholder="Ej.: UAV-X1 · Prototipo P2"></label><div style="display:flex;align-items:end"><button class="btn primary" onclick="addAc()">Añadir aeronave</button></div></div></div>
   </div>`;
 }
-function cfgCompare(){
+export function cfgCompare(){
   const acs=S.aeronaves||[]; if(acs.length<1) return "";
   const keys=[...new Set(acs.flatMap(a=>a.config.map(c=>c.ss)))];
   const order=S.subsistemas.map(x=>x.id); keys.sort((a,b)=>order.indexOf(a)-order.indexOf(b));
@@ -40,7 +55,7 @@ function cfgCompare(){
   const nd=keys.filter(k=>new Set(acs.map(a=>{const c=a.config.find(x=>x.ss===k); return c?c.pn+"|"+c.ver:"—";})).size>1).length;
   return `<details class="panel" ${UI.cmpOpen?"open":""} ontoggle="UI.cmpOpen=this.open"><summary class="acsum"><span class="acarrow" aria-hidden="true">▸</span><b>Comparar todas las configuraciones</b><span class="acmeta muted" style="font-size:12px">${pl(acs.length,"aeronave","aeronaves")} · ${pl(keys.length,"elemento","elementos")}${nd?` · ${nd} con versión o P/N distinto`:" · todas iguales"}</span></summary><div class="tblwrap" style="padding:0 12px 12px"><table class="ct cmp"><thead><tr><th>Elemento</th>${acs.map(a=>`<th>${esc(a.sn)}<br><span class="muted" style="font-weight:400">${esc(a.estado)}</span></th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></details>`;
 }
-function acExecs(a){
+export function acExecs(a){
   const ex=S.ejecuciones.filter(e=>e.aeronave===a.sn).slice().sort((x,y)=>x.fecha<y.fecha?1:x.fecha>y.fecha?-1:0);
   if(!ex.length) return "";
   const rows=ex.map(e=>{const t=S.ensayos.find(x=>x.id===e.ensayo); if(!t) return ""; const last=lastExec(t.id)===e;
@@ -50,21 +65,25 @@ function acExecs(a){
   const nDiff=ex.filter(e=>configDiff(e).length&&lastExec(e.ensayo)===e).length;
   return `<details ${nDiff?"open":""}><summary style="cursor:pointer;font-size:13px">Ver ejecuciones${nDiff?` · ${nDiff} vigente${nDiff===1?"":"s"} con la configuración cambiada desde la ejecución`:""}</summary><div class="list" style="margin-top:6px;border:1px solid var(--line);border-radius:8px;overflow:hidden">${rows}</div></details>`;
 }
-function openExec(tid,eid){UI.execSel[tid]=eid; select("test",tid);}
-function setRol(i,f,v){const r=S.roles[i]; if(f==="personas") r.personas=v.split(",").map(x=>x.trim()).filter(Boolean); else r.nombre=v.trim()||r.nombre; persist(); renderAll();}
-async function delRol(i){if(!await askConfirm({titulo:`Eliminar el rol «${S.roles[i].nombre}»`,texto:"Las ejecuciones que lo usaban dejarán de pedir esa firma."})) return; S.roles.splice(i,1); persist(); renderAll();}
-function addRol(){const n=document.getElementById("nr-n").value.trim(); if(!n) return; S.roles.push({id:"r"+Date.now().toString(36),nombre:n,personas:document.getElementById("nr-p").value.split(",").map(x=>x.trim()).filter(Boolean)}); persist(); renderAll();}
-function setAc(ai,f,v){S.aeronaves[ai][f]=v; persist(); renderAll();}
-function setCfg(ai,ci,f,v){S.aeronaves[ai].config[ci][f]=v; persist(); renderAll();}
-function addCfg(ai){S.aeronaves[ai].config.push({ss:S.subsistemas[0]?S.subsistemas[0].id:"",pn:"",ns:"",ver:""}); persist(); renderAll();}
-function delCfg(ai,ci){S.aeronaves[ai].config.splice(ci,1); persist(); renderAll();}
-function addAc(){const sn=document.getElementById("na-sn").value.trim(); if(!sn||S.aeronaves.some(a=>a.sn===sn)) return; S.aeronaves.push({sn,modelo:document.getElementById("na-m").value.trim()||S.proyecto.nombre,estado:"En integración",config:S.aeronaves[0]?clone(S.aeronaves[0].config).map(c=>({...c,ns:""})):[]}); persist(); renderAll();}
-function dupAc(ai){const sn=document.getElementById("dup-"+ai).value.trim(); if(!sn||S.aeronaves.some(a=>a.sn===sn)) return; const a=clone(S.aeronaves[ai]); a.sn=sn; a.estado="En integración"; a.config=a.config.map(c=>({...c,ns:""})); S.aeronaves.push(a); persist(); renderAll();}
-function switchProject(i){
+export function openExec(tid,eid){UI.execSel[tid]=eid; select("test",tid);}
+export function setRol(i,f,v){const r=S.roles[i]; if(f==="personas") r.personas=v.split(",").map(x=>x.trim()).filter(Boolean); else r.nombre=v.trim()||r.nombre; persist(); renderAll();}
+export async function delRol(i){if(!await askConfirm({titulo:`Eliminar el rol «${S.roles[i].nombre}»`,texto:"Las ejecuciones que lo usaban dejarán de pedir esa firma."})) return; S.roles.splice(i,1); persist(); renderAll();}
+export function addRol(){const n=document.getElementById("nr-n").value.trim(); if(!n) return; S.roles.push({id:"r"+Date.now().toString(36),nombre:n,personas:document.getElementById("nr-p").value.split(",").map(x=>x.trim()).filter(Boolean)}); persist(); renderAll();}
+export function setAc(ai,f,v){S.aeronaves[ai][f]=v; persist(); renderAll();}
+export function setCfg(ai,ci,f,v){S.aeronaves[ai].config[ci][f]=v; persist(); renderAll();}
+export function addCfg(ai){S.aeronaves[ai].config.push({ss:S.subsistemas[0]?S.subsistemas[0].id:"",pn:"",ns:"",ver:""}); persist(); renderAll();}
+export function delCfg(ai,ci){S.aeronaves[ai].config.splice(ci,1); persist(); renderAll();}
+export function addAc(){const sn=document.getElementById("na-sn").value.trim(); if(!sn||S.aeronaves.some(a=>a.sn===sn)) return; S.aeronaves.push({sn,modelo:document.getElementById("na-m").value.trim()||S.proyecto.nombre,estado:"En integración",config:S.aeronaves[0]?clone(S.aeronaves[0].config).map(c=>({...c,ns:""})):[]}); persist(); renderAll();}
+export function dupAc(ai){const sn=document.getElementById("dup-"+ai).value.trim(); if(!sn||S.aeronaves.some(a=>a.sn===sn)) return; const a=clone(S.aeronaves[ai]); a.sn=sn; a.estado="En integración"; a.config=a.config.map(c=>({...c,ns:""})); S.aeronaves.push(a); persist(); renderAll();}
+export function switchProject(i){
   if(tutBlock()) {renderAll(); return;}
-  if(SYNC.mode==="db"){ if(S.id!=="__loading"&&!SYNC.loading) syncProject(S); DB.activo=+i; S=DB.proyectos[DB.activo]; try{localStorage.setItem("vv-activo-pid",S.id);}catch(e){} UI.sel=null; UI.doc=null; UI.execSel={}; listenProject(S); renderAll(); return; }
-  persist(); DB.activo=+i; S=DB.proyectos[DB.activo]; if(migrate()<SCHEMA_VERSION) persist(); UI.sel=null; UI.doc=null; UI.execSel={}; persist(); renderAll();}
-function newProject(){if(tutBlock()) return;const n=document.getElementById("np-n").value.trim(); if(!n) return;
+  if(SYNC.mode==="db"){ if(S.id!=="__loading"&&!SYNC.loading) syncProject(S); DB.activo=+i; set_S(DB.proyectos[DB.activo]); try{localStorage.setItem("vv-activo-pid",S.id);}catch(e){} UI.sel=null; UI.doc=null; UI.execSel={}; listenProject(S); renderAll(); return; }
+  persist(); DB.activo=+i; set_S(DB.proyectos[DB.activo]); if(migrate()<SCHEMA_VERSION) persist(); UI.sel=null; UI.doc=null; UI.execSel={}; persist(); renderAll();}
+export function newProject(){if(tutBlock()) return;const n=document.getElementById("np-n").value.trim(); if(!n) return;
   const P={proyecto:{nombre:n,fase:document.getElementById("np-f").value.trim()||"Prototipo"},subsistemas:[{id:"SYS",nombre:n+" (sistema completo)",padre:null}],requisitos:[],ensayos:[],plantillas:clone(S.plantillas),ejecuciones:[],roles:S.roles.map(r=>({id:r.id,nombre:r.nombre,personas:[]})),aeronaves:[]};
   persist(); DB.proyectos.push(P); switchProject(DB.proyectos.length-1);}
 
+
+/* Asignación desde otros módulos (ES: un módulo no reasigna lo que importa). */
+export function set_setRol(v) { setRol = v; return v; }
+export function set_viewRoles(v) { viewRoles = v; return v; }

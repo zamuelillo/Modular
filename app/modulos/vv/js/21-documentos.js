@@ -1,6 +1,26 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './21-documentos.js';
+import {
+  FASES, HEALTH, LVL_REQ, LVL_TEST, METODO, TEST_ST, TIPO_ACT, VEREDICTO, esVeredicto, tipoOf, // 00-config.js
+  C, S, UI, persist, // 02-estado.js
+  esc, fdate, fdt, fmt, hchip, pl, sym, tchip, // 03-utilidades.js
+  ancestorsReq, execEval, impactOfTest, progress, validityInfo, // 04-motor.js
+  ESTL, SUB_DEFAULT, // 05-esquema.js
+  renderAll, // 10-render.js
+  closeBtn, exById, // 17-detalle.js
+  allPeople, firmaIssues, rolName, rolesNeeded, // 18-roles-aeronaves.js
+  histBlock, linkBlock, suspectInfo, // 22-revisiones.js
+  campById, campName, // 25-campanas.js
+  critReqTable, reqActivos, reqEstadoNote, // 26-importacion.js
+  NC_DISP, NC_EST, NC_NIVEL, reqNcNote, ssNcNote, // 27-nc.js
+  authorLabel, fpShort, // 30-cripto.js
+  accLabel, signerById, // 31-firmantes.js
+  execHash, firmaState, isClosed, qualState, requiresQualified, // 32-firmas.js
+  lanzSeccion, // 43-tierra.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Documentos generados ---------- */
-const DOC_TYPES={
+export const DOC_TYPES={
   cfg:{lbl:"Registro de configuración",cod:"CFG"}, proc:{lbl:"Procedimiento de ensayo",cod:"PRC"},
   crit:{lbl:"Hoja de criterios congelados",cod:"CRT"}, brief:{lbl:"Acta de briefing de seguridad",cod:"BRF"},
   prev:{lbl:"Hoja de inspección prevuelo",cod:"IPV"}, desv:{lbl:"Registro de desviaciones",cod:"DSV"},
@@ -8,9 +28,9 @@ const DOC_TYPES={
   rev:{lbl:"Hoja de revisión independiente",cod:"REV"}, nc:{lbl:"No conformidades de la ejecución",cod:"NC"},
   debr:{lbl:"Acta de debriefing",cod:"DBR"}
 };
-const NOTE_DOCS=["desv","anom","debr"];
-function docOf(i){const k=i.doc!==undefined?i.doc:i.id; return k&&DOC_TYPES[k]?k:null;}
-function buildDoc(k,t,e){
+export const NOTE_DOCS=["desv","anom","debr"];
+export function docOf(i){const k=i.doc!==undefined?i.doc:i.id; return k&&DOC_TYPES[k]?k:null;}
+export function buildDoc(k,t,e){
   const nota=id=>{const it=e.checklist.find(i=>i.id===id); return it&&String(it.nota||"").trim();};
   const subOf=key=>{const it=e.checklist.find(i=>docOf(i)===key&&i.sub&&i.sub.length); return it?it.sub:(SUB_DEFAULT[key]||[]).map(t=>({t,estado:"pend",nota:""}));};
   const subRows=key=>subOf(key).map(x=>[x.t,ESTL[x.estado],x.nota||""]);
@@ -47,7 +67,7 @@ function buildDoc(k,t,e){
   }
   return null;
 }
-function buildFinal(t,e){
+export function buildFinal(t,e){
   const ev=execEval(t,e), [v,vtxt]=validityInfo(e);
   const st=e.bloqueado?"BLOQ":v==="INVAL"?"INVAL":v==="PEND"?"PEND":(ev.lvl||"PEND");
   const nivel=ev.lvl?`${TEST_ST[ev.lvl].lbl}${ev.score!==null?` (puntuación ${ev.score} / 100)`:""}`:"Sin evaluar";
@@ -78,18 +98,18 @@ function buildFinal(t,e){
     portada:{actividad:`${t.id} · ${t.nombre}`,proyecto:`${S.proyecto.nombre}${S.proyecto.fase?" · "+S.proyecto.fase:""}`,estado:TEST_ST[st].lbl,aeronave:e.aeronave||"",fecha:e.fecha||""},
     hojaFirmas:{roles,cualificada:requiresQualified(t)}};
 }
-function genFinal(eid){
+export function genFinal(eid){
   const e=exById(eid); if(!e) return; const t=S.ensayos.find(x=>x.id===e.ensayo);
   const v=e.informe?e.informe.v+1:1; const d=buildFinal(t,e);
   d.codigo=`INF-${t.id}-${e.id}-v${v}`; d.v=v; d.en=new Date().toISOString();
   e.informe=d; UI.doc={d}; persist(); renderAll();
 }
-function openFinal(eid){const e=exById(eid); if(e&&e.informe){UI.doc={d:e.informe}; renderAll();}}
-function closeDoc(){UI.doc=null; renderAll();}
-function docHTML(d){
+export function openFinal(eid){const e=exById(eid); if(e&&e.informe){UI.doc={d:e.informe}; renderAll();}}
+export function closeDoc(){UI.doc=null; renderAll();}
+export function docHTML(d){
   return `<article class="paper"><div class="phd"><div><div class="pcode">${esc(d.codigo)}</div><h2>${esc(d.titulo)}</h2></div><div class="pmeta">Versión ${d.v}${d.borrador?" · <b>BORRADOR</b>":" · Final"}<br>Generado ${esc(fdt(d.en))}</div></div>${d.borrador?'<p class="pdraft">Borrador: ${esc((d.motivos&&d.motivos.length?d.motivos:["la ejecución todavía no es válida como evidencia"]).join("; "))}. Regenera el documento cuando esté resuelto.</p>':""}${d.secciones.map(sec=>`<section>${sec.part?`<h3 class="part">${esc(sec.part)}</h3>${sec.sub?`<p class="psub">${esc(sec.sub)}</p>`:""}`:""}${sec.h?`<h4>${esc(sec.h)}</h4>`:""}${sec.kv?`<table class="pkv">${sec.kv.map(([k,v])=>`<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`:""}${sec.p?`<p>${esc(sec.p)}</p>`:""}${sec.list?`<ol>${sec.list.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:""}${sec.table?`<table><thead><tr>${sec.table.cols.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${sec.table.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`:""}${sec.firmas?`<div class="firmas">${sec.firmas.map(f=>{const o=typeof f==="string"?{lbl:f,nombre:""}:f; return `<div class="firma"><div class="fl"></div><b>${esc(o.lbl)}</b><span>${o.nombre?esc(o.nombre):"Nombre: ____________________"}</span><span>Fecha y firma</span></div>`;}).join("")}</div>`:""}</section>`).join("")}</article>`;
 }
-function docMD(d){
+export function docMD(d){
   let m=`# ${d.titulo}\n\n${d.codigo} · versión ${d.v}${d.borrador?" · BORRADOR":" · final"} · generado ${fdt(d.en)}\n`;
   d.secciones.forEach(s=>{
     if(s.part) m+=`\n## ${s.part}\n`+(s.sub?`\n_${s.sub}_\n`:"");
@@ -102,11 +122,11 @@ function docMD(d){
   });
   return m;
 }
-function copyDoc(btn){navigator.clipboard.writeText(docMD(UI.doc.d)).then(()=>{btn.textContent="Copiado";},()=>{btn.textContent="No se pudo copiar";});}
-function docViewer(){const d=UI.doc&&UI.doc.d; if(!d) return "";
+export function copyDoc(btn){navigator.clipboard.writeText(docMD(UI.doc.d)).then(()=>{btn.textContent="Copiado";},()=>{btn.textContent="No se pudo copiar";});}
+export function docViewer(){const d=UI.doc&&UI.doc.d; if(!d) return "";
   return `<div class="docscrim" onclick="closeDoc()"></div><div class="docview" role="dialog" aria-label="${esc(d.titulo)}"><div class="dvbar"><span><b>${esc(d.titulo)}</b> <span class="mono muted" style="font-size:12px">${esc(d.codigo)}</span></span><span style="display:flex;gap:6px"><button class="btn sm" onclick="exportDocPdf()">Descargar PDF</button><button class="btn sm" onclick="exportDocWord()">Descargar Word</button><button class="btn sm" onclick="copyDoc(this)">Copiar como Markdown</button><button class="btn sm" onclick="closeDoc()">Cerrar</button></span></div><div class="dvbody">${docHTML(d)}</div></div>`;}
 
-function drawerReq(id){
+export function drawerReq(id){
   const r=C.R[id]; if(!r) return "";
   const own=C.reqOwn[id], ef=C.reqEff[id]; const ts=C.testsOfReq[id]||[]; const kids=C.kidsReq[id]||[];
   const chain=ancestorsReq(id).reverse();
@@ -119,7 +139,7 @@ function drawerReq(id){
     return `<div class="row" onclick="select('test','${t}')"><span class="rowname"><span class="mono" style="font-weight:600">${t}</span><span>${esc(x.nombre)}</span></span><span style="display:flex;gap:6px;align-items:center"><span class="muted" style="font-size:12px">${x.entorno}${ct.exec?" · "+fdate(ct.exec.fecha):""}</span>${tchip(ct.st)}<button class="btn sm" onclick="event.stopPropagation();unlinkTest('${id}','${t}')" aria-label="Desvincular ${t}">Desvincular</button></span></div>`;}).join("")}</div>`:`<div class="note h-sincob">Sin actividades asociadas: este requisito no tiene cobertura de verificación.</div>`}${linkBlock(id)}</div>`+histBlock(r.hist)+`</div>`;
   return html;
 }
-function drawerSS(id){
+export function drawerSS(id){
   const s=C.SS[id]; if(!s) return "";
   const reqs=reqActivos().filter(r=>r.ss===id), tests=S.ensayos.filter(t=>t.subsistemas.includes(id)), kids=C.kidsSS[id]||[];
   const ef=C.ssEff[id], own=C.ssOwn[id];
@@ -132,3 +152,6 @@ function drawerSS(id){
   return html;
 }
 
+
+/* Asignación desde otros módulos (ES: un módulo no reasigna lo que importa). */
+export function set_drawerReq(v) { drawerReq = v; return v; }

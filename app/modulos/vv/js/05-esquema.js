@@ -1,13 +1,21 @@
-"use strict";
-const SUB_DEFAULT={
+import { exponer } from './global.js';
+import * as __este from './05-esquema.js';
+import {
+  DEF_NIVELES, DEF_PARAMS, plantillasActividad, // 00-config.js
+  S, // 02-estado.js
+  preClosed, // 04-motor.js
+  backupBeforeMigration, // 06-copias.js
+} from './vv.js';
+exponer(__este);
+export const SUB_DEFAULT={
   prev:["Estructura y uniones","Hélices y fijaciones","Motores y variadores","Batería: carga, estado y fijación","Enlace C2 y telemetría","GNSS y brújula","Failsafe de pérdida de enlace configurado","Carga útil fijada"],
   brief:["Objetivo del vuelo y criterios de éxito","Zona de vuelo, altitudes y límites de la envolvente","Meteorología y condiciones límite","Emergencias: pérdida de enlace, fallo de propulsión, batería baja","Roles: piloto, director de ensayo, seguridad y telemetría","Criterios para abortar el ensayo"],
   rev:["Trazabilidad entre requisitos, criterios y medidas","Configuración registrada y coherente con la ejecución","Medidas posteriores al cierre de la preparación","Evaluación contra umbrales correcta","Desviaciones y anomalías justificadas"]
 };
-const ESTL={pend:"Pendiente",ok:"OK",ko:"KO",na:"N/A"};
-function subDefault(i){return Array.isArray(i.sub)?i.sub:(SUB_DEFAULT[i.id]||null);}
-function syncSub(i){if(!i.sub||!i.sub.length) return; if(i.sub.some(x=>x.estado==="ko")) i.estado="ko"; else if(i.sub.every(x=>x.estado==="ok"||(x.estado==="na"&&String(x.nota||"").trim()))) i.estado="ok"; else i.estado="pend";}
-function demoRoles(){return [
+export const ESTL={pend:"Pendiente",ok:"OK",ko:"KO",na:"N/A"};
+export function subDefault(i){return Array.isArray(i.sub)?i.sub:(SUB_DEFAULT[i.id]||null);}
+export function syncSub(i){if(!i.sub||!i.sub.length) return; if(i.sub.some(x=>x.estado==="ko")) i.estado="ko"; else if(i.sub.every(x=>x.estado==="ok"||(x.estado==="na"&&String(x.nota||"").trim()))) i.estado="ok"; else i.estado="pend";}
+export function demoRoles(){return [
   {id:"chief",nombre:"Chief Engineer",personas:["M. Castillo"]},
   {id:"resp",nombre:"Responsable del ensayo",personas:["L. Prieto","M. Ortega","R. Gil","A. Vidal"]},
   {id:"ing",nombre:"Ingeniería de ensayos",personas:["M. Ortega","L. Prieto","A. Vidal"]},
@@ -20,14 +28,14 @@ function demoRoles(){return [
   {id:"rev",nombre:"Revisión independiente",personas:["T. Benítez","C. Navarro"]},
   {id:"cal",nombre:"Calidad",personas:["N. Ferrer"]},
   {id:"claves",nombre:"Gestor de claves",personas:["N. Ferrer"]}];}
-function demoAeronaves(){
+export function demoAeronaves(){
   const cfg=(sw,s)=>[["PROP-MOT","MOT-B","M-01"+s+"0","rev2"],["PROP-ESC","ESC v3","E-22"+s+"1","FW 2.0"],["GNC-IMU","IMU-A","I-04"+s+"7","FW 1.1"],["GNC-GNSS","GNSS-RTK2","G-11"+s+"0","FW 3.4"],["GNC-AP","AP-FMU","F-00"+s+"1",sw],["EPS-BAT","PACK 6S4P","B-07"+s+"3","BMS 1.2"],["EPS-PDU","PDU-12","P-00"+s+"2","rev B"],["COM-DL","DL-900","D-55"+s+"0","FW 4.2"],["EST-FUS","FUS-P2","S-000"+s,"rev C"],["PL-EO","EO-200","C-33"+s+"7","ENC 3.1"]].map(([ss,pn,ns,ver])=>({ss,pn,ns,ver}));
   return [{sn:"P2-01",modelo:"UAV-X1 · Prototipo P2",estado:"En ensayos en vuelo",config:cfg("AP 1.4.0","1")},{sn:"P2-02",modelo:"UAV-X1 · Prototipo P2",estado:"En integración",config:cfg("AP 1.3.0","2")}];
 }
-const clone=x=>JSON.parse(JSON.stringify(x));
+export const clone=x=>JSON.parse(JSON.stringify(x));
 /* ---------- Esquema de datos y migraciones numeradas ---------- */
-const SCHEMA_VERSION=8;
-const MIGRACIONES=[
+export const SCHEMA_VERSION=8;
+export const MIGRACIONES=[
   {v:1,nombre:"Identificador de proyecto y revisiones de requisitos y ensayos",up(P){
     if(!P.id) P.id="p"+Math.random().toString(36).slice(2,9);
     P.requisitos.forEach(r=>{if(!r.rev) r.rev=1; if(!r.hist) r.hist=[];}); P.ensayos.forEach(t=>{if(!t.rev) t.rev=1; if(!t.hist) t.hist=[];});}},
@@ -63,7 +71,7 @@ const MIGRACIONES=[
 ];
 /* Aplica a P las migraciones pendientes. Devuelve la versión de partida.
    opts.fresh: proyecto recién creado (no se hace copia de seguridad). */
-function migrateProject(P,opts){
+export function migrateProject(P,opts){
   opts=opts||{};
   const from=typeof P.schema==="number"?P.schema:0;
   if(from>=SCHEMA_VERSION) return from;
@@ -73,4 +81,4 @@ function migrateProject(P,opts){
   P.schema=SCHEMA_VERSION;
   return from;
 }
-function migrate(opts){return migrateProject(S,opts);}
+export function migrate(opts){return migrateProject(S,opts);}

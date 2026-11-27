@@ -1,16 +1,28 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './24-matriz.js';
+import {
+  DEF_NIVELES, HEALTH, LVL_REQ, LVL_TEST, METODO, METODO_TIPOS, TEST_ST, TIPO_ABBR, TIPO_ACT, tipoOf, // 00-config.js
+  C, S, UI, // 02-estado.js
+  esc, hchip, pl, worst, // 03-utilidades.js
+  fActive, filterBar, listChunk, reqMatch, topOf, // 08-indices.js
+  legend, renderAll, // 10-render.js
+  movMoc, // 14-requisitos.js
+  toast, // 30-cripto.js
+  loadScript, saveFile, // 35-exportacion.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Matriz de trazabilidad en dos niveles ---------- */
-const HORDER=["rojo","ambar","azul","gris","sincob","verde"];
-function mxRows(){const root=S.subsistemas.find(x=>!x.padre); return root?[root.id,...(C.kidsSS[root.id]||[])]:[];}
-function mxData(){
+export const HORDER=["rojo","ambar","azul","gris","sincob","verde"];
+export function mxRows(){const root=S.subsistemas.find(x=>!x.padre); return root?[root.id,...(C.kidsSS[root.id]||[])]:[];}
+export function mxData(){
   const lv=S.niveles||DEF_NIVELES, rows=mxRows(), cells={};
   S.requisitos.forEach(r=>{if(!reqMatch(r)) return; const k=topOf(r.ss)+"|"+r.nivel; (cells[k]=cells[k]||[]).push(r);});
   return {lv,rows,cells};
 }
-function cellStats(rs){const cnt={}; rs.forEach(r=>{const h=C.reqEff[r.id]; cnt[h]=(cnt[h]||0)+1;}); const w=Object.keys(cnt).reduce((a,b)=>worst(a,b),"verde"); return {cnt,w,n:rs.length,ver:cnt.verde||0};}
-function mbar(cnt,n){return `<div class="mbar">${HORDER.filter(h=>cnt[h]).map(h=>`<i class="h-${h}" style="flex:${cnt[h]}" title="${HEALTH[h].lbl}: ${cnt[h]}"></i>`).join("")}</div>`;}
-function setMx(ss,lv){UI.mx=UI.mx&&UI.mx.ss===ss&&UI.mx.lv===lv?null:{ss,lv}; UI.listLimit={}; renderAll();}
-function viewMatriz(){
+export function cellStats(rs){const cnt={}; rs.forEach(r=>{const h=C.reqEff[r.id]; cnt[h]=(cnt[h]||0)+1;}); const w=Object.keys(cnt).reduce((a,b)=>worst(a,b),"verde"); return {cnt,w,n:rs.length,ver:cnt.verde||0};}
+export function mbar(cnt,n){return `<div class="mbar">${HORDER.filter(h=>cnt[h]).map(h=>`<i class="h-${h}" style="flex:${cnt[h]}" title="${HEALTH[h].lbl}: ${cnt[h]}"></i>`).join("")}</div>`;}
+export function setMx(ss,lv){UI.mx=UI.mx&&UI.mx.ss===ss&&UI.mx.lv===lv?null:{ss,lv}; UI.listLimit={}; renderAll();}
+export function viewMatriz(){
   const {lv,rows,cells}=mxData(); let total=0;
   const head=`<tr><th>Subsistema</th>${lv.map(n=>`<th>${esc(n.reqNombre)}<br><span style="font-weight:400">↔ ${esc(n.testNombre)}</span></th>`).join("")}<th>Total</th></tr>`;
   const body=rows.map(ss=>{const all=[]; const tds=lv.map(n=>{const rs=cells[ss+"|"+n.req]||[]; all.push(...rs); if(!rs.length) return `<td class="empty">—</td>`; const st=cellStats(rs); const on=UI.mx&&UI.mx.ss===ss&&UI.mx.lv===n.req;
@@ -26,7 +38,7 @@ function viewMatriz(){
   <div class="toolbar"><button class="btn" onclick="exportMatrixCSV()">Exportar CSV</button><button class="btn" onclick="exportMatrixXLSX()">Exportar Excel</button><button class="btn" onclick="exportResultsXLSX()">Excel de resultados completo</button><span class="muted" style="font-size:13px">Cada celda agrupa los requisitos de un subsistema y un nivel. Púlsala para ver sus actividades de verificación.</span></div>
   ${legend()}<div class="panel tblwrap" style="padding:6px"><table class="mx">${head}${body}</table></div>${detail}`;
 }
-function matrixRows(){
+export function matrixRows(){
   const head=["Requisito","Texto","Nivel","Subsistema","Grupo","Criticidad","Método","MoV · MOC (planes VV)","Estado","Cobertura por método","Actividad","Tipo","Nivel actividad","Entorno","Estado actividad","Última ejecución"];
   const rows=[];
   S.requisitos.filter(reqMatch).forEach(r=>{const ts=C.testsOfReq[r.id]||[]; const base=[r.id,r.texto,LVL_REQ[r.nivel]||r.nivel,r.ss,topOf(r.ss),r.crit,METODO[r.metodo],movMoc(r,true),HEALTH[C.reqEff[r.id]].lbl,C.reqCov[r.id]?"Sí":"No"];
@@ -34,13 +46,13 @@ function matrixRows(){
     ts.forEach(id=>{const t=C.TT[id], ct=C.test[id]; rows.push(base.concat([id,TIPO_ACT[tipoOf(t)],LVL_TEST[t.nivel]||t.nivel,t.entorno,TEST_ST[ct.st].lbl,ct.exec?ct.exec.fecha:""]));});});
   return {head,rows};
 }
-function csvEsc(v){v=String(v??""); return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
-function toCSV(head,rows){return "﻿"+[head,...rows].map(r=>r.map(csvEsc).join(";")).join("\r\n");}
-const fileStamp=()=>new Date().toISOString().slice(0,10);
-function exportMatrixCSV(){const {head,rows}=matrixRows(); saveFile(`Matriz-${(S.proyecto.nombre||"proyecto").replace(/[^A-Za-z0-9]+/g,"_")}-${fileStamp()}.csv`,toCSV(head,rows));}
-const CDN_XLSX="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
-async function ensureXlsx(){if(!window.XLSX) await loadScript(CDN_XLSX); if(!window.XLSX) throw new Error("No se pudo cargar el generador de Excel."); return window.XLSX;}
-async function exportMatrixXLSX(){
+export function csvEsc(v){v=String(v??""); return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
+export function toCSV(head,rows){return "﻿"+[head,...rows].map(r=>r.map(csvEsc).join(";")).join("\r\n");}
+export const fileStamp=()=>new Date().toISOString().slice(0,10);
+export function exportMatrixCSV(){const {head,rows}=matrixRows(); saveFile(`Matriz-${(S.proyecto.nombre||"proyecto").replace(/[^A-Za-z0-9]+/g,"_")}-${fileStamp()}.csv`,toCSV(head,rows));}
+export const CDN_XLSX="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+export async function ensureXlsx(){if(!window.XLSX) await loadScript(CDN_XLSX); if(!window.XLSX) throw new Error("No se pudo cargar el generador de Excel."); return window.XLSX;}
+export async function exportMatrixXLSX(){
   try{const X=await ensureXlsx(); const {head,rows}=matrixRows(); const {lv,rows:ss,cells}=mxData(); const wb=X.utils.book_new();
     const sum=[["Subsistema",...lv.map(n=>n.reqNombre),"Total"]]; ss.forEach(s=>{let tot=0; const r=[(C.SS[s]||{}).nombre||s]; lv.forEach(n=>{const rs=cells[s+"|"+n.req]||[]; tot+=rs.length; const st=cellStats(rs); r.push(rs.length?`${st.ver}/${st.n} verificados`:"");}); r.push(tot); sum.push(r);});
     X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(sum),"Resumen");

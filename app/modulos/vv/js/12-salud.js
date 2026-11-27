@@ -1,7 +1,15 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './12-salud.js';
+import {
+  DEF_PARAMS, // 00-config.js
+  C, S, // 02-estado.js
+  esc, hchip, // 03-utilidades.js
+  legend, // 10-render.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Mapa de salud ---------- */
-function causeChips(list){return list.length?`<span class="causes">${list.map(t=>`<span class="idchip h-${C.test[t].h}" onclick="event.stopPropagation();select('test','${t}')">${t}</span>`).join("")}</span>`:"";}
-function viewSalud(){
+export function causeChips(list){return list.length?`<span class="causes">${list.map(t=>`<span class="idchip h-${C.test[t].h}" onclick="event.stopPropagation();select('test','${t}')">${t}</span>`).join("")}</span>`:"";}
+export function viewSalud(){
   const root=S.subsistemas.find(s=>!s.padre);
   const sub=(id,depth)=>(C.kidsSS[id]||[]).map(k=>{const s=C.SS[k];
     return `<div class="row" onclick="select('ss','${k}')" style="padding-left:${12+depth*16}px"><span class="rowname"><span class="mono muted" style="font-size:12px">${k}</span><span>${esc(s.nombre)}</span></span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${causeChips(C.ssCause[k])}${hchip(C.ssEff[k])}</span></div>`+sub(k,depth+1);}).join("");

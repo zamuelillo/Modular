@@ -1,10 +1,22 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './08-indices.js';
+import {
+  DEF_NIVELES, DEF_PARAMS, HEALTH, LVL_REQ, METODO, TIPO_ACT, tipoOf, // 00-config.js
+  C, S, UI, // 02-estado.js
+  esc, fdate, // 03-utilidades.js
+  go, renderAll, renderMain, select, // 10-render.js
+  MOC_NOMBRE, // 14-requisitos.js
+  lvlIndexReq, // 23-editores.js
+  NC_EST, NC_NIVEL, ncRestringe, // 27-nc.js
+  isEditing, // 40-sync.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Índices, recálculo bajo demanda, filtros y búsqueda ---------- */
-let DATA_STAMP=1, DIRTY=true;
-function markDirty(){DATA_STAMP++; DIRTY=true;}
-const EXIDX={arr:null,len:-1,stamp:0,map:new Map()};
+export let DATA_STAMP=1, DIRTY=true;
+export function markDirty(){DATA_STAMP++; DIRTY=true;}
+export const EXIDX={arr:null,len:-1,stamp:0,map:new Map()};
 /* Ejecuciones de cada actividad, ordenadas por fecha. Se reconstruye solo cuando cambian los datos. */
-function exIndex(){
+export function exIndex(){
   if(EXIDX.arr!==S.ejecuciones||EXIDX.len!==S.ejecuciones.length||EXIDX.stamp!==DATA_STAMP){
     const m=new Map(); S.ejecuciones.forEach((e,i)=>{let a=m.get(e.ensayo); if(!a){a=[]; m.set(e.ensayo,a);} a.push({e,i});});
     m.forEach((a,k)=>m.set(k,a.sort((x,y)=>x.e.fecha<y.e.fecha?-1:x.e.fecha>y.e.fecha?1:x.i-y.i).map(x=>x.e)));
@@ -13,20 +25,20 @@ function exIndex(){
   return EXIDX.map;
 }
 /* Subsistema de primer nivel (hijo directo de la raíz) al que pertenece un elemento. */
-function topOf(ssId){let s=C.SS[ssId]; if(!s) return (S.subsistemas.find(x=>!x.padre)||{}).id; if(!s.padre) return s.id; while(s.padre&&C.SS[s.padre]&&C.SS[s.padre].padre) s=C.SS[s.padre]; return s.id;}
-function ssWithDesc(id){const out=new Set([id]); const walk=x=>(C.kidsSS[x]||[]).forEach(k=>{out.add(k); walk(k);}); walk(id); return out;}
-const lvlIndexTest=c=>(S.niveles||DEF_NIVELES).findIndex(n=>n.test===c);
-function primarySS(t){return t.subsistemas[0]||((C.R[t.verifica[0]]||{}).ss)||(S.subsistemas.find(x=>!x.padre)||{}).id;}
+export function topOf(ssId){let s=C.SS[ssId]; if(!s) return (S.subsistemas.find(x=>!x.padre)||{}).id; if(!s.padre) return s.id; while(s.padre&&C.SS[s.padre]&&C.SS[s.padre].padre) s=C.SS[s.padre]; return s.id;}
+export function ssWithDesc(id){const out=new Set([id]); const walk=x=>(C.kidsSS[x]||[]).forEach(k=>{out.add(k); walk(k);}); walk(id); return out;}
+export const lvlIndexTest=c=>(S.niveles||DEF_NIVELES).findIndex(n=>n.test===c);
+export function primarySS(t){return t.subsistemas[0]||((C.R[t.verifica[0]]||{}).ss)||(S.subsistemas.find(x=>!x.padre)||{}).id;}
 
 /* Filtros persistentes por proyecto (en este navegador). */
-const defF=()=>({q:"",ss:"",nivel:"",estado:"",crit:"",entorno:"",tipo:"",mov:"",moc:""});
-function loadFilters(){try{UI.f=Object.assign(defF(),JSON.parse(localStorage.getItem("vv-filtros-"+S.id)||"{}"));}catch(e){UI.f=defF();} UI.fPid=S.id;}
-function setF(k,v){UI.f[k]=v; try{localStorage.setItem("vv-filtros-"+S.id,JSON.stringify(UI.f));}catch(e){} UI.listLimit={}; renderAll();}
-function clearF(){UI.f=defF(); try{localStorage.removeItem("vv-filtros-"+S.id);}catch(e){} UI.listLimit={}; renderAll();}
-const fActive=()=>Object.values(UI.f||{}).some(v=>v!=="");
-let FC={ss:null,q:""};
-function prepFilters(){if(!UI.f||UI.fPid!==S.id) loadFilters(); FC={ss:UI.f.ss&&C.SS[UI.f.ss]?ssWithDesc(UI.f.ss):null,q:UI.f.q.trim().toLowerCase()};}
-function reqMatch(r){const f=UI.f;
+export const defF=()=>({q:"",ss:"",nivel:"",estado:"",crit:"",entorno:"",tipo:"",mov:"",moc:""});
+export function loadFilters(){try{UI.f=Object.assign(defF(),JSON.parse(localStorage.getItem("vv-filtros-"+S.id)||"{}"));}catch(e){UI.f=defF();} UI.fPid=S.id;}
+export function setF(k,v){UI.f[k]=v; try{localStorage.setItem("vv-filtros-"+S.id,JSON.stringify(UI.f));}catch(e){} UI.listLimit={}; renderAll();}
+export function clearF(){UI.f=defF(); try{localStorage.removeItem("vv-filtros-"+S.id);}catch(e){} UI.listLimit={}; renderAll();}
+export const fActive=()=>Object.values(UI.f||{}).some(v=>v!=="");
+export let FC={ss:null,q:""};
+export function prepFilters(){if(!UI.f||UI.fPid!==S.id) loadFilters(); FC={ss:UI.f.ss&&C.SS[UI.f.ss]?ssWithDesc(UI.f.ss):null,q:UI.f.q.trim().toLowerCase()};}
+export function reqMatch(r){const f=UI.f;
   if(r.estado==="retirado"&&f.estado!=="retirado") return false;
   if(FC.ss&&!FC.ss.has(r.ss)) return false;
   if(f.nivel!==""&&lvlIndexReq(r.nivel)!==+f.nivel) return false;
@@ -38,7 +50,7 @@ function reqMatch(r){const f=UI.f;
   if(f.tipo&&!(C.testsOfReq[r.id]||[]).some(t=>tipoOf(C.TT[t])===f.tipo)) return false;
   if(FC.q&&!(r.id+" "+r.texto).toLowerCase().includes(FC.q)) return false;
   return true;}
-function testMatch(t){const f=UI.f;
+export function testMatch(t){const f=UI.f;
   if(FC.ss&&!(t.subsistemas.some(s=>FC.ss.has(s))||t.verifica.some(r=>C.R[r]&&FC.ss.has(C.R[r].ss)))) return false;
   if(f.nivel!==""&&lvlIndexTest(t.nivel)!==+f.nivel) return false;
   if(f.estado&&C.test[t.id].h!==f.estado) return false;
@@ -47,7 +59,7 @@ function testMatch(t){const f=UI.f;
   if(f.tipo&&tipoOf(t)!==f.tipo) return false;
   if(FC.q&&!(t.id+" "+t.nombre).toLowerCase().includes(FC.q)) return false;
   return true;}
-function filterBar(count){
+export function filterBar(count){
   const f=UI.f, lv=S.niveles||DEF_NIVELES, o=(v,l,cur)=>`<option value="${esc(v)}" ${String(cur)===String(v)?"selected":""}>${esc(l)}</option>`;
   const depth=id=>{let d=0,s=C.SS[id]; while(s&&s.padre){d++; s=C.SS[s.padre];} return d;};
   const conPlanes=S.requisitos.some(r=>(r.planes||[]).length), mocs=[...new Set(S.requisitos.flatMap(r=>(r.planes||[]).map(p=>p.moc)).filter(x=>x!=null&&x!==""))].sort((a,b)=>a-b);
@@ -66,24 +78,24 @@ function filterBar(count){
   </div>`;
 }
 /* Listas largas: se dibujan por tramos y se amplían al llegar al final. */
-function listChunk(key,items,renderItem,step=150){
+export function listChunk(key,items,renderItem,step=150){
   const lim=(UI.listLimit&&UI.listLimit[key])||step, shown=items.slice(0,lim);
   return shown.map(renderItem).join("")+(items.length>lim?`<div class="p more" data-more="${key}"><button class="btn sm" onclick="moreRows('${key}',${step})">Mostrar ${Math.min(step,items.length-lim)} más (quedan ${items.length-lim})</button></div>`:"");
 }
-function moreRows(key,step){UI.listLimit=UI.listLimit||{}; UI.listLimit[key]=((UI.listLimit[key])||step)+step; const y=window.scrollY; renderMain(); window.scrollTo(0,y);}
-function observeMore(){
+export function moreRows(key,step){UI.listLimit=UI.listLimit||{}; UI.listLimit[key]=((UI.listLimit[key])||step)+step; const y=window.scrollY; renderMain(); window.scrollTo(0,y);}
+export function observeMore(){
   if(typeof IntersectionObserver==="undefined") return;
   document.querySelectorAll("[data-more]").forEach(el=>{const io=new IntersectionObserver(es=>{if(es.some(x=>x.isIntersecting)){io.disconnect(); moreRows(el.dataset.more,150);}},{rootMargin:"300px"}); io.observe(el);});
 }
 
 /* Buscador común del motor (motor/interfaz/buscador.js): V&V aporta sus resultados. */
-const VV_IR_A=[{titulo:"Pantalla inicial",sub:"Proyecto, usuario y módulos",href:"../../inicio.html?elegir"},{titulo:"Requisitos",sub:"Módulo de requisitos",href:"../requisitos/index.html"},
+export const VV_IR_A=[{titulo:"Pantalla inicial",sub:"Proyecto, usuario y módulos",href:"../../inicio.html?elegir"},{titulo:"Requisitos",sub:"Módulo de requisitos",href:"../requisitos/index.html"},
   {titulo:"Usuarios y roles",sub:"Registro de usuarios del proyecto",href:"../../usuarios.html?volver=modulos/vv/index.html"}];
-function openSearch(){ if(!window.MOTOR||UI.search) return; UI.search={q:""};
+export function openSearch(){ if(!window.MOTOR||UI.search) return; UI.search={q:""};
   window.MOTOR.abrirBuscador({placeholder:"Busca requisitos, actividades, subsistemas, no conformidades, campañas o ejecuciones",irA:VV_IR_A,vacio:"Sin resultados",alCerrar:()=>{UI.search=null;},
     buscar:q=>{UI.search&&(UI.search.q=q); return searchResults(q).map(x=>({id:x.id,titulo:x.title,sub:x.sub,chip:x.h?{clase:"chip h-"+x.h,texto:HEALTH[x.h].lbl}:null,abrir:()=>pickResult(x)}));}});}
-function closeSearch(){ if(window.MOTOR) window.MOTOR.cerrarBuscador(); UI.search=null; }
-function searchResults(q){
+export function closeSearch(){ if(window.MOTOR) window.MOTOR.cerrarBuscador(); UI.search=null; }
+export function searchResults(q){
   q=q.trim().toLowerCase(); if(!q) return [];
   const out=[], push=(score,kind,id,title,sub,h,extra)=>out.push({score,kind,id,title,sub,h,extra});
   const sc=(id,txt)=>{const i=id.toLowerCase(); if(i===q) return 0; if(i.startsWith(q)) return 1; if(i.includes(q)) return 2; if(txt.toLowerCase().includes(q)) return 3; return -1;};
@@ -95,5 +107,8 @@ function searchResults(q){
   S.ejecuciones.forEach(e=>{const s=sc(e.id,[e.ensayo,e.sw,e.hw,e.aeronave].join(" ")); if(s>=0) push(s+0.5,"exec",e.id,`${e.ensayo} · ${fdate(e.fecha)}`,`Ejecución · ${e.sw||""} ${e.aeronave||""}`,null,e.ensayo);});
   return out.sort((a,b)=>a.score-b.score||a.id.localeCompare(b.id)).slice(0,40);
 }
-function pickResult(x){ if(x.kind==="exec"){UI.execSel[x.extra]=x.id; select("test",x.extra);} else if(x.kind==="camp"){UI.campOpen[x.id]=true; go("proyecto");} else select(x.kind,x.id); }
+export function pickResult(x){ if(x.kind==="exec"){UI.execSel[x.extra]=x.id; select("test",x.extra);} else if(x.kind==="camp"){UI.campOpen[x.id]=true; go("proyecto");} else select(x.kind,x.id); }
 document.addEventListener("keydown",ev=>{if(UI.search) return; if((ev.key==="k"&&(ev.ctrlKey||ev.metaKey))||(ev.key==="/"&&!isEditing())){ev.preventDefault(); openSearch();}});
+
+/* Asignación desde otros módulos (ES: un módulo no reasigna lo que importa). */
+export function set_DIRTY(v) { DIRTY = v; return v; }

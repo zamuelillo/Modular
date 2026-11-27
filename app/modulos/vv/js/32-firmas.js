@@ -1,11 +1,24 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './32-firmas.js';
+import {
+  S, UI, persist, // 02-estado.js
+  chip, esc, fdt, // 03-utilidades.js
+  validity, // 04-motor.js
+  renderAll, // 10-render.js
+  exById, // 17-detalle.js
+  firmaIssues, rolName, rolesNeeded, // 18-roles-aeronaves.js
+  curAuthor, fpShort, gv, sha256, sha256Bytes, signStr, toast, unlockKey, vcheck, // 30-cripto.js
+  rolePeople, signerById, // 31-firmantes.js
+  SYNC, stable, // 40-sync.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Firma de ejecuciones, cierre y reapertura ---------- */
-function execContent(t,e){const omit=["firmas","firmasAnteriores","reaperturas","reaperturaPendiente","cualificada","informe","campana"]; const ex={}; Object.keys(e).forEach(k=>{if(!omit.includes(k)) ex[k]=e[k];});
+export function execContent(t,e){const omit=["firmas","firmasAnteriores","reaperturas","reaperturaPendiente","cualificada","informe","campana"]; const ex={}; Object.keys(e).forEach(k=>{if(!omit.includes(k)) ex[k]=e[k];});
   return {formato:"vv-contenido-1",proyecto:S.id,ensayo:{id:t.id,rev:t.rev||1,nivel:t.nivel,entorno:t.entorno,nombre:t.nombre,criterios:t.criterios,verifica:t.verifica},
     requisitos:t.verifica.map(r=>{const q=S.requisitos.find(x=>x.id===r); return q?{id:q.id,rev:q.rev||1,texto:q.texto,crit:q.crit}:{id:r};}),ejecucion:ex};}
-const HCACHE=new Map(); function execHash(t,e){const s=stable(execContent(t,e)); let h=HCACHE.get(s); if(!h){h=sha256(s); if(HCACHE.size>400) HCACHE.clear(); HCACHE.set(s,h);} return h;}
-function firmaPayload(e,f){return stable({tipo:"firma-ejecucion",proyecto:S.id,ejecucion:e.id,rol:f.rol,hash:f.hash,fecha:f.fecha,firmante:f.firmanteId});}
-function firmaState(t,e,f,hash){
+export const HCACHE=new Map(); export function execHash(t,e){const s=stable(execContent(t,e)); let h=HCACHE.get(s); if(!h){h=sha256(s); if(HCACHE.size>400) HCACHE.clear(); HCACHE.set(s,h);} return h;}
+export function firmaPayload(e,f){return stable({tipo:"firma-ejecucion",proyecto:S.id,ejecucion:e.id,rol:f.rol,hash:f.hash,fecha:f.fecha,firmante:f.firmanteId});}
+export function firmaState(t,e,f,hash){
   const sg=signerById(f.firmanteId); if(!sg) return ["rojo","Firmante desconocido"];
   if(f.hash!==hash) return ["ambar","Invalidada: el contenido cambió después de firmar"];
   if((e.firmantes||{})[f.rol]!==sg.nombre) return ["rojo","No autorizada: no es la persona asignada al rol"];
@@ -13,15 +26,15 @@ function firmaState(t,e,f,hash){
   const v=vcheck(sg.spki,f.sig,firmaPayload(e,f)); if(v===null) return ["azul","Comprobando firma…"]; if(!v) return ["rojo","Firma criptográfica no válida"];
   return ["verde","Válida"];
 }
-function isClosed(t,e){
+export function isClosed(t,e){
   if(!t||!e||!(e.firmas||[]).length||validity(e)!=="OK") return false; const hash=execHash(t,e);
   return rolesNeeded(e).every(r=>(e.firmas||[]).some(f=>f.rol===r&&["verde","azul"].includes(firmaState(t,e,f,hash)[0])));
 }
-function lockGuard(eid){const e=exById(eid); const t=e&&S.ensayos.find(x=>x.id===e.ensayo); if(t&&isClosed(t,e)){toast("Ejecución cerrada y firmada: el Chief Engineer debe reabrirla para modificarla."); return true;} return false;}
-function requiresQualified(t){const pol=((S.params||{}).cualificada)||{}; return (pol.niveles||[]).includes(t.nivel)||(pol.entornos||[]).includes(t.entorno)||t.verifica.some(r=>(pol.crit||[]).includes((S.requisitos.find(x=>x.id===r)||{}).crit));}
-function qualState(t,e){if(!e.cualificada) return ["ambar","Pendiente de firma cualificada"]; if(e.cualificada.hashContenido!==execHash(t,e)) return ["rojo","El PDF firmado ya no corresponde al contenido"]; return ["verde","Firmada con certificado reconocido"];}
-function openSign(eid,rol){UI.signForm={eid,rol,err:"",busy:false}; renderAll();}
-async function doSign(eid,rol){
+export function lockGuard(eid){const e=exById(eid); const t=e&&S.ensayos.find(x=>x.id===e.ensayo); if(t&&isClosed(t,e)){toast("Ejecución cerrada y firmada: el Chief Engineer debe reabrirla para modificarla."); return true;} return false;}
+export function requiresQualified(t){const pol=((S.params||{}).cualificada)||{}; return (pol.niveles||[]).includes(t.nivel)||(pol.entornos||[]).includes(t.entorno)||t.verifica.some(r=>(pol.crit||[]).includes((S.requisitos.find(x=>x.id===r)||{}).crit));}
+export function qualState(t,e){if(!e.cualificada) return ["ambar","Pendiente de firma cualificada"]; if(e.cualificada.hashContenido!==execHash(t,e)) return ["rojo","El PDF firmado ya no corresponde al contenido"]; return ["verde","Firmada con certificado reconocido"];}
+export function openSign(eid,rol){UI.signForm={eid,rol,err:"",busy:false}; renderAll();}
+export async function doSign(eid,rol){
   const e=exById(eid), t=S.ensayos.find(x=>x.id===e.ensayo), sg=signerById(gv("sg-f")), pass=gv("sg-p"), F=UI.signForm;
   const fail=m=>{F.err=m; F.busy=false; renderAll();};
   if(validity(e)!=="OK") return fail("La ejecución todavía no es válida: cierra el checklist y registra las medidas.");
@@ -35,8 +48,8 @@ async function doSign(eid,rol){
     UI.signForm=null; persist(); renderAll(); toast(isClosed(t,e)?"Firmado. Todas las firmas están completas: la ejecución queda cerrada.":"Firmado.");}
   catch(err){fail(err.message||"No se pudo firmar.");}
 }
-function reopenPayload(e,r){return stable({tipo:"reapertura",proyecto:S.id,ejecucion:e.id,hash:r.hash,motivo:r.motivo,rol:r.rol,fecha:r.fecha,firmante:r.firmanteId});}
-async function doReopen(eid){
+export function reopenPayload(e,r){return stable({tipo:"reapertura",proyecto:S.id,ejecucion:e.id,hash:r.hash,motivo:r.motivo,rol:r.rol,fecha:r.fecha,firmante:r.firmanteId});}
+export async function doReopen(eid){
   const e=exById(eid), t=S.ensayos.find(x=>x.id===e.ensayo), pend=e.reaperturaPendiente, step=pend?"cal":"chief";
   const motivo=pend?pend.motivo:gv("ro-m").trim(), sg=signerById(gv("ro-f")), pass=gv("ro-p");
   if(!motivo) return toast("Indica el motivo de la reapertura."); if(!sg) return toast("Elige la clave que firma.");
@@ -50,8 +63,8 @@ async function doReopen(eid){
     persist();}
   catch(err){toast(err.message);} UI.busy=""; renderAll();
 }
-function cancelReopen(eid){const e=exById(eid); delete e.reaperturaPendiente; persist(); renderAll();}
-async function uploadQualified(eid,inp){
+export function cancelReopen(eid){const e=exById(eid); delete e.reaperturaPendiente; persist(); renderAll();}
+export async function uploadQualified(eid,inp){
   const f=inp.files&&inp.files[0]; if(!f) return; const e=exById(eid), t=S.ensayos.find(x=>x.id===e.ensayo);
   if(!isClosed(t,e)) return toast("Primero deben estar completas las firmas internas.");
   if(!SYNC.assets) return toast("Subir ficheros no está disponible en esta vista (requiere permiso de colaborador o editor en el artefacto).");
@@ -60,7 +73,7 @@ async function uploadQualified(eid,inp){
     e.cualificada={assetId:r.id,sha256:sha,nombre:f.name,fecha:new Date().toISOString(),hashContenido:execHash(t,e),subidoPor:curAuthor()}; persist(); renderAll(); toast("PDF con firma cualificada adjuntado.");}
   catch(err){toast("No se pudo subir: "+(err.code||err.message));}
 }
-function signatureSection(t,e){
+export function signatureSection(t,e){
   const hash=execHash(t,e), need=rolesNeeded(e), v=validity(e), iss=firmaIssues(e), closed=isClosed(t,e), canSign=v==="OK"&&!iss.length&&!closed;
   const rows=need.map(r=>{const fs=(e.firmas||[]).filter(f=>f.rol===r), last=fs[fs.length-1], st=last?firmaState(t,e,last,hash):null, who=(e.firmantes||{})[r]||"";
     const keys=(S.firmantes||[]).filter(x=>x.nombre===who&&!x.revocada); const F=UI.signForm&&UI.signForm.eid===e.id&&UI.signForm.rol===r?UI.signForm:null;

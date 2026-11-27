@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## Modular · fase 6 (sin publicar)
+
+| Tema | Cambio |
+| --- | --- |
+| V&V como módulos ES | Los 44 scripts clásicos de V&V son módulos ES: cada uno exporta lo que declara e importa lo que usa de los demás. El módulo central `js/vv.js` los reexporta en el orden de siempre y es la entrada de la página, así que se evalúan en el mismo orden que antes. Lo que un módulo cambiaba de otro (el estado `S`, `C`, `DB`, `DIRTY` y las funciones que se amplían, como `renderAll`) se cambia con `set_<nombre>`. Los manejadores en línea (`onclick="…"`) y las pruebas siguen usando los nombres globales: `js/global.js` los publica en `window` como accesos vivos |
+| Comportamiento | Sin cambios: mismos datos, misma interfaz y mismas firmas |
+| Pruebas | Las de lógica de V&V cargan los módulos; una prueba nueva los carga como módulos ES de verdad en Node (enlazan, se evalúan y comparten el estado). 99 en total, más las 99 de Planificación |
+
 ## Modular · fase 5 (sin publicar)
 
 | Tema | Cambio |
