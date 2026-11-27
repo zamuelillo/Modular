@@ -23,7 +23,7 @@
       "nodo": "Producto, sistema, subsistema o componente de la PBS, p. ej. plan:P-01"
     }
   },
-  "resumen": null,
+  "resumen": "pbs/resumen.json",
   "marcadores": [
     "pbs/pbs.json"
   ],

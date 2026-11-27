@@ -86,6 +86,14 @@ export function leerRef(r) {
   return m ? { modulo: m.id, prefijo: p, objeto: r.slice(i + 1) } : null;
 }
 
+/* Enlace directo a un objeto de otro módulo: abre su página en ese objeto («?ir=req:EPS-L1-001»).
+   base: ruta de app/ vista desde la página actual (desde un módulo, «../../»). */
+export function urlRef(r, base = '../../') { const x = leerRef(r); return x ? `${base}${entrada(x.modulo)}?ir=${encodeURIComponent(r)}` : null; }
+/* Objeto pedido en la URL para este módulo (o null): { modulo, prefijo, objeto }. */
+export function refPedida(id, search = (typeof location !== 'undefined' ? location.search : '')) {
+  const r = new URLSearchParams(search || '').get('ir'), x = r && leerRef(r); return x && x.modulo === id ? x : null;
+}
+
 // ---------------------------------------------------------------- carpeta y paquete
 export const carpetaDatos = (P, id) => String(P).replace(/[\\/]+$/, '') + '/' + (modulo(id)?.datos || id);
 export const resumenPublico = id => modulo(id)?.resumen || null;

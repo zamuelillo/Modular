@@ -249,6 +249,39 @@
             VX.caso = new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) vxCasoEn(n); });
             VX.caso.observe(document.body, { childList: true, subtree: true });
         }
+        // ---------- Trazas, resumen público y apertura directa ----------
+        /* Panel de trazas (motor) al final de la ficha del nodo: requisitos de Vértice que aplican a ese elemento. */
+        function vxTrazas(nodeId) {
+            if (!VX.on || !VX.TRZ || !VX.P || !globalNodes[nodeId]) return;
+            const box = document.getElementById('dashboard-content'), raiz = box && box.firstElementChild; if (!raiz) return;
+            let el = document.getElementById('vx-trazas');
+            if (!el) { el = document.createElement('div'); el.id = 'vx-trazas'; el.className = 'vx-trz-pbs'; raiz.appendChild(el); }
+            VX.TRZ.montarTrazas(el, { io: VX.io, P: VX.P, ref: 'plan:' + nodeId, con: ['requisitos'], puedeEditar: vxCanWrite(), perfil: VX_MOD,
+                autor: { nombre: (vxMe() && vxMe().nombre) || VX.ident.cuenta, cuenta: VX.ident.cuenta }, titulo: 'Requisitos de este elemento' });
+        }
+        /* ?ir=plan:<nodo> */
+        function vxIr() { const x = VX.MOD && VX.MOD.refPedida(VX_MOD); if (!x) return; if (globalNodes[x.objeto]) goNode(x.objeto); else toast('El elemento enlazado ya no está en la PBS'); }
+        /* Resumen público (pbs/resumen.json): avance calculado, estado y fechas de cada nodo. Lo escribe quien puede editar. */
+        let vxResT = null, vxResUlt = '';
+        function vxResumenLuego() { if (!VX.on) return; clearTimeout(vxResT); vxResT = setTimeout(vxResumen, 1500); }
+        async function vxResumen() {
+            if (!VX.io || !VX.P || !vxCanWrite() || !vxLinked() || VX.estado === 'error') return;
+            const T = { Portfolio: 'Portfolio', Product: 'Producto', System: 'Sistema', Subsystem: 'Subsistema', Component: 'Componente' }, ns = Object.values(globalNodes || {});
+            if (!ns.length) return;
+            const nodos = ns.map(n => { const p = pctOf(agg(n)); return { id: n.id, padre: n.parentId || null, tipo: T[n.type] || n.type, nombre: n.name, responsable: n.owner || '', estado: n.status || '',
+                avance: p ?? (parseInt(n.progress) || 0), inicio: n.start || '', fin: n.due || '' }; }).sort((a, b) => String(a.id).localeCompare(String(b.id), 'es', { numeric: true }));
+            const prods = nodos.filter(n => n.tipo === 'Producto');
+            const r = { formato: 'vertice-pbs-resumen', nodos, productos: prods.length, enRiesgo: nodos.filter(n => /risk|riesgo/i.test(n.estado)).length,
+                avance: prods.length ? Math.round(prods.reduce((s, n) => s + n.avance, 0) / prods.length) : null };
+            const t = JSON.stringify(r); if (t === vxResUlt) return;
+            try { await VX.io.escribir(vxDir() + '/resumen.json', JSON.stringify({ ...r, generado: new Date().toISOString() }, null, 1)); vxResUlt = t; } catch (e) { console.warn('Resumen de Planificación:', e); }
+        }
+        /* Demostración: trazas de ejemplo entre nodos de la PBS de ejemplo y requisitos de la demo. */
+        async function vxDemoTrazas() {
+            if (VX.PR.ESCRITORIO || !VX.PR.mismaCarpeta(VX.P, VX.PR.CARPETA_DEMO) || !vxCanWrite() || !globalNodes['TAC-AIR']) return;
+            await VX.ENL.sembrarTrazas(VX.io, VX.P, [['plan:TAC-AIR', 'req:EPS-L1-001'], ['plan:TAC-GCS', 'req:COM-L0-001'], ['plan:CRUISE-AERO', 'req:EST-FUS-L2-001']],
+                { por: (vxMe() && vxMe().nombre) || VX.ident.cuenta, cuenta: VX.ident.cuenta, perfil: VX_MOD });
+        }
         function vxTabs() {
             if (!VX.on) return;
             const act = planMode ? 'openPlan()' : hireMode ? 'openHires()' : subMode ? 'openSub()' : repMode ? '' : 'home';
@@ -274,7 +307,7 @@
             const linked = vxLinked(), st = VX.P && !linked && VX.estado !== 'sin-pbs' && VX.estado !== 'iniciando' && VX.estado !== 'error' ? 'local' : VX.estado;
             const c = document.getElementById('vx-chip'), t = document.getElementById('vx-chip-t');
             if (c && t) { t.textContent = VX_TXT[st] + (st === 'ok' && VX.rev ? ' · r' + VX.rev : '') + (VX.conflictos.length ? ' · ' + VX.conflictos.length + ' conflicto(s)' : ''); c.dataset.st = st; c.title = VX.err || ''; }
-            vxBanner(); vxTabs();
+            vxBanner(); vxTabs(); vxResumenLuego();
         }
         function vxBanner() {
             let b = document.getElementById('vx-banner');
@@ -321,6 +354,7 @@
             vxHeader(); vxCaso();
             // Las vistas y el equipo se envuelven para el aspecto de Vértice y los roles
             const _applyView = applyView; applyView = function () { const r = _applyView.apply(this, arguments); vxTabs(); return r; };
+            const _renderDashboard = renderDashboard; renderDashboard = function (nodeId) { const r = _renderDashboard.apply(this, arguments); try { vxTrazas(nodeId); } catch (e) { console.warn(e); } return r; };
             const _toggleMode = toggleMode; toggleMode = function () { if (!editMode && !vxCanEditHere()) { toast(!vxCanWrite() ? 'Solo lectura: no tienes rol en la PBS.' : 'Solo editas los productos de los que eres responsable.'); return; } return _toggleMode.apply(this, arguments); };
             ['renameMember', 'delMember', 'applyTeamCsv', 'addMember'].forEach(f => { if (typeof window[f] === 'function') { const o = window[f]; window[f] = function () { if (vxTeamLocked()) { try { renderTeam(); } catch (e) { } return; } return o.apply(this, arguments); }; } });
             const _setRole = typeof setMemberRole === 'function' ? setMemberRole : null;
@@ -364,6 +398,9 @@
                     if (off) { if (!d) vxCreateLocal(off); else { if (d !== cur()) loadDash(d.id); vxTeam(d); await vxSync(); } }
                     else { VX.estado = 'sin-pbs'; if (d) delete d.vertice; }
                     vxPaint();
+                    // Trazas con Requisitos (panel en la ficha del nodo), resumen público y apertura directa (?ir=plan:<nodo>)
+                    VX.ENL = ENL; VX.MOD = await import('../../motor/modulos.js'); VX.TRZ = await import('../../motor/interfaz/trazas.js');
+                    await vxDemoTrazas(); vxIr(); vxResumenLuego();
                 } catch (e) { VX.err = (e && e.message) || String(e); VX.estado = 'error'; vxPaint(); }
                 setInterval(() => { if (!document.hidden) vxSync(); }, 6000);
             })();

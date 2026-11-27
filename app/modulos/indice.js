@@ -298,7 +298,7 @@ export const MODULOS = [
     "nodo": "Producto, sistema, subsistema o componente de la PBS, p. ej. plan:P-01"
    }
   },
-  "resumen": null,
+  "resumen": "pbs/resumen.json",
   "marcadores": [
    "pbs/pbs.json"
   ],
@@ -372,11 +372,11 @@ export const MODULOS = [
   "trazas": {
    "prefijo": "cal",
    "objetos": {
-    "requisito": "Requisito normativo de la base de un elemento, p. ej. cal:STANAG-4671/USAR.1",
+    "requisito": "Requisito normativo de la base de un elemento: cal:<programa>/<id> (norma, requisito, elemento y estado en su resumen)",
     "programa": "Programa (base de calificación)"
    }
   },
-  "resumen": null,
+  "resumen": "calificacion/resumen.json",
   "marcadores": [
    "calificacion/catalogo.json",
    "calificacion/programas"

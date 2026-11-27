@@ -41,11 +41,12 @@ async function loadAll() {
   if (!prog()) { S.progId = S.programas[0]?.id ?? null; S.nodoId = null; }
   await tomarBloqueo();
   render();
+  if (window.verticeResumen) window.verticeResumen();
 }
 
 async function persist(path, obj) {
   if (soloLecturaRol()) { toast('Solo lectura: en Calificación editan el Técnico y el Responsable (los roles los asigna su administrador en la pantalla inicial).', 'warn'); await loadAll(); return false; }
-  try { await Store.write(path, obj); return true; }
+  try { await Store.write(path, obj); if (window.verticeResumen) window.verticeResumen(); return true; }
   catch (e) {
     if (e.conflict) {
       await modal({ title: 'Otro usuario ha cambiado los datos', body: '<p>Alguien ha guardado cambios en este fichero mientras trabajabas. Se recargará la última versión; tu último cambio no se ha guardado.</p>', ok: 'Recargar', cancel: null });
@@ -246,6 +247,7 @@ function render() {
     : soloLecturaRol() ? `<div class="ro-banner">Solo lectura: ${(Store.roles || []).length ? `como ${esc(Store.roles.map(r => Store.PR.nombreRol(Store.R, 'calificacion', r)).join(', '))} revisas, pero editan el Técnico y el Responsable` : 'no tienes rol en Calificación'}. Los roles los asigna su administrador en la pantalla inicial.</div>` : S.readonly ? `<div class="ro-banner flex items-center gap-3">Solo lectura: <b>${esc(S.lockBy.usuario)}</b> está editando este programa desde ${fmtFecha(S.lockBy.desde)}.<button data-act="forzarBloqueo" class="btn-link ml-auto">Tomar el control</button></div>` : '';
   if (!p && VISTAS_PROG.includes(S.view)) return viewInicio();
   ({ resumen: viewResumen, producto: viewProducto, matriz: viewMatriz, baselines: viewBaselines, catalogo: viewCatalogo, reglas: viewReglas, ajustes: viewAjustes })[S.view]();
+  if (window.verticeTrazas) window.verticeTrazas();
 }
 
 // ---------- inicio ----------
@@ -394,6 +396,7 @@ function filaItem(b) {
         <label class="lbl">Evidencia<input class="inp" data-if="evidencia" value="${esc(b.evidencia)}" placeholder="Código de informe, plan de ensayo…"></label>
         <label class="lbl">Notas<input class="inp" data-if="notas" value="${esc(b.notas)}"></label>
       </div>
+      ${Store.motor ? `<div class="vx-trz-caja" data-trz="cal:${esc(S.progId)}/${esc(b.id)}"></div>` : ''}
       <div class="flex items-center text-xs text-slate-400"><span>Origen: ${esc(b.origen || 'Manual')}</span>${n?.url ? `<a class="btn-link ml-3" href="${esc(n.url)}" target="_blank">Abrir norma</a>` : ''}<button class="btn-del ml-auto" data-act="delItem">Quitar de la base</button></div>
     </div>` : ''}
   </div>`;
@@ -840,4 +843,4 @@ async function restaurar(file) {
 }
 
 // ======================= arranque =======================
-Store.init().then(loadAll);
+Store.init().then(loadAll).then(async () => { if (window.verticeDemo) await window.verticeDemo(); if (window.verticeIr) window.verticeIr(); });

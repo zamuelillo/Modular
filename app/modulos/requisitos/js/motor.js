@@ -43,3 +43,10 @@ export function comprobarPaquete(por, ficheros) {
     resumen: { requisitos: ok ? Object.values(doc.requisitos || {}).filter(r => r.estado !== 'Eliminado').length : 0, baselines: ficheros.filter(f => f.ruta.startsWith('requisitos/baselines/')).length },
     texto: ok ? `${Object.values(doc.requisitos || {}).filter(r => r.estado !== 'Eliminado').length} requisitos · ${ficheros.filter(f => f.ruta.startsWith('requisitos/baselines/')).length} baselines` : '' };
 }
+
+/* Objetos que se pueden enlazar desde otros módulos: los requisitos vigentes (por su ID). */
+export async function objetosTrazables(io, P) {
+  const d = await leerOficial(io, P).catch(() => null); if (!d) return [];
+  return Object.values(d.requisitos || {}).filter(r => r.estado !== 'Eliminado').sort((a, b) => M.natural(a.id, b.id))
+    .map(r => ({ ref: 'req:' + r.id, titulo: r.titulo || '(sin título)', sub: [r.nivel, r.estado].filter(Boolean).join(' · ') }));
+}

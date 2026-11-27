@@ -10,6 +10,7 @@ import { esc, $, toast, modal, confirmar, opciones } from './ui.js';
 import { vistaRequisitos, hayBorradores } from './v-requisitos.js';
 import { cargarVV, VV, responderCambio } from './v-verificacion.js';
 import * as PR from '../../../motor/proyecto.js';
+import * as MOD from '../../../motor/modulos.js';
 import { carpetaAlmacen } from './publico.js';
 import { crearBuzon } from '../../../motor/buzon.js';
 import { resultados, ITINERARIOS } from './guia.js';
@@ -42,6 +43,12 @@ export const C = {
 };
 window.__C = C;     // para pruebas y diagnóstico
 
+/* ?ir=req:<ID>: abre ese requisito (enlace directo desde otro módulo). */
+function irPedido() {
+  const x = MOD.refPedida('requisitos'); if (!x || !C.d) return;
+  const r = Object.values(C.d.requisitos || {}).find(q => q.id === x.objeto);
+  if (r) { C.tab = 'requisitos'; C.sel = r.uid; } else toast(`El requisito ${x.objeto} no existe en este proyecto`, 'err');
+}
 // ------------------------------------------------ persistencia local (copia por usuario y configuración)
 class LocalFichero { constructor(io, ruta) { this.io = io; this.ruta = ruta; } async leer() { const l = await this.io.leer(this.ruta); return l ? JSON.parse(l.texto) : null; } async escribir(o) { await this.io.escribir(this.ruta, JSON.stringify(o)); } }
 class LocalIdb { constructor(k) { this.k = k; this.kv = new KvIdb('vertice-requisitos-local'); } async leer() { return (await this.kv.get(this.k)) ?? null; } async escribir(o) { await this.kv.put(this.k, JSON.parse(JSON.stringify(o))); } }
@@ -95,6 +102,7 @@ export async function abrirCarpeta(carpeta, { silencioso } = {}) {
   await s.iniciar();
   s.arrancarSondeo();
   await cargarVV(C); C.buzon.actualizar();
+  irPedido();
   render();
   sondearVV();
 }

@@ -64,3 +64,5 @@
         /* En la cabecera, como en Requisitos y V&V: encogen el proyecto y los chips, nunca las acciones */
         .vx-centro > .vx-proj { flex-shrink: 6; min-width: 0; } .vx-centro > .vx-chip { flex-shrink: 1; min-width: 4ch; } .vx-centro > .vx-who { flex-shrink: 3; }
         html.vx main button.font-bold, html.vx #list-modal button.font-bold { font-weight: 500; }
+        /* Panel de trazas en la ficha del nodo, con el aspecto de una tarjeta de Vértice */
+        .vx-trz-pbs { margin-top: 16px; background: var(--vx-surface); border: 1px solid var(--vx-line); border-radius: 12px; padding: 14px 16px; }

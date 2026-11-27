@@ -4,6 +4,7 @@ import * as M from './modelo.js';
 import * as E from './ears.js';
 import { tarjetaVerificacion, enlazarVerificacion, puntoVV, confirmarImpacto, responderAceptadas } from './v-verificacion.js';
 import { esc, toast, modal, confirmar, chipEstado, chipVV, fecha, opciones, COLOR_ESTADO } from './ui.js';
+import { montarTrazas } from '../../../motor/interfaz/trazas.js';
 
 const borradores = new Map();       // uid → datos editados sin guardar (se conservan al cambiar de requisito)
 const CAMPOS_EDIT = ['titulo', 'texto', 'modo', 'ears', 'criterio', 'swap', 'tipo', 'nivel', 'sistema', 'padre', 'fuenteExterna', 'justificacion', 'notas'];
@@ -145,6 +146,8 @@ function ficha(C, r) {
           return `<tr><td>${esc(dir)}</td><td>${otro ? enlace(otro) : '<span class="muted">requisito inexistente</span>'} ${C.puede('autor') ? `<button class="btn sm ghost" data-quitar="${l.uid}">Quitar</button>` : ''}</td></tr>`; }).join('')}
       </tbody></table></div>
 
+    <div class="card" id="vx-trazas"></div>
+
     <div class="card"><h3>Historial</h3>${historial(C, r)}</div>`;
 }
 const enlace = r => `<a href="#" data-sel="${r.uid}" class="mono" title="${esc(r.titulo)}">${esc(r.id)}</a>`;
@@ -252,6 +255,11 @@ function historial(C, r) {
 }
 
 function enlazar(main, C) {
+  // Trazas con Planificación y Calificación (panel común del motor): editan el Técnico y el Responsable
+  const rt = C.sel && C.d.requisitos[C.sel];
+  if (rt) montarTrazas(main.querySelector('#vx-trazas'), { io: C.io, P: C.proyecto, ref: 'req:' + rt.id, con: ['planificacion', 'calificacion'],
+    puedeEditar: rt.estado !== 'Eliminado' && (C.puede('autor') || C.puede('autoridad')), perfil: 'requisitos', autor: { nombre: C.nombre(), cuenta: C.ident.cuenta },
+    titulo: 'Elementos de la PBS y normas que cubre' });
   const d = C.d, r = C.sel && d.requisitos[C.sel];
   const va = main.querySelector('#verArbol'); if (va) va.onclick = () => { arbolOculto = false; try { localStorage.removeItem('rq-arbol-oculto'); } catch { } C.render(); };
   const q = main.querySelector('#fq');

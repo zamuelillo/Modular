@@ -32,3 +32,12 @@ export function nodos(pbs) {
   const [ci, cp, ct, cn, co, cs, cst, cd] = ['id', 'parent_id', 'type', 'name', 'owner', 'status', 'start', 'due'].map(col);
   return ls.slice(1).map(celdas).filter(c => c[ci]).map(c => ({ id: c[ci], padre: c[cp] || null, tipo: TIPOS[c[ct]] || c[ct] || '', nombre: c[cn] || '', responsable: c[co] || '', estado: c[cs] || '', inicio: c[cst] || '', fin: c[cd] || '' }));
 }
+
+// ---------------------------------------------------------------- resumen público y trazas
+export const FORMATO_RESUMEN = 'vertice-pbs-resumen';
+export const rutaResumen = P => carpetaDatos(P, 'planificacion') + '/resumen.json';
+/* El resumen publicado por Planificación (avance calculado, estado y fechas de cada nodo; null si aún no hay). */
+export async function leerResumen(io, P) {
+  const l = await io.leer(rutaResumen(P)); if (!l) return null;
+  try { const d = JSON.parse(l.texto); return d && d.formato === FORMATO_RESUMEN ? d : null; } catch { return null; }
+}

@@ -55,3 +55,21 @@ export function mezclarPares(local, conocidos, remotos) {
 }
 export const par = (ensayo, reqId) => `${ensayo}|${reqId}`;
 
+
+/* Trazas de un objeto con los módulos indicados: [{ uid, otro, de, a, por, ts, motivo }] (solo activas, sin repetir). */
+export function trazasDe(enlaces, ref, modulos = null) {
+  const out = [], vistos = new Set();
+  for (const e of enlaces) {
+    if (!e.activo || (e.de !== ref && e.a !== ref)) continue;
+    const otro = e.de === ref ? e.a : e.de, x = MOD.leerRef(otro);
+    if (!x || (modulos && !modulos.includes(x.modulo)) || vistos.has(otro)) continue;
+    vistos.add(otro); out.push({ uid: e.uid, otro, modulo: x.modulo, de: e.de, a: e.a, por: e.por, ts: e.ts, motivo: e.motivo });
+  }
+  return out;
+}
+/* Trazas de ejemplo (proyecto de demostración): crea las que falten; si alguien retiró una, no se vuelve a crear. */
+export async function sembrarTrazas(io, P, pares, { por, cuenta = '', perfil }) {
+  const ya = await leerEnlaces(io, P), hay = (de, a) => ya.some(e => (e.de === de && e.a === a) || (e.de === a && e.a === de));
+  let n = 0; for (const [de, a] of pares) if (!hay(de, a)) { await crearEnlace(io, P, { de, a, por, cuenta, perfil, motivo: 'Ejemplo de la demostración' }); n++; }
+  return n;
+}

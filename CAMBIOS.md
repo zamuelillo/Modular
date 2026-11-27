@@ -1,5 +1,17 @@
 # Historial de cambios
 
+## Modular · trazas entre módulos, etapa 1 (sin publicar)
+
+| Tema | Cambio |
+| --- | --- |
+| Trazas | Nodo de la PBS ↔ requisito (el requisito aplica a ese elemento) y requisito normativo de Calificación ↔ requisito (el requisito cubre la norma). Se crean desde cualquiera de los dos módulos y se ven en los dos, con quién y cuándo; la retirada pide motivo y queda registrada. Las crean el Técnico y el Responsable del módulo donde se crea la traza |
+| Panel común | `motor/interfaz/trazas.js`: tarjeta «Trazas» en la ficha del requisito, en la ficha del nodo de la PBS y en cada requisito normativo de la base, con «Añadir traza…» (buscador común) y «Retirar» |
+| Objetos trazables | Gancho `objetosTrazables(io, P)` de cada módulo: requisitos vigentes, nodos de la PBS (con su avance y estado) y requisitos normativos de la base (por norma y requisito) |
+| Enlaces directos | `?ir=<referencia>` abre el otro módulo en ese objeto (`MOD.urlRef`, `MOD.refPedida`): Requisitos, Planificación y Calificación |
+| Resúmenes públicos | `pbs/resumen.json` (avance calculado, estado, responsable y fechas de cada nodo) y `calificacion/resumen.json` (cifras de cada programa y cada requisito normativo de la base). Los escribe quien puede editar, solo si cambian |
+| Demostración | La PBS y el programa de calificación de ejemplo se preparan solos y traen trazas con requisitos de la demo |
+| Pruebas | 103 del motor y los módulos (nueva: trazas, objetos trazables, enlaces directos, resúmenes y paquete), más las 99 de Planificación |
+
 ## Modular · fase 6 (sin publicar)
 
 | Tema | Cambio |

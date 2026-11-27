@@ -49,3 +49,50 @@ window.verticeMontar = async function (st) {
   /* Roles y nombre: si cambian en el registro (pantalla inicial), se aplican sin recargar. */
   setInterval(async () => { if (document.hidden) return; const antes = JSON.stringify([st.roles, st.R && st.R.revision]); await st.refrescarUsuario(); if (JSON.stringify([st.roles, st.R && st.R.revision]) !== antes) render(); }, 6000);
 };
+
+/* Resumen público, trazas con Requisitos y apertura directa (?ir=cal:<programa>/<id>). */
+(() => {
+  let PUB = null, ultimo = '';
+  const pub = () => (PUB = PUB || import('./publico.js'));
+  /* Publica calificacion/resumen.json si ha cambiado (solo quien puede editar). */
+  window.verticeResumen = async () => {
+    const st = Store; if (!st.motor || !st.hasFolder() || !st.puedeEscribir()) return;
+    try {
+      const P = await pub(), r = P.resumir(S.programas || [], S.catalogo, S.config?.estados || []), t = JSON.stringify(r);
+      if (t === ultimo) return;
+      const prev = await P.leerResumen(st.io, st.P); if (prev) { const { generado, ...resto } = prev; if (JSON.stringify(resto) === t) { ultimo = t; return; } }
+      await st.io.escribir(P.rutaResumen(st.P), JSON.stringify({ ...r, generado: new Date().toISOString() }, null, 1)); ultimo = t;
+    } catch (e) { console.warn('Resumen de Calificación:', e); }
+  };
+  /* Panel de trazas (motor) en cada requisito normativo abierto: trazas con Requisitos. */
+  window.verticeTrazas = async () => {
+    const st = Store, cajas = document.querySelectorAll('[data-trz]'); if (!st.motor || !cajas.length) return;
+    const { montarTrazas } = await import('../../../motor/interfaz/trazas.js');
+    for (const el of cajas) montarTrazas(el, { io: st.io, P: st.P, ref: el.dataset.trz, con: ['requisitos'], puedeEditar: st.puedeEscribir(),
+      autor: { nombre: st.nombreUsuario(), cuenta: st.ident.cuenta }, perfil: 'calificacion', titulo: 'Requisitos que lo cubren' });
+  };
+  /* ?ir=cal:<programa>/<id>: abre el programa, el elemento y el requisito normativo. */
+  window.verticeIr = async () => {
+    if (!Store.motor) return;
+    const MOD = await import('../../../motor/modulos.js'), x = MOD.refPedida('calificacion'); if (!x) return;
+    const [progId, itemId] = x.objeto.split('/'), p = (S.programas || []).find(q => q.id === progId), b = p && (p.base || []).find(q => q.id === itemId);
+    if (!b) { toast('El requisito normativo enlazado ya no está en la base', 'warn'); return; }
+    if (S.progId !== progId) await cambiarPrograma(progId);
+    S.view = 'producto'; S.nodoId = b.nodoId; S.nodoTab = 'base'; S.openItem = b.id; render();
+    setTimeout(() => document.querySelector(`[data-trz="cal:${progId}/${itemId}"]`)?.scrollIntoView({ block: 'center' }), 50);
+  };
+})();
+
+/* Proyecto de demostración: la primera vez que alguien con rol de edición abre Calificación, se carga el programa de
+   ejemplo y unas trazas con requisitos de la demo (normas que cubren). */
+window.verticeDemo = async () => {
+  const st = Store; if (!st.motor || !st.hasFolder() || !st.puedeEscribir() || st.PR.ESCRITORIO || !st.PR.mismaCarpeta(st.P, st.PR.CARPETA_DEMO)) return;
+  const P = await import('./publico.js');
+  if (await P.leerResumen(st.io, st.P)) return;              // ya se preparó (o alguien trabaja en ella)
+  if (!(S.programas || []).length) await ACCIONES.cargarEjemplo();
+  const items = P.resumir(S.programas, S.catalogo, S.config.estados).items, de = (n, r) => items.find(i => i.norma === n && (!r || i.requisito === r))?.ref;
+  const pares = [[de('STANAG 4671'), 'req:UAV-L0-001'], [de('DO-178C', 'Tabla A-2'), 'req:GNC-L0-002'], [de('MIL-STD-461G', 'RE102'), 'req:COM-DL-L2-001']].filter(p => p[0]);
+  const ENL = await import('../../../motor/enlaces.js');
+  await ENL.sembrarTrazas(st.io, st.P, pares, { por: st.nombreUsuario(), cuenta: st.ident.cuenta, perfil: 'calificacion' });
+  await window.verticeResumen(); render();
+};
