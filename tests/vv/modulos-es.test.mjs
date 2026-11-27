@@ -5,15 +5,18 @@ const JS = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../../
 
 test("V&V como módulos ES: enlazan, se evalúan y publican sus nombres en window", async () => {
   const store = new Map(), el = () => ({ innerHTML: "", textContent: "", hidden: false, className: "", style: {}, value: "", dataset: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-    querySelector: () => el(), querySelectorAll: () => [], addEventListener() {}, appendChild() {}, replaceWith() {}, focus() {}, closest: () => null, setAttribute() {}, getAttribute: () => null });
+    querySelector: () => el(), querySelectorAll: () => [], addEventListener() {}, appendChild() {}, replaceWith() {}, replaceChildren() {}, focus() {}, closest: () => null, setAttribute() {}, getAttribute: () => null });
   Object.assign(globalThis, { window: globalThis, self: globalThis, scrollTo() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
     location: { hash: "", search: "", href: "" }, history: { replaceState() {} }, matchMedia: () => ({ matches: false, addEventListener() {} }),
     document: { getElementById: () => el(), querySelector: () => el(), querySelectorAll: () => [], createElement: () => el(), addEventListener() {}, head: el(), body: el(), documentElement: el(), activeElement: null } });
   if (!globalThis.crypto) globalThis.crypto = webcrypto;
+  // El arranque programa sondeos (carpeta, mensajes): sus temporizadores no retienen a Node, para que la prueba termine.
+  for (const k of ["setTimeout", "setInterval"]) { const o = globalThis[k]; globalThis[k] = (...a) => { const t = o(...a); t?.unref?.(); return t; }; }
   const orden = [...fs.readFileSync(path.join(JS, "vv.js"), "utf8").matchAll(/export \* from '\.\/([^']+)'/g)].map(m => m[1]);
   const clasicos = fs.readdirSync(JS).filter(f => /^\d\d-.*\.js$/.test(f)).sort();
-  assert.deepEqual([...orden].sort(), clasicos, "el módulo central reexporta todos los módulos numerados");
+  assert.deepEqual(orden.filter(f => f !== "enlace-motor.js").sort(), clasicos, "el módulo central reexporta todos los módulos numerados");
+  assert.equal(orden[0], "enlace-motor.js", "el enlace con el motor se evalúa antes que nada");
   const vv = await import(path.join(JS, "vv.js"));
   // Estado compartido: S es del módulo de estado y window.S lo lee en vivo; set_S lo cambia para todos
   assert.equal(typeof vv.S, "object"); assert.equal(window.S, vv.S);
@@ -22,6 +25,9 @@ test("V&V como módulos ES: enlazan, se evalúan y publican sus nombres en windo
   window.S = vv.DB.proyectos[0]; assert.equal(vv.S, vv.DB.proyectos[0], "window.S = … usa set_S");
   assert.throws(() => { window.UI = {}; }, /solo se reasigna en su módulo/);
   for (const f of ["renderAll", "go", "compute", "viewMatriz", "openSearch"]) assert.equal(typeof window[f], "function", f);
+  // El motor se usa importándolo, sin puente en window
+  assert.equal(window.VINCULO, undefined); assert.equal(window.MOTOR, undefined);
+  assert.equal(typeof vv.VINCULO.PR.leerRegistro, "function"); assert.equal(vv.vincV(), vv.VINCULO);
   // Ningún módulo usa ya scripts clásicos
   assert.ok(!/<script src="js\/\d/.test(fs.readFileSync(path.join(JS, "../index.html"), "utf8")));
 });

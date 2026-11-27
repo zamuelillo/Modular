@@ -5,6 +5,8 @@
 | Tema | Cambio |
 | --- | --- |
 | V&V como módulos ES | Los 44 scripts clásicos de V&V son módulos ES: cada uno exporta lo que declara e importa lo que usa de los demás. El módulo central `js/vv.js` los reexporta en el orden de siempre y es la entrada de la página, así que se evalúan en el mismo orden que antes. Lo que un módulo cambiaba de otro (el estado `S`, `C`, `DB`, `DIRTY` y las funciones que se amplían, como `renderAll`) se cambia con `set_<nombre>`. Los manejadores en línea (`onclick="…"`) y las pruebas siguen usando los nombres globales: `js/global.js` los publica en `window` como accesos vivos |
+| V&V importa el motor | Fuera el puente `window.VINCULO`/`window.MOTOR` y el evento «vinculo-listo»: `js/enlace-motor.js` importa del motor y de la API pública de Requisitos lo que usa V&V, y es el primer módulo que se evalúa. El enlace con el motor arranca al final del arranque de V&V, como antes |
+| Escritorio | Se retiran tres órdenes nativas que ya no usaba nadie (`scan_dir`, `read_text`, `path_exists`) |
 | Comportamiento | Sin cambios: mismos datos, misma interfaz y mismas firmas |
 | Pruebas | Las de lógica de V&V cargan los módulos; una prueba nueva los carga como módulos ES de verdad en Node (enlazan, se evalúan y comparten el estado). 99 en total, más las 99 de Planificación |
 

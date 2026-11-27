@@ -1,6 +1,7 @@
 import { exponer } from './global.js';
 import * as __este from './99-arranque.js';
 import {
+  vincArranque, // 42-vinculo.js
   TABS, // 00-config.js
   UI, persist, // 02-estado.js
   SCHEMA_VERSION, migrate, // 05-esquema.js
@@ -17,3 +18,4 @@ document.addEventListener("keydown",e=>{if(e.key!=="Escape") return; if(UI.modal
 export function fromHash(){const h=(location.hash||"").slice(1); if(TABS.some(t=>t[0]===h)) UI.tab=h;}
 window.addEventListener("hashchange",()=>{fromHash(); renderAll();});
 if(migrate()<SCHEMA_VERSION) persist(); fromHash(); renderAll(); connectDB(); persInit();
+vincArranque(); // enlace con el motor: registro, buzón, carpeta del proyecto

@@ -1,12 +1,14 @@
-/* Carga los módulos del motor para V&V (window.VINCULO y window.MOTOR, que usan los módulos de V&V) y la API pública de Requisitos: registro de usuarios,
-   mensajes, enlaces, buzón, colección de sobres (almacén de los datos de V&V) e interfaz común. Avisa con «vinculo-listo».
-   De Requisitos solo se usa su API pública (modulos/requisitos/js/publico.js). */
+/* Lo que V&V usa del motor y de Requisitos, importado directamente (sin puente en window): registro de usuarios,
+   mensajes, enlaces, buzón, colección de sobres (almacén de los datos de V&V) e interfaz común (cabecera, buscador
+   y tutorial). De Requisitos solo se usa su API pública (modulos/requisitos/js/publico.js). Es el primer módulo que
+   reexporta js/vv.js, así que está listo antes de que se evalúe ningún otro. */
 import * as PR from '../../../motor/proyecto.js';
 import * as MEN from '../../../motor/mensajes.js';
 import * as ENL from '../../../motor/enlaces.js';
 import { ref } from '../../../motor/modulos.js';
 import * as RQP from '../../requisitos/js/publico.js';
 import * as VVP from './publico.js';
+import { openSearch, vvTutorial } from './vv.js';
 import { crearBuzon } from '../../../motor/buzon.js';
 import { abrirColeccion } from '../../../motor/almacen/coleccion.js';
 import { crearAcciones } from '../../../motor/interfaz/cabecera.js';
@@ -18,9 +20,7 @@ const V = { ...MEN, ...ENL, ...RQP, ...VVP, ref, ESCRITORIO: PR.ESCRITORIO, CARP
 /* En el navegador, si la carpeta de ejemplo aún no tiene requisitos o registro de usuarios, se crean. */
 const sembrarDemoSiFalta = (io, carpeta) => PR.asegurarDemo(io, carpeta);
 /* Interfaz común: acciones de la cabecera (✉, Tutorial, Buscar, Cambiar perfil), buscador y tutorial. */
-const acciones = crearAcciones({ tutorial: () => window.vvTutorial(), buscar: () => window.openSearch(), perfil: '../../inicio.html?elegir' });
+const acciones = crearAcciones({ tutorial: () => vvTutorial(), buscar: () => openSearch(), perfil: '../../inicio.html?elegir' });
 document.getElementById('cab-acc')?.replaceWith(acciones.el);
-window.MOTOR = { acciones, abrirBuscador, cerrarBuscador, buscadorAbierto, crearTutorial };
-window.VINCULO = { ...V, PR, crearBuzon, sembrarDemoSiFalta, abrirColeccion };
-window.dispatchEvent(new Event('vinculo-listo'));
-if (typeof window.vincArranque === 'function') window.vincArranque();
+export const MOTOR = { acciones, abrirBuscador, cerrarBuscador, buscadorAbierto, crearTutorial };
+export const VINCULO = { ...V, PR, crearBuzon, sembrarDemoSiFalta, abrirColeccion };

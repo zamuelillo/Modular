@@ -1,6 +1,7 @@
 import { exponer } from './global.js';
 import * as __este from './29-tutorial.js';
 import {
+  MOTOR, // enlace-motor.js
   demo, // 01-demo.js
   C, S, UI, persist, set_S, // 02-estado.js
   execsOf, lastExec, measured, preClosed, validity, // 04-motor.js
@@ -84,8 +85,8 @@ export const TUT_ITIN=[
   {t:"¡Listo!",x:"Ya conoces las exportaciones. Puedes repetir cualquier itinerario cuando quieras desde el botón «Tutorial»."}]}
 ];
 export let TUTM=null;
-export function tutMotor(){ if(TUTM||!window.MOTOR) return TUTM;
-  TUTM=window.MOTOR.crearTutorial({modulo:"V&V",intro:"Practica sobre un proyecto de ejemplo: nada de lo que hagas se guarda ni afecta a tus proyectos. Puedes salir en cualquier momento.",
+export function tutMotor(){ if(TUTM) return TUTM;
+  TUTM=MOTOR.crearTutorial({modulo:"V&V",intro:"Practica sobre un proyecto de ejemplo: nada de lo que hagas se guarda ni afecta a tus proyectos. Puedes salir en cualquier momento.",
     itinerarios:TUT_ITIN,clave:TUT_KEY,practica:{entrar:tutEntrar,salir:tutSalir},alEntrarPaso:()=>renderAll()});
   return TUTM; }
 export function vvTutorial(){ const t=tutMotor(); if(t) t.abrirLista(); }

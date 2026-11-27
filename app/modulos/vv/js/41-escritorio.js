@@ -1,6 +1,7 @@
 import { exponer } from './global.js';
 import * as __este from './41-escritorio.js';
 import {
+  VINCULO, // enlace-motor.js
   DEF_NIVELES, DEF_PARAMS, // 00-config.js
   demo, // 01-demo.js
   DB, S, UI, persist, // 02-estado.js
@@ -38,7 +39,7 @@ export const deskIO={
 export const fname=id=>String(id).replace(/:/g,"~3a")+".json";
 
 /* Los módulos del motor (vinculo-carga.js, módulo ES) se cargan después de los scripts clásicos. */
-export const vincListo=()=>window.VINCULO?Promise.resolve(window.VINCULO):new Promise(r=>window.addEventListener("vinculo-listo",()=>r(window.VINCULO),{once:true}));
+export const vincListo=()=>Promise.resolve(VINCULO);
 export const deskListar=async dir=>{try{return await VINC.io.listar(dir);}catch(e){return null;}};
 
 /* ---- Conexión ---- */

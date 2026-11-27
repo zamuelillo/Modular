@@ -1,5 +1,6 @@
 /* V&V como módulos ES. Este módulo central reexporta todos en el orden de siempre (el de los antiguos scripts clásicos):
    cada módulo importa de aquí lo que usa de los demás, así que se evalúan en este orden. Es la entrada de la página. */
+export * from './enlace-motor.js';
 export * from './00-config.js';
 export * from './01-demo.js';
 export * from './02-estado.js';

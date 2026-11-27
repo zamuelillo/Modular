@@ -14,11 +14,13 @@ export function loadApp(){
   ctx.window=ctx; ctx.self=ctx; ctx.addEventListener=()=>{}; ctx.scrollTo=()=>{};
   vm.createContext(ctx);
   // V&V son módulos ES (fase 6): el orden es el del módulo central js/vv.js, que los reexporta en el orden de evaluación.
-  const files=[...fs.readFileSync(path.join(ROOT,"js","vv.js"),"utf8").matchAll(/export \* from '\.\/([^']+)'/g)].map(m=>"js/"+m[1]).filter(f=>!f.endsWith("99-arranque.js"));
+  const files=[...fs.readFileSync(path.join(ROOT,"js","vv.js"),"utf8").matchAll(/export \* from '\.\/([^']+)'/g)].map(m=>"js/"+m[1]).filter(f=>!f.endsWith("99-arranque.js")&&!f.endsWith("enlace-motor.js"));
+  // Sin motor en las pruebas de lógica: enlace-motor.js (registro, buzón, cabecera) no se carga.
+  const sinMotor="const VINCULO=null, MOTOR={abrirBuscador(){},cerrarBuscador(){},crearTutorial:()=>null,acciones:{ponerBuzon(){}}};\n";
   // Cada contexto de prueba carga una copia nueva: se quitan la cabecera de importaciones y los «export», y se concatenan
   // (los módulos no repiten nombres, así que comparten un único ámbito igual que en la página).
   const comoScript=t=>{const i=t.indexOf("exponer(__este);\n"); if(i<0) throw new Error("cabecera de módulo no encontrada"); return t.slice(i+17).replace(/(^|[;{}\s])export (?=(?:async )?function|const |let |var |class )/g,"$1");};
-  const code=files.map(f=>comoScript(fs.readFileSync(path.join(ROOT,f),"utf8"))).join("\n;\n");
+  const code=sinMotor+files.map(f=>comoScript(fs.readFileSync(path.join(ROOT,f),"utf8"))).join("\n;\n");
   vm.runInContext('"use strict";\n'+code+`
   ;globalThis.__api={get S(){return S;},set S(v){set_S(v);},get DB(){return DB;},set DB(v){set_DB(v);},get C(){return C;},UI,SYNC,
     demo,migrate,migrateProject,compute,evalCrit,execEval,validity,validityInfo,preClosed,measured,stable,sha256,sha256Bytes,execHash,execContent,

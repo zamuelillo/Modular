@@ -1,6 +1,7 @@
 import { exponer } from './global.js';
 import * as __este from './08-indices.js';
 import {
+  MOTOR, // enlace-motor.js
   DEF_NIVELES, DEF_PARAMS, HEALTH, LVL_REQ, METODO, TIPO_ACT, tipoOf, // 00-config.js
   C, S, UI, // 02-estado.js
   esc, fdate, // 03-utilidades.js
@@ -91,10 +92,10 @@ export function observeMore(){
 /* Buscador común del motor (motor/interfaz/buscador.js): V&V aporta sus resultados. */
 export const VV_IR_A=[{titulo:"Pantalla inicial",sub:"Proyecto, usuario y módulos",href:"../../inicio.html?elegir"},{titulo:"Requisitos",sub:"Módulo de requisitos",href:"../requisitos/index.html"},
   {titulo:"Usuarios y roles",sub:"Registro de usuarios del proyecto",href:"../../usuarios.html?volver=modulos/vv/index.html"}];
-export function openSearch(){ if(!window.MOTOR||UI.search) return; UI.search={q:""};
-  window.MOTOR.abrirBuscador({placeholder:"Busca requisitos, actividades, subsistemas, no conformidades, campañas o ejecuciones",irA:VV_IR_A,vacio:"Sin resultados",alCerrar:()=>{UI.search=null;},
+export function openSearch(){ if(!MOTOR||UI.search) return; UI.search={q:""};
+  MOTOR.abrirBuscador({placeholder:"Busca requisitos, actividades, subsistemas, no conformidades, campañas o ejecuciones",irA:VV_IR_A,vacio:"Sin resultados",alCerrar:()=>{UI.search=null;},
     buscar:q=>{UI.search&&(UI.search.q=q); return searchResults(q).map(x=>({id:x.id,titulo:x.title,sub:x.sub,chip:x.h?{clase:"chip h-"+x.h,texto:HEALTH[x.h].lbl}:null,abrir:()=>pickResult(x)}));}});}
-export function closeSearch(){ if(window.MOTOR) window.MOTOR.cerrarBuscador(); UI.search=null; }
+export function closeSearch(){ MOTOR.cerrarBuscador(); UI.search=null; }
 export function searchResults(q){
   q=q.trim().toLowerCase(); if(!q) return [];
   const out=[], push=(score,kind,id,title,sub,h,extra)=>out.push({score,kind,id,title,sub,h,extra});

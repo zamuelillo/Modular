@@ -1,6 +1,7 @@
 import { exponer } from './global.js';
 import * as __este from './42-vinculo.js';
 import {
+  MOTOR, VINCULO, // enlace-motor.js
   DEF_NIVELES, DEF_PARAMS, METODO, tipoOf, // 00-config.js
   C, DB, S, UI, persist, set_C, set_persist, // 02-estado.js
   esc, fdt, pl, // 03-utilidades.js
@@ -29,7 +30,7 @@ exponer(__este);
    asignaciones de actividades (enlaces) y publica un resumen de ensayos, ejecuciones y NC para que Requisitos vea
    la verificación. Usa los mensajes y enlaces del motor y la API pública de Requisitos (cargados en vinculo-carga.js); aquí se adapta al modelo de V&V. */
 export const VINC={io:null,timer:null,poll:null,ocupado:false,aplicando:false,err:"",ultimo:null,rev:null,resumenHash:"",mensajes:[],enlaces:[],plan:null,cargando:false,reg:null,foto:null,buzon:null};
-export const vincV=()=>window.VINCULO||null;
+export const vincV=()=>VINCULO||null;
 export const vincOn=()=>!!(S&&S.vinculo&&S.vinculo.carpeta);
 export const vincEspejado=r=>!!(r&&r.uidReq);
 /* Usuario de la sesión según el registro de usuarios del proyecto (si lo hay). */
@@ -302,7 +303,7 @@ export function vincPintarChip(){
     const r=vincRoles(); u.textContent=`${vincAutor()} · ${vincSuper()?"Superusuario":r===null?"sin registro de usuarios":r.length?r.map(x=>vincV().PR.nombreRol(VINC.reg,'vv',x)).join(", "):"solo lectura"}`; u.className="chip syncbtn h-"+(vincSoloLectura()?"gris":"azul"); u.title=u.textContent;}
   else if(u&&u.remove) u.remove();
   /* El sobre va en el hueco común de la cabecera (a la izquierda de «Tutorial»), solo con el proyecto vinculado. */
-  if(VINC.buzon&&window.MOTOR) window.MOTOR.acciones.ponerBuzon(vincOn()?VINC.buzon.boton:null);
+  if(VINC.buzon) MOTOR.acciones.ponerBuzon(vincOn()?VINC.buzon.boton:null);
   b.className="chip syncbtn h-"+(vincOn()?(VINC.err?"rojo":"verde"):"gris");
   b.textContent=vincOn()?`Requisitos: ${VINC.err?"sin acceso":"r"+S.vinculo.rev}${n?` · ${n} ${n===1?"petición":"peticiones"}`:""}`:"Vincular con Requisitos";
   b.title=vincOn()?(VINC.err||"Vinculado con el perfil Requisitos"):"Tomar los requisitos del perfil Requisitos";
@@ -408,4 +409,3 @@ export function vincAvisoProyecto(){
     <div class="toolbar" style="margin-top:8px"><button class="btn sm primary" onclick="vincProyecto()">Reintentar</button><a class="btn sm" href="../../inicio.html?elegir">Pantalla inicial</a></div></div>`;
 }
 export function vincArranque(){vincBuzon(); vincPintarChip(); if(vincOn()){vincFoto(); vincIo().then(()=>{vincPintarChip(); return vincSync({pintar:true});}); vincSondeo();} vincProyecto();}
-if(window.VINCULO) vincArranque();

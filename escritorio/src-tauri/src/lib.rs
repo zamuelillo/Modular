@@ -1,60 +1,10 @@
 //! Vértice de escritorio: la interfaz es la misma app web; aquí solo están las operaciones de fichero
 //! sobre la carpeta compartida (biblioteca de SharePoint sincronizada con OneDrive).
 use base64::Engine;
-use serde::Serialize;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-
-#[derive(Serialize)]
-struct Entry {
-    /// nombre del fichero
-    n: String,
-    /// huella de cambio: milisegundos de modificación * 1000 + tamaño % 1000
-    m: u64,
-    /// es un directorio
-    d: bool,
-}
-
-fn huella(meta: &fs::Metadata) -> u64 {
-    let ms = meta
-        .modified()
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0);
-    ms.wrapping_mul(1000).wrapping_add(meta.len() % 1000)
-}
-
-#[tauri::command]
-fn scan_dir(path: String) -> Result<Vec<Entry>, String> {
-    let rd = match fs::read_dir(&path) {
-        Ok(rd) => rd,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(vec![]),
-        Err(e) => return Err(format!("{}: {}", path, e)),
-    };
-    let mut out = Vec::new();
-    for ent in rd.flatten() {
-        if let Ok(meta) = ent.metadata() {
-            out.push(Entry {
-                n: ent.file_name().to_string_lossy().into_owned(),
-                m: huella(&meta),
-                d: meta.is_dir(),
-            });
-        }
-    }
-    Ok(out)
-}
-
-#[tauri::command]
-fn read_text(path: String) -> Result<Option<String>, String> {
-    match fs::read_to_string(&path) {
-        Ok(t) => Ok(Some(t)),
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("{}: {}", path, e)),
-    }
-}
 
 /// Escritura atómica: se escribe un temporal oculto en la misma carpeta y se renombra encima.
 /// OneDrive puede bloquear un fichero un instante mientras lo sube: se reintenta.
@@ -107,11 +57,6 @@ fn remove_file(path: String) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
-fn path_exists(path: String) -> bool {
-    Path::new(&path).exists()
-}
-
 // ---------------------------------------------------------------- perfil Requisitos
 // Operaciones sobre la carpeta de red del gestor de requisitos (crate `almacen`): bloqueo exclusivo,
 // publicación condicionada a la revisión, copias e identidad de la sesión de Windows.
@@ -161,7 +106,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
-            scan_dir, read_text, write_text, write_b64, remove_file, path_exists,
+            write_text, write_b64, remove_file,
             requisitos::identidad, requisitos::listar, requisitos::leer, requisitos::escribir, requisitos::copiar,
             requisitos::hora_servidor, requisitos::bloquear, requisitos::renovar, requisitos::liberar,
             requisitos::titular, requisitos::publicar, requisitos::dir_local, requisitos::borrar_prueba
