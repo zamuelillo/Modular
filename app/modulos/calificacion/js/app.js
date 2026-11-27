@@ -594,17 +594,24 @@ function viewAjustes() {
 }
 
 function panelCopiloto() {
-  const c = copilotoCfg();
-  return `<div class="card p-5"><div class="flex items-center mb-2"><h2 class="font-semibold">Copiloto IA</h2>
+  const c = copilotoCfg(), local = !!urlLocal(c.url), modelos = [...new Set([...(S.modelosIA || []), ...MODELOS_IA, c.modelo].filter(Boolean))];
+  return `<div class="card p-5"><div class="flex items-center mb-2"><h2 class="font-semibold">Copiloto IA local</h2>
     <label class="ml-auto flex items-center gap-2 text-sm"><input type="checkbox" data-cop="activo" ${c.activo ? 'checked' : ''}> Activado</label></div>
-    <p class="text-xs text-slate-500 mb-3">Redacta borradores de justificación y revisa bases. Al usarlo se envían al proveedor los datos del requisito y del nodo (nombres, atributos, normas). Con información clasificada o sensible, usa un modelo local compatible con OpenAI (p. ej. Ollama o LM Studio) o déjalo desactivado.</p>
+    <p class="text-xs text-slate-500 mb-3">Redacta borradores de justificación y revisa bases con un <b>modelo de IA que se ejecuta en este equipo</b> (p. ej. Qwen 3 o Gemma 3 con Ollama o LM Studio). Los datos del requisito y del nodo no salen del equipo: Vértice no permite conectar con servidores de fuera.</p>
     <div class="grid grid-cols-2 gap-3 ${c.activo ? '' : 'opacity-50'}">
-      <label class="lbl">Proveedor<select class="inp" data-cop="proveedor"><option value="anthropic" ${c.proveedor === 'anthropic' ? 'selected' : ''}>Anthropic (Claude)</option><option value="openai" ${c.proveedor === 'openai' ? 'selected' : ''}>Compatible OpenAI / local</option></select></label>
-      <label class="lbl">Modelo<input class="inp" data-cop="modelo" value="${esc(c.modelo)}"></label>
-      <label class="lbl col-span-2">Endpoint<input class="inp" data-cop="endpoint" value="${esc(c.endpoint)}"></label>
-      <label class="lbl col-span-2">Clave de API <span class="font-normal text-slate-400">(se guarda solo en este equipo)</span><input class="inp" type="password" data-cop="clave" value="${esc(c.clave)}" placeholder="${c.proveedor === 'anthropic' ? 'sk-ant-…' : 'opcional en modelos locales'}"></label>
+      <label class="lbl">Servidor<select class="inp" data-cop="servidor">${SERVIDORES_IA.map(([v, l]) => `<option value="${v}" ${c.servidor === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="lbl">Dirección<input class="inp" data-cop="url" value="${esc(c.url)}" placeholder="http://localhost:11434"></label>
+      <label class="lbl col-span-2">Modelo<span class="flex gap-2 mt-0.5"><select class="inp" data-cop="modelo" style="margin-top:0">${modelos.map(m => `<option ${m === c.modelo ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>
+        <button class="btn-sec" data-act="detectarModelos" title="Pregunta al servidor qué modelos tiene instalados">Detectar modelos</button></span></label>
     </div>
-    <button class="btn-sec mt-3" data-act="probarCopiloto">Probar conexión</button></div>`;
+    ${local ? '' : `<p class="text-xs mt-2" style="color:var(--fail)">${esc(ERROR_LOCAL)}</p>`}
+    <div class="flex gap-2 mt-3"><button class="btn-sec" data-act="probarCopiloto">Probar conexión</button></div>
+    <details class="text-xs text-slate-500 mt-3"><summary class="cursor-pointer">Cómo instalar un modelo local</summary>
+      <ol class="list-decimal ml-5 mt-2 space-y-1">
+        <li>Instala <b>Ollama</b> (ollama.com) y descarga un modelo: <span class="font-mono">ollama pull qwen3:8b</span> o <span class="font-mono">ollama pull gemma3:12b</span>.</li>
+        <li>En la app de escritorio, permite peticiones de Vértice: variable de entorno <span class="font-mono">OLLAMA_ORIGINS=http://tauri.localhost,tauri://localhost</span> y reinicia Ollama.</li>
+        <li>Con LM Studio: activa el servidor local (puerto 1234) y la opción CORS.</li>
+        <li>Pulsa «Detectar modelos», elige uno y «Probar conexión».</li></ol></details></div>`;
 }
 
 // ======================= acciones =======================
@@ -651,8 +658,13 @@ const ACCIONES = {
   copJust(t) { if (!copilotoCfg().activo) return irAjustesCopiloto(); return copilotoJustificar(prog(), itemDe(t)); },
   copRevisar() { if (!copilotoCfg().activo) return irAjustesCopiloto(); const p = prog(); return copilotoRevisar(p, nodo(p, S.nodoId)); },
   documento(t) { return dialogoDocumento(prog(), t.dataset.id ?? ''); },
+  async detectarModelos() {
+    try { const ms = await conEspera('Preguntando al servidor de IA…', () => modelosIA()); S.modelosIA = ms;
+      if (ms.length) { const c = copilotoCfg(); if (!ms.includes(c.modelo)) { c.modelo = ms[0]; guardarCopilotoCfg(c); } toast(`${ms.length} modelo${ms.length > 1 ? 's' : ''} en el servidor`); } else toast('El servidor no tiene modelos instalados', 'warn');
+      render(); } catch (e) { toast(e.message, 'err'); }
+  },
   async probarCopiloto() {
-    try { const r = await conEspera('Probando conexión…', () => llamarCopiloto('Responde solo: OK', { maxTokens: 10 })); toast('Copiloto conectado: ' + r.trim().slice(0, 30)); }
+    try { const r = await conEspera('Probando conexión…', () => llamarCopiloto('Responde solo: OK', { maxTokens: 60 })); toast(`Copiloto conectado (${copilotoCfg().modelo}): ${r.trim().slice(0, 40) || 'sin texto'}`); }
     catch (e) { toast(e.message, 'err'); }
   },
   async abrirCarpeta() {
@@ -778,7 +790,8 @@ document.addEventListener('change', async e => {
   if (t.dataset.cop) {
     const c = copilotoCfg(), k = t.dataset.cop;
     c[k] = t.type === 'checkbox' ? t.checked : t.value.trim();
-    if (k === 'proveedor') { c.endpoint = c.proveedor === 'anthropic' ? COPILOTO_DEF.endpoint : 'http://localhost:11434/v1/chat/completions'; c.modelo = c.proveedor === 'anthropic' ? COPILOTO_DEF.modelo : 'llama3.1'; }
+    if (k === 'servidor') { c.url = (SERVIDORES_IA.find(x => x[0] === c.servidor) || SERVIDORES_IA[0])[2]; S.modelosIA = null; }
+    if (k === 'url') S.modelosIA = null;
     guardarCopilotoCfg(c); return render();
   }
   if (t.dataset.attr) {

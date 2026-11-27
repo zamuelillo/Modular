@@ -1,40 +1,62 @@
-/* Copiloto IA (opcional). Redacta borradores de justificación y revisa la base de un nodo.
-   Desactivado por defecto: solo envía datos si el usuario lo activa en Ajustes.
-   Proveedores: API de Anthropic o cualquier endpoint compatible con OpenAI (p. ej. un modelo local). */
+/* Copiloto IA (opcional) con un modelo de IA LOCAL: redacta borradores de justificación y revisa la base de un nodo.
+   Solo habla con un servidor de este equipo (localhost) compatible con la API de OpenAI: Ollama, LM Studio, llama.cpp
+   o vLLM, con modelos como Qwen 3 o Gemma 3. Los datos no salen del equipo; la política de seguridad de Vértice
+   tampoco permitiría conexiones a otros servidores. Desactivado por defecto. */
 'use strict';
 
-const COPILOTO_DEF = { activo: false, proveedor: 'anthropic', endpoint: 'https://api.anthropic.com/v1/messages', modelo: 'claude-sonnet-5-5', clave: '' };
-const copilotoCfg = () => ({ ...COPILOTO_DEF, ...JSON.parse(LS.get('qualify:copiloto') || '{}') });
-const guardarCopilotoCfg = c => LS.set('qualify:copiloto', JSON.stringify(c));
+const SERVIDORES_IA = [
+  ['ollama', 'Ollama', 'http://localhost:11434'],
+  ['lmstudio', 'LM Studio', 'http://localhost:1234'],
+  ['llamacpp', 'llama.cpp / vLLM', 'http://localhost:8080'],
+  ['otro', 'Otro (en este equipo)', 'http://localhost:8000'],
+];
+/* Modelos sugeridos (nombres de Ollama); «Detectar modelos» lista los que tiene el servidor. */
+const MODELOS_IA = ['qwen3:8b', 'qwen3:14b', 'gemma3:12b', 'gemma3:4b'];
+const COPILOTO_DEF = { activo: false, servidor: 'ollama', url: 'http://localhost:11434', modelo: 'qwen3:8b' };
+const CLAVE_COPILOTO = 'vertice:copiloto-local';
+/* La configuración antigua (proveedores externos y clave de API) se descarta y se borra del equipo. */
+try { if (localStorage.getItem('qualify:copiloto')) localStorage.removeItem('qualify:copiloto'); } catch { }
+const copilotoCfg = () => { let c = {}; try { c = JSON.parse(LS.get(CLAVE_COPILOTO) || '{}'); } catch { } return { ...COPILOTO_DEF, ...c }; };
+const guardarCopilotoCfg = c => LS.set(CLAVE_COPILOTO, JSON.stringify({ activo: !!c.activo, servidor: c.servidor, url: c.url, modelo: c.modelo }));
+/* ¿Es un servidor de este equipo? (localhost, 127.0.0.1 o ::1) */
+function urlLocal(u) {
+  let x; try { x = new URL(String(u || '')); } catch { return null; }
+  return /^https?:$/.test(x.protocol) && ['localhost', '127.0.0.1', '[::1]'].includes(x.hostname) ? x.origin : null;
+}
+const ERROR_LOCAL = 'El copiloto solo usa un modelo de IA en este equipo: la dirección debe ser http://localhost:<puerto> o http://127.0.0.1:<puerto>.';
 
 const SISTEMA_COPILOTO = `Eres un ingeniero sénior de calificación y aeronavegabilidad que ayuda a redactar bases de calificación de sistemas aéreos no tripulados (segmento aire, tierra y enlaces).
 Escribe en español técnico, conciso y verificable, como en un documento que revisará una autoridad.
 No inventes datos del sistema, ni ensayos, ni resultados: si falta información, indícalo entre corchetes, por ejemplo [indicar nivel de vibración del entorno].
 No reproduzcas texto literal de normas; refiérete a ellas por su código y apartado.`;
 
+/* Petición al servidor local con tiempo límite; errores en español. */
+async function pedirIA(ruta, opciones = {}, ms = 180000) {
+  const base = urlLocal(copilotoCfg().url); if (!base) throw new Error(ERROR_LOCAL);
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  try {
+    const r = await fetch(base + ruta, { ...opciones, signal: ac.signal });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error?.message || d.error || `El servidor de IA respondió ${r.status}`);
+    return d;
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('El modelo local tarda demasiado en responder (más de ' + Math.round(ms / 1000) + ' s).');
+    if (e instanceof TypeError) throw new Error(`No hay servidor de IA en ${base}. ¿Está arrancado (p. ej. «ollama serve») y admite peticiones de Vértice (CORS)? Ver Ayuda del copiloto.`);
+    throw e;
+  } finally { clearTimeout(t); }
+}
+/* Modelos que ofrece el servidor (API compatible con OpenAI: /v1/models). */
+async function modelosIA() { const d = await pedirIA('/v1/models', {}, 15000); return (d.data || d.models || []).map(m => m.id || m.name).filter(Boolean).sort(); }
+
 async function llamarCopiloto(mensaje, { maxTokens = 1200 } = {}) {
   const c = copilotoCfg();
   if (!c.activo) throw new Error('El copiloto está desactivado. Actívalo en Ajustes.');
-  let r;
-  if (c.proveedor === 'anthropic') {
-    if (!c.clave) throw new Error('Falta la clave de API en Ajustes.');
-    r = await fetch(c.endpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': c.clave, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: c.modelo, max_tokens: maxTokens, system: SISTEMA_COPILOTO, messages: [{ role: 'user', content: mensaje }] }),
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error?.message || `Error ${r.status}`);
-    return d.content?.map(x => x.text ?? '').join('') ?? '';
-  }
-  r = await fetch(c.endpoint, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...(c.clave ? { authorization: 'Bearer ' + c.clave } : {}) },
-    body: JSON.stringify({ model: c.modelo, max_tokens: maxTokens, messages: [{ role: 'system', content: SISTEMA_COPILOTO }, { role: 'user', content: mensaje }] }),
-  });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error?.message || `Error ${r.status}`);
-  return d.choices?.[0]?.message?.content ?? '';
+  if (!c.modelo) throw new Error('Elige un modelo en Ajustes.');
+  const d = await pedirIA('/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: c.modelo, max_tokens: maxTokens, temperature: 0.2, stream: false,
+      messages: [{ role: 'system', content: SISTEMA_COPILOTO }, { role: 'user', content: mensaje }] }) });
+  // Algunos modelos (Qwen 3) devuelven su razonamiento entre <think>…</think>: se quita
+  return String(d.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
 }
 
 function extraerJson(txt) {
