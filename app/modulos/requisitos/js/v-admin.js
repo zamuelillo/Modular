@@ -53,7 +53,7 @@ export function vistaUsuarios(main, C) {
   main.innerHTML = `<div class="view"><h2>Usuarios y roles</h2>
     <div class="note">Tu sesión: <b class="mono">${esc(C.ident.cuenta)}</b> en <span class="mono">${esc(C.ident.equipo)}</span>, obtenida de ${C.ident.fuente === 'windows-sesion' ? 'la sesión de Windows del dominio (sin Entra ID)' : esc(C.ident.fuente)}.
       Los roles los administra quien tenga el rol de administrador; cada cambio queda en el registro encadenado.</div>
-    <p class="muted small">Autor: crea y edita requisitos y los propone. Validador: revisa, acepta (validación técnica) o rechaza, y valida las derivaciones. Autoridad competente: aprueba formalmente. Administrador: gestiona usuarios, roles, sistemas y configuración, y restaura copias. Con la separación de funciones activa, nadie acepta ni aprueba una revisión que ha modificado él mismo.</p>
+    <p class="muted small">Técnico: crea, edita y propone requisitos y planes VV. Revisor: revisa, acepta o rechaza, valida derivaciones y confirma el estado VV. Responsable: aprueba formalmente, reabre aprobados y cierra baselines. Administrador: sistemas, configuración, copias y roles de Requisitos. Quien edita un requisito no lo acepta ni lo aprueba.</p>
     <table class="t"><thead><tr><th>Cuenta</th><th>Nombre</th>${Object.values(M.ROLES).map(r => `<th>${esc(r)}</th>`).join('')}<th>Activo</th><th></th></tr></thead><tbody>
     ${us.map(u => `<tr data-u="${esc(u.cuenta)}"><td class="mono">${esc(u.cuenta)}</td><td><input class="inp" data-k="nombre" value="${esc(u.nombre)}" ${admin ? '' : 'disabled'}></td>
       ${Object.keys(M.ROLES).map(r => `<td><input type="checkbox" data-rol="${r}" ${u.roles.includes(r) ? 'checked' : ''} ${admin ? '' : 'disabled'}></td>`).join('')}
@@ -90,7 +90,7 @@ function vistaRegistroProyecto(main, C) {
   const gestiona = PR.puedeGestionar(R, C.ident.cuenta, 'req');
   main.innerHTML = `<div class="view"><h2>Usuarios y roles</h2>
     <div class="note">Los usuarios y sus roles son los mismos en Requisitos y en V&amp;V: están en el registro del proyecto (<span class="mono">usuarios/usuarios.json</span>, revisión ${R.revision}). Tu sesión: <b>${esc(C.nombre())}</b> · <span class="mono">${esc(C.ident.cuenta)}</span>${C.esSuper() ? ' · <b>superusuario</b>' : ''}.</div>
-    <p class="muted small">Autor: crea y edita requisitos y los propone. Validador: revisa, acepta o rechaza, valida derivaciones y confirma el estado VV. Autoridad competente: aprueba formalmente. Administrador: sistemas, configuración, copias y roles de Requisitos. El superusuario lo controla todo. Quien no tiene rol en Requisitos lo ve en solo lectura y puede comentar en el buzón.</p>
+    <p class="muted small">Técnico: crea, edita y propone requisitos y planes VV. Revisor: revisa, acepta o rechaza, valida derivaciones y confirma el estado VV. Responsable: aprueba formalmente, reabre aprobados y cierra baselines. Administrador: sistemas, configuración, copias y roles de Requisitos. Quien edita un requisito no lo acepta ni lo aprueba.</p>
     <div class="row" style="margin:6px 0 10px"><a class="btn ${gestiona ? 'primary' : ''}" href="../../usuarios.html?volver=modulos/requisitos/index.html">${gestiona ? 'Gestionar usuarios y roles' : 'Ver usuarios y roles del proyecto'}</a></div>
     <table class="t"><thead><tr><th>Nombre</th><th>Cuenta</th><th>Requisitos</th><th>V&amp;V</th><th>Estado</th></tr></thead><tbody>
     ${us.map(u => `<tr><td><b>${esc(u.nombre)}</b></td><td class="mono small">${esc(u.cuenta || '—')}</td>

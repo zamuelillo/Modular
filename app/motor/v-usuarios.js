@@ -1,5 +1,6 @@
 /* Usuarios y roles del proyecto: una sola lista de personas con sus roles en cada módulo (de su manifiesto).
-   Superusuario: todo. Quien gestiona los roles de un módulo (manifiesto: gestionaRoles): los roles de ese módulo.
+   Superusuario: todo. Cada módulo tiene los mismos cuatro roles (Administrador, Responsable, Técnico, Revisor); su
+   Administrador asigna los roles y las funciones de ese módulo (V&V: funciones de ensayo).
    Los demás lo ven en solo lectura. */
 import * as PR from './proyecto.js';
 import * as MOD from './modulos.js';
@@ -13,7 +14,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const fecha = ts => { try { return new Date(ts).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }); } catch { return ts || ''; } };
 function toast(m, tipo) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); t.hidden = true; document.body.appendChild(t); } t.textContent = m; t.className = tipo || ''; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 4500); }
 const X = { io: null, ident: null, P: '', R: null, ver: null, semilla: null, resumenes: {}, q: '', bajas: false };
-const MODS = () => MOD.modulos(), clave = m => m.registro?.clave || m.id;
+const MODS = () => MOD.modulos(), clave = m => m.registro?.clave || m.id, claveF = m => m.registro?.claveFunciones || null;
 const leerJSON = async r => { try { const l = await X.io.leer(r); return l ? JSON.parse(l.texto) : null; } catch { return null; } };
 
 const volver = PAGINA ? new URLSearchParams(location.search).get('volver') : null;
@@ -56,10 +57,11 @@ function render() {
     .sort((a, b) => (b.super - a.super) || (b.acceso - a.acceso) || a.nombre.localeCompare(b.nombre, 'es'));
   const quePuedo = p.sup ? 'Eres <b>superusuario</b>: gestionas usuarios, acceso y roles de todos los módulos.'
     : mios.length ? `Gestionas ${mios.map(m => `los roles de ${esc(m.nombre)}`).join(' y ')} y puedes dar de alta personas.`
-      : `Lo ves en solo lectura. Gestionan usuarios y roles el superusuario y, en cada módulo, ${MODS().map(m => `${esc(m.textoGestor || 'su gestor')} (${esc(m.nombre)})`).join(', ')}.`;
+      : 'Lo ves en solo lectura. Gestionan usuarios y roles el superusuario y, en cada módulo, su Administrador.';
   /* Adoptar solo tiene sentido si el módulo tenía personas propias (proyectos anteriores al registro común). */
   const adop = MODS().filter(m => m.registro?.adoptado && !X.R[m.registro.adoptado] && (X.resumenes[m.id]?.roles || []).some(r => (r.personas || []).length)).map(m => tarjetaAdopcion(p, m)).join('');
-  const celda = (u, m) => { const xs = u[clave(m)] || []; return xs.map(r => `<span class="rol m-${esc(m.id)}">${esc(PR.nombreRol(X.R, m.id, r))}</span>`).join('') || (u.super ? '<span class="muted small">todos (superusuario)</span>' : u.acceso ? '<span class="muted small">solo lectura</span>' : '<span class="muted small">—</span>'); };
+  const celda = (u, m) => { const xs = PR.rolesEn(X.R, u.cuenta, m.id).length && !u.super ? PR.rolesEn(X.R, u.cuenta, m.id) : (u.super ? [] : (u[clave(m)] || [])), fs = PR.funcionesDe(X.R, u, m.id);
+    return xs.map(r => `<span class="rol m-${esc(m.id)}">${esc(PR.nombreRol(X.R, m.id, r))}</span>`).join('') + fs.map(f => `<span class="rol fun" title="Función en los ensayos">${esc(PR.nombreFuncion(X.R, m.id, f))}</span>`).join('') || (u.super ? '<span class="muted small">todos (superusuario)</span>' : u.acceso ? '<span class="muted small">solo lectura</span>' : '<span class="muted small">—</span>'); };
   RAIZ.innerHTML = `
     <div class="card"><div class="row"><h2 style="flex:1">Usuarios y roles del proyecto</h2>${COMPACTO ? `<span class="muted small">Los ven y aplican todos los módulos del proyecto</span>` : ''}${p.alta ? '<button class="btn primary" id="nuevo">Añadir persona</button>' : ''}</div>
       <p class="small muted" style="margin:0">Una sola lista para toda la aplicación: cada persona tiene sus roles en cada módulo. Quien no tiene rol en un módulo lo ve en <b>solo lectura</b> y puede comentar en el buzón. Las personas «sin acceso» no entran en la aplicación; solo figuran en los roles de los módulos que lo admiten (${esc(MODS().filter(m => m.registro?.sinAcceso).map(m => m.nombre).join(', ') || 'ninguno')}: firmas, briefings, informes).</p>
@@ -71,11 +73,14 @@ function render() {
         ${MODS().map((m, i) => `<td>${i === 0 && u.super ? '<span class="rol su">Superusuario</span>' : ''}${i === 0 && u.super && !(u[clave(m)] || []).length ? '' : celda(u, m)}</td>`).join('')}
         <td class="small">${!u.activo ? 'Baja' : u.acceso ? 'Con acceso' : 'Sin acceso'}</td><td><button class="btn sm" data-ed="${esc(u.clave)}">${gestionaAlgo(p) ? 'Editar' : 'Ver'}</button></td></tr>`).join('')}
       </tbody></table></div></div>
-    ${adop}
+    ${adop}${!X.R.rolesEstandar ? `<div class="card" style="border-left:4px solid var(--pend)"><h3>Roles estándar</h3><p class="small" style="margin:0">Este registro es anterior a los roles estándar (Administrador, Responsable, Técnico y Revisor en cada módulo). Mientras tanto, los roles de ${esc(MODS().filter(m => m.registro?.derivarDeFunciones).map(m => m.nombre).join(', ') || 'los módulos')} se deducen de las funciones de cada persona (p. ej. Chief Engineer → Administrador y Responsable). Al normalizar quedan registrados y se pueden ajustar uno a uno.</p>
+      ${p.sup ? '<div class="row"><button class="btn primary" id="normalizar">Normalizar roles</button></div>' : '<p class="muted small" style="margin:0">Los normaliza un superusuario.</p>'}</div>` : ''}
     ${COMPACTO ? `<p class="small" style="margin:0"><a href="usuarios.html?volver=inicio.html%3Felegir">Qué hace cada rol e historial de cambios →</a></p>` : `
-    <div class="card"><h3>Qué hace cada rol</h3><div class="grid2 small">
-      ${MODS().map(m => `<div><b>${esc(m.nombre)}</b><br>${esc(m.ayudaRoles || Object.values(m.roles || {}).join(', '))}${m.textoGestor ? `<br>Asigna sus roles ${esc(m.textoGestor)}.` : ''}</div>`).join('')}
-      <div><b>Superusuario</b><br>Todos los roles de todos los módulos, alta y baja de personas, acceso y otros superusuarios. Debe haber siempre al menos uno.</div></div></div>
+    <div class="card"><h3>Qué hace cada rol</h3>
+      <p class="small muted" style="margin:0">Los mismos cuatro roles en todos los módulos. Quien edita un elemento no lo revisa ni lo aprueba.</p>
+      <div class="grid2 small">${Object.entries(MOD.ROLES_ESTANDAR).map(([e, r]) => `<div><b>${esc(r.nombre)}</b><br>${esc(r.desc)}${MODS().filter(m => m.ayudaRoles?.[e]).map(m => `<br><span class="muted">${esc(m.nombre)}: ${esc(m.ayudaRoles[e])}</span>`).join('')}</div>`).join('')}
+      <div><b>Superusuario</b><br>Administra todos los módulos: todos los roles, alta y baja de personas, acceso, nombre del proyecto y otros superusuarios. Debe haber siempre al menos uno.</div>
+      ${MODS().filter(m => m.funciones).map(m => `<div><b>Funciones en los ensayos (${esc(m.nombre)})</b><br>${esc(m.ayudaFunciones || '')}<br><span class="muted">${esc(MOD.funciones(X.R, m.id).map(f => f.nombre).join(', '))}</span></div>`).join('')}</div></div>
     <div class="card"><h3>Historial de cambios</h3><div class="tablewrap"><table class="t"><thead><tr><th>#</th><th>Fecha</th><th>Quién</th><th>Persona</th><th>Cambio</th></tr></thead><tbody>
       ${[...X.R.registro].reverse().slice(0, 60).map(e => `<tr><td class="small">${e.n}</td><td class="small">${esc(fecha(e.fecha))}</td><td class="small">${esc(PR.nombreDe(X.R, e.cuenta))}</td><td>${esc(e.datos?.nombre || (e.objetivo ? X.R.usuarios[e.objetivo]?.nombre : '') || '—')}</td><td class="small">${esc(e.detalle || e.tipo)}</td></tr>`).join('')}
     </tbody></table></div></div>`}`;
@@ -84,6 +89,7 @@ function render() {
   const nv = $m('#nuevo'); if (nv) nv.onclick = () => editor(null);
   RAIZ.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editor(X.R.usuarios[b.dataset.ed]));
   RAIZ.querySelectorAll('[data-adoptar]').forEach(b => b.onclick = () => adoptar(b.dataset.adoptar));
+  const nz = $m('#normalizar'); if (nz) nz.onclick = async () => { nz.disabled = true; try { await PR.modificarRegistro(X.io, X.P, X.ident, R => PR.normalizarRoles(R, yo())); toast('Roles normalizados'); await recargar(); } catch (e) { nz.disabled = false; toast(e.message, 'err'); } };
 }
 
 function renderSinRegistro() {
@@ -101,14 +107,14 @@ function renderSinRegistro() {
 /* Módulos que tenían sus roles en sus propios datos (manifiesto: registro.adoptado) y aún no los han pasado al registro. */
 function tarjetaAdopcion(p, m) {
   const roles = X.resumenes[m.id]?.roles || [], N = esc(m.nombre);
-  return `<div class="card" style="border-left:4px solid var(--pend)"><h3>Roles de ${N}</h3>
-    <p class="small" style="margin:0">Hasta ahora las personas de cada rol de ${N} se escribían en los datos del propio módulo. Al adoptarlos, pasan a este registro (las personas que no estén se dan de alta «sin acceso», para que les pongas cuenta si deben entrar) y ${N} los toma de aquí.</p>
+  return `<div class="card" style="border-left:4px solid var(--pend)"><h3>Funciones de ${N}</h3>
+    <p class="small" style="margin:0">Hasta ahora las personas de cada función de ${N} se escribían en los datos del propio módulo. Al adoptarlos, pasan a este registro (las personas que no estén se dan de alta «sin acceso», para que les pongas cuenta si deben entrar) y ${N} los toma de aquí.</p>
     ${roles.length ? `<div class="small">${roles.map(r => `<div><b>${esc(r.nombre)}</b>: ${esc((r.personas || []).join(', ') || '—')}</div>`).join('')}</div>` : `<div class="note warn">${N} todavía no ha publicado sus roles: abre el módulo con este proyecto activo.</div>`}
-    ${roles.length && p.g[m.id] ? `<div class="row"><button class="btn primary" data-adoptar="${esc(m.id)}">Adoptar los roles de ${N}</button></div>` : roles.length ? `<p class="muted small" style="margin:0">Los adopta un superusuario o ${esc(m.textoGestor || 'su gestor')}.</p>` : ''}</div>`;
+    ${roles.length && p.g[m.id] ? `<div class="row"><button class="btn primary" data-adoptar="${esc(m.id)}">Adoptar las funciones de ${N}</button></div>` : roles.length ? `<p class="muted small" style="margin:0">Las adopta un superusuario o ${esc(MOD.textoGestor(m.id))}.</p>` : ''}</div>`;
 }
 async function adoptar(id) {
   const b = RAIZ.querySelector(`[data-adoptar="${id}"]`); b.disabled = true;
-  try { await PR.modificarRegistro(X.io, X.P, X.ident, R => PR.adoptarRoles(R, yo(), id, X.resumenes[id].roles)); toast(`Roles de ${MOD.nombre(id)} adoptados: el módulo los tomará en su próxima sincronización`); await recargar(); }
+  try { await PR.modificarRegistro(X.io, X.P, X.ident, R => PR.adoptarRoles(R, yo(), id, X.resumenes[id].roles)); toast(`Funciones de ${MOD.nombre(id)} adoptadas: el módulo las tomará en su próxima sincronización`); await recargar(); }
   catch (e) { b.disabled = false; toast(e.message, 'err'); }
 }
 
@@ -123,22 +129,26 @@ function editor(u) {
     <div class="checks"><label><input type="checkbox" id="e-a" ${x.acceso ? 'checked' : ''} ${dis(g)}><span>Tiene acceso a la aplicación</span></label>
       <label><input type="checkbox" id="e-s" ${x.super ? 'checked' : ''} ${dis(sup)}><span>Superusuario</span></label>
       ${nuevo ? '' : `<label><input type="checkbox" id="e-v" ${x.activo ? 'checked' : ''} ${dis(sup)}><span>Activo (sin marcar: baja)</span></label>`}</div>
-    ${MODS().map(m => `<fieldset><legend>${esc(m.nombre)}</legend><div class="checks">${MOD.catalogo(X.R, m.id).map(r => `<label><input type="checkbox" data-m="${esc(m.id)}" data-rol="${esc(r.id)}" ${(x[clave(m)] || []).includes(r.id) ? 'checked' : ''} ${dis(p.g[m.id])}><span>${esc(r.nombre)}</span></label>`).join('')}</div>
-      ${p.g[m.id] ? '' : `<span class="muted small">Los asigna ${esc(m.textoGestor || 'su gestor')} o un superusuario.</span>`}</fieldset>`).join('')}
-    <p class="muted small" style="margin:0">Sin acceso: no entra en la aplicación (no necesita cuenta) y solo puede figurar en los roles de ${esc(MODS().filter(m => m.registro?.sinAcceso).map(m => m.nombre).join(', ') || 'ningún módulo')}. El superusuario tiene todos los roles de todos los módulos aunque no estén marcados.</p>
+    ${MODS().map(m => `<fieldset><legend>${esc(m.nombre)}</legend><div class="checks">${MOD.catalogo(X.R, m.id).map(r => `<label title="${esc(r.desc)}"><input type="checkbox" data-m="${esc(m.id)}" data-rol="${esc(r.id)}" ${(x[clave(m)] || []).includes(r.id) ? 'checked' : ''} ${dis(p.g[m.id])}><span>${esc(r.nombre)}</span></label>`).join('')}</div>
+      ${m.funciones ? `<div class="small muted" style="margin-top:6px">Funciones en los ensayos (no dan permisos; también para personas sin acceso)</div><div class="checks">${MOD.funciones(X.R, m.id).map(f => `<label><input type="checkbox" data-mf="${esc(m.id)}" data-fun="${esc(f.id)}" ${(x[claveF(m)] || []).includes(f.id) ? 'checked' : ''} ${dis(p.g[m.id])}><span>${esc(f.nombre)}</span></label>`).join('')}</div>` : ''}
+      ${p.g[m.id] ? '' : `<span class="muted small">Los asigna ${esc(MOD.textoGestor(m.id))} o un superusuario.</span>`}</fieldset>`).join('')}
+    <p class="muted small" style="margin:0">Sin acceso: no entra en la aplicación (no necesita cuenta), no tiene roles y solo puede figurar en las funciones de ${esc(MODS().filter(m => m.registro?.sinAcceso).map(m => m.nombre).join(', ') || 'ningún módulo')}. El superusuario tiene todos los roles de todos los módulos aunque no estén marcados.</p>
     <div class="row" style="justify-content:flex-end"><button class="btn" id="e-x">${puedeAlgo ? 'Cancelar' : 'Cerrar'}</button>${puedeAlgo ? '<button class="btn primary" id="e-ok">Guardar</button>' : ''}</div></div>`;
   document.body.appendChild(raiz);
   const cerrar = () => raiz.remove();
   raiz.querySelector('#e-x').onclick = cerrar; raiz.onclick = e => { if (e.target === raiz) cerrar(); };
   const ac = raiz.querySelector('#e-a'), cu = raiz.querySelector('#e-c');
-  const sincr = () => { if (g) cu.disabled = !ac.checked; for (const m of MODS()) if (p.g[m.id] && !m.registro?.sinAcceso) raiz.querySelectorAll(`[data-m="${m.id}"]`).forEach(i => { i.disabled = !ac.checked; }); };
+  const sincr = () => { if (g) cu.disabled = !ac.checked; for (const m of MODS()) if (p.g[m.id]) { raiz.querySelectorAll(`[data-m="${m.id}"]`).forEach(i => { i.disabled = !ac.checked; }); if (!m.registro?.sinAcceso) raiz.querySelectorAll(`[data-mf="${m.id}"]`).forEach(i => { i.disabled = !ac.checked; }); } };
   ac.onchange = sincr; sincr();
   raiz.querySelector('#e-n').focus();
   const ok = raiz.querySelector('#e-ok'); if (ok) ok.onclick = async () => {
     const datos = { clave: u?.clave };
     if (g) { datos.nombre = raiz.querySelector('#e-n').value.trim(); datos.acceso = ac.checked; datos.cuenta = ac.checked ? cu.value.trim() : (u?.cuenta || null); }
     if (sup) { datos.super = raiz.querySelector('#e-s').checked; const v = raiz.querySelector('#e-v'); if (v) datos.activo = v.checked; }
-    for (const m of MODS()) if (p.g[m.id]) datos[clave(m)] = ac.checked || m.registro?.sinAcceso ? [...raiz.querySelectorAll(`[data-m="${m.id}"]:checked`)].map(i => i.dataset.rol) : [];
+    for (const m of MODS()) if (p.g[m.id]) {
+      datos[clave(m)] = ac.checked ? [...raiz.querySelectorAll(`[data-m="${m.id}"]:checked`)].map(i => i.dataset.rol) : [];
+      if (claveF(m)) datos[claveF(m)] = ac.checked || m.registro?.sinAcceso ? [...raiz.querySelectorAll(`[data-mf="${m.id}"]:checked`)].map(i => i.dataset.fun) : [];
+    }
     ok.disabled = true;
     try { await PR.modificarRegistro(X.io, X.P, X.ident, R => PR.guardarUsuario(R, yo(), datos)); cerrar(); toast(nuevo ? 'Persona añadida' : 'Cambios guardados'); await recargar(); }
     catch (e) { ok.disabled = false; toast(e.message, 'err'); }

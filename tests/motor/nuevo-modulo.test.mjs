@@ -35,13 +35,14 @@ test('nuevo módulo: se crea sin tocar el motor y el motor lo usa entero', async
   await PR.asegurarDemo(io, P, { cualquiera: true });
   assert.ok(await io.leer(P + '/planificacion/planificacion.json'), 'sembrarDemo del módulo');
   let R = await PR.leerRegistro(io, P), k = MOD.claveRegistro('planificacion');
-  assert.deepEqual(PR.usuarioDe(R, ana.cuenta)[k], ['resp']);
+  assert.deepEqual(PR.usuarioDe(R, ana.cuenta)[k], ['admin']);
   assert.deepEqual(PR.rolesEn(R, luis.cuenta, 'planificacion'), []);
   assert.ok(PR.puedeGestionar(R, ana.cuenta, 'planificacion') && !PR.puedeGestionar(R, luis.cuenta, 'planificacion'));
-  await assert.rejects(PR.modificarRegistro(io, P, luis, R => PR.guardarUsuario(R, luis.cuenta, { clave: PR.usuarioDe(R, luis.cuenta).clave, [k]: ['edicion'] })), /Responsable de Planificación/);
-  R = await PR.modificarRegistro(io, P, ana, R => PR.guardarUsuario(R, ana.cuenta, { clave: PR.usuarioDe(R, luis.cuenta).clave, [k]: ['edicion', 'no-existe'] }));
-  assert.deepEqual(PR.rolesEn(R, luis.cuenta, 'planificacion'), ['edicion']);
-  assert.ok(PR.resumenRoles(R, PR.usuarioDe(R, luis.cuenta)).includes('Edición'));
+  await assert.rejects(PR.modificarRegistro(io, P, luis, R => PR.guardarUsuario(R, luis.cuenta, { clave: PR.usuarioDe(R, luis.cuenta).clave, [k]: ['tec'] })), /administrador de Planificación/);
+  R = await PR.modificarRegistro(io, P, ana, R => PR.guardarUsuario(R, ana.cuenta, { clave: PR.usuarioDe(R, luis.cuenta).clave, [k]: ['tec', 'no-existe'] }));
+  assert.deepEqual(PR.rolesEn(R, luis.cuenta, 'planificacion'), ['tec']);
+  assert.ok(PR.resumenRoles(R, PR.usuarioDe(R, luis.cuenta)).includes('Técnico de Planificación'));
+  assert.deepEqual(MOD.catalogo(R, 'planificacion').map(r => r.nombre), ['Administrador', 'Responsable', 'Técnico', 'Revisor']);
   const v = await PR.verificarRegistro(await PR.leerRegistro(io, P)); assert.ok(v.ok, v.problemas.join('; '));
 
   // Proyecto nuevo: cada módulo crea su parte

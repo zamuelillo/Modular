@@ -13,7 +13,8 @@ const [ana, luis, , castillo, , , marta] = PR.DEMO_USUARIOS;
 test('registro de Vértice 1.6: íntegro, con sus roles y gestores', async () => {
   const R = PR.normalizar(JSON.parse(TXT)), v = await PR.verificarRegistro(R);
   assert.ok(v.ok, v.problemas.join('; '));
-  assert.deepEqual(PR.rolesReq(R, marta.cuenta), ['autor']); assert.deepEqual(PR.rolesVV(R, marta.cuenta), ['pil']);
+  assert.deepEqual(PR.rolesReq(R, marta.cuenta), ['autor']); assert.deepEqual(PR.rolesVV(R, marta.cuenta), [], 'piloto es una función, no un rol'); assert.deepEqual(PR.funcionesDe(R, PR.usuarioDe(R, marta.cuenta), 'vv'), ['pil']);
+  assert.deepEqual(PR.rolesVV(R, castillo.cuenta).sort(), ['admin', 'resp'], 'Chief Engineer: roles deducidos');
   assert.ok(PR.puedeGestionar(R, castillo.cuenta, 'vv') && !PR.puedeGestionar(R, castillo.cuenta, 'requisitos'));
   assert.ok(PR.personasVV(R).seg.includes('Persona Nueva'));
 });

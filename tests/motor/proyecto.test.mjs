@@ -35,14 +35,15 @@ test('almacén antiguo con requisitos.json en la raíz: se sigue abriendo donde 
   assert.equal((await V.leerOficial(io, P)).revision, 3);
 });
 
-test('registro de ejemplo: íntegro, roles de los dos módulos, superusuario y personas sin acceso', async () => {
+test('registro de ejemplo: íntegro, roles estándar por módulo, funciones de V&V, superusuario y personas sin acceso', async () => {
   const { io } = await demo(); const R = await PR.leerRegistro(io, P);
   assert.ok((await PR.verificarRegistro(R)).ok);
   assert.ok(R.vvAdoptado);
   assert.deepEqual(PR.rolesReq(R, ana.cuenta).sort(), Object.keys(M.ROLES).sort(), 'el superusuario tiene todos los roles de Requisitos');
-  assert.equal(PR.rolesVV(R, ana.cuenta).length, PR.ROLES_VV_DEF.length, 'y todos los de V&V');
+  assert.deepEqual(PR.rolesVV(R, ana.cuenta), ['admin', 'resp', 'tec', 'rev'], 'y los cuatro roles de V&V');
+  assert.ok(R.rolesEstandar);
   assert.deepEqual(PR.rolesReq(R, 'demo\\LUIS'), ['autor', 'validador'], 'la cuenta no distingue mayúsculas');
-  assert.deepEqual(PR.rolesVV(R, castillo.cuenta), ['chief']);
+  assert.deepEqual(PR.rolesVV(R, castillo.cuenta), ['admin', 'resp']); assert.deepEqual(PR.funcionesDe(R, PR.usuarioDe(R, castillo.cuenta), 'vv'), ['chief']);
   assert.deepEqual(PR.rolesReq(R, marta.cuenta), []); assert.deepEqual(PR.rolesVV(R, marta.cuenta), []);
   const soler = Object.values(R.usuarios).find(u => u.nombre === 'P. Soler');
   assert.equal(soler.acceso, false); assert.deepEqual(soler.vv, ['pil']);
@@ -50,14 +51,15 @@ test('registro de ejemplo: íntegro, roles de los dos módulos, superusuario y p
   assert.ok(PR.personasVV(R).ing.includes('Luis Gómez'));
 });
 
-test('gestores: el administrador de Requisitos solo toca Requisitos, el Chief Engineer solo V&V, el superusuario todo', async () => {
+test('gestores: el administrador de cada módulo solo toca ese módulo (roles y funciones), el superusuario todo', async () => {
   const { io } = await demo(); const R0 = await PR.leerRegistro(io, P), clave = c => PR.usuarioDe(R0, c.cuenta).clave;
   await assert.rejects(cambiar(io, castillo, { clave: clave(marta), req: ['autor'] }), /administrador de Requisitos/);
-  await assert.rejects(cambiar(io, luis, { clave: clave(marta), vv: ['ing'] }), /Chief Engineer/);
+  await assert.rejects(cambiar(io, luis, { clave: clave(marta), vv: ['ing'] }), /administrador de V&V/);
+  await assert.rejects(cambiar(io, luis, { clave: clave(marta), vvr: ['tec'] }), /administrador de V&V/);
   await assert.rejects(cambiar(io, castillo, { clave: clave(marta), nombre: 'Otra' }), /superusuario/);
   await assert.rejects(cambiar(io, marta, { clave: clave(marta), vv: ['ing'] }), /Solo un superusuario/);
-  let R = await cambiar(io, castillo, { clave: clave(marta), vv: ['ing'] });
-  assert.deepEqual(PR.rolesVV(R, marta.cuenta), ['ing']); assert.deepEqual(PR.rolesReq(R, marta.cuenta), []);
+  let R = await cambiar(io, castillo, { clave: clave(marta), vv: ['ing'], vvr: ['tec', 'no-existe'] });
+  assert.deepEqual(PR.rolesVV(R, marta.cuenta), ['tec']); assert.deepEqual(PR.funcionesDe(R, PR.usuarioDe(R, marta.cuenta), 'vv'), ['ing']); assert.deepEqual(PR.rolesReq(R, marta.cuenta), []);
   R = await cambiar(io, ana, { clave: clave(marta), req: ['autor'], super: true });
   assert.ok(PR.esSuper(R, marta.cuenta));
   R = await cambiar(io, castillo, { nombre: 'Piloto Nuevo', acceso: false, vv: ['pil'] });
@@ -83,7 +85,7 @@ test('crear registro desde un almacén: sus usuarios pasan con sus roles y el cr
   await assert.rejects(PR.crearRegistro(io, P, { cuenta: 'D\\b' }, { semilla }), /ya tiene registro/);
   // adopción de los roles de V&V por nombre; las personas que faltan entran sin acceso
   const R2 = await PR.modificarRegistro(io, P, { cuenta: 'D\\a' }, R => PR.adoptarRolesVV(R, 'D\\a', [{ id: 'chief', nombre: 'Chief Engineer', personas: ['B'] }, { id: 'pil', nombre: 'Piloto', personas: ['Piloto Uno'] }]));
-  assert.ok(R2.vvAdoptado); assert.deepEqual(PR.rolesVV(R2, 'D\\b'), ['chief']);
+  assert.ok(R2.vvAdoptado); assert.deepEqual(PR.funcionesDe(R2, PR.usuarioDe(R2, 'D\\b'), 'vv'), ['chief']); assert.deepEqual(PR.rolesVV(R2, 'D\\b'), [], 'las funciones no dan roles en un registro con roles estándar');
   const p1 = Object.values(R2.usuarios).find(u => u.nombre === 'Piloto Uno'); assert.equal(p1.acceso, false); assert.deepEqual(p1.vv, ['pil']);
   assert.ok((await PR.verificarRegistro(R2)).ok);
 });
@@ -168,4 +170,18 @@ test('ficha del proyecto: la crea el proyecto nuevo, la cambia solo un superusua
   const paq = await PR.exportarPaquete(io, 'red/F', ana); assert.ok(paq.ficheros.some(x => x.ruta === 'proyecto.json')); assert.equal(paq.proyecto.nombre, 'Nombre nuevo');
   await PR.importarPaquete(io, 'red/F', ana, paq, { reemplazar: true });
   assert.equal((await PR.leerFicha(io, 'red/F')).revision, 3);
+});
+
+test('roles estándar: un registro anterior los deduce de las funciones de V&V y un superusuario los normaliza', async () => {
+  const { io } = await demo(); const R0 = await PR.leerRegistro(io, P), clave = c => PR.usuarioDe(R0, c.cuenta).clave;
+  // registro como los de antes: sin roles estándar de V&V
+  const l = await io.leer(P + '/usuarios/usuarios.json'), J = JSON.parse(l.texto); delete J.rolesEstandar; for (const u of Object.values(J.usuarios)) u.vvr = [];
+  await io.escribir(P + '/usuarios/usuarios.json', JSON.stringify(J));
+  let R = await PR.leerRegistro(io, P);
+  assert.deepEqual(PR.rolesVV(R, castillo.cuenta).sort(), ['admin', 'resp']); assert.deepEqual(PR.rolesVV(R, luis.cuenta), ['tec']); assert.deepEqual(PR.rolesVV(R, ferrer.cuenta), []);
+  assert.ok(PR.puedeGestionar(R, castillo.cuenta, 'vv'));
+  await assert.rejects(PR.modificarRegistro(io, P, castillo, R => PR.normalizarRoles(R, castillo.cuenta)), /superusuario/);
+  R = await PR.modificarRegistro(io, P, ana, R => PR.normalizarRoles(R, ana.cuenta));
+  assert.ok(R.rolesEstandar); assert.deepEqual(PR.usuarioDe(R, castillo.cuenta).vvr.sort(), ['admin', 'resp']);
+  assert.ok(R.registro.some(e => e.tipo === 'normalizacion'));
 });

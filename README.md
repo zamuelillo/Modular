@@ -55,8 +55,9 @@ El motor no tiene nada escrito sobre ningún módulo: lo saca de su `modulo.json
 | --- | --- |
 | `nombre`, `descripcion`, `icono`, `tecla`, `entrada`, `tarjeta.puntos` | Tarjeta de la pantalla inicial y cabecera |
 | `datos` | Su carpeta dentro del proyecto |
-| `roles`, `gestionaRoles`, `textoGestor`, `ayudaRoles` | Roles, quién los asigna y su explicación en «Usuarios y roles» |
-| `registro` | Clave en el registro de usuarios (`u[clave]`), si sus roles van siempre en la foto firmada (`siempre`), si admite personas sin acceso (`sinAcceso`) y, si amplía sus roles, el catálogo (`catalogo`) |
+| `roles`, `ayudaRoles` | Con qué id guarda el módulo cada uno de los cuatro roles estándar y qué significan en él |
+| `funciones`, `ayudaFunciones` | Funciones propias que no dan permisos (V&V: funciones de ensayo, quién firma cada paso) |
+| `registro` | Claves en el registro de usuarios (`u[clave]` roles, `u[claveFunciones]` funciones), si van siempre en la foto firmada, si las funciones admiten personas sin acceso, el catálogo ampliable de funciones y, para registros anteriores, cómo deducir los roles de las funciones |
 | `mensajes`, `atienden` | Tipos de mensaje que envía (y a qué módulo) y roles que atienden los que recibe |
 | `trazas` | Prefijo para nombrar sus objetos en los enlaces (`req:EPS-L1-001`, `vv:ACT-12`) |
 | `resumen` | Resumen público de solo lectura que publica |
@@ -65,6 +66,19 @@ El motor no tiene nada escrito sobre ningún módulo: lo saca de su `modulo.json
 | `demo` | Roles de los usuarios de demostración |
 
 Reglas, comprobadas por las pruebas: el motor no importa código de los módulos (solo `modulos/indice.js`); un módulo nunca lee las carpetas de otro y de otro módulo solo importa su `publico.js`; se comunican por mensajes, enlaces y resúmenes públicos.
+
+### Roles
+
+Además del **superusuario**, que administra todos los módulos (y el nombre del proyecto), cada módulo tiene los mismos cuatro roles:
+
+| Rol | Qué hace |
+| --- | --- |
+| Administrador | Configura el módulo y asigna sus roles y funciones. No aprueba contenido por serlo |
+| Responsable | Aprueba y decide: cierra, acepta y da la conformidad. Puede editar, pero no aprueba lo que ha editado |
+| Técnico | Crea y edita el contenido y responde a los mensajes que le llegan |
+| Revisor | Revisa y da el visto bueno intermedio (revisión independiente). No edita lo que revisa |
+
+Sin rol en un módulo se ve en solo lectura y se puede comentar. V&V tiene además **funciones de ensayo** (Chief Engineer, Responsable del ensayo, Piloto, Calidad, Gestor de claves…), que no dan permisos: dicen quién firma cada paso de una ejecución o asiste al briefing, y pueden ser personas sin acceso. Todo se asigna en la pantalla inicial, dentro del proyecto, y lo aplican los módulos.
 
 ### Añadir un módulo
 

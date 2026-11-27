@@ -32,7 +32,8 @@ export const MOC = [
 export const FASES_DEF = ['Desarrollo', 'Integración', 'Cualificación', 'Aceptación'];
 export const TIPOS_RELACION = { depende: 'Depende de', refina: 'Refina a', derivado: 'Derivado de', relacionado: 'Relacionado con', conflicto: 'En conflicto con' };
 
-export const ROLES = { autor: 'Autor', validador: 'Validador', autoridad: 'Autoridad competente', admin: 'Administrador' };
+/* Ids internos de Requisitos (los de su JSON y su historial) con los nombres de los roles estándar del motor. */
+export const ROLES = { autor: 'Técnico', validador: 'Revisor', autoridad: 'Responsable', admin: 'Administrador' };
 
 /* Transiciones: [desde, hasta, rol que decide, etiqueta]. Aceptado = validación técnica; Aprobado = aprobación formal. */
 export const TRANSICIONES = [
@@ -222,7 +223,7 @@ function aplicarUna(d, o, reg, avisos) {
   if (o.tipo === 'guardar') {
     const col = d[o.col]; if (!col) return { motivo: `Colección desconocida: ${o.col}` };
     const puede = o.col === 'planesVV' ? ['autor', 'validador', 'admin'] : ['autor', 'admin'];
-    if (!puede.some(x => tieneRol(d, o.cuenta, x))) return { motivo: `${o.cuenta} no tiene rol de autor en el almacén` };
+    if (!puede.some(x => tieneRol(d, o.cuenta, x))) return { motivo: `${o.cuenta} no tiene rol de técnico en el almacén` };
     if (o.col === 'sistemas' && !tieneRol(d, o.cuenta, 'admin')) return { motivo: 'Solo un administrador gestiona los sistemas' };
     const cur = col[o.uid];
     if (!o.base) {

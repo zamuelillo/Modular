@@ -110,7 +110,7 @@ export async function cargarRegistro() {
 }
 function accionesBuzon(m) {
   const r = m.requisito && C.d?.requisitos[m.requisito], out = [];
-  if (m.tipo === 'cambio' && !m.respuesta) out.push({ etiqueta: 'Responder', primaria: true, deshabilitada: C.puede('autor') ? null : 'Responde un autor de Requisitos', fn: () => responderCambio(C, m) });
+  if (m.tipo === 'cambio' && !m.respuesta) out.push({ etiqueta: 'Responder', primaria: true, deshabilitada: C.puede('autor') ? null : 'Responde un técnico de Requisitos', fn: () => responderCambio(C, m) });
   if (r) out.push({ etiqueta: `Abrir ${r.id}`, fn: () => C.irA('requisitos', r.uid) });
   return out;
 }
@@ -170,7 +170,7 @@ function avisos() {
   if (s.estado.fase === 'sin-conexion') out.push(`<div class="banner">Sin conexión con la carpeta: sigues trabajando en tu copia local; ${s.pendientes.length} cambio(s) se publicarán al recuperar la conexión. <span class="muted small">${esc(s.estado.error || '')}</span> <button class="btn sm" data-acc="reintentar">Reintentar</button></div>`);
   else if (s.estado.error && s.pendientes.length) out.push(`<div class="banner err">${esc(s.estado.error)} <button class="btn sm" data-acc="reintentar">Reintentar</button></div>`);
   if (s.conflictos.length && C.tab !== 'conflictos') out.push(`<div class="banner err">${s.conflictos.length} cambio(s) no se han publicado porque chocan con la versión de red. <button class="btn sm" data-tab="conflictos">Resolver</button></div>`);
-  if (s.oficial && !C.roles().length) out.push(`<div class="banner">${esc(C.nombre())} (<span class="mono">${esc(C.ident.cuenta)}</span>) no tiene rol en Requisitos: lo ves todo en <b>solo lectura</b> y puedes comentar en el buzón. Los roles los asigna el administrador de Requisitos o un superusuario.</div>`);
+  if (s.oficial && !C.roles().length) out.push(`<div class="banner">${esc(C.nombre())} (<span class="mono">${esc(C.ident.cuenta)}</span>) no tiene rol en Requisitos: lo ves todo en <b>solo lectura</b> y puedes comentar en el buzón. Los roles los asigna el administrador de Requisitos o un superusuario, en la pantalla inicial.</div>`);
   if (s.oficial && !C.registro && !C.regError && C.puede('admin')) out.push(`<div class="banner info">Este proyecto todavía no tiene el registro de usuarios común a Requisitos y V&amp;V. <button class="btn sm" data-tab="usuarios">Crearlo</button></div>`);
   if (s.vista && s._integridad && !s._integridad.ok) out.push(`<div class="banner err">El registro no cuadra: el JSON se ha modificado fuera de la aplicación. <button class="btn sm" data-tab="registro">Ver detalles</button></div>`);
   return out.join('');

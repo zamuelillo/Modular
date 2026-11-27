@@ -166,7 +166,7 @@ export function enlazarVerificacion(main, C, r) {
 /* Responder a una solicitud de cambio de V&V (desde la ficha o desde el buzón). */
 export function responderCambio(C, m) {
   if (!m) return; const r = C.d?.requisitos[m.requisito];
-  if (!C.puede('autor')) return toast('Responde un autor de Requisitos', 'err');
+  if (!C.puede('autor')) return toast('Responde un técnico de Requisitos', 'err');
   modal(`<h2>Responder a V&amp;V</h2><p class="small">${r ? `<span class="mono">${esc(r.id)}</span> · ` : ''}«${esc(m.texto)}» · ${esc(m.por)}</p>
     <label class="f"><span>Respuesta</span><textarea class="inp" id="rt" rows="3" placeholder="Qué se hace y en qué revisión"></textarea></label>
     <p class="muted small">Para incorporar el cambio, edita el requisito: al guardar se ofrece responder «aceptada» automáticamente.</p>

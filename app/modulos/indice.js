@@ -2,7 +2,7 @@
 export const MODULOS = [
  {
   "formato": "vertice-modulo",
-  "version": 2,
+  "version": 3,
   "id": "requisitos",
   "nombre": "Requisitos",
   "descripcion": "Redactar, revisar y aprobar los requisitos del sistema.",
@@ -17,20 +17,6 @@ export const MODULOS = [
     "Decisiones por rol en la carpeta compartida"
    ]
   },
-  "roles": {
-   "autor": "Autor",
-   "validador": "Validador",
-   "autoridad": "Autoridad competente",
-   "admin": "Administrador"
-  },
-  "gestionaRoles": "admin",
-  "textoGestor": "el administrador de Requisitos",
-  "registro": {
-   "clave": "req",
-   "siempre": true,
-   "sinAcceso": false
-  },
-  "ayudaRoles": "Autor: crea, edita y propone requisitos; responde a V&V. Validador: revisa, acepta o rechaza; confirma el estado VV. Autoridad competente: aprueba formalmente. Administrador: sistemas, configuración, copias y roles de Requisitos.",
   "exportaPaquete": true,
   "mensajes": {
    "peticion": {
@@ -38,11 +24,6 @@ export const MODULOS = [
     "para": "vv",
     "estilo": "pet"
    }
-  },
-  "atienden": {
-   "cambio": [
-    "autor"
-   ]
   },
   "trazas": {
    "prefijo": "req",
@@ -78,26 +59,47 @@ export const MODULOS = [
   ],
   "ganchos": "js/motor.js",
   "publico": "js/publico.js",
+  "roles": {
+   "admin": "admin",
+   "resp": "autoridad",
+   "tec": "autor",
+   "rev": "validador"
+  },
+  "ayudaRoles": {
+   "admin": "Sistemas, configuración, copias, migración y roles de Requisitos.",
+   "resp": "Aprueba formalmente los requisitos, reabre los aprobados y cierra baselines.",
+   "tec": "Crea, edita y propone requisitos y planes VV; responde a las solicitudes de V&V.",
+   "rev": "Revisa, acepta o rechaza; valida las derivaciones y confirma el estado VV."
+  },
+  "registro": {
+   "clave": "req",
+   "siempre": true
+  },
+  "atienden": {
+   "cambio": [
+    "tec"
+   ]
+  },
   "demo": {
    "porCuenta": {
     "DEMO\\ana": [
      "admin",
-     "autor",
-     "validador"
+     "tec",
+     "rev"
     ],
     "DEMO\\luis": [
-     "autor",
-     "validador"
+     "tec",
+     "rev"
     ],
     "DEMO\\eva": [
-     "autoridad"
+     "resp"
     ]
    }
   }
  },
  {
   "formato": "vertice-modulo",
-  "version": 2,
+  "version": 3,
   "id": "vv",
   "nombre": "V&V",
   "descripcion": "Trazabilidad de la verificación y la validación.",
@@ -112,30 +114,6 @@ export const MODULOS = [
     "Matriz, tendencias e informes"
    ]
   },
-  "roles": {
-   "chief": "Chief Engineer",
-   "resp": "Responsable del ensayo",
-   "ing": "Ingeniería de ensayos",
-   "vv": "Jefatura de V&V (aprobación)",
-   "dir": "Director de ensayo en vuelo",
-   "pil": "Piloto",
-   "insp": "Inspección de mantenimiento",
-   "seg": "Seguridad de vuelo",
-   "tlm": "Telemetría",
-   "rev": "Revisión independiente",
-   "cal": "Calidad",
-   "claves": "Gestor de claves"
-  },
-  "gestionaRoles": "chief",
-  "textoGestor": "el Chief Engineer",
-  "registro": {
-   "clave": "vv",
-   "siempre": true,
-   "sinAcceso": true,
-   "catalogo": "catalogoVV",
-   "adoptado": "vvAdoptado"
-  },
-  "ayudaRoles": "Cualquier rol de V&V edita el proyecto de V&V y pide cambios a Requisitos. Chief Engineer, Responsable del ensayo, Ingeniería de ensayos y Jefatura de V&V atienden las peticiones de verificación. El Chief Engineer asigna los roles de V&V. Las firmas siguen siendo personales.",
   "exportaPaquete": false,
   "mensajes": {
    "cambio": {
@@ -143,14 +121,6 @@ export const MODULOS = [
     "para": "requisitos",
     "estilo": "cam"
    }
-  },
-  "atienden": {
-   "peticion": [
-    "chief",
-    "resp",
-    "ing",
-    "vv"
-   ]
   },
   "trazas": {
    "prefijo": "vv",
@@ -178,7 +148,82 @@ export const MODULOS = [
   ],
   "ganchos": "js/motor.js",
   "publico": "js/publico.js",
+  "roles": {
+   "admin": "admin",
+   "resp": "resp",
+   "tec": "tec",
+   "rev": "rev"
+  },
+  "ayudaRoles": {
+   "admin": "Configuración del proyecto de V&V (niveles, parámetros, plantillas), funciones de ensayo y roles de V&V.",
+   "resp": "Aprueba y decide: cierres, concesiones y conformidad de V&V.",
+   "tec": "Actividades, campañas, ejecuciones y no conformidades; atiende las peticiones de verificación.",
+   "rev": "Revisión independiente de ejecuciones y no conformidades."
+  },
+  "funciones": {
+   "chief": "Chief Engineer",
+   "resp": "Responsable del ensayo",
+   "ing": "Ingeniería de ensayos",
+   "vv": "Jefatura de V&V (aprobación)",
+   "dir": "Director de ensayo en vuelo",
+   "pil": "Piloto",
+   "insp": "Inspección de mantenimiento",
+   "seg": "Seguridad de vuelo",
+   "tlm": "Telemetría",
+   "rev": "Revisión independiente",
+   "cal": "Calidad",
+   "claves": "Gestor de claves"
+  },
+  "ayudaFunciones": "Quién firma cada paso de una ejecución, asiste al briefing o figura en el informe. No dan permisos sobre los datos; pueden ser personas sin acceso a la aplicación.",
+  "registro": {
+   "clave": "vvr",
+   "siempre": false,
+   "claveFunciones": "vv",
+   "funcionesSiempre": true,
+   "sinAcceso": true,
+   "catalogo": "catalogoVV",
+   "adoptado": "vvAdoptado",
+   "derivarDeFunciones": {
+    "chief": [
+     "admin",
+     "resp"
+    ],
+    "vv": [
+     "resp"
+    ],
+    "resp": [
+     "tec"
+    ],
+    "ing": [
+     "tec"
+    ],
+    "rev": [
+     "rev"
+    ]
+   }
+  },
+  "atienden": {
+   "peticion": [
+    "resp",
+    "tec"
+   ]
+  },
   "demo": {
+   "porCuenta": {
+    "DEMO\\luis": [
+     "tec"
+    ],
+    "DEMO\\mcastillo": [
+     "admin",
+     "resp"
+    ],
+    "DEMO\\lprieto": [
+     "tec"
+    ],
+    "DEMO\\nferrer": [
+     "rev"
+    ]
+   },
    "porNombre": {
     "chief": [
      "M. Castillo"

@@ -1,6 +1,6 @@
 {
   "formato": "vertice-modulo",
-  "version": 2,
+  "version": 3,
   "id": "requisitos",
   "nombre": "Requisitos",
   "descripcion": "Redactar, revisar y aprobar los requisitos del sistema.",
@@ -15,20 +15,6 @@
       "Decisiones por rol en la carpeta compartida"
     ]
   },
-  "roles": {
-    "autor": "Autor",
-    "validador": "Validador",
-    "autoridad": "Autoridad competente",
-    "admin": "Administrador"
-  },
-  "gestionaRoles": "admin",
-  "textoGestor": "el administrador de Requisitos",
-  "registro": {
-    "clave": "req",
-    "siempre": true,
-    "sinAcceso": false
-  },
-  "ayudaRoles": "Autor: crea, edita y propone requisitos; responde a V&V. Validador: revisa, acepta o rechaza; confirma el estado VV. Autoridad competente: aprueba formalmente. Administrador: sistemas, configuración, copias y roles de Requisitos.",
   "exportaPaquete": true,
   "mensajes": {
     "peticion": {
@@ -36,11 +22,6 @@
       "para": "vv",
       "estilo": "pet"
     }
-  },
-  "atienden": {
-    "cambio": [
-      "autor"
-    ]
   },
   "trazas": {
     "prefijo": "req",
@@ -76,19 +57,40 @@
   ],
   "ganchos": "js/motor.js",
   "publico": "js/publico.js",
+  "roles": {
+    "admin": "admin",
+    "resp": "autoridad",
+    "tec": "autor",
+    "rev": "validador"
+  },
+  "ayudaRoles": {
+    "admin": "Sistemas, configuración, copias, migración y roles de Requisitos.",
+    "resp": "Aprueba formalmente los requisitos, reabre los aprobados y cierra baselines.",
+    "tec": "Crea, edita y propone requisitos y planes VV; responde a las solicitudes de V&V.",
+    "rev": "Revisa, acepta o rechaza; valida las derivaciones y confirma el estado VV."
+  },
+  "registro": {
+    "clave": "req",
+    "siempre": true
+  },
+  "atienden": {
+    "cambio": [
+      "tec"
+    ]
+  },
   "demo": {
     "porCuenta": {
       "DEMO\\ana": [
         "admin",
-        "autor",
-        "validador"
+        "tec",
+        "rev"
       ],
       "DEMO\\luis": [
-        "autor",
-        "validador"
+        "tec",
+        "rev"
       ],
       "DEMO\\eva": [
-        "autoridad"
+        "resp"
       ]
     }
   }

@@ -47,8 +47,8 @@ export async function abrirIo(ident) {
 /* Usuarios de demostración (navegador). En el escritorio la identidad es la sesión de Windows. */
 const du = (u, nombre, nota) => ({ cuenta: 'DEMO\\' + u, usuario: u, dominio: 'DEMO', equipo: 'NAVEGADOR', fuente: 'demostración', nombre, nota });
 export const DEMO_USUARIOS = [
-  du('ana', 'Ana Ruiz', 'superusuario'), du('luis', 'Luis Gómez', 'autor y validador · Ingeniería de ensayos'), du('eva', 'Eva Martín', 'autoridad competente'),
-  du('mcastillo', 'M. Castillo', 'Chief Engineer'), du('lprieto', 'L. Prieto', 'Responsable del ensayo'), du('nferrer', 'N. Ferrer', 'Calidad · Gestor de claves'),
+  du('ana', 'Ana Ruiz', 'superusuario'), du('luis', 'Luis Gómez', 'técnico y revisor de Requisitos · técnico de V&V'), du('eva', 'Eva Martín', 'responsable de Requisitos'),
+  du('mcastillo', 'M. Castillo', 'administrador y responsable de V&V (Chief Engineer)'), du('lprieto', 'L. Prieto', 'técnico de V&V (Responsable del ensayo)'), du('nferrer', 'N. Ferrer', 'revisor de V&V (Calidad, Gestor de claves)'),
   du('marta', 'Marta Sanz', 'sin roles: solo lectura')];
 const K_ID = 'vertice-identidad-demo';
 export function identidadDemo() {
@@ -150,7 +150,7 @@ async function recorrer(io, raiz, rel, out, fuera) {
 /* Quién exporta: el superusuario y los gestores de los módulos que lo declaran (exportaPaquete). */
 const exportadores = () => MOD.modulos().filter(m => m.exportaPaquete);
 export const puedeExportar = (R, cuenta) => !R || esSuper(R, cuenta) || exportadores().some(m => puedeGestionar(R, cuenta, m.id));
-export const textoExportadores = () => ['el superusuario', ...exportadores().map(m => m.textoGestor || `quien gestiona los roles de ${m.nombre}`)].join(' y ');
+export const textoExportadores = () => ['el superusuario', ...exportadores().map(m => MOD.textoGestor(m.id))].join(' y ');
 export async function exportarPaquete(io, P, ident, { historial = false } = {}) {
   P = limpia(P); const R = await leerRegistro(io, P);
   if (!puedeExportar(R, ident.cuenta)) throw new Error(`Exportan el proyecto completo ${textoExportadores()}`);
@@ -209,55 +209,63 @@ export async function importarPaquete(io, P, ident, paq, { reemplazar = false } 
 }
 
 // ---------------------------------------------------------------- roles
-/* Roles por módulo (manifiestos). clave: la del módulo en el registro (u[clave]); se admite el id o la clave. */
+/* Roles estándar por módulo (Administrador, Responsable, Técnico, Revisor: motor/modulos.js) y funciones propias de
+   algunos módulos (V&V: funciones de ensayo). En el registro: u[clave] = roles (ids que guarda el módulo) y
+   u[claveFunciones] = funciones. Se admite el id del módulo o su clave. */
 const clave = id => MOD.claveRegistro(id);
-const ampliable = id => !!MOD.porClave(id)?.registro?.catalogo;
+const claveF = id => MOD.claveFunciones(id);
 const validos = (R, id) => new Set(MOD.catalogo(R, id).map(r => r.id));
 const bajo = s => String(s || '').trim().toLowerCase();
 export const usuarioDe = (R, cuenta) => (R && cuenta ? Object.values(R.usuarios).find(u => u.cuenta && bajo(u.cuenta) === bajo(cuenta)) : null) || null;
 export const vigente = u => !!(u && u.activo && u.acceso);
 export const esSuper = (R, cuenta) => { const u = usuarioDe(R, cuenta); return vigente(u) && !!u.super; };
-/* Roles de una cuenta en un módulo (el superusuario los tiene todos). */
+/* Roles de una persona en un módulo: los registrados y, si el registro es anterior a los roles estándar, los que se
+   deducen de sus funciones (V&V: Chief Engineer → Administrador y Responsable…). */
+function rolesDe(R, u, id) {
+  const ok = validos(R, id), xs = (u[clave(id)] || []).filter(x => ok.has(x));
+  return R?.rolesEstandar ? xs : [...new Set([...xs, ...MOD.rolesDeducidos(id, u[claveF(id)] || [])])];
+}
 export function rolesEn(R, cuenta, id) {
   const u = usuarioDe(R, cuenta); if (!vigente(u)) return [];
-  if (u.super) return MOD.catalogo(R, id).map(r => r.id);
-  const xs = (u[clave(id)] || []).slice(); if (ampliable(id)) return xs;
-  const ok = validos(R, id); return xs.filter(x => ok.has(x));
+  return u.super ? MOD.catalogo(R, id).map(r => r.id) : rolesDe(R, u, id);
 }
+export const funcionesDe = (R, u, id) => claveF(id) ? (u?.[claveF(id)] || []).slice() : [];
 export const nombreRol = (R, id, rol) => MOD.nombreRol(R, id, rol);
-/* ambito: el id (o la clave) de un módulo: gestiona sus roles; 'alta': dar de alta personas (cualquier gestor). */
+/* ambito: el id (o la clave) de un módulo: gestiona sus roles y funciones (su Administrador); 'alta': dar de alta personas. */
 export function puedeGestionar(R, cuenta, ambito) {
   const u = usuarioDe(R, cuenta); if (!vigente(u)) return false;
   if (u.super) return true;
-  const gestiona = m => !!m.gestionaRoles && (u[m.registro?.clave || m.id] || []).includes(m.gestionaRoles);
+  const gestiona = m => !!MOD.gestor(m.id) && rolesDe(R, u, m.id).includes(MOD.gestor(m.id));
   if (ambito === 'alta') return MOD.modulos().some(gestiona);
   const m = MOD.porClave(ambito); return !!m && gestiona(m);
 }
-export const resumenRoles = (R, u) => [u.super ? 'Superusuario' : '', ...MOD.modulos().flatMap(m => (u[clave(m.id)] || []).map(r => MOD.nombreRol(R, m.id, r)))].filter(Boolean);
-const quienGestiona = id => MOD.porClave(id)?.textoGestor || `quien gestiona los roles de ${MOD.porClave(id)?.nombre || id}`;
+export const resumenRoles = (R, u) => [u.super ? 'Superusuario' : '', ...MOD.modulos().flatMap(m => [...rolesDe(R, u, m.id).map(r => `${MOD.nombreRol(R, m.id, r)} de ${m.nombre}`), ...funcionesDe(R, u, m.id).map(f => MOD.nombreFuncion(R, m.id, f))])].filter(Boolean);
+const quienGestiona = id => MOD.textoGestor(id);
 
-/* Compatibilidad con Requisitos y V&V (módulos anteriores al motor declarativo). */
+/* Compatibilidad con Requisitos y V&V. */
 export const ROLES_REQ = MOD.rolesFijos('requisitos');
-export const ROLES_VV_DEF = Object.entries(MOD.rolesFijos('vv')).map(([id, nombre]) => ({ id, nombre }));
+export const ROLES_VV_DEF = MOD.funciones(null, 'vv');
 export const ROLES_VV_ATIENDEN = MOD.atienden('peticion');
-export const catalogoVV = R => MOD.catalogo(R, 'vv');
-export const nombreRolVV = (R, id) => MOD.nombreRol(R, 'vv', id);
+export const catalogoVV = R => MOD.funciones(R, 'vv');
+export const nombreRolVV = (R, id) => MOD.nombreFuncion(R, 'vv', id);
+export const nombreFuncion = (R, id, f) => MOD.nombreFuncion(R, id, f);
 export const rolesReq = (R, cuenta) => rolesEn(R, cuenta, 'requisitos');
 export const rolesVV = (R, cuenta) => rolesEn(R, cuenta, 'vv');
 
 // ---------------------------------------------------------------- registro
-/* Campos del registro que declaran los módulos: el catálogo de roles de los que los amplían y si ya se adoptaron. */
+/* Campos del registro que declaran los módulos: el catálogo de funciones de los que las amplían y si ya se adoptaron. */
 const extrasRegistro = () => MOD.modulos().map(m => m.registro || {});
+const claves = () => MOD.modulos().flatMap(m => [clave(m.id), claveF(m.id)].filter(Boolean));
 export function registroVacio(proyecto = {}) {
   const R = { formato: FORMATO_REG, version: 1, revision: 0, creado: M.ahora(), actualizado: M.ahora(), publicadoPor: null, proyecto: { codigo: proyecto.codigo || '', nombre: proyecto.nombre || '' }, usuarios: {}, registro: [] };
   for (const x of extrasRegistro()) { if (x.adoptado) R[x.adoptado] = false; if (x.catalogo) R[x.catalogo] = []; }
   return R;
 }
-const usuarioVacio = o => { const u = { clave: '', cuenta: null, nombre: '', acceso: true, activo: true, super: false, ...o }; for (const m of MOD.modulos()) u[clave(m.id)] = u[clave(m.id)] || []; return u; };
+const usuarioVacio = o => { const u = { clave: '', cuenta: null, nombre: '', acceso: true, activo: true, super: false, ...o }; for (const k of claves()) u[k] = u[k] || []; return u; };
 export function normalizar(d) {
   d.usuarios = d.usuarios || {}; d.registro = d.registro || [];
   for (const x of extrasRegistro()) if (x.catalogo) d[x.catalogo] = d[x.catalogo] || [];
-  for (const u of Object.values(d.usuarios)) { for (const m of MOD.modulos()) u[clave(m.id)] = u[clave(m.id)] || []; u.acceso = u.acceso !== false; u.activo = u.activo !== false; u.super = !!u.super; }
+  for (const u of Object.values(d.usuarios)) { for (const k of claves()) u[k] = u[k] || []; u.acceso = u.acceso !== false; u.activo = u.activo !== false; u.super = !!u.super; }
   return d;
 }
 export async function leerRegistro(io, P) {
@@ -265,12 +273,16 @@ export async function leerRegistro(io, P) {
   const d = JSON.parse(l.texto); return d && d.formato === FORMATO_REG ? normalizar(d) : null;
 }
 const slug = s => bajo(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'persona';
-/* Lo que se registra de cada usuario (y se verifica). Los roles de los módulos con registro.siempre van siempre
-   (Requisitos y V&V: así se verifican igual los registros anteriores); los demás, solo si la persona tiene alguno. */
+/* Lo que se registra de cada usuario (y se verifica). Los campos marcados «siempre» en el manifiesto van siempre
+   (Requisitos y las funciones de V&V: así se verifican igual los registros anteriores); los demás, solo si la persona tiene alguno. */
 const foto = u => {
   const o = { cuenta: u.cuenta || null, nombre: u.nombre, acceso: u.acceso, activo: u.activo, super: u.super };
-  for (const m of MOD.modulos()) { const k = clave(m.id), xs = u[k] || []; if (m.registro?.siempre || xs.length) o[k] = [...xs].sort(); }
-  for (const k of Object.keys(u)) if (Array.isArray(u[k]) && !(k in o) && u[k].length && !['registro'].includes(k)) o[k] = [...u[k]].sort();   // roles de módulos que ya no están
+  for (const m of MOD.modulos()) {
+    const x = m.registro || {}, k = clave(m.id), kf = claveF(m.id);
+    if (x.siempre || (u[k] || []).length) o[k] = [...(u[k] || [])].sort();
+    if (kf && (x.funcionesSiempre || (u[kf] || []).length)) o[kf] = [...(u[kf] || [])].sort();
+  }
+  for (const k of Object.keys(u)) if (Array.isArray(u[k]) && !(k in o) && u[k].length && !['registro'].includes(k)) o[k] = [...u[k]].sort();   // campos de módulos que ya no están
   return o;
 };
 
@@ -307,9 +319,10 @@ export function comprobar(R) {
     }
     if (u.super && !u.acceso) throw new Error(`${u.nombre}: un superusuario necesita acceso a la aplicación`);
     for (const m of MOD.modulos()) {
-      const k = clave(m.id), ok = validos(R, m.id); u[k] = [...new Set(u[k] || [])];
-      if (!ampliable(m.id)) u[k] = u[k].filter(r => ok.has(r));
-      if (!u.acceso && !MOD.admiteSinAcceso(m.id)) u[k] = [];
+      const k = clave(m.id), kf = claveF(m.id), ok = validos(R, m.id);
+      u[k] = [...new Set(u[k] || [])].filter(r => ok.has(r));
+      if (!u.acceso) u[k] = [];                                    // los roles dan permisos: hace falta acceso
+      if (kf) { u[kf] = [...new Set(u[kf] || [])]; if (!u.acceso && !MOD.admiteSinAcceso(m.id)) u[kf] = []; }
     }
   }
   if (!us.some(u => u.super && u.activo && u.acceso)) throw new Error('Debe quedar al menos un superusuario activo');
@@ -333,8 +346,8 @@ export async function verificarRegistro(R) {
   return { ok: !problemas.length, problemas };
 }
 
-/* Alta o cambio de un usuario. Lo que cada gestor puede tocar: el superusuario, todo; quien gestiona los roles
-   de un módulo (manifiesto: gestionaRoles), los roles de ese módulo, y puede dar de alta personas. */
+/* Alta o cambio de un usuario. El superusuario, todo; el Administrador de un módulo, los roles y funciones de ese
+   módulo, y puede dar de alta personas. */
 export function guardarUsuario(R, actor, datos) {
   const sup = esSuper(R, actor), mods = MOD.modulos(), g = Object.fromEntries(mods.map(m => [clave(m.id), puedeGestionar(R, actor, m.id)]));
   if (!sup && !Object.values(g).some(Boolean)) throw new Error(`Solo un superusuario o quien gestiona los roles de un módulo (${mods.map(m => quienGestiona(m.id)).join(', ')}) gestiona usuarios`);
@@ -345,13 +358,13 @@ export function guardarUsuario(R, actor, datos) {
   const general = ['cuenta', 'nombre', 'acceso', 'activo', 'super'].filter(cambia);
   if (cur && general.length && !sup) throw new Error(`Solo un superusuario cambia ${general.join(', ')} de un usuario existente`);
   if (!cur && cambia('super') && !sup) throw new Error('Solo un superusuario nombra superusuarios');
-  for (const m of mods) { const k = clave(m.id); if (cambia(k) && !g[k]) throw new Error(`Los roles de ${m.nombre} los asigna ${quienGestiona(m.id)} o un superusuario`); }
-  const campos = ['cuenta', 'nombre', 'acceso', 'activo', 'super', ...mods.map(m => clave(m.id))];
+  for (const m of mods) { const k = clave(m.id), kf = claveF(m.id); if ((cambia(k) || (kf && cambia(kf))) && !g[k]) throw new Error(`Los roles${kf ? ' y funciones' : ''} de ${m.nombre} los asigna ${quienGestiona(m.id)} o un superusuario`); }
+  const campos = ['cuenta', 'nombre', 'acceso', 'activo', 'super', ...claves()];
   for (const k of campos) if (datos[k] !== undefined) n[k] = M.clone(datos[k]);
   n.nombre = String(n.nombre || '').trim(); n.cuenta = n.acceso ? String(n.cuenta || '').trim() : (n.cuenta ? String(n.cuenta).trim() : null);
   if (!cur) { n.clave = n.acceso && n.cuenta ? 'c:' + bajo(n.cuenta) : 'p:' + slug(n.nombre); let k = n.clave, i = 2; while (R.usuarios[k]) k = n.clave + '-' + i++; n.clave = k; }
   n.ver = (cur?.ver || 0) + 1; R.usuarios[n.clave] = n;
-  const det = cur ? [general.length ? 'cambia ' + general.join(', ') : '', ...mods.filter(m => !M.igual(cur[clave(m.id)] || [], n[clave(m.id)])).map(m => 'roles de ' + m.nombre)].filter(Boolean).join('; ') : 'Alta' + (n.acceso ? '' : ' (sin acceso)');
+  const det = cur ? [general.length ? 'cambia ' + general.join(', ') : '', ...mods.filter(m => !M.igual(cur[clave(m.id)] || [], n[clave(m.id)])).map(m => 'roles de ' + m.nombre), ...mods.filter(m => claveF(m.id) && !M.igual(cur[claveF(m.id)] || [], n[claveF(m.id)])).map(m => 'funciones de ' + m.nombre)].filter(Boolean).join('; ') : 'Alta' + (n.acceso ? '' : ' (sin acceso)');
   return [{ tipo: cur ? 'cambio' : 'alta', objetivo: n.clave, detalle: det || 'Sin cambios' }];
 }
 /* Crea el registro: el creador es el primer superusuario. semilla: { modulo, usuarios: [{cuenta, nombre, activo, roles, alta}] },
@@ -360,7 +373,8 @@ export function crearRegistro(io, P, ident, { proyecto = {}, semilla = null, nom
   return modificarRegistro(io, P, ident, R => {
     R.proyecto = { codigo: proyecto.codigo || '', nombre: proyecto.nombre || '' };
     /* El proyecto gobierna los roles de todos los módulos desde el principio: catálogo del manifiesto y nada que adoptar. */
-    for (const m of MOD.modulos()) { const x = m.registro || {}; if (x.catalogo && !(R[x.catalogo] || []).length) R[x.catalogo] = MOD.catalogo(null, m.id).map(r => ({ ...r })); if (x.adoptado) R[x.adoptado] = true; }
+    for (const m of MOD.modulos()) { const x = m.registro || {}; if (x.catalogo && !(R[x.catalogo] || []).length) R[x.catalogo] = MOD.funciones(null, m.id).map(r => ({ ...r })); if (x.adoptado) R[x.adoptado] = true; }
+    R.rolesEstandar = true;
     const ev = [];
     if (semilla?.modulo) {
       const k = clave(semilla.modulo), ok = validos(R, semilla.modulo), nom = MOD.nombre(semilla.modulo);
@@ -380,7 +394,7 @@ export function crearRegistro(io, P, ident, { proyecto = {}, semilla = null, nom
 /* Adopta los roles que un módulo tenía en sus propios datos (por nombre de persona; V&V antes del registro común).
    Las personas que no están se dan de alta «sin acceso». Desde entonces esos roles se gestionan aquí. */
 export function adoptarRoles(R, actor, id, roles) {
-  const m = MOD.porClave(id), k = clave(id), x = m?.registro || {};
+  const m = MOD.porClave(id), k = claveF(id) || clave(id), x = m?.registro || {};
   if (!puedeGestionar(R, actor, id)) throw new Error(`Solo un superusuario o ${quienGestiona(id)} adoptan los roles de ${m?.nombre || id}`);
   const ev = [], porNombre = new Map(Object.values(R.usuarios).map(u => [bajo(u.nombre), u]));
   if (x.catalogo) R[x.catalogo] = roles.map(r => ({ id: r.id, nombre: r.nombre }));
@@ -395,9 +409,24 @@ export function adoptarRoles(R, actor, id, roles) {
   return ev;
 }
 export const adoptarRolesVV = (R, actor, roles) => adoptarRoles(R, actor, 'vv', roles);
-/* Personas de cada rol de un módulo según el registro (incluidas las «sin acceso»), por nombre. */
+/* Pasa un registro anterior a los roles estándar: lo que se deducía de las funciones queda registrado como roles
+   (cada cambio, en el historial). Solo un superusuario, una vez. */
+export function normalizarRoles(R, actor) {
+  if (!esSuper(R, actor)) throw new Error('Los roles los normaliza un superusuario');
+  if (R.rolesEstandar) return [];
+  const ev = [];
+  for (const u of Object.values(R.usuarios)) {
+    const cambios = [];
+    for (const m of MOD.modulos()) { const k = clave(m.id), antes = u[k] || [], nuevos = u.acceso ? rolesDe(R, u, m.id) : antes; if (!M.igual([...antes].sort(), [...nuevos].sort())) { u[k] = nuevos; cambios.push(m.nombre); } }
+    if (cambios.length) { u.ver = (u.ver || 0) + 1; ev.push({ tipo: 'cambio', objetivo: u.clave, detalle: `Roles estándar de ${cambios.join(', ')} (deducidos de sus funciones)` }); }
+  }
+  R.rolesEstandar = true;
+  ev.push({ tipo: 'normalizacion', objetivo: null, detalle: 'Roles estándar: Administrador, Responsable, Técnico y Revisor en cada módulo' });
+  return ev;
+}
+/* Personas de cada función de un módulo según el registro (incluidas las «sin acceso»), por nombre. */
 export function personasDe(R, id) {
-  const out = {}, k = clave(id); for (const r of MOD.catalogo(R, id)) out[r.id] = [];
+  const out = {}, k = claveF(id) || clave(id); for (const r of (claveF(id) ? MOD.funciones(R, id) : MOD.catalogo(R, id))) out[r.id] = [];
   for (const u of Object.values(R.usuarios)) if (u.activo) for (const rid of u[k] || []) (out[rid] = out[rid] || []).push(u.nombre);
   for (const c of Object.keys(out)) out[c].sort((a, b) => a.localeCompare(b, 'es'));
   return out;
@@ -413,16 +442,17 @@ export function crearRegistroDemo(io, P) {
   const [ana] = DEMO_USUARIOS;
   return modificarRegistro(io, P, ana, R => {
     R.proyecto = { codigo: 'UAV-X1', nombre: 'UAV-X1 · Prototipo de inspección' };
-    for (const m of MOD.modulos()) { const x = m.registro || {}; if (x.catalogo) R[x.catalogo] = MOD.catalogo(null, m.id).map(r => ({ ...r })); if (x.adoptado) R[x.adoptado] = true; }
+    for (const m of MOD.modulos()) { const x = m.registro || {}; if (x.catalogo) R[x.catalogo] = MOD.funciones(null, m.id).map(r => ({ ...r })); if (x.adoptado) R[x.adoptado] = true; }
+    R.rolesEstandar = true;
     const ev = [], porNombre = new Map();
     for (const d of DEMO_USUARIOS) {
       const c = 'c:' + bajo(d.cuenta), u = usuarioVacio({ clave: c, cuenta: d.cuenta, nombre: d.nombre, super: d === ana, alta: M.ahora(), ver: 1 });
-      for (const m of MOD.modulos()) u[clave(m.id)] = (m.demo?.porCuenta?.[d.cuenta] || []).slice();
+      for (const m of MOD.modulos()) u[clave(m.id)] = (m.demo?.porCuenta?.[d.cuenta] || []).map(e => MOD.idRol(m.id, e)).filter(Boolean);
       porNombre.set(d.nombre, R.usuarios[c] = u);
     }
     for (const m of MOD.modulos()) for (const [rol, ps] of Object.entries(m.demo?.porNombre || {})) for (const p of ps) {
       let u = porNombre.get(p); if (!u) { const c = 'p:' + slug(p); porNombre.set(p, u = R.usuarios[c] = usuarioVacio({ clave: c, nombre: p, acceso: false, alta: M.ahora(), ver: 1 })); }
-      u[clave(m.id)].push(rol);
+      u[claveF(m.id) || clave(m.id)].push(rol);
     }
     for (const u of Object.values(R.usuarios)) ev.push({ tipo: 'alta', objetivo: u.clave, detalle: 'Proyecto de ejemplo' + (u.super ? ' · superusuario' : '') });
     return ev;

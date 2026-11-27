@@ -44,13 +44,12 @@ nombre = a.nombre.strip(); desc = a.descripcion or f'Módulo {nombre} del proyec
 fichero = f'{a.id}.json'
 
 manifiesto = {
-  "formato": "vertice-modulo", "version": 2, "id": a.id, "nombre": nombre, "descripcion": desc, "icono": a.icono,
+  "formato": "vertice-modulo", "version": 3, "id": a.id, "nombre": nombre, "descripcion": desc, "icono": a.icono,
   "entrada": "index.html", "tecla": tecla, "datos": datos,
   "tarjeta": {"puntos": [f"Elementos de {nombre} en la carpeta del proyecto", "Roles propios en el registro común", "Mensajes y trazas con los demás módulos"]},
-  "roles": {"resp": f"Responsable de {nombre}", "edicion": "Edición"},
-  "gestionaRoles": "resp", "textoGestor": f"el Responsable de {nombre}",
-  "registro": {"clave": clave, "siempre": False, "sinAcceso": False},
-  "ayudaRoles": f"Responsable de {nombre}: asigna los roles del módulo y edita. Edición: añade y cambia elementos.",
+  "roles": {"admin": "admin", "resp": "resp", "tec": "tec", "rev": "rev"},
+  "ayudaRoles": {"admin": f"Configura {nombre} y asigna sus roles.", "resp": f"Aprueba y da la conformidad de {nombre}.", "tec": "Crea y edita los elementos.", "rev": "Revisa los elementos."},
+  "registro": {"clave": clave, "siempre": False},
   "exportaPaquete": False,
   "mensajes": {}, "atienden": {},
   "trazas": {"prefijo": prefijo, "objetos": {"elemento": f"Elemento de {nombre}, p. ej. {prefijo}:E-1"}},
@@ -59,7 +58,7 @@ manifiesto = {
   "paquete": {"incluir": [f"{datos}/**"], "excluir": ["**/*.lock"], "documentos": [f"{datos}/{fichero}"]},
   "navegador": [],
   "ganchos": "js/motor.js", "publico": "js/publico.js",
-  "demo": {"porCuenta": {"DEMO\\ana": ["resp"]}},
+  "demo": {"porCuenta": {"DEMO\\ana": ["admin"]}},
 }
 
 INDEX = f'''<!DOCTYPE html>
@@ -105,7 +104,7 @@ const buscar = q => (X.doc?.elementos || []).filter(e => !q || (e.id + ' ' + e.t
 let tutorial = null;
 const ITINERARIOS = [{{ id: 'basico', titulo: 'Primeros pasos', desc: 'La cabecera común, tus roles y los elementos del módulo.', pasos: [
   {{ t: 'Bienvenido a ' + NOMBRE, x: 'Este módulo usa la cabecera, el buscador y el tutorial comunes de Vértice.' }},
-  {{ t: 'Tus roles', x: 'Aquí ves tus roles en este módulo. Los asigna ' + 'su responsable' + ' en «Usuarios y roles».', sel: '#mis-roles' }},
+  {{ t: 'Tus roles', x: 'Aquí ves tus roles en este módulo (Administrador, Responsable, Técnico o Revisor). Los asigna su administrador en la pantalla inicial.', sel: '#mis-roles' }},
   {{ t: 'Elementos', x: 'Los elementos se guardan en la carpeta del proyecto con bloqueo y revisión.', sel: '#lista' }},
   {{ t: 'Buscar', x: 'Pulsa «Buscar» o Ctrl K para encontrar un elemento.', sel: '#vx-buscar' }}] }}];
 
@@ -189,7 +188,7 @@ Creado con `herramientas/nuevo-modulo.py`. Añadirlo no ha tocado el motor: el m
 
 | Fichero | Qué es |
 | --- | --- |
-| `modulo.json` | Manifiesto: nombre, icono y tecla de la pantalla inicial; carpeta de datos (`{datos}/`); roles y quién los gestiona; clave en el registro de usuarios (`{clave}`); prefijo de trazas (`{prefijo}:`); paquete; ganchos y API pública |
+| `modulo.json` | Manifiesto: nombre, icono y tecla de la pantalla inicial; carpeta de datos (`{datos}/`); los cuatro roles estándar (Administrador, Responsable, Técnico, Revisor); clave en el registro de usuarios (`{clave}`); prefijo de trazas (`{prefijo}:`); paquete; ganchos y API pública |
 | `index.html`, `js/app.js` | La página, con la cabecera, el buscador y el tutorial comunes |
 | `js/publico.js` | API pública (solo lectura para los demás módulos) |
 | `js/motor.js` | Ganchos para el motor: crear su parte del proyecto, demo, información y paquete |

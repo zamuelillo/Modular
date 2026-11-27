@@ -1,6 +1,6 @@
 {
   "formato": "vertice-modulo",
-  "version": 2,
+  "version": 3,
   "id": "vv",
   "nombre": "V&V",
   "descripcion": "Trazabilidad de la verificación y la validación.",
@@ -15,30 +15,6 @@
       "Matriz, tendencias e informes"
     ]
   },
-  "roles": {
-    "chief": "Chief Engineer",
-    "resp": "Responsable del ensayo",
-    "ing": "Ingeniería de ensayos",
-    "vv": "Jefatura de V&V (aprobación)",
-    "dir": "Director de ensayo en vuelo",
-    "pil": "Piloto",
-    "insp": "Inspección de mantenimiento",
-    "seg": "Seguridad de vuelo",
-    "tlm": "Telemetría",
-    "rev": "Revisión independiente",
-    "cal": "Calidad",
-    "claves": "Gestor de claves"
-  },
-  "gestionaRoles": "chief",
-  "textoGestor": "el Chief Engineer",
-  "registro": {
-    "clave": "vv",
-    "siempre": true,
-    "sinAcceso": true,
-    "catalogo": "catalogoVV",
-    "adoptado": "vvAdoptado"
-  },
-  "ayudaRoles": "Cualquier rol de V&V edita el proyecto de V&V y pide cambios a Requisitos. Chief Engineer, Responsable del ensayo, Ingeniería de ensayos y Jefatura de V&V atienden las peticiones de verificación. El Chief Engineer asigna los roles de V&V. Las firmas siguen siendo personales.",
   "exportaPaquete": false,
   "mensajes": {
     "cambio": {
@@ -46,14 +22,6 @@
       "para": "requisitos",
       "estilo": "cam"
     }
-  },
-  "atienden": {
-    "peticion": [
-      "chief",
-      "resp",
-      "ing",
-      "vv"
-    ]
   },
   "trazas": {
     "prefijo": "vv",
@@ -81,7 +49,82 @@
   ],
   "ganchos": "js/motor.js",
   "publico": "js/publico.js",
+  "roles": {
+    "admin": "admin",
+    "resp": "resp",
+    "tec": "tec",
+    "rev": "rev"
+  },
+  "ayudaRoles": {
+    "admin": "Configuración del proyecto de V&V (niveles, parámetros, plantillas), funciones de ensayo y roles de V&V.",
+    "resp": "Aprueba y decide: cierres, concesiones y conformidad de V&V.",
+    "tec": "Actividades, campañas, ejecuciones y no conformidades; atiende las peticiones de verificación.",
+    "rev": "Revisión independiente de ejecuciones y no conformidades."
+  },
+  "funciones": {
+    "chief": "Chief Engineer",
+    "resp": "Responsable del ensayo",
+    "ing": "Ingeniería de ensayos",
+    "vv": "Jefatura de V&V (aprobación)",
+    "dir": "Director de ensayo en vuelo",
+    "pil": "Piloto",
+    "insp": "Inspección de mantenimiento",
+    "seg": "Seguridad de vuelo",
+    "tlm": "Telemetría",
+    "rev": "Revisión independiente",
+    "cal": "Calidad",
+    "claves": "Gestor de claves"
+  },
+  "ayudaFunciones": "Quién firma cada paso de una ejecución, asiste al briefing o figura en el informe. No dan permisos sobre los datos; pueden ser personas sin acceso a la aplicación.",
+  "registro": {
+    "clave": "vvr",
+    "siempre": false,
+    "claveFunciones": "vv",
+    "funcionesSiempre": true,
+    "sinAcceso": true,
+    "catalogo": "catalogoVV",
+    "adoptado": "vvAdoptado",
+    "derivarDeFunciones": {
+      "chief": [
+        "admin",
+        "resp"
+      ],
+      "vv": [
+        "resp"
+      ],
+      "resp": [
+        "tec"
+      ],
+      "ing": [
+        "tec"
+      ],
+      "rev": [
+        "rev"
+      ]
+    }
+  },
+  "atienden": {
+    "peticion": [
+      "resp",
+      "tec"
+    ]
+  },
   "demo": {
+    "porCuenta": {
+      "DEMO\\luis": [
+        "tec"
+      ],
+      "DEMO\\mcastillo": [
+        "admin",
+        "resp"
+      ],
+      "DEMO\\lprieto": [
+        "tec"
+      ],
+      "DEMO\\nferrer": [
+        "rev"
+      ]
+    },
     "porNombre": {
       "chief": [
         "M. Castillo"

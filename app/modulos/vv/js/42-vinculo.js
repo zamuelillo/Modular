@@ -274,7 +274,7 @@ function vincPintarChip(){
   const n=vincPendientes();
   let u=document.getElementById("vincusr");
   if(vincOn()&&VINC.ident){if(!u){u=document.createElement("button"); u.id="vincusr"; u.className="chip syncbtn h-azul"; u.onclick=()=>openModal("identidad"); b.insertAdjacentElement("afterend",u);}
-    const r=vincRoles(); u.textContent=`${vincAutor()} · ${vincSuper()?"Superusuario":r===null?"sin registro de usuarios":r.length?r.map(x=>vincV().PR.nombreRolVV(VINC.reg,x)).join(", "):"solo lectura"}`; u.className="chip syncbtn h-"+(vincSoloLectura()?"gris":"azul"); u.title=u.textContent;}
+    const r=vincRoles(); u.textContent=`${vincAutor()} · ${vincSuper()?"Superusuario":r===null?"sin registro de usuarios":r.length?r.map(x=>vincV().PR.nombreRol(VINC.reg,'vv',x)).join(", "):"solo lectura"}`; u.className="chip syncbtn h-"+(vincSoloLectura()?"gris":"azul"); u.title=u.textContent;}
   else if(u&&u.remove) u.remove();
   /* El sobre va en el hueco común de la cabecera (a la izquierda de «Tutorial»), solo con el proyecto vinculado. */
   if(VINC.buzon&&window.MOTOR) window.MOTOR.acciones.ponerBuzon(vincOn()?VINC.buzon.boton:null);
@@ -286,7 +286,7 @@ function vincPintarChip(){
   const _persist=persist; persist=function(){if(vincSoloLectura()&&!VINC.aplicando){vincRevertir(); return;} _persist.apply(this,arguments); vincFoto(); vincProgramar();};
   const _render=renderAll; renderAll=function(){_render.apply(this,arguments); vincPintarChip();
     const m=document.getElementById("main"); if(m&&!document.getElementById("vinc-pa")){const a=vincAvisoProyecto(); if(a) m.insertAdjacentHTML("afterbegin",a);}
-    if(m&&vincSoloLectura()&&!document.getElementById("vinc-ro")) m.insertAdjacentHTML("afterbegin",`<div class="note h-gris" id="vinc-ro"><b>Solo lectura.</b> ${esc(vincAutor())} no tiene rol en V&amp;V: puedes consultar todo y comentar en el buzón, pero no modificar. Los roles de V&amp;V los asigna el Chief Engineer o un superusuario.</div>`);};
+    if(m&&vincSoloLectura()&&!document.getElementById("vinc-ro")) m.insertAdjacentHTML("afterbegin",`<div class="note h-gris" id="vinc-ro"><b>Solo lectura.</b> ${esc(vincAutor())} no tiene rol en V&amp;V: puedes consultar todo y comentar en el buzón, pero no modificar. Los roles de V&amp;V los asigna el administrador de V&amp;V o un superusuario, en la pantalla inicial.</div>`);};
   if(typeof setRol==="function"){const _setRol=setRol; setRol=function(i,k,v){if(vincRolesDelRegistro()&&k==="personas"){toast("Las personas de cada rol vienen del registro de usuarios del proyecto."); renderAll(); return;} return _setRol.apply(this,arguments);};}
   if(typeof viewRoles==="function"){const _viewRoles=viewRoles; viewRoles=function(){if(!vincRolesDelRegistro()) return _viewRoles.apply(this,arguments); return vincVistaRoles();};}
   const _openReq=openReqEditor; openReqEditor=function(id,preset){if(vincOn()){const r=id&&S.requisitos.find(x=>x.id===id); if(!id||vincEspejado(r)){toast("Los requisitos se crean y editan en el perfil Requisitos. Desde aquí puedes pedir un cambio."); if(id) vincPedirCambio(id); return;}} return _openReq(id,preset);};
@@ -335,15 +335,15 @@ function vincVistaRoles(){
   const volver=encodeURIComponent("modulos/vv/"+(location.pathname.split("/").pop()||"index.html")), PR=vincV().PR, gest=PR.puedeGestionar(VINC.reg,vincCuenta(),"vv");
   const roles=(S.roles||[]).map(r=>`<div class="lrow prow" style="cursor:default"><b>${esc(r.nombre)}</b><span>${r.personas.length?r.personas.map(p=>{const u=Object.values(VINC.reg.usuarios).find(x=>x.nombre===p); return esc(p)+(u&&!u.acceso?' <span class="sub">(sin acceso)</span>':"");}).join(", "):'<span class="muted">Nadie</span>'}</span><span class="sub">${["chief","cal","claves"].includes(r.id)?"rol fijo":""}</span></div>`).join("");
   return `<div class="stack">${rolesSigBox()}
-    <div class="note h-azul">Las personas de cada rol vienen del <b>registro de usuarios del proyecto</b>, común a Requisitos y V&amp;V (revisión ${esc(VINC.reg.revision)}). Las asigna el Chief Engineer o un superusuario. <a class="btn sm${gest?" primary":""}" href="../../usuarios.html?volver=${volver}">${gest?"Gestionar usuarios y roles":"Ver usuarios y roles"}</a></div>
-    <div class="panel"><div class="p"><h2 style="font-size:17px">Roles y responsables</h2><p class="muted" style="margin:4px 0 0;font-size:13px">En cada ejecución se elige, de estas listas, quién firma cada rol y quién asiste al briefing.</p></div><div class="list">${roles}</div></div></div>`;
+    <div class="note h-azul">Las personas de cada función de ensayo vienen del <b>registro de usuarios del proyecto</b>, común a todos los módulos (revisión ${esc(VINC.reg.revision)}). Las asigna el administrador de V&amp;V o un superusuario. Las funciones no dan permisos sobre los datos: eso lo dan los roles (Administrador, Responsable, Técnico, Revisor). <a class="btn sm${gest?" primary":""}" href="../../usuarios.html?volver=${volver}">${gest?"Gestionar usuarios y roles":"Ver usuarios y roles"}</a></div>
+    <div class="panel"><div class="p"><h2 style="font-size:17px">Funciones en los ensayos</h2><p class="muted" style="margin:4px 0 0;font-size:13px">En cada ejecución se elige, de estas listas, quién firma cada paso y quién asiste al briefing.</p></div><div class="list">${roles}</div></div></div>`;
 }
 function identidadDialog(){
   const V=vincV(); if(!V||!VINC.ident) return '<p class="muted">Sin identidad: vincula el proyecto con el perfil Requisitos.</p>';
   const PR=V.PR, R=VINC.reg, u=vincUsuario(), volver=encodeURIComponent("modulos/vv/"+(location.pathname.split("/").pop()||"index.html"));
   return `<dl class="meta"><dt>Usuario</dt><dd><b>${esc(vincAutor())}</b> · <span class="mono">${esc(vincCuenta())}</span></dd>
     <dt>Requisitos</dt><dd>${R?esc(PR.rolesReq(R,vincCuenta()).map(r=>PR.ROLES_REQ[r]).join(", ")||"solo lectura"):"—"}</dd>
-    <dt>V&amp;V</dt><dd>${R?esc(vincSuper()?"Superusuario (todos los roles)":(vincRoles().map(x=>PR.nombreRolVV(R,x)).join(", ")||"solo lectura")):"El proyecto no tiene registro de usuarios"}</dd></dl>
+    <dt>V&amp;V</dt><dd>${R?esc(vincSuper()?"Superusuario (todos los roles)":(vincRoles().map(x=>PR.nombreRol(R,'vv',x)).join(", ")||"solo lectura")):"El proyecto no tiene registro de usuarios"}</dd></dl>
     ${R&&!u?'<div class="note h-ambar">Tu cuenta no está en el registro de usuarios del proyecto: ves todo en solo lectura.</div>':""}
     <div class="toolbar" style="margin-top:10px"><a class="btn" href="../../usuarios.html?volver=${volver}">Usuarios y roles del proyecto</a></div>
     ${!V.ESCRITORIO?`<label class="f" style="margin-top:12px">Usuario de demostración (el mismo en los dos módulos)<select class="inp" onchange="vincV().PR.fijarIdentidadDemo(this.value);location.reload()">${PR.DEMO_USUARIOS.map(d=>`<option value="${esc(d.cuenta)}" ${d.cuenta===vincCuenta()?"selected":""}>${esc(d.nombre)} · ${esc(d.nota)}</option>`).join("")}</select></label>`:""}`;

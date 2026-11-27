@@ -14,7 +14,7 @@ const CHECK = [
   ['edicion', 'Dos usuarios editan a la vez el mismo requisito en la app: el segundo ve el conflicto con ambas versiones y nada se sobrescribe'],
   ['offline', 'Trabajo sin conexión en la app: los cambios quedan pendientes y se publican al volver, sin duplicarse'],
   ['restaurar', 'Restauración: se restaura una copia desde «Copias» y el contenido y el registro son los esperados'],
-  ['permisos', 'Permisos: un usuario sin rol no puede modificar; un autor no puede aceptar su propia revisión; un validador sin rol de autoridad no puede aprobar'],
+  ['permisos', 'Permisos: un usuario sin rol no puede modificar; un técnico no puede aceptar su propia revisión; un revisor sin rol de responsable no puede aprobar'],
   ['auth', 'Autenticación: la cabecera muestra la cuenta DOMINIO\\usuario de la sesión de Windows («windows-sesion») en cada equipo'],
   ['volumen', 'Volumen: la prueba de volumen con el tamaño previsto publica en un tiempo aceptable']
 ];

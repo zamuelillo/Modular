@@ -8,7 +8,7 @@ const puede = C => C.puede('autoridad') || C.puede('admin');
 export async function vistaBaselines(main, C) {
   const d = C.d, alm = C.sync.carpeta;
   main.innerHTML = `<div class="view"><h2>Baselines</h2>
-    <p class="muted">Una <b>propuesta</b> recoge todos los requisitos activos con su estado y se puede regenerar. Al <b>cerrarla</b> se congelan solo los requisitos aprobados en ese momento, sellados con hash: la baseline cerrada ya no cambia y V&amp;V la ve como vigente. Las crean y cierran la autoridad competente y el administrador.</p>
+    <p class="muted">Una <b>propuesta</b> recoge todos los requisitos activos con su estado y se puede regenerar. Al <b>cerrarla</b> se congelan solo los requisitos aprobados en ese momento, sellados con hash: la baseline cerrada ya no cambia y V&amp;V la ve como vigente. Las crean y cierran el responsable y el administrador.</p>
     ${puede(C) ? `<div class="card"><h3>Nueva propuesta</h3><div class="grid3"><label class="f"><span>Nombre</span><input class="inp" id="bn" placeholder="PDR, CDR, Cualificación…"></label><label class="f" style="grid-column:span 2"><span>Descripción</span><input class="inp" id="bd"></label></div>
       <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn primary" id="bnew">Crear propuesta con los ${Object.values(d.requisitos).filter(r => r.estado !== 'Eliminado' && r.estado !== 'Rechazado').length} requisitos activos</button></div></div>` : ''}
     <div id="bl" class="empty">Leyendo baselines…</div></div>`;

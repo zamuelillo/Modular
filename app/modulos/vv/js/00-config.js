@@ -4,7 +4,7 @@ const TAB_GROUPS = [
   ["traz","Trazabilidad",[["vista-v","Vista V"],["salud","Mapa de salud"],["requisitos","Requisitos"],["matriz","Matriz"],["tendencias","Tendencias"]]],
   ["ejec","Ejecución",[["ensayos","Actividades"],["checklists","Checklists"]]],
   ["cal","Calidad",[["nc","No conformidades"],["firmantes","Firmantes"],["auditoria","Auditoría"]]],
-  ["conf","Configuración",[["proyecto","Proyecto, campañas y aeronaves"],["parametros","Parámetros"],["tierra","Segmento tierra"],["roles","Roles y responsables"],["datos","Datos"]]]];
+  ["conf","Configuración",[["proyecto","Proyecto, campañas y aeronaves"],["parametros","Parámetros"],["tierra","Segmento tierra"],["roles","Funciones de ensayo"],["datos","Datos"]]]];
 const TABS = TAB_GROUPS.flatMap(g=>g[2]);
 const groupOf=k=>(TAB_GROUPS.find(g=>g[2].some(t=>t[0]===k))||TAB_GROUPS[0]);
 const DEF_NIVELES=[{req:"N",reqNombre:"Necesidad de usuario",test:"VAL",testNombre:"Validación"},{req:"S",reqNombre:"Sistema",test:"SYS",testNombre:"Sistema"},{req:"SS",reqNombre:"Subsistema",test:"I",testNombre:"Integración"},{req:"C",reqNombre:"Componente",test:"U",testNombre:"Unitario / componente"}];

@@ -24,32 +24,40 @@ test('hay manifiesto en cada módulo, el id coincide con la carpeta y el índice
 test('los manifiestos cumplen el contrato', () => {
   const unicos = { prefijo: new Set(), tecla: new Set(), datos: new Set(), clave: new Set() };
   const unico = (k, v, id) => { assert.ok(!unicos[k].has(v), `${id}: ${k} «${v}» repetido`); unicos[k].add(v); };
+  const STD = Object.keys(MOD.ROLES_ESTANDAR);
   for (const id of ids) {
     const m = leer(id), dir = path.join(MODULOS, id);
-    assert.equal(m.formato, 'vertice-modulo'); assert.equal(m.version, 2);
+    assert.equal(m.formato, 'vertice-modulo'); assert.equal(m.version, 3);
     for (const k of ['nombre', 'descripcion', 'icono', 'entrada', 'datos', 'tecla']) assert.ok(typeof m[k] === 'string' && m[k], `${id}.${k}`);
     for (const f of [m.entrada, m.ganchos, m.publico].filter(Boolean)) assert.ok(fs.existsSync(path.join(dir, f)), `${id}: no existe ${f}`);
     assert.ok(Array.isArray(m.tarjeta?.puntos) && m.tarjeta.puntos.length, `${id}: tarjeta.puntos`);
-    assert.ok(m.roles && Object.keys(m.roles).length, `${id}: sin roles`);
-    assert.ok(m.roles[m.gestionaRoles], `${id}: gestionaRoles no es un rol del módulo`);
-    assert.ok(m.textoGestor, `${id}: textoGestor`);
+    // Roles: los cuatro estándar, y solo esos (el manifiesto dice con qué id los guarda)
+    assert.deepEqual(Object.keys(m.roles).sort(), [...STD].sort(), `${id}: roles estándar (admin, resp, tec, rev)`);
+    assert.equal(new Set(Object.values(m.roles)).size, 4, `${id}: ids de rol repetidos`);
+    for (const e of Object.keys(m.ayudaRoles || {})) assert.ok(STD.includes(e), `${id}: ayudaRoles.${e}`);
+    for (const k of ['gestionaRoles', 'textoGestor']) assert.ok(!(k in m), `${id}: ${k} ya no se usa (el administrador gestiona)`);
     assert.ok(/^[a-z]+$/.test(m.registro?.clave || ''), `${id}: registro.clave`);
+    if (m.funciones) { assert.ok(/^[a-z]+$/.test(m.registro.claveFunciones || ''), `${id}: registro.claveFunciones`); for (const f of Object.keys(m.funciones)) assert.ok(!/\s/.test(f), `${id}: función ${f}`); }
+    for (const [f, es] of Object.entries(m.registro?.derivarDeFunciones || {})) { assert.ok(m.funciones?.[f], `${id}: deriva de una función que no existe (${f})`); es.forEach(e => assert.ok(STD.includes(e), `${id}: deriva un rol no estándar (${e})`)); }
     assert.ok(/^[a-z]+$/.test(m.trazas.prefijo) && Object.keys(m.trazas.objetos).length, `${id}: trazas`);
     assert.ok(Array.isArray(m.paquete.incluir) && m.paquete.incluir.every(r => r.startsWith(m.datos + '/')), `${id}: el paquete solo incluye su carpeta de datos`);
     for (const d of m.paquete.documentos || []) assert.ok(d.startsWith(m.datos + '/'), `${id}: documento ${d} fuera de su carpeta`);
     for (const [t, d] of Object.entries(m.mensajes || {})) { assert.ok(d.nombre && d.para && ids.includes(d.para) && d.para !== id, `${id}: mensaje ${t}`); assert.notEqual(t, 'nota', 'nota es común'); }
-    for (const [t, rs] of Object.entries(m.atienden || {})) { assert.equal(MOD.tipoMensaje(t)?.para, id, `${id}: atiende ${t}, que no va a este módulo`); rs.forEach(r => assert.ok(m.roles[r], `${id}: atiende con un rol que no existe (${r})`)); }
-    for (const rs of Object.values(m.demo?.porCuenta || {})) rs.forEach(r => assert.ok(m.roles[r], `${id}: rol de demostración ${r}`));
-    for (const r of Object.keys(m.demo?.porNombre || {})) assert.ok(m.roles[r], `${id}: rol de demostración ${r}`);
+    for (const [t, rs] of Object.entries(m.atienden || {})) { assert.equal(MOD.tipoMensaje(t)?.para, id, `${id}: atiende ${t}, que no va a este módulo`); rs.forEach(r => assert.ok(STD.includes(r), `${id}: atiende con un rol no estándar (${r})`)); }
+    for (const rs of Object.values(m.demo?.porCuenta || {})) rs.forEach(r => assert.ok(STD.includes(r), `${id}: rol de demostración ${r}`));
+    for (const f of Object.keys(m.demo?.porNombre || {})) assert.ok(m.funciones?.[f], `${id}: función de demostración ${f}`);
     unico('prefijo', m.trazas.prefijo, id); unico('tecla', m.tecla, id); unico('datos', m.datos, id); unico('clave', m.registro.clave, id);
+    if (m.registro.claveFunciones) unico('clave', m.registro.claveFunciones, id);
   }
 });
 
 test('los roles declarados coinciden con los del código', () => {
-  assert.deepEqual(leer('requisitos').roles, M.ROLES);
-  assert.deepEqual(PR.ROLES_REQ, M.ROLES);
-  assert.deepEqual(PR.ROLES_VV_ATIENDEN, ['chief', 'resp', 'ing', 'vv']);
+  assert.deepEqual(M.ROLES, { autor: 'Técnico', validador: 'Revisor', autoridad: 'Responsable', admin: 'Administrador' });
+  assert.deepEqual(PR.ROLES_REQ, { admin: 'Administrador', autoridad: 'Responsable', autor: 'Técnico', validador: 'Revisor' });
+  assert.deepEqual(PR.ROLES_VV_ATIENDEN, ['resp', 'tec']);
+  assert.deepEqual(MOD.atienden('cambio'), ['autor']);
   assert.equal(MOD.tipoMensaje('peticion').para, 'vv'); assert.equal(MOD.tipoMensaje('cambio').para, 'requisitos');
+  assert.ok(PR.ROLES_VV_DEF.some(f => f.id === 'chief') && PR.ROLES_VV_DEF.some(f => f.id === 'claves'), 'las funciones de ensayo de V&V');
 });
 
 /* Importaciones de los ficheros ES (los scripts clásicos de V&V no importan nada). */

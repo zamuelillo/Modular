@@ -21,20 +21,49 @@ export const nombre = id => modulo(id)?.nombre || id;
 export function registrar(m) { LISTA = LISTA.filter(x => x.id !== m.id).concat(m).sort((a, b) => String(a.tecla ?? '9').localeCompare(String(b.tecla ?? '9')) || a.id.localeCompare(b.id)); }
 export function olvidar(id) { LISTA = LISTA.filter(m => m.id !== id); }
 
-// ---------------------------------------------------------------- registro de usuarios
-/* Clave de cada módulo en el registro (u[clave] = roles). Se admite el id o la clave. */
+// ---------------------------------------------------------------- roles estándar y funciones
+/* Roles iguales en todos los módulos (además del superusuario, que lo administra todo). Dan permisos sobre los datos
+   del módulo; quien no tiene ninguno lo ve en solo lectura y comenta en el buzón. Separación de funciones: quien edita
+   un elemento no lo revisa ni lo aprueba. */
+export const ROLES_ESTANDAR = {
+  admin: { nombre: 'Administrador', desc: 'Configura el módulo y asigna sus roles y funciones. No aprueba contenido por serlo.' },
+  resp: { nombre: 'Responsable', desc: 'Aprueba y decide: cierra, acepta y da la conformidad del módulo. Puede editar, pero no aprueba lo que ha editado.' },
+  tec: { nombre: 'Técnico', desc: 'Crea y edita el contenido del módulo y responde a los mensajes que le llegan.' },
+  rev: { nombre: 'Revisor', desc: 'Revisa y da el visto bueno intermedio (revisión independiente). No edita lo que revisa.' },
+};
+export const ORDEN_ROLES = ['admin', 'resp', 'tec', 'rev'];
+
+/* Clave de cada módulo en el registro (u[clave] = roles; u[claveFunciones] = funciones). Se admite el id o la clave. */
 export const claveRegistro = id => (modulo(id) || LISTA.find(m => m.registro?.clave === id))?.registro?.clave || id;
-export const porClave = c => LISTA.find(m => (m.registro?.clave || m.id) === c) || modulo(c);
-export const rolesFijos = id => modulo(id)?.roles || {};
-/* Roles de un módulo en este registro: los del manifiesto o, si el módulo los amplía, su catálogo en el registro. */
+export const porClave = c => LISTA.find(m => (m.registro?.clave || m.id) === c || m.registro?.claveFunciones === c) || modulo(c);
+export const claveFunciones = id => porClave(id)?.registro?.claveFunciones || null;
+/* Id con que el módulo guarda cada rol estándar (manifiesto: roles { estándar: guardado }). */
+export const idRol = (id, estandar) => porClave(id)?.roles?.[estandar] || null;
+export const estandarDe = (id, guardado) => Object.entries(porClave(id)?.roles || {}).find(([, g]) => g === guardado)?.[0] || null;
+/* { guardado: nombre estándar } (compatibilidad: ROLES_REQ). */
+export const rolesFijos = id => Object.fromEntries(ORDEN_ROLES.filter(e => porClave(id)?.roles?.[e]).map(e => [porClave(id).roles[e], ROLES_ESTANDAR[e].nombre]));
+/* Los cuatro roles del módulo: [{ id (guardado), estandar, nombre, desc, ayuda }]. */
 export function catalogo(R, id) {
   const m = porClave(id); if (!m) return [];
-  const k = m.registro?.catalogo, c = k && R?.[k];
-  return c && c.length ? c : Object.entries(m.roles || {}).map(([rid, n]) => ({ id: rid, nombre: n }));
+  return ORDEN_ROLES.filter(e => m.roles?.[e]).map(e => ({ id: m.roles[e], estandar: e, nombre: ROLES_ESTANDAR[e].nombre, desc: ROLES_ESTANDAR[e].desc, ayuda: m.ayudaRoles?.[e] || '' }));
 }
-export const nombreRol = (R, id, rol) => catalogo(R, id).find(r => r.id === rol)?.nombre || rolesFijos(id)[rol] || rol;
-export const gestor = id => porClave(id)?.gestionaRoles || null;
+/* Funciones propias del módulo (V&V: funciones de ensayo). El catálogo puede ampliarse en el registro. */
+export function funciones(R, id) {
+  const m = porClave(id); if (!m?.funciones) return [];
+  const k = m.registro?.catalogo, c = k && R?.[k];
+  return c && c.length ? c : Object.entries(m.funciones).map(([fid, n]) => ({ id: fid, nombre: n }));
+}
+export const nombreRol = (R, id, rol) => catalogo(R, id).find(r => r.id === rol)?.nombre || rol;
+/* Los ids de función pueden coincidir con los de rol (V&V: «resp» es Responsable del ensayo): se buscan aparte. */
+export const nombreFuncion = (R, id, f) => funciones(R, id).find(x => x.id === f)?.nombre || f;
+export const gestor = id => idRol(id, 'admin');
+export const textoGestor = id => `el administrador de ${porClave(id)?.nombre || id}`;
 export const admiteSinAcceso = id => !!porClave(id)?.registro?.sinAcceso;
+/* Registros anteriores a los roles estándar: los roles se deducen de las funciones (manifiesto: derivarDeFunciones). */
+export function rolesDeducidos(id, funcionesDeLaPersona) {
+  const d = porClave(id)?.registro?.derivarDeFunciones; if (!d) return [];
+  return [...new Set((funcionesDeLaPersona || []).flatMap(f => d[f] || []).map(e => idRol(id, e)).filter(Boolean))];
+}
 
 // ---------------------------------------------------------------- mensajes
 /* Tipo de mensaje declarado por un módulo: { tipo, nombre, de, para, estilo }. «nota» es común. */
@@ -44,8 +73,8 @@ export function tipoMensaje(t) {
   return null;
 }
 export const tiposMensaje = () => LISTA.flatMap(m => Object.keys(m.mensajes || {}).map(tipoMensaje));
-/* Roles del módulo destino que atienden un tipo de mensaje (vacío: cualquier rol del módulo). */
-export function atienden(t) { const d = tipoMensaje(t); return d?.para ? (modulo(d.para)?.atienden?.[t] || []) : []; }
+/* Roles del módulo destino que atienden un tipo de mensaje (ids guardados; vacío: cualquier rol del módulo). */
+export function atienden(t) { const d = tipoMensaje(t); return d?.para ? (modulo(d.para)?.atienden?.[t] || []).map(e => idRol(d.para, e)).filter(Boolean) : []; }
 
 // ---------------------------------------------------------------- trazas
 /* Referencias entre objetos de módulos distintos: «req:EPS-L1-001», «vv:ACT-12»… */
