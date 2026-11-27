@@ -1,22 +1,17 @@
-# Vértice · Trazabilidad V&V
+# Vértice 2.0
 
-App de requisitos y de trazabilidad visual de verificación y validación para prototipos. Al abrirla se elige el **perfil**:
+Plataforma de ingeniería para prototipos de sistemas aéreos no tripulados: un **motor común** y **cuatro módulos** que trabajan sobre la misma carpeta de proyecto (en red o en este navegador, en la demostración). Al abrirla se elige el módulo:
 
-- **Requisitos**: redacción EARS, criterios, márgenes SWaP, revisión y aprobación por rol, con JSON oficial en carpeta de red ([README del perfil](requisitos/README.md)).
-- **V&V**: trazabilidad de la verificación y la validación (lo que sigue en este documento).
+| Tecla | Módulo | Qué hace |
+| --- | --- | --- |
+| 1 | **Requisitos** | Redacción EARS, criterios y márgenes SWaP, revisión y aprobación por rol, baselines ([README](app/modulos/requisitos/README.md)) |
+| 2 | **V&V** | Trazabilidad de la verificación y la validación: actividades, ejecuciones, firmas, no conformidades, campañas |
+| 3 | **Planificación** | Árbol de producto (PBS) con tareas e hitos, avance técnico, Gantt, recursos, contrataciones y subcontratación ([README](planificacion/README.md)) |
+| 4 | **Calificación** | Bases de calificación: normas aplicables a cada elemento, métodos de cumplimiento, matriz, baselines, copiloto con IA local ([README](calificacion/README.md)) |
 
-Con «Entrar siempre con este perfil en este equipo» se salta la pantalla; **Cambiar perfil**, en la cabecera, vuelve a ella. La pantalla inicial muestra tu usuario, tus roles en cada perfil y los mensajes que esperan a cada uno.
+Lo común lo pone el motor: **el proyecto gobierna** (ficha, usuarios y roles de todos los módulos desde la pantalla inicial, con roles estándar Administrador, Responsable, Técnico y Revisor), la **misma cabecera** en todos (✉ buzón de mensajes entre módulos, Tutorial, Buscar con Ctrl K, Cambiar perfil), las **trazas** entre objetos de módulos distintos (requisito ↔ nodo de la PBS ↔ requisito normativo ↔ actividad de V&V, con enlaces directos y avisos si algo cambia), el paquete **`.vertice`** con el proyecto entero y la **política de seguridad**. Con «Entrar siempre con este perfil en este equipo» se salta la pantalla inicial.
 
-**Proyecto conectado (desde 1.5).** Los dos perfiles trabajan sobre **una sola carpeta de proyecto**, cada uno con su subcarpeta, y se ven entre sí:
-
-- **Proyecto completo (1.6)**: el proyecto se elige, crea, importa o exporta desde la pantalla inicial y lo usan los dos perfiles; V&V guarda su proyecto en `vv/proyecto.json` (uno por carpeta). El paquete `.vertice` lleva el proyecto entero con hash por fichero.
-- **Usuarios y roles únicos** para toda la aplicación (`usuarios/`): cada persona tiene roles en Requisitos y en V&V; un **superusuario** lo controla todo; el administrador de Requisitos asigna los roles de Requisitos y el Chief Engineer los de V&V. Sin rol en un perfil, se ve en solo lectura y se puede comentar. En el escritorio, el usuario es siempre la cuenta de Windows.
-- **Vínculo**: V&V toma los requisitos de Requisitos (con sus IDs, criterios EARS/SWaP y planes VV con MoV y MOC), las asignaciones de actividades se comparten y Requisitos ve ensayos, ejecuciones, tendencias y el estado VV sugerido.
-- **Mensajes** (✉ en las dos cabeceras): peticiones de verificación, solicitudes de cambio y notas, con respuestas y comentarios; lo que escribe un perfil es novedad para todos los usuarios del otro hasta que alguien lo lee, responde o comenta.
-- **Baselines** de requisitos (propuesta y cerrada con hash) y reapertura de aprobados.
-- **Segmento tierra** en V&V (catapultas, boosters y configuraciones de lanzamiento por ejecución) y checklists plegables con pasos añadidos durante la ejecución.
-
-Todos los módulos tienen la misma cabecera (✉, **Tutorial**, **Buscar** con Ctrl K o «/», y **Cambiar perfil**): el motor pone la cabecera, el buscador y el tutorial, y cada módulo aporta sus resultados de búsqueda y sus itinerarios (V&V, en modo práctica sobre un proyecto de ejemplo). Novedades por versión en [CAMBIOS.md](CAMBIOS.md).
+Novedades por versión en [CAMBIOS.md](CAMBIOS.md).
 
 ## Estructura: motor + módulos
 

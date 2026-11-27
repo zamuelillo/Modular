@@ -19,6 +19,7 @@
    ===================================================================== */
 import * as M from './util.js';
 import * as MOD from './modulos.js';
+import { VERSION_VERTICE } from './version.js';
 import { IoTauri, IoSimulado, KvIdb, KvMemoria } from './almacen/io.js';
 import { conBloqueo } from './almacen/documento.js';
 
@@ -159,7 +160,7 @@ export async function exportarPaquete(io, P, ident, { historial = false } = {}) 
   const ficheros = [];
   for (const r of rs.sort()) { const l = await io.leer(P + '/' + r); if (l) ficheros.push({ ruta: r, sha256: await M.sha256(l.texto), texto: l.texto }); }
   const inf = await infoProyecto(io, P);
-  const paq = { formato: FORMATO_PAQ, version: 1, creado: M.ahora(), por: { cuenta: ident.cuenta, nombre: nombreDe(R, ident.cuenta, ident.nombre) }, proyecto: { codigo: inf.codigo, nombre: inf.nombre }, opciones: { historial }, ficheros };
+  const paq = { formato: FORMATO_PAQ, version: 1, app: VERSION_VERTICE, creado: M.ahora(), por: { cuenta: ident.cuenta, nombre: nombreDe(R, ident.cuenta, ident.nombre) }, proyecto: { codigo: inf.codigo, nombre: inf.nombre }, opciones: { historial }, ficheros };
   paq.hash = await M.sha256(M.canon(ficheros.map(f => [f.ruta, f.sha256])));
   return paq;
 }

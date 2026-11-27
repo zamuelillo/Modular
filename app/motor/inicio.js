@@ -2,6 +2,7 @@
    y una tarjeta por módulo (de su manifiesto) con tus roles y lo que te espera en los mensajes.
    El proyecto vale para todos los módulos. */
 import * as PR from './proyecto.js';
+import { VERSION_VERTICE } from './version.js';
 import * as V from './mensajes.js';
 import * as MOD from './modulos.js';
 import { contar } from './buzon.js';
@@ -204,3 +205,4 @@ async function exportar() {
 }
 
 iniciar().then(() => { let c = null; try { c = sessionStorage.getItem('vertice-copia'); sessionStorage.removeItem('vertice-copia'); } catch { } if (c) dialogo(`<h2>Proyecto reemplazado</h2><p>Lo que había antes se ha copiado en <span class="mono">${esc(c)}</span>.</p><div class="row"><button class="pb p" data-x>Entendido</button></div>`); }).catch(e => console.error(e));
+{ const v = document.getElementById('version'); if (v) v.textContent = VERSION_VERTICE; }

@@ -1,126 +1,22 @@
 # Historial de cambios
 
-## Modular · seguridad y pruebas en navegador (sin publicar)
+## 2.0 · 27 de noviembre de 2026
+
+Vértice pasa a ser un **motor común con cuatro módulos** (Requisitos, V&V, Planificación y Calificación), todos siempre activos y en un solo instalador. Los datos de 1.6 se siguen leyendo y su registro de usuarios se verifica íntegro.
 
 | Tema | Cambio |
 | --- | --- |
-| Política de seguridad (CSP) | Misma política en todas las páginas, en Planificación compilada, en los módulos que crea el generador y en la app de escritorio (Tauri, que antes no tenía ninguna): sin scripts ni conexiones externas, sin `eval`, sin objetos ni marcos. Una sola fuente (`app/motor/politica-seguridad.txt`) y `herramientas/aplicar-csp.py` |
-| Sin descargas de internet | V&V ya no intenta bajar las librerías de exportación de un CDN: solo usa las de `app/vendor/` |
-| Inyección | Prueba en navegador que escribe cargas de inyección en la ficha del proyecto, usuarios, mensajes, trazas, requisitos, actividades y no conformidades de V&V, nodos y tareas de la PBS y programas de Calificación, y recorre las vistas: ninguna se interpreta como HTML (comprobado también que la prueba detecta un campo sin escapar) |
-| Pruebas en navegador en CI | `tests/e2e` (Playwright): pantalla inicial y los cuatro módulos (cabecera común, proyecto activo, buscador, móvil, modo oscuro), roles y solo lectura, trazas (ver, abrir el otro extremo, añadir, retirar, sugerencia de evidencia), paquete con los cuatro módulos e inyección. Jobs nuevos `e2e` y `seguridad` |
-| Copiloto con IA local | El copiloto de Calificación solo usa un modelo que se ejecuta en el propio equipo (Ollama, LM Studio, llama.cpp, vLLM; Qwen 3 o Gemma 3), con «Detectar modelos» y sin claves. Fuera el proveedor externo; la configuración antigua guardada (que podía llevar una clave) se borra. Prueba en navegador con un servidor local simulado |
-| V&V: menos nombres globales | V&V publica en `window` solo los 255 nombres que usan sus manejadores en línea (antes, sus 779 exportaciones). La lista se genera con `herramientas/globales-vv.py` (también cuando el código del manejador se pasa como texto) y una prueba en navegador recorre sus vistas y fichas comprobando que ningún manejador se queda sin su función |
-| Planificación: una sola PBS | Dentro de Vértice ya no hay gestor de dashboards locales («solo en este equipo»): solo la PBS del proyecto. El proyecto de la cabecera abre su estado y conflictos |
-| Integración continua | El job de Planificación vuelve a pasar (generaba su fichero grande antes de compilar la app) |
-
-## Modular · Planificación sin parte económica (sin publicar)
-
-| Tema | Cambio |
-| --- | --- |
-| Fuera lo económico | Línea base, presupuesto y coste real de nodos y tareas, valor ganado, CPI/SPI/EAC, análisis económico, techo de gasto y marca I+D+I; en Subcontratación, presupuesto de referencia, importes de ofertas e importe adjudicado (adjudicar es elegir proveedor); en Contrataciones, los honorarios del headhunter |
-| Avance | Entre niveles, cada hijo pesa según su `Weight` (vacío = 1); antes pesaba su presupuesto, así que los porcentajes de los proyectos con presupuesto pueden cambiar. Campo «Peso» en la ficha del nodo |
-| Datos | `Budget`, `Spent` y `RDI` se conservan tal cual en el fichero, sin validarlos ni usarlos (nada se pierde) |
-| Documentación y pruebas | Manual (F1), diseño, estructuras de datos y validación al día; pruebas adaptadas y una nueva de ponderación y conservación |
-
-## Modular · trazas entre módulos, etapa 2 (sin publicar)
-
-| Tema | Cambio |
-| --- | --- |
-| Calificación ↔ V&V | Un requisito normativo se enlaza con las actividades de V&V que aportan su evidencia. Si una actividad enlazada cumple (OK, con desviación o con concesión), Calificación sugiere pasarlo a «Evidencia emitida»; no cambia solo: lo confirma el Responsable de Calificación, y la evidencia se rellena con la actividad y su última ejecución |
-| PBS ↔ V&V | Un nodo de la PBS se enlaza con las actividades de V&V que lo verifican |
-| Calificación ↔ PBS | Los elementos del árbol de producto de Calificación se enlazan con nodos de la PBS (los árboles siguen separados). «Añadir desde la PBS…» copia un nodo de la PBS con sus hijos bajo el elemento elegido, cada uno enlazado con su nodo. Pestaña «Trazas» en cada elemento |
-| V&V | Panel de trazas al final de la ficha de la actividad (elementos de la PBS y requisitos normativos) y apertura directa con `?ir=vv:<actividad>`. Sus actividades se pueden enlazar desde los demás módulos (con su estado, del resumen de V&V) |
-| Avisos de impacto | Al crear una traza se guarda la versión del otro objeto (la revisión del requisito). Si cambia, la traza queda «por revisar» en el panel, y en Calificación su fila lo indica; «Marcar revisada» la retira y la vuelve a crear con la versión actual, con motivo |
-| Panel común | Filtros por tipo de objeto (`'calificacion:requisito'`, `'calificacion:elemento'`), versiones, revisión y un punto de extensión para las sugerencias de cada módulo. Las tareas de la PBS ya no cuentan como elementos |
-| Demostración | Trazas de ejemplo con actividades de V&V (una con sugerencia de evidencia) y entre un elemento de Calificación y su nodo de la PBS |
-| Pruebas | 104 del motor y los módulos (objetos trazables con tipo y versión, impacto y revisión), más las 99 de Planificación |
-
-## Modular · trazas entre módulos, etapa 1 (sin publicar)
-
-| Tema | Cambio |
-| --- | --- |
-| Trazas | Nodo de la PBS ↔ requisito (el requisito aplica a ese elemento) y requisito normativo de Calificación ↔ requisito (el requisito cubre la norma). Se crean desde cualquiera de los dos módulos y se ven en los dos, con quién y cuándo; la retirada pide motivo y queda registrada. Las crean el Técnico y el Responsable del módulo donde se crea la traza |
-| Panel común | `motor/interfaz/trazas.js`: tarjeta «Trazas» en la ficha del requisito, en la ficha del nodo de la PBS y en cada requisito normativo de la base, con «Añadir traza…» (buscador común) y «Retirar» |
-| Objetos trazables | Gancho `objetosTrazables(io, P)` de cada módulo: requisitos vigentes, nodos de la PBS (con su avance y estado) y requisitos normativos de la base (por norma y requisito) |
-| Enlaces directos | `?ir=<referencia>` abre el otro módulo en ese objeto (`MOD.urlRef`, `MOD.refPedida`): Requisitos, Planificación y Calificación |
-| Resúmenes públicos | `pbs/resumen.json` (avance calculado, estado, responsable y fechas de cada nodo) y `calificacion/resumen.json` (cifras de cada programa y cada requisito normativo de la base). Los escribe quien puede editar, solo si cambian |
-| Demostración | La PBS y el programa de calificación de ejemplo se preparan solos y traen trazas con requisitos de la demo |
-| Pruebas | 103 del motor y los módulos (nueva: trazas, objetos trazables, enlaces directos, resúmenes y paquete), más las 99 de Planificación |
-
-## Modular · fase 6 (sin publicar)
-
-| Tema | Cambio |
-| --- | --- |
-| V&V como módulos ES | Los 44 scripts clásicos de V&V son módulos ES: cada uno exporta lo que declara e importa lo que usa de los demás. El módulo central `js/vv.js` los reexporta en el orden de siempre y es la entrada de la página, así que se evalúan en el mismo orden que antes. Lo que un módulo cambiaba de otro (el estado `S`, `C`, `DB`, `DIRTY` y las funciones que se amplían, como `renderAll`) se cambia con `set_<nombre>`. Los manejadores en línea (`onclick="…"`) y las pruebas siguen usando los nombres globales: `js/global.js` los publica en `window` como accesos vivos |
-| V&V importa el motor | Fuera el puente `window.VINCULO`/`window.MOTOR` y el evento «vinculo-listo»: `js/enlace-motor.js` importa del motor y de la API pública de Requisitos lo que usa V&V, y es el primer módulo que se evalúa. El enlace con el motor arranca al final del arranque de V&V, como antes |
-| Escritorio | Se retiran tres órdenes nativas que ya no usaba nadie (`scan_dir`, `read_text`, `path_exists`) |
-| Comportamiento | Sin cambios: mismos datos, misma interfaz y mismas firmas |
-| Pruebas | Las de lógica de V&V cargan los módulos; una prueba nueva los carga como módulos ES de verdad en Node (enlazan, se evalúan y comparten el estado). 99 en total, más las 99 de Planificación |
-
-## Modular · fase 5 (sin publicar)
-
-| Tema | Cambio |
-| --- | --- |
-| Planificación | La PBS (`zamuelillo/PBS`) es el módulo 3: fuentes y pruebas en `planificacion/`, página compilada en `app/modulos/planificacion/`. Datos en `<proyecto>/pbs/pbs.json` del proyecto activo, que se crea solo; usuario y roles del registro (editan el Técnico y el Responsable; el responsable de un producto, que es un dato del nodo, edita el suyo). Cabecera común con buscador de nodos, tutorial y buzón. API pública: la PBS y sus nodos |
-| Calificación | qualify (`zamuelillo/qualify`) es el módulo 4, en `app/modulos/calificacion/`. Datos en `<proyecto>/calificacion/` (catálogo, configuración, reglas y programas) por el io del motor, con bloqueo de edición y detección de conflictos; editan el Técnico y el Responsable y el resto lo ve en solo lectura. Cabecera común con buscador de programas, elementos y requisitos normativos, tutorial y buzón. API pública: programas y catálogo |
-| Misma interfaz que Vértice | Calificación pasa a la paleta, la tipografía (IBM Plex) y los componentes de Requisitos y V&V, en claro y oscuro: pestañas bajo la cabecera en lugar de la barra lateral, programa activo a la derecha de las pestañas, botones, campos, tarjetas, chips y avisos de Vértice y sin emojis. La cabecera de Calificación y de Planificación muestra, como Requisitos y V&V, el proyecto (de la ficha), el estado de la carpeta, el usuario con sus roles y «Proyecto…». En Planificación, las pestañas y los botones se ven como en Vértice (sin mayúsculas forzadas ni emojis) |
-| Paquete `.vertice` | Lleva la PBS y los programas de calificación (sin bloqueos) y los comprueba |
-| Pruebas | 98 del motor y los módulos, más las 99 de Planificación (job propio en la integración continua) |
-
-## Modular · fase 1 (sin publicar)
-
-| Tema | Cambio |
-| --- | --- |
-| Estructura | Motor común en `app/motor/` (antes `app/comun/`, más `io.js` y las utilidades de `modelo.js` en `util.js`) y módulos en `app/modulos/requisitos/` y `app/modulos/vv/`. Almacén en Rust en `motor/almacen/`. `app/index.html` redirige a la pantalla inicial |
-| Contrato de módulo | `modulo.json` en cada módulo (nombre, icono, entrada, datos, roles, quién los gestiona, mensajes, trazas, resumen y paquete); una prueba comprueba que coinciden con el código |
-| Pruebas | `tests/motor/`, `tests/requisitos/` y `tests/vv/` (72 pruebas) |
-| Integración continua | El workflow Escritorio ya no compila en cada push: solo a mano o con una etiqueta `v*` |
-| Comportamiento | Sin cambios: misma carpeta de proyecto, mismos datos y mismo paquete `.vertice` |
-
-## Modular · el proyecto gobierna (sin publicar)
-
-| Tema | Cambio |
-| --- | --- |
-| Usuarios y roles en la pantalla inicial | Dentro del bloque del proyecto: lista, alta y edición de personas con roles de cualquier módulo (el componente del motor, también en su página completa con historial) |
-| Propagación | El registro del proyecto gobierna los roles de todos los módulos desde que se crea (catálogo del manifiesto, nada que adoptar). V&V toma siempre las personas de cada rol del registro y se actualiza solo; los proyectos anteriores sin personas propias en V&V pasan a gobernarse también desde el registro. La adopción solo se ofrece si hay personas antiguas que pasar |
-| V&V y el proyecto activo | V&V trabaja siempre sobre el proyecto activo y prepara y vincula su parte sola; fuera su gestión de proyectos y de datos propia |
-| Interfaz | No se vacían los campos ni se pierde el desplazamiento al llegar cambios de la carpeta |
-| Roles estándar | Superusuario y, en cada módulo, Administrador, Responsable, Técnico y Revisor (manifiestos versión 3: el módulo solo dice con qué id guarda cada uno). Requisitos conserva sus ids internos (autor, validador, autoridad, admin) con los nombres estándar. V&V separa los roles (permisos: `u.vvr`) de las funciones de ensayo (firmas: `u.vv`, sin cambios en sus datos ni en sus firmas). Los registros anteriores deducen los roles de V&V de sus funciones hasta que un superusuario los normaliza («Normalizar roles», queda en el historial) |
-| Ficha del proyecto | Código y nombre en `<proyecto>/proyecto.json`, propiedad del motor (revisión, bloqueo e historial); los cambia un superusuario desde la pantalla inicial y los leen todos los módulos. Requisitos y V&V dejan de tener su propio campo de nombre; V&V lo refleja en sus datos para informes y exportaciones. Los proyectos anteriores la heredan del registro o de Requisitos |
-
-## Modular · fase 4 (sin publicar)
-
-| Tema | Cambio |
-| --- | --- |
-| Módulos declarativos | `app/motor/modulos.js` lee los manifiestos (versión 2) del índice generado `app/modulos/indice.js`. El motor ya no importa Requisitos: lo que solo sabe hacer un módulo va en sus ganchos (`js/motor.js`) y lo que comparte, en su API pública (`js/publico.js`) |
-| Registro de usuarios | Roles, gestores, altas, personas sin acceso, adopción de roles y demostración desde los manifiestos. Mismo formato de `usuarios.json`: los registros de Vértice 1.6 se verifican íntegros y se siguen modificando (prueba con un registro real de 1.6) |
-| Mensajes y enlaces | `vinculo.js` se divide en `motor/mensajes.js` (tipos de mensaje de los manifiestos; notas a un módulo o a todos), `motor/enlaces.js` (trazas `de → a` con los prefijos de los manifiestos), `modulos/requisitos/js/publico.js` y `modulos/vv/js/publico.js` |
-| Pantalla inicial, usuarios y buzón | Tarjetas, teclas, roles por módulo, columnas y casillas de roles, ayuda y destinatarios de los mensajes, desde los manifiestos. «Entrar siempre con este perfil» guarda la página del módulo |
-| Paquete `.vertice` | Exclusiones, documentos con revisión, comprobación y resumen de cada módulo desde sus manifiestos y ganchos; exportan el superusuario y los gestores de los módulos que lo declaran |
-| Generador | `herramientas/nuevo-modulo.py` crea un módulo que funciona sin tocar el motor; `herramientas/indice-modulos.py` regenera el índice. Prueba de aceptación: se genera un módulo en una copia y el motor no cambia |
-| Pruebas | 91: contrato de los manifiestos, índice al día, reglas de dependencias, compatibilidad con 1.6 y módulo nuevo |
-
-## Modular · fase 3 (sin publicar)
-
-| Tema | Cambio |
-| --- | --- |
-| Cabecera común | `app/motor/interfaz/cabecera.js`: «Vértice · módulo · zona del módulo · ✉ · Tutorial · Buscar · Cambiar perfil», con los mismos ids en todos los módulos (`#vx-tut`, `#vx-buscar`, `#vx-perfil`). En pantallas anchas cabe en una línea: encogen el proyecto, el usuario y los chips, nunca las acciones. «Usuarios y roles» usa la misma estructura |
-| Buscador común | `buscador.js`: ventana, teclado (↑ ↓ Intro Esc), Ctrl K y «/», y accesos «Ir a» (pantalla inicial, el otro módulo, usuarios y roles). Cada módulo aporta `buscar(q)` con sus datos |
-| Tutorial común | `tutorial.js`: lista de itinerarios con progreso, anillo, tarjeta plegable, pasos que se completan (`ok`) y modo práctica. Requisitos aporta sus visitas guiadas; V&V sus itinerarios y el modo práctica sobre el proyecto de ejemplo |
-| Estilos | `interfaz.css` con las variables comunes; fuera los estilos duplicados de buscador, tutorial y cabecera de los dos módulos |
-| Corrección | En Requisitos el selector de usuario de la cabecera ya no se corta |
-
-## Modular · fase 2 (sin publicar)
-
-| Tema | Cambio |
-| --- | --- |
-| Almacén único | `app/motor/almacen/`: `io.js` (escritorio y carpeta simulada), `documento.js` (bloqueo y Sincronizador genérico; el de Requisitos es una subclase; el registro de usuarios usa `conBloqueo`) y `coleccion.js` (un sobre por elemento, el formato de la FolderDB de 1.6) |
-| V&V en la carpeta del proyecto | V&V usa la colección del motor en el escritorio y en el navegador: sus datos van siempre en `<proyecto>/vv/vertice/…`. En el escritorio los datos de 1.6 se leen tal cual. Sin proyecto activo, en el navegador sigue en local |
-| Migración automática | Si la carpeta no tiene datos de V&V, al abrir se copian desde `vv/proyecto.json` (1.6) o, en el navegador, desde los proyectos guardados en él; el navegador queda como copia |
-| Paquete `.vertice` | Lleva los datos reales de V&V (`vv/vertice/…`) sin los conflictos; la instantánea `vv/proyecto.json` ya no se escribe y solo se exporta si no hay datos reales. Al reemplazar un proyecto también se sustituyen los datos de V&V (la copia de seguridad los guarda) |
-| Corrección | En la carpeta compartida el vínculo con Requisitos no se guardaba (no estaba entre los datos del proyecto): en el escritorio de 1.6, V&V aparecía sin vincular tras reiniciar. Ahora se guarda, y un proyecto importado en otra carpeta se vuelve a vincular con ella |
-| Artefacto | Se quita el modo de base de datos del artefacto de claude.ai (`claude.use('db')`); se conservan descargas y adjuntos |
-| Pruebas | 85 pruebas: almacén (colección con dos equipos, bloqueo) y paquete `.vertice` |
+| Motor y módulos | Motor común en `app/motor/` (proyecto, usuarios y roles, mensajes, enlaces, almacén, interfaz común) y módulos en `app/modulos/<id>/`, cada uno con su manifiesto (`modulo.json`, versión 3), sus ganchos para el motor y su API pública. El motor no conoce ningún módulo: lo saca de los manifiestos (índice generado). Las pruebas comprueban que un módulo solo usa de otro su API pública. `herramientas/nuevo-modulo.py` crea un módulo que funciona sin tocar el motor |
+| Almacén único | Todos los módulos guardan en la carpeta del proyecto con las primitivas del motor (documento con bloqueo y revisión, colección de sobres, io de escritorio y del navegador). V&V trabaja siempre sobre el proyecto activo |
+| El proyecto gobierna | Usuarios y roles de todos los módulos se gestionan en la pantalla inicial y se propagan solos. Ficha del proyecto (código y nombre) del motor. Roles estándar en cada módulo: Administrador, Responsable, Técnico y Revisor, además del superusuario; en V&V, las funciones de ensayo (firmas) van aparte de los roles |
+| Interfaz común | Misma cabecera en todos los módulos (proyecto, estado, usuario y roles, ✉ buzón, Tutorial, Buscar con Ctrl K, Cambiar perfil), misma paleta y tipografía, claro y oscuro, también en móvil. No se pierden los campos ni el sitio en la página al llegar cambios |
+| Planificación (nuevo) | La PBS (`zamuelillo/PBS`) como módulo: árbol de producto con tareas e hitos, avance técnico, Gantt, recursos, contrataciones y subcontratación, sobre la PBS del proyecto. **Sin parte económica**: el avance entre niveles pondera cada hijo por su peso (`Weight`); los datos económicos antiguos se conservan sin usarlos. Dentro de Vértice, una sola PBS (la del proyecto) |
+| Calificación (nuevo) | qualify (`zamuelillo/qualify`) como módulo: programas, árbol de producto, base de calificación con métodos de cumplimiento, matriz, baselines, catálogo de normas, reglas y documento de la base. **Copiloto con IA local** (Qwen 3, Gemma 3 vía Ollama, LM Studio o llama.cpp): los datos no salen del equipo |
+| Trazas entre módulos | Panel común en la ficha de cada objeto: nodo de la PBS ↔ requisito ↔ requisito normativo, requisito normativo ↔ actividad de V&V (con sugerencia de «Evidencia emitida» que confirma el Responsable), nodo ↔ actividad, elemento de Calificación ↔ nodo («Añadir desde la PBS…»). Enlaces directos entre módulos (`?ir=<referencia>`), resúmenes públicos y avisos «por revisar» si cambia un requisito enlazado |
+| V&V como módulos ES | Los 44 scripts clásicos son módulos ES (en el orden de siempre), importan el motor directamente y publican en `window` solo lo que usan sus manejadores en línea |
+| Seguridad | Política de seguridad de contenido en todas las páginas y en la app de escritorio (antes sin ninguna): sin scripts ni conexiones externas, sin `eval`, sin objetos ni marcos. Nada se descarga de internet (librerías en `app/vendor/`). Fuera las órdenes nativas que no se usaban. Prueba que inyecta código en todos los campos compartidos |
+| Paquete `.vertice` | Lleva los cuatro módulos, las trazas y la versión de Vértice que lo creó; cada módulo comprueba su parte |
+| Pruebas | 109 de lógica (motor y módulos), 100 de Planificación, 11 en navegador (pantalla inicial y los cuatro módulos, móvil, modo oscuro, roles, trazas, paquete, copiloto local, manejadores de V&V e inyección) y las del almacén en Rust (Linux y Windows), todas en la integración continua |
 
 ## 1.6 · 26 de noviembre de 2026
 
