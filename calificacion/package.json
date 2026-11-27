@@ -1,0 +1,12 @@
+{
+  "name": "vertice-calificacion",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Módulo Calificación de Vértice (desde zamuelillo/qualify): herramientas para regenerar sus estilos.",
+  "scripts": {
+    "css": "tailwindcss -c tools/tailwind.config.js -i tools/tailwind.src.css -o ../app/modulos/calificacion/css/tailwind.css --minify"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}

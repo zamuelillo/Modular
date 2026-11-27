@@ -20,7 +20,7 @@ Todos los módulos tienen la misma cabecera (✉, **Tutorial**, **Buscar** con C
 
 ## Estructura: motor + módulos
 
-Modular organiza Vértice como un **motor común** y **módulos**. Hoy hay dos módulos (Requisitos y V&V); vendrán Planificación (desde PBS) y Calificación (desde qualify). Todos están siempre activos y van en un solo instalador.
+Modular organiza Vértice como un **motor común** y **módulos**. Hay cuatro módulos: Requisitos, V&V, Planificación (desde PBS) y Calificación (desde qualify). Todos están siempre activos y van en un solo instalador.
 
 ```
 app/
@@ -37,19 +37,21 @@ app/
     <id>/modulo.json           manifiesto del módulo
     <id>/js/motor.js           ganchos para el motor (crear su parte, demo, información, paquete)
     <id>/js/publico.js         API pública de solo lectura para los demás módulos
-    requisitos/, vv/
+    requisitos/, vv/, planificacion/, calificacion/
   vendor/                      librerías de exportación compartidas
 motor/almacen/                 almacén en Rust (bloqueo y publicación condicionada en la carpeta de red)
 escritorio/                    app de escritorio Tauri 2 (Windows y macOS)
+planificacion/                 fuentes, pruebas y compilación de Planificación (genera app/modulos/planificacion/index.html)
+calificacion/                  herramientas de estilos de Calificación (Tailwind)
 herramientas/                  Redactor de requisitos, demo, índice de módulos y generador de módulos
 tests/motor, tests/requisitos, tests/vv   pruebas automatizadas
 ```
 
-Pruebas: `node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs`. Demo web: `python3 herramientas/empaquetar-demo.py` (genera `dist/demo`).
+Pruebas: `node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs`; Planificación tiene las suyas en `planificacion/` (`./run-tests.sh`). Demo web: `python3 herramientas/empaquetar-demo.py` (genera `dist/demo`).
 
 ### Contrato de un módulo
 
-El motor no tiene nada escrito sobre ningún módulo: lo saca de su `modulo.json` (versión 2):
+El motor no tiene nada escrito sobre ningún módulo: lo saca de su `modulo.json` (versión 3):
 
 | Campo | Para qué |
 | --- | --- |

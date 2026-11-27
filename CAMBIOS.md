@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## Modular · fase 5 (sin publicar)
+
+| Tema | Cambio |
+| --- | --- |
+| Planificación | La PBS (`zamuelillo/PBS`) es el módulo 3: fuentes y pruebas en `planificacion/`, página compilada en `app/modulos/planificacion/`. Datos en `<proyecto>/pbs/pbs.json` del proyecto activo, que se crea solo; usuario y roles del registro (editan el Técnico y el Responsable; el responsable de un producto, que es un dato del nodo, edita el suyo). Cabecera común con buscador de nodos, tutorial y buzón. API pública: la PBS y sus nodos |
+| Calificación | qualify (`zamuelillo/qualify`) es el módulo 4, en `app/modulos/calificacion/`. Datos en `<proyecto>/calificacion/` (catálogo, configuración, reglas y programas) por el io del motor, con bloqueo de edición y detección de conflictos; editan el Técnico y el Responsable y el resto lo ve en solo lectura. Cabecera común con buscador de programas, elementos y requisitos normativos, tutorial y buzón. API pública: programas y catálogo |
+| Paquete `.vertice` | Lleva la PBS y los programas de calificación (sin bloqueos) y los comprueba |
+| Pruebas | 98 del motor y los módulos, más las 99 de Planificación (job propio en la integración continua) |
+
 ## Modular · fase 1 (sin publicar)
 
 | Tema | Cambio |

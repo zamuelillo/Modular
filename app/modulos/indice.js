@@ -349,6 +349,80 @@ export const MODULOS = [
     ]
    }
   }
+ },
+ {
+  "formato": "vertice-modulo",
+  "version": 3,
+  "id": "calificacion",
+  "nombre": "Calificación",
+  "descripcion": "Propuesta y control de la base de calificación del sistema.",
+  "icono": "escudo",
+  "entrada": "index.html",
+  "tecla": "4",
+  "datos": "calificacion",
+  "tarjeta": {
+   "puntos": [
+    "Base de calificación por elemento del producto",
+    "Métodos de cumplimiento, justificación y evidencia",
+    "Matriz, baselines y documento de la base"
+   ]
+  },
+  "exportaPaquete": false,
+  "mensajes": {},
+  "trazas": {
+   "prefijo": "cal",
+   "objetos": {
+    "requisito": "Requisito normativo de la base de un elemento, p. ej. cal:STANAG-4671/USAR.1",
+    "programa": "Programa (base de calificación)"
+   }
+  },
+  "resumen": null,
+  "marcadores": [
+   "calificacion/catalogo.json",
+   "calificacion/programas"
+  ],
+  "paquete": {
+   "incluir": [
+    "calificacion/**"
+   ],
+   "excluir": [
+    "**/*.lock"
+   ]
+  },
+  "navegador": [],
+  "ganchos": "js/motor.js",
+  "publico": "js/publico.js",
+  "roles": {
+   "admin": "admin",
+   "resp": "resp",
+   "tec": "tec",
+   "rev": "rev"
+  },
+  "ayudaRoles": {
+   "admin": "Catálogo de normas, reglas de propuesta, estados y métodos de cumplimiento, y roles de Calificación.",
+   "resp": "Aprueba la base de calificación y congela sus baselines.",
+   "tec": "Ingeniería de certificación: propone y edita la base de cada elemento, métodos, justificaciones y evidencias.",
+   "rev": "Revisa la base y sus justificaciones; no edita."
+  },
+  "registro": {
+   "clave": "cal",
+   "siempre": false
+  },
+  "atienden": {},
+  "demo": {
+   "porCuenta": {
+    "DEMO\\eva": [
+     "admin",
+     "resp"
+    ],
+    "DEMO\\luis": [
+     "tec"
+    ],
+    "DEMO\\nferrer": [
+     "rev"
+    ]
+   }
+  }
  }
 ];
 export default MODULOS;

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vértice · Calificación</title>
+<script>window.VERTICE_CALIFICACION = true;</script>
+<link rel="stylesheet" href="../../motor/interfaz/interfaz.css">
+<link rel="stylesheet" href="css/tailwind.css">
+<style>
+  body { font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .btn, .btn-sec, .btn-danger { white-space:nowrap; }
+  .btn { background:#4338ca; color:#fff; padding:6px 14px; border-radius:8px; font-size:.85rem; font-weight:500; }
+  .btn:hover { background:#3730a3; }
+  .btn-sec { background:#fff; color:#334155; padding:6px 14px; border-radius:8px; font-size:.85rem; border:1px solid #cbd5e1; }
+  .btn-sec:hover { background:#f1f5f9; }
+  .btn-danger { background:#dc2626; color:#fff; padding:6px 14px; border-radius:8px; font-size:.85rem; }
+  .btn-link { color:#4338ca; font-size:.8rem; }
+  .btn-link:hover { text-decoration:underline; }
+  .btn-del { color:#94a3b8; font-size:.8rem; } .btn-del:hover { color:#dc2626; }
+  .inp { display:block; width:100%; border:1px solid #cbd5e1; border-radius:8px; padding:6px 10px; font-size:.875rem; background:#fff; margin-top:2px; }
+  .inp:focus { outline:2px solid #a5b4fc; border-color:#6366f1; }
+  .inp-s { border:1px solid #cbd5e1; border-radius:6px; padding:3px 8px; font-size:.8rem; background:#fff; }
+  .lbl { display:block; font-size:.75rem; color:#475569; font-weight:500; }
+  .card { background:#fff; border:1px solid #e2e8f0; border-radius:12px; }
+  .chip { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; font-size:.72rem; font-weight:500; }
+  .seg { display:inline-flex; border:1px solid #cbd5e1; border-radius:8px; overflow:hidden; }
+  .seg button { padding:4px 12px; font-size:.8rem; background:#fff; color:#334155; }
+  .seg button + button { border-left:1px solid #cbd5e1; }
+  .seg button.on { background:#4338ca; color:#fff; }
+  .nav a { display:flex; gap:10px; align-items:center; padding:8px 12px; border-radius:8px; color:#cbd5e1; font-size:.875rem; cursor:pointer; }
+  .nav a:hover { background:#1e293b; color:#fff; }
+  .nav a.on { background:#4338ca; color:#fff; }
+  .tree-row { cursor:pointer; border-radius:6px; }
+  .tree-row:hover { background:#f1f5f9; }
+  .tree-row.sel { background:#e0e7ff; }
+  .item-row { cursor:pointer; }
+  .item-row:hover { background:#f8fafc; }
+  .moc { padding:2px 8px; border-radius:6px; border:1px solid #cbd5e1; font-size:.75rem; background:#fff; }
+  .moc.on { background:#4338ca; color:#fff; border-color:#4338ca; }
+  .ro-banner { background:#fef3c7; color:#92400e; }
+  /* Dentro de Vértice: cabecera común arriba y la aplicación debajo, a toda la altura restante */
+  body.vx { display:flex; flex-direction:column; height:100vh; margin:0; }
+  body.vx > #cab { flex:none; padding:10px 18px; background:#fff; border-bottom:1px solid #e2e8f0; font-family:"IBM Plex Sans",system-ui,sans-serif; color:#142120; }
+  body.vx > #cab .vx-proj { font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:12px; color:#566766; }
+  body.vx > .app { flex:1; min-height:0; height:auto !important; }
+</style>
+</head>
+<body class="bg-slate-100 text-slate-800 vx">
+<header id="cab"></header>
+<div class="app flex flex-col md:flex-row h-screen">
+  <aside id="sidebar" class="w-full md:w-60 bg-slate-900 text-white flex flex-col shrink-0"></aside>
+  <div class="flex-1 flex flex-col min-w-0">
+    <div id="banner"></div>
+    <main id="view" class="flex-1 overflow-y-auto p-3 md:p-6"></main>
+  </div>
+</div>
+<script src="js/seed.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/copiloto.js"></script>
+<script src="js/documento.js"></script>
+<script src="js/vertice.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
