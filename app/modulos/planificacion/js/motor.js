@@ -17,5 +17,5 @@ export function comprobarPaquete(por) {
 export async function objetosTrazables(io, P) {
   const r = await leerResumen(io, P).catch(() => null);
   const ns = r ? r.nodos : nodos(await leerPBS(io, P).catch(() => null));
-  return ns.map(n => ({ ref: 'plan:' + n.id, titulo: n.nombre, sub: [n.tipo, n.responsable, n.estado, n.avance != null ? n.avance + '%' : ''].filter(Boolean).join(' · ') }));
+  return ns.map(n => ({ ref: 'plan:' + n.id, tipo: 'nodo', estado: n.estado, titulo: n.nombre, sub: [n.tipo, n.responsable, n.estado, n.avance != null ? n.avance + '%' : ''].filter(Boolean).join(' · ') }));
 }

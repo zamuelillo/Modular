@@ -48,5 +48,5 @@ export function comprobarPaquete(por, ficheros) {
 export async function objetosTrazables(io, P) {
   const d = await leerOficial(io, P).catch(() => null); if (!d) return [];
   return Object.values(d.requisitos || {}).filter(r => r.estado !== 'Eliminado').sort((a, b) => M.natural(a.id, b.id))
-    .map(r => ({ ref: 'req:' + r.id, titulo: r.titulo || '(sin título)', sub: [r.nivel, r.estado].filter(Boolean).join(' · ') }));
+    .map(r => ({ ref: 'req:' + r.id, tipo: 'requisito', version: 'rev ' + r.rev, estado: r.estado, titulo: r.titulo || '(sin título)', sub: [r.nivel, r.estado].filter(Boolean).join(' · ') }));
 }

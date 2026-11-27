@@ -310,7 +310,7 @@ export function vincPintarChip(){
 }
 (function(){
   const _persist=persist; set_persist(function(){if(vincSoloLectura()&&!VINC.aplicando){vincRevertir(); return;} _persist.apply(this,arguments); vincFoto(); vincProgramar();});
-  const _render=renderAll; set_renderAll(function(){_render.apply(this,arguments); vincPintarChip();
+  const _render=renderAll; set_renderAll(function(){_render.apply(this,arguments); vincPintarChip(); vincTrazas();
     const m=document.getElementById("main"); if(m&&!document.getElementById("vinc-pa")){const a=vincAvisoProyecto(); if(a) m.insertAdjacentHTML("afterbegin",a);}
     if(m&&vincSoloLectura()&&!document.getElementById("vinc-ro")) m.insertAdjacentHTML("afterbegin",`<div class="note h-gris" id="vinc-ro"><b>Solo lectura.</b> ${esc(vincAutor())} no tiene rol en V&amp;V: puedes consultar todo y comentar en el buzón, pero no modificar. Los roles de V&amp;V los asigna el administrador de V&amp;V o un superusuario, en la pantalla inicial.</div>`);});
   if(typeof setRol==="function"){const _setRol=setRol; set_setRol(function(i,k,v){if(vincRolesDelRegistro()&&k==="personas"){toast("Las personas de cada rol vienen del registro de usuarios del proyecto."); renderAll(); return;} return _setRol.apply(this,arguments);});}
@@ -330,6 +330,8 @@ export function vincPintarChip(){
     if(!PET.length&&!planes.length) return h;
     const extra=`${planes.length?`<div class="sec"><h3>Planes VV que verifica (perfil Requisitos)</h3><p style="margin:0;font-size:13px">${planes.join("<br>")}</p></div>`:""}${!PET.length?"":`<div class="sec"><h3>A petición de Requisitos</h3>`}${PET.map(m=>{const r=vincReq(m.requisito); return `<div class="note h-azul"><span class="mono">${esc(r?r.id:m.requisitoId)}</span> · pedido por ${esc(m.por||"")} el ${fdt(m.ts)}: «${esc(m.texto)}» · ${esc(m.respuesta.estado)} por ${esc(m.respuesta.por||"")} el ${fdt(m.respuesta.ts)} <button class="btn sm" onclick="VINC.buzon&&VINC.buzon.abrirHilo('${esc(m.uid)}')">Hilo</button></div>`;}).join("")}${PET.length?"</div>":""}`;
     const i=h.indexOf('<div class="sec">'); return i>0?h.slice(0,i)+extra+h.slice(i):h+extra;});
+  /* Trazas de la actividad con la PBS y con Calificación (panel común del motor), al final de su ficha. */
+  const _dtTrz=drawerTest; set_drawerTest(function(id){const h=_dtTrz.apply(this,arguments); return h&&vincOn()?h+`<div class="sec" id="vx-trazas-vv" data-ref="vv:${esc(id)}"></div>`:h;});
   const _viewReqs=viewReqs; set_viewReqs(function(){let h=_viewReqs.apply(this,arguments); if(!vincOn()) return h;
     h=h.replace('<button class="btn primary" onclick="openReqEditor(null)">Nuevo requisito</button>','<button class="btn" onclick="openModal(\'vinculo\')">Vínculo con Requisitos</button><button class="btn" onclick="openModal(\'bandeja\')">Bandeja'+(vincPendientes()?` (${vincPendientes()})`:"")+'</button>');
     return `<div class="note h-azul" style="margin-bottom:10px"><b>Requisitos del perfil Requisitos</b> · ${esc(S.vinculo.proyecto?S.vinculo.proyecto.nombre:"")} · r${esc(S.vinculo.rev)}${VINC.bl?` · baseline vigente <b>${esc(VINC.bl.nombre)}</b> (${fdt(VINC.bl.cerrada)})`:""}. Se editan allí; aquí asignas actividades y puedes pedir cambios.</div>`+h;});
@@ -408,4 +410,17 @@ export function vincAvisoProyecto(){
   return `<div class="note h-ambar" id="vinc-pa"><b>Proyecto activo: <span class="mono">${esc(VINC.P)}</span>.</b> ${VINC.sinRequisitos?"La carpeta del proyecto todavía no tiene almacén de Requisitos: ábrelo primero en el módulo Requisitos o crea el proyecto desde la pantalla inicial.":`No se ha podido vincular V&amp;V con el proyecto${VINC.err?": "+esc(VINC.err):"."}`}
     <div class="toolbar" style="margin-top:8px"><button class="btn sm primary" onclick="vincProyecto()">Reintentar</button><a class="btn sm" href="../../inicio.html?elegir">Pantalla inicial</a></div></div>`;
 }
-export function vincArranque(){vincBuzon(); vincPintarChip(); if(vincOn()){vincFoto(); vincIo().then(()=>{vincPintarChip(); return vincSync({pintar:true});}); vincSondeo();} vincProyecto();}
+export function vincArranque(){vincBuzon(); vincPintarChip(); if(vincOn()){vincFoto(); vincIo().then(()=>{vincPintarChip(); return vincSync({pintar:true});}); vincSondeo();} vincProyecto(); vincIr();}
+/* Panel de trazas en la ficha de la actividad: elementos de la PBS (dónde se verifica) y requisitos normativos de Calificación (qué evidencia aporta). */
+export function vincTrazas(){const el=document.getElementById("vx-trazas-vv"); if(!el||!vincOn()||!VINC.io||!S.vinculo) return;
+  MOTOR.montarTrazas(el,{io:VINC.io,P:S.vinculo.carpeta,ref:el.dataset.ref,con:["planificacion","calificacion:requisito"],puedeEditar:vincPuedeAtender()&&!vincSoloLectura(),perfil:"vv",
+    autor:{nombre:vincAutor(),cuenta:vincCuenta()},titulo:"Elementos de la PBS y normas que respalda"});}
+/* ?ir=vv:<actividad>: abre su ficha (enlace directo desde otro módulo). */
+/* Se espera a que V&V tenga cargado el proyecto vinculado (al cargarlo se reinicia la selección). */
+export function vincIr(){const x=MOTOR.refPedida("vv"); if(!x) return; let n=0, hecho=0;
+  const paso=()=>{const hay=S.vinculo&&S.ensayos.some(t=>t.id===x.objeto);
+    const abierta=UI.sel&&UI.sel.id===x.objeto;
+    if(abierta&&hecho) return;                        // abierta y sigue abierta tras la carga: listo
+    if(hay&&!abierta){if(hecho++>=2) return; select("test",x.objeto);}
+    if(++n<24) setTimeout(paso,700); else if(!hay) toast(`La actividad ${x.objeto} no existe en este proyecto`);};
+  paso();}

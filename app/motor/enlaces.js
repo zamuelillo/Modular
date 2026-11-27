@@ -33,11 +33,19 @@ export async function retirarEnlace(io, P, uid, { por, cuenta = '', perfil, moti
   await io.escribir(`${rutas(P).enlaces}/${uid}.baja.json`, JSON.stringify(b, null, 1)); return b;
 }
 export const activos = enlaces => enlaces.filter(e => e.activo);
-/* Traza genérica entre dos objetos de módulos declarados (de y a con prefijo: «plan:T-12», «cal:Q-3»…). */
-export async function crearTraza(io, P, { de, a, por, cuenta = '', perfil, motivo = '' }) {
+/* Traza genérica entre dos objetos de módulos declarados (de y a con prefijo: «plan:T-12», «cal:Q-3»…).
+   versiones: { ref: versión } de los objetos al enlazarlos (p. ej. la revisión del requisito), para avisar si cambian. */
+export async function crearTraza(io, P, { de, a, por, cuenta = '', perfil, motivo = '', versiones = null }) {
   for (const r of [de, a]) if (!MOD.leerRef(r)) throw new Error(`Referencia no válida: ${r} (debe empezar por el prefijo de un módulo)`);
-  return crearEnlace(io, P, { de, a, por, cuenta, perfil, motivo });
+  return crearEnlace(io, P, { de, a, por, cuenta, perfil, motivo, ...(versiones ? { versiones } : {}) });
 }
+/* La traza se ha revisado tras un cambio del otro objeto: se retira y se vuelve a crear con las versiones actuales. */
+export async function revisarTraza(io, P, uid, { de, a, versiones, por, cuenta = '', perfil, motivo }) {
+  await retirarEnlace(io, P, uid, { por, cuenta, perfil, motivo: motivo || 'Revisada tras un cambio del objeto enlazado' });
+  return crearTraza(io, P, { de, a, por, cuenta, perfil, motivo: 'Revisada', versiones });
+}
+/* ¿Ha cambiado el otro objeto desde que se enlazó? versionActual: la que da ahora su módulo. */
+export const trazaCambiada = (t, versionActual) => versionActual != null && t.versiones?.[t.otro] != null && String(t.versiones[t.otro]) !== String(versionActual);
 
 /* Mezcla a tres bandas de las asignaciones vistas desde V&V (pares ensayo|requisito).
    local: lo que V&V tiene ahora; conocidos: lo que había tras la última sincronización; remotos: los enlaces activos de la carpeta.
@@ -63,7 +71,7 @@ export function trazasDe(enlaces, ref, modulos = null) {
     if (!e.activo || (e.de !== ref && e.a !== ref)) continue;
     const otro = e.de === ref ? e.a : e.de, x = MOD.leerRef(otro);
     if (!x || (modulos && !modulos.includes(x.modulo)) || vistos.has(otro)) continue;
-    vistos.add(otro); out.push({ uid: e.uid, otro, modulo: x.modulo, de: e.de, a: e.a, por: e.por, ts: e.ts, motivo: e.motivo });
+    vistos.add(otro); out.push({ uid: e.uid, otro, modulo: x.modulo, de: e.de, a: e.a, por: e.por, ts: e.ts, motivo: e.motivo, versiones: e.versiones || null });
   }
   return out;
 }

@@ -82,3 +82,5 @@
 .vx-trz-retirar{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .vx-trz-retirar[hidden]{display:none}
 .vx-trz-motivo{flex:1;min-width:180px;border:1px solid var(--line,#d3dcdb);border-radius:7px;padding:4px 8px;font:inherit;font-size:13px;background:var(--surface,#fff);color:var(--ink,#142120)}
+.vx-trz-aviso{display:block;margin-top:4px;padding:4px 8px;border-left:3px solid var(--warn,#c27300);background:color-mix(in oklab,var(--warn,#c27300) 9%,var(--surface,#fff));border-radius:4px;font-size:12.5px}
+.vx-trz-sug{margin-top:8px;padding:8px 10px;border-left:3px solid var(--ok,#1d8749);background:color-mix(in oklab,var(--ok,#1d8749) 8%,var(--surface,#fff));border-radius:6px;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}

@@ -16,5 +16,7 @@ export function comprobarPaquete(por, ficheros) {
 export async function objetosTrazables(io, P) {
   let r = await leerResumen(io, P).catch(() => null);
   if (!r) r = resumir(await leerProgramas(io, P), await catalogo(io, P).catch(() => null));
-  return r.items.map(i => ({ ref: i.ref, etiqueta: [i.norma, i.requisito].filter(Boolean).join(' ') || 'Requisito normativo', titulo: i.titulo || '', sub: [i.programa, i.elemento, i.estado].filter(Boolean).join(' · ') }));
+  const TIPO = { sistema: 'Sistema', subsistema: 'Subsistema', equipo: 'Equipo' };
+  return [...(r.elementos || []).map(e => ({ ref: e.ref, tipo: 'elemento', etiqueta: e.nombre, titulo: TIPO[e.tipo] || 'Elemento', sub: [e.programa, e.ruta].filter(Boolean).join(' · ') })),
+    ...r.items.map(i => ({ ref: i.ref, tipo: 'requisito', estado: i.estado, etiqueta: [i.norma, i.requisito].filter(Boolean).join(' ') || 'Requisito normativo', titulo: i.titulo || '', sub: [i.programa, i.elemento, i.estado].filter(Boolean).join(' · ') }))];
 }

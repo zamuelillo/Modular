@@ -335,12 +335,13 @@ function panelNodo(p, n) {
       ${n.tipo !== 'equipo' ? `<button class="btn-sec" data-act="addHijo" data-tipo="subsistema">+ Subsistema</button><button class="btn-sec" data-act="addHijo" data-tipo="equipo">+ Equipo</button>` : ''}
       ${editable || n.tipo === 'sistema' ? `<button class="btn-sec" data-act="renNodo" title="Renombrar el elemento">Renombrar</button>` : ''}
       ${editable ? `<button class="btn-sec" data-act="delNodo" title="Eliminar el elemento">Eliminar</button>` : ''}
+      ${Store.motor && n.tipo !== 'equipo' && Store.puedeEscribir() ? `<button class="btn-sec" data-act="desdePBS" title="Añade debajo un elemento de la PBS del proyecto (con sus hijos), enlazado con él">Añadir desde la PBS…</button>` : ''}
     </div>
   </div>
   <div class="flex gap-5 border-b mt-4 mb-4 text-sm">
-    ${[['base', `Base de calificación (${items.length})`], ['attrs', 'Atributos']].map(([t, l]) => `<button data-act="nodoTab" data-t="${t}" class="pb-2 ${S.nodoTab === t ? 'border-b-2 border-indigo-600 text-indigo-700 font-semibold' : 'text-slate-500'}">${l}</button>`).join('')}
+    ${[['base', `Base de calificación (${items.length})`], ['attrs', 'Atributos'], ...(Store.motor && n.tipo !== 'rama' ? [['trazas', 'Trazas']] : [])].map(([t, l]) => `<button data-act="nodoTab" data-t="${t}" class="pb-2 ${S.nodoTab === t ? 'border-b-2 border-indigo-600 text-indigo-700 font-semibold' : 'text-slate-500'}">${l}</button>`).join('')}
   </div>
-  ${S.nodoTab === 'attrs' ? panelAtributos(p, n) : panelBase(p, n, items)}`;
+  ${S.nodoTab === 'attrs' ? panelAtributos(p, n) : S.nodoTab === 'trazas' ? `<div class="card p-4" data-trz="cal:${esc(p.id)}/el/${esc(n.id)}" data-trz-tipo="elemento"></div>` : panelBase(p, n, items)}`;
 }
 function panelAtributos(p, n) {
   const campo = (k, l, ph) => {
@@ -692,6 +693,7 @@ const ACCIONES = {
     await saveProg(); render();
   },
   nodoTab(t) { S.nodoTab = t.dataset.t; render(); },
+  desdePBS() { if (window.verticeDesdePBS) window.verticeDesdePBS(); },
   proponerNodo() { const p = prog(); return dialogoPropuesta(p, [nodo(p, S.nodoId)]); },
   proponerRama() { const p = prog(); return dialogoPropuesta(p, descendientes(p, S.nodoId).map(id => nodo(p, id))); },
   proponerTodo() { const p = prog(); return dialogoPropuesta(p, p.nodos); },

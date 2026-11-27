@@ -257,7 +257,7 @@ function historial(C, r) {
 function enlazar(main, C) {
   // Trazas con Planificación y Calificación (panel común del motor): editan el Técnico y el Responsable
   const rt = C.sel && C.d.requisitos[C.sel];
-  if (rt) montarTrazas(main.querySelector('#vx-trazas'), { io: C.io, P: C.proyecto, ref: 'req:' + rt.id, con: ['planificacion', 'calificacion'],
+  if (rt) montarTrazas(main.querySelector('#vx-trazas'), { io: C.io, P: C.proyecto, ref: 'req:' + rt.id, con: ['planificacion', 'calificacion:requisito'],
     puedeEditar: rt.estado !== 'Eliminado' && (C.puede('autor') || C.puede('autoridad')), perfil: 'requisitos', autor: { nombre: C.nombre(), cuenta: C.ident.cuenta },
     titulo: 'Elementos de la PBS y normas que cubre' });
   const d = C.d, r = C.sel && d.requisitos[C.sel];

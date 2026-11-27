@@ -68,14 +68,22 @@ window.verticeMontar = async function (st) {
   window.verticeTrazas = async () => {
     const st = Store, cajas = document.querySelectorAll('[data-trz]'); if (!st.motor || !cajas.length) return;
     const { montarTrazas } = await import('../../../motor/interfaz/trazas.js');
-    for (const el of cajas) montarTrazas(el, { io: st.io, P: st.P, ref: el.dataset.trz, con: ['requisitos'], puedeEditar: st.puedeEscribir(),
-      autor: { nombre: st.nombreUsuario(), cuenta: st.ident.cuenta }, perfil: 'calificacion', titulo: 'Requisitos que lo cubren' });
+    for (const el of cajas) {
+      const elemento = el.dataset.trzTipo === 'elemento';
+      montarTrazas(el, { io: st.io, P: st.P, ref: el.dataset.trz, con: elemento ? ['planificacion'] : ['requisitos', 'vv'], puedeEditar: st.puedeEscribir(),
+        autor: { nombre: st.nombreUsuario(), cuenta: st.ident.cuenta }, perfil: 'calificacion', alCambiar: () => window.verticeRevisar && window.verticeRevisar(),
+        titulo: elemento ? 'Elementos de la PBS' : 'Requisitos que lo cubren y evidencia de V&V', alPintar: elemento ? null : sugerirEvidencia });
+    }
+    window.verticeRevisar();
   };
   /* ?ir=cal:<programa>/<id>: abre el programa, el elemento y el requisito normativo. */
   window.verticeIr = async () => {
     if (!Store.motor) return;
     const MOD = await import('../../../motor/modulos.js'), x = MOD.refPedida('calificacion'); if (!x) return;
-    const [progId, itemId] = x.objeto.split('/'), p = (S.programas || []).find(q => q.id === progId), b = p && (p.base || []).find(q => q.id === itemId);
+    const partes = x.objeto.split('/');
+    if (partes[1] === 'el') { const p = (S.programas || []).find(q => q.id === partes[0]); if (!p || !nodo(p, partes[2])) { toast('El elemento enlazado ya no está en el programa', 'warn'); return; }
+      if (S.progId !== p.id) await cambiarPrograma(p.id); S.view = 'producto'; S.nodoId = partes[2]; S.nodoTab = 'trazas'; render(); return; }
+    const [progId, itemId] = partes, p = (S.programas || []).find(q => q.id === progId), b = p && (p.base || []).find(q => q.id === itemId);
     if (!b) { toast('El requisito normativo enlazado ya no está en la base', 'warn'); return; }
     if (S.progId !== progId) await cambiarPrograma(progId);
     S.view = 'producto'; S.nodoId = b.nodoId; S.nodoTab = 'base'; S.openItem = b.id; render();
@@ -84,15 +92,67 @@ window.verticeMontar = async function (st) {
 })();
 
 /* Proyecto de demostración: la primera vez que alguien con rol de edición abre Calificación, se carga el programa de
-   ejemplo y unas trazas con requisitos de la demo (normas que cubren). */
+   ejemplo; y trazas de ejemplo con requisitos, actividades de V&V y nodos de la PBS de la demo. */
 window.verticeDemo = async () => {
   const st = Store; if (!st.motor || !st.hasFolder() || !st.puedeEscribir() || st.PR.ESCRITORIO || !st.PR.mismaCarpeta(st.P, st.PR.CARPETA_DEMO)) return;
   const P = await import('./publico.js');
-  if (await P.leerResumen(st.io, st.P)) return;              // ya se preparó (o alguien trabaja en ella)
-  if (!(S.programas || []).length) await ACCIONES.cargarEjemplo();
-  const items = P.resumir(S.programas, S.catalogo, S.config.estados).items, de = (n, r) => items.find(i => i.norma === n && (!r || i.requisito === r))?.ref;
-  const pares = [[de('STANAG 4671'), 'req:UAV-L0-001'], [de('DO-178C', 'Tabla A-2'), 'req:GNC-L0-002'], [de('MIL-STD-461G', 'RE102'), 'req:COM-DL-L2-001']].filter(p => p[0]);
+  // El programa de ejemplo solo la primera vez (si alguien lo borra, no vuelve); las trazas de ejemplo que falten, siempre
+  if (!(await P.leerResumen(st.io, st.P)) && !(S.programas || []).length) await ACCIONES.cargarEjemplo();
+  const ej = (S.programas || []).find(p => p.nombre === 'UAS táctico (ejemplo)'); if (!ej) return;
+  const R = P.resumir([ej], S.catalogo, S.config.estados), de = (n, r) => R.items.find(i => i.norma === n && (!r || i.requisito === r))?.ref, el = nm => R.elementos.find(e => e.nombre === nm)?.ref;
+  const pares = [[de('STANAG 4671'), 'req:UAV-L0-001'], [de('DO-178C', 'Tabla A-2'), 'req:GNC-L0-002'], [de('MIL-STD-461G', 'RE102'), 'req:COM-DL-L2-001'],
+    [R.items.find(i => i.norma === 'DO-178C' && ['Propuesto', 'Acordado', 'En curso'].includes(i.estado))?.ref, 'vv:I-04'], [de('MIL-STD-461G', 'RE102'), 'vv:U-05'], [el('Estación de control (GCS)'), 'plan:TAC-GCS']].filter(p => p[0]);
   const ENL = await import('../../../motor/enlaces.js');
-  await ENL.sembrarTrazas(st.io, st.P, pares, { por: st.nombreUsuario(), cuenta: st.ident.cuenta, perfil: 'calificacion' });
+  if (await ENL.sembrarTrazas(st.io, st.P, pares, { por: st.nombreUsuario(), cuenta: st.ident.cuenta, perfil: 'calificacion' })) (await import('../../../motor/interfaz/trazas.js')).olvidarCache();
   await window.verticeResumen(); render();
+};
+
+/* Evidencia de V&V: si una actividad enlazada cumple (OK, con desviación o con concesión), se sugiere pasar el requisito
+   normativo a «Evidencia emitida». No cambia solo: lo confirma el Responsable de Calificación (separación de funciones). */
+function sugerirEvidencia(el, trazas) {
+  const [progId, itemId] = el.dataset.trz.slice(4).split('/'), p = (S.programas || []).find(q => q.id === progId), b = p && (p.base || []).find(q => q.id === itemId);
+  const est = S.config?.estados || [], iEv = est.indexOf('Evidencia emitida') >= 0 ? est.indexOf('Evidencia emitida') : est.length - 2;
+  const ok = trazas.filter(t => t.modulo === 'vv' && ['OK', 'DESV', 'CONC'].includes(t.objeto?.estado));
+  if (!b || !ok.length || iEv < 0 || est.indexOf(b.estado) >= iEv) return;
+  const resp = (Store.roles || []).includes('resp'), ids = ok.map(t => t.otro.slice(3));
+  const caja = document.createElement('div'); caja.className = 'vx-trz-sug';
+  caja.innerHTML = `<span>V&amp;V: ${ids.map(i => `<b>${esc(i)}</b>`).join(', ')} ${ok.length > 1 ? 'cumplen' : 'cumple'}. Este requisito normativo puede pasar a «${esc(est[iEv])}».</span>`
+    + (resp ? `<button type="button" class="vx-trz-btn">Marcar «${esc(est[iEv])}»</button>` : '<span class="vx-trz-sub">Lo confirma el Responsable de Calificación.</span>');
+  el.appendChild(caja);
+  const bt = caja.querySelector('button'); if (bt) bt.onclick = async () => {
+    b.estado = est[iEv];
+    if (!String(b.evidencia || '').trim()) b.evidencia = ok.map(t => `V&V ${t.otro.slice(3)}${t.objeto?.ultima ? ' (' + t.objeto.ultima + ')' : ''}`).join(', ');
+    if (await saveProg(p)) { toast(`Marcado «${est[iEv]}» con la evidencia de V&V`); render(); }
+  };
+}
+/* Requisitos normativos con trazas por revisar (el requisito enlazado ha cambiado desde que se enlazó): aviso en su fila. */
+window.verticeRevisar = async () => {
+  const st = Store; if (!st.motor || !st.hasFolder()) return;
+  const T = await import('../../../motor/interfaz/trazas.js'), set = await T.porRevisar(st.io, st.P, 'cal');
+  document.querySelectorAll('[data-itemid]').forEach(f => {
+    const fila = f.querySelector('.item-row'), ya = fila && fila.querySelector('.vx-revisar'), toca = set.has(`cal:${S.progId}/${f.dataset.itemid}`);
+    if (toca && fila && !ya) fila.insertAdjacentHTML('beforeend', '<span class="chip vx-revisar" data-st="solo-lectura" title="Un requisito enlazado ha cambiado desde que se enlazó"><i></i>Por revisar</span>');
+    if (!toca && ya) ya.remove();
+  });
+};
+/* «Añadir desde la PBS…»: un nodo de la PBS (con sus hijos) pasa a colgar del elemento elegido, cada uno enlazado con su nodo. */
+window.verticeDesdePBS = async () => {
+  const st = Store, p = prog(), padre = p && nodo(p, S.nodoId); if (!st.motor || !p || !padre || !st.puedeEscribir()) return;
+  const [PL, BUS, ENL] = await Promise.all([import('../../planificacion/js/publico.js'), import('../../../motor/interfaz/buscador.js'), import('../../../motor/enlaces.js')]);
+  const ns = PL.nodos(await PL.leerPBS(st.io, st.P));
+  if (!ns.length) { toast('El proyecto aún no tiene PBS (se crea al abrir Planificación)', 'warn'); return; }
+  const hijosDe = id => ns.filter(n => n.padre === id);
+  BUS.abrirBuscador({ placeholder: 'Elemento de la PBS que añadir (con sus hijos)…', vacio: 'Ningún nodo de la PBS con esa búsqueda',
+    buscar: q => { q = String(q || '').trim().toLowerCase(); return ns.filter(n => !q || `${n.id} ${n.nombre}`.toLowerCase().includes(q)).slice(0, 60)
+      .map(n => ({ id: n.id, titulo: n.nombre, sub: [n.tipo, hijosDe(n.id).length ? `${hijosDe(n.id).length} hijos` : ''].filter(Boolean).join(' · '), abrir: () => anadir(n) })); } });
+  async function anadir(raiz) {
+    const nuevos = [];
+    const crear = (n, parentId) => { const tipo = hijosDe(n.id).length ? 'subsistema' : 'equipo', c = nuevoNodo(parentId, n.nombre, tipo); p.nodos.push(c); nuevos.push([c.id, n.id]); hijosDe(n.id).forEach(h => crear(h, c.id)); };
+    crear(raiz, padre.id);
+    if (!await saveProg(p)) return;
+    const autor = { por: st.nombreUsuario(), cuenta: st.ident.cuenta, perfil: 'calificacion', motivo: 'Añadido desde la PBS' };
+    for (const [cid, pid] of nuevos) await ENL.crearTraza(st.io, st.P, { de: `cal:${p.id}/el/${cid}`, a: 'plan:' + pid, ...autor });
+    (await import('../../../motor/interfaz/trazas.js')).olvidarCache();
+    S.nodoId = nuevos[0][0]; S.nodoTab = 'trazas'; render(); toast(`${nuevos.length} elemento${nuevos.length > 1 ? 's' : ''} añadido${nuevos.length > 1 ? 's' : ''} desde la PBS, enlazado${nuevos.length > 1 ? 's' : ''} con su nodo`);
+  }
 };

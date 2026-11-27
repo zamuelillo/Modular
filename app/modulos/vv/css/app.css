@@ -299,3 +299,4 @@ details.tplcard>summary h3::before,details.chksec>summary h3::before{content:"â–
 details.tplcard[open]>summary h3::before,details.chksec[open]>summary h3::before{content:"â–¾ "}
 .chip.syncbtn{max-width:260px;overflow:hidden;text-overflow:ellipsis;display:inline-block;white-space:nowrap;vertical-align:middle}
 .chip.syncbtn::before{display:inline-block;margin-right:6px;vertical-align:1px}
+#vx-trazas-vv{padding:14px 16px 20px;border-top:1px solid var(--line)}

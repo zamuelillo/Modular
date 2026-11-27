@@ -21,3 +21,11 @@ export function comprobarPaquete(por, ficheros) {
   const vv = !!por('vv/proyecto.json') || conDatos(ficheros.map(f => f.ruta));
   return { problemas: [], resumen: { vv }, texto: vv ? 'con proyecto de V&V' : 'sin proyecto de V&V' };
 }
+
+/* Objetos que se pueden enlazar desde otros módulos: las actividades (ensayos, análisis…) con su estado, del resumen que publica V&V. */
+export async function objetosTrazables(io, P) {
+  const { leerResumen, ETQ_ST } = await import('./publico.js');
+  const r = await leerResumen(io, P).catch(() => null), TIPO = { ensayo: 'Ensayo', analisis: 'Análisis', inspeccion: 'Inspección', demostracion: 'Demostración' };
+  return (r?.ensayos || []).map(t => ({ ref: 'vv:' + t.id, tipo: 'actividad', estado: t.st, ultima: t.ultima || null, titulo: t.nombre || t.id,
+    sub: [TIPO[t.tipo] || t.tipo, t.entorno, ETQ_ST[t.st] || t.st].filter(Boolean).join(' · ') }));
+}

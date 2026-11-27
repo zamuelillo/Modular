@@ -5,7 +5,8 @@
 import * as PR from '../../../motor/proyecto.js';
 import * as MEN from '../../../motor/mensajes.js';
 import * as ENL from '../../../motor/enlaces.js';
-import { ref } from '../../../motor/modulos.js';
+import { ref, refPedida } from '../../../motor/modulos.js';
+import { montarTrazas } from '../../../motor/interfaz/trazas.js';
 import * as RQP from '../../requisitos/js/publico.js';
 import * as VVP from './publico.js';
 import { openSearch, vvTutorial } from './vv.js';
@@ -22,5 +23,5 @@ const sembrarDemoSiFalta = (io, carpeta) => PR.asegurarDemo(io, carpeta);
 /* Interfaz común: acciones de la cabecera (✉, Tutorial, Buscar, Cambiar perfil), buscador y tutorial. */
 const acciones = crearAcciones({ tutorial: () => vvTutorial(), buscar: () => openSearch(), perfil: '../../inicio.html?elegir' });
 document.getElementById('cab-acc')?.replaceWith(acciones.el);
-export const MOTOR = { acciones, abrirBuscador, cerrarBuscador, buscadorAbierto, crearTutorial };
+export const MOTOR = { acciones, abrirBuscador, cerrarBuscador, buscadorAbierto, crearTutorial, montarTrazas, refPedida };
 export const VINCULO = { ...V, PR, crearBuzon, sembrarDemoSiFalta, abrirColeccion };

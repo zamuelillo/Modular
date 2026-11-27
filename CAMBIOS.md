@@ -1,5 +1,18 @@
 # Historial de cambios
 
+## Modular · trazas entre módulos, etapa 2 (sin publicar)
+
+| Tema | Cambio |
+| --- | --- |
+| Calificación ↔ V&V | Un requisito normativo se enlaza con las actividades de V&V que aportan su evidencia. Si una actividad enlazada cumple (OK, con desviación o con concesión), Calificación sugiere pasarlo a «Evidencia emitida»; no cambia solo: lo confirma el Responsable de Calificación, y la evidencia se rellena con la actividad y su última ejecución |
+| PBS ↔ V&V | Un nodo de la PBS se enlaza con las actividades de V&V que lo verifican |
+| Calificación ↔ PBS | Los elementos del árbol de producto de Calificación se enlazan con nodos de la PBS (los árboles siguen separados). «Añadir desde la PBS…» copia un nodo de la PBS con sus hijos bajo el elemento elegido, cada uno enlazado con su nodo. Pestaña «Trazas» en cada elemento |
+| V&V | Panel de trazas al final de la ficha de la actividad (elementos de la PBS y requisitos normativos) y apertura directa con `?ir=vv:<actividad>`. Sus actividades se pueden enlazar desde los demás módulos (con su estado, del resumen de V&V) |
+| Avisos de impacto | Al crear una traza se guarda la versión del otro objeto (la revisión del requisito). Si cambia, la traza queda «por revisar» en el panel, y en Calificación su fila lo indica; «Marcar revisada» la retira y la vuelve a crear con la versión actual, con motivo |
+| Panel común | Filtros por tipo de objeto (`'calificacion:requisito'`, `'calificacion:elemento'`), versiones, revisión y un punto de extensión para las sugerencias de cada módulo. Las tareas de la PBS ya no cuentan como elementos |
+| Demostración | Trazas de ejemplo con actividades de V&V (una con sugerencia de evidencia) y entre un elemento de Calificación y su nodo de la PBS |
+| Pruebas | 104 del motor y los módulos (objetos trazables con tipo y versión, impacto y revisión), más las 99 de Planificación |
+
 ## Modular · trazas entre módulos, etapa 1 (sin publicar)
 
 | Tema | Cambio |
