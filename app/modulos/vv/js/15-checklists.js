@@ -1,6 +1,18 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './15-checklists.js';
+import {
+  FASES, // 00-config.js
+  S, UI, persist, // 02-estado.js
+  esc, pl, // 03-utilidades.js
+  subDefault, // 05-esquema.js
+  askConfirm, // 09-gestion.js
+  renderAll, // 10-render.js
+  DOC_TYPES, docOf, // 21-documentos.js
+  gv, // 30-cripto.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Checklists (plantillas) ---------- */
-function viewChecklists(){
+export function viewChecklists(){
   const cards=Object.keys(S.plantillas).map(env=>{
     const items=S.plantillas[env];
     const byF=Object.keys(FASES).map(f=>{const its=items.filter(i=>i.fase===f); if(!its.length) return "";
@@ -17,13 +29,13 @@ function viewChecklists(){
       </div></details>`;}).join("");
   return `<div class="note h-azul">Cada ejecución copia la plantilla de su entorno al registrarse, así que los cambios aquí solo afectan a ejecuciones nuevas. El orden es fijo: 1) preparación, 2) ejecución y medidas, que solo se pueden registrar con la preparación cerrada, y 3) cierre. Los puntos que implican documentación (procedimiento, criterios congelados, registros, actas, evaluación, revisión, no conformidad, debriefing) aportan cada uno una sección a un único documento final por ejecución. Un resultado cuenta como evidencia cuando las medidas son posteriores al cierre de la preparación y todos los puntos obligatorios están en OK, o en N/A justificado.</div><div class="toolbar"><button class="btn" onclick="tplTodas(false)">Plegar todas</button><button class="btn" onclick="tplTodas(true)">Desplegar todas</button><button class="btn" onclick="exportChkCSV()">Exportar CSV</button><button class="btn" onclick="go('parametros');setTimeout(()=>{const e=document.getElementById('chk-in'); if(e){e.scrollIntoView({block:'center'}); e.focus();}},60)">Importar CSV</button></div>${cards}`;
 }
-function addItem(env){
+export function addItem(env){
   const t=document.getElementById("ti-"+env).value.trim(); if(!t) return;
   S.plantillas[env].push({id:"x"+Date.now().toString(36),fase:document.getElementById("tf-"+env).value,texto:t,ob:document.getElementById("to-"+env).value==="1",doc:document.getElementById("td-"+env).value||null,sub:document.getElementById("ts-"+env).value.split("\n").map(x=>x.trim()).filter(Boolean)});
   persist(); renderAll();
 }
-function tplTodas(open){UI.tplCard={}; UI.tplOpen={}; Object.keys(S.plantillas).forEach(env=>{UI.tplCard[env]=open; Object.keys(FASES).forEach(f=>{UI.tplOpen[env+":"+f]=open;});}); renderAll();}
-function tplAddSub(env,id){UI.tplSub=env+":"+id; renderAll(); setTimeout(()=>{const x=document.getElementById("tsub"); if(x) x.focus();},30);}
-function tplSaveSub(env,id){const v=gv("tsub").trim(); if(!v) return; const it=(S.plantillas[env]||[]).find(i=>i.id===id); if(!it) return; it.sub=(subDefault(it)||[]).concat([v]); UI.tplSub=null; persist(); renderAll();}
-async function delItem(env,id){if(!await askConfirm({titulo:"Eliminar el punto del checklist",texto:"Se quita de la plantilla. Las ejecuciones ya registradas conservan su checklist."})) return; S.plantillas[env]=S.plantillas[env].filter(i=>i.id!==id); persist(); renderAll();}
+export function tplTodas(open){UI.tplCard={}; UI.tplOpen={}; Object.keys(S.plantillas).forEach(env=>{UI.tplCard[env]=open; Object.keys(FASES).forEach(f=>{UI.tplOpen[env+":"+f]=open;});}); renderAll();}
+export function tplAddSub(env,id){UI.tplSub=env+":"+id; renderAll(); setTimeout(()=>{const x=document.getElementById("tsub"); if(x) x.focus();},30);}
+export function tplSaveSub(env,id){const v=gv("tsub").trim(); if(!v) return; const it=(S.plantillas[env]||[]).find(i=>i.id===id); if(!it) return; it.sub=(subDefault(it)||[]).concat([v]); UI.tplSub=null; persist(); renderAll();}
+export async function delItem(env,id){if(!await askConfirm({titulo:"Eliminar el punto del checklist",texto:"Se quita de la plantilla. Las ejecuciones ya registradas conservan su checklist."})) return; S.plantillas[env]=S.plantillas[env].filter(i=>i.id!==id); persist(); renderAll();}
 

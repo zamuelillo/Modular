@@ -17,6 +17,47 @@ jobs:
         run: node --test tests/requisitos/*.test.mjs
       - name: Módulo V&V
         run: node --test tests/vv/*.test.mjs
+  seguridad:
+    # Política de seguridad de contenido al día en todas las páginas y en la app de escritorio
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Política de seguridad (CSP)
+        run: python3 herramientas/aplicar-csp.py --comprobar
+  e2e:
+    # Pruebas en navegador de Vértice completo: pantalla inicial, los cuatro módulos, roles, trazas, paquete
+    # y que ningún texto de la carpeta compartida se interprete como HTML
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Pruebas en navegador
+        run: npm run e2e
+  planificacion:
+    # Módulo Planificación: construye desde planificacion/src, ejecuta su batería (también dentro de Vértice)
+    # y comprueba que app/modulos/planificacion/index.html está al día
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: planificacion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: planificacion/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Pruebas de Planificación
+        run: ./run-tests.sh
+      - name: app/modulos/planificacion/index.html coincide con el código fuente
+        run: |
+          git diff --exit-code -- ../app/modulos/planificacion/index.html || { echo "::error::app/modulos/planificacion/index.html no está al día. Ejecuta npm run build en planificacion/ y súbelo."; exit 1; }
   almacen:
     strategy:
       fail-fast: false

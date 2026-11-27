@@ -1,6 +1,15 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './13-ensayos.js';
+import {
+  LVL_TEST, TIPO_ACT, tipoOf, // 00-config.js
+  C, S, // 02-estado.js
+  esc, fdate, pl, tchip, // 03-utilidades.js
+  progress, // 04-motor.js
+  filterBar, listChunk, testMatch, // 08-indices.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Actividades de verificación ---------- */
-function viewEnsayos(){
+export function viewEnsayos(){
   const items=S.ensayos.filter(testMatch);
   const row=t=>{const ct=C.test[t.id], e=ct.exec, p=e?progress(e):0, ty=tipoOf(t);
     const vh=e?(ct.valid==="OK"?"verde":ct.valid==="INVAL"?"rojo":"azul"):"gris";

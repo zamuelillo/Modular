@@ -1,4 +1,22 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './43-tierra.js';
+import {
+  S, UI, persist, // 02-estado.js
+  esc, pl, // 03-utilidades.js
+  preClosed, set_syncPre, syncPre, // 04-motor.js
+  askConfirm, // 09-gestion.js
+  renderAll, // 10-render.js
+  exById, // 17-detalle.js
+  aircraftBlock, set_aircraftBlock, // 18-roles-aeronaves.js
+  fileStamp, toCSV, // 24-matriz.js
+  parseCsvText, // 26-importacion.js
+  gv, toast, // 30-cripto.js
+  lockGuard, // 32-firmas.js
+  saveFile, // 35-exportacion.js
+  projSlug, // 36-informes.js
+  stable, // 40-sync.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Segmento tierra ----------
    Catálogo configurable, como los sistemas de la aeronave:
    - Tipos de equipo con campos definidos por el usuario (texto, número con unidad, lista, ángulo). El rol
@@ -6,16 +24,16 @@
    - Equipos concretos (S/N) con sus valores.
    - Configuraciones de lanzamiento: catapulta + boosters con orden y retardo de encendido.
    Cada ejecución elige una configuración de lanzamiento; se copia en la ejecución (y en el informe) y se avisa si cambia. */
-const T_CAMPOS={texto:"Texto",numero:"Número",lista:"Lista",angulo:"Ángulo (°)"};
-const T_ROL={"":"Otro equipo",catapulta:"Catapulta",booster:"Booster"};
-const tc=(id,nombre,tipo,unidad,opciones)=>({id,nombre,tipo,unidad:unidad||"",opciones:opciones||[]});
-function tierraDefecto(){return {tipos:[
+export const T_CAMPOS={texto:"Texto",numero:"Número",lista:"Lista",angulo:"Ángulo (°)"};
+export const T_ROL={"":"Otro equipo",catapulta:"Catapulta",booster:"Booster"};
+export const tc=(id,nombre,tipo,unidad,opciones)=>({id,nombre,tipo,unidad:unidad||"",opciones:opciones||[]});
+export function tierraDefecto(){return {tipos:[
   {id:"CAT",nombre:"Catapulta",rol:"catapulta",sistema:"",campos:[tc("fab","Fabricante","texto"),tc("mod","Modelo","texto"),tc("acc","Accionamiento","lista","",["Neumática","Hidráulica","Elástica","Eléctrica"]),tc("pres","Presión de trabajo","numero","bar"),tc("car","Carrera","numero","m"),tc("vel","Velocidad de salida","numero","m/s"),tc("ang","Ángulo de rampa","angulo","°"),tc("mmax","Masa máxima","numero","kg")]},
   {id:"BST",nombre:"Booster",rol:"booster",sistema:"",campos:[tc("fab","Fabricante","texto"),tc("mod","Modelo","texto"),tc("tip","Tipología","lista","",["Axial","Lateral","Inferior"]),tc("ang","Ángulo de inclinación","angulo","°"),tc("imp","Impulso total","numero","N·s"),tc("tb","Tiempo de combustión","numero","s"),tc("emp","Empuje medio","numero","N")]},
   {id:"GCS",nombre:"Estación de control (GCS)",rol:"",sistema:"",campos:[tc("fab","Fabricante","texto"),tc("mod","Modelo","texto"),tc("sw","Versión de SW","texto")]},
   {id:"ANT",nombre:"Antena",rol:"",sistema:"",campos:[tc("fab","Fabricante","texto"),tc("mod","Modelo","texto"),tc("ban","Banda","lista","",["UHF","L","S","C"]),tc("gan","Ganancia","numero","dBi")]}],
   equipos:[],lanzamientos:[]};}
-function tierraEjemplo(){const T=tierraDefecto();
+export function tierraEjemplo(){const T=tierraDefecto();
   T.equipos=[{sn:"CAT-01",tipo:"CAT",nombre:"Catapulta principal",estado:"Operativa",valores:{fab:"Robonic",mod:"MC2555LLR",acc:"Neumática",pres:22,car:6.5,vel:28,ang:12,mmax:75}},
     {sn:"BST-11",tipo:"BST",nombre:"Booster izquierdo",estado:"Operativo",valores:{fab:"Nammo",mod:"RATO-S",tip:"Lateral",ang:15,imp:2400,tb:1.2,emp:2000}},
     {sn:"BST-12",tipo:"BST",nombre:"Booster derecho",estado:"Operativo",valores:{fab:"Nammo",mod:"RATO-S",tip:"Lateral",ang:15,imp:2400,tb:1.2,emp:2000}},
@@ -25,47 +43,47 @@ function tierraEjemplo(){const T=tierraDefecto();
     {id:"LCH-B",nombre:"Catapulta + 2 boosters laterales",catapulta:"CAT-01",boosters:[{sn:"BST-11",orden:1,retardo:0},{sn:"BST-12",orden:1,retardo:0}],notas:"Encendido simultáneo al salir de la rampa"},
     {id:"LCH-C",nombre:"Boosters escalonados (lateral + ventral)",catapulta:"CAT-01",boosters:[{sn:"BST-11",orden:1,retardo:0},{sn:"BST-21",orden:2,retardo:400}],notas:""}];
   return T;}
-const TT_=()=>{if(!S.tierra) S.tierra=tierraDefecto(); return S.tierra;};
-const tTipo=id=>TT_().tipos.find(x=>x.id===id), tEquipo=sn=>TT_().equipos.find(x=>x.sn===sn), tLanz=id=>TT_().lanzamientos.find(x=>x.id===id);
-const tPorRol=rol=>TT_().equipos.filter(q=>(tTipo(q.tipo)||{}).rol===rol);
-function tValor(q,c){const v=(q.valores||{})[c.id]; if(v===undefined||v==="") return "—"; return c.tipo==="numero"||c.tipo==="angulo"?`${v}${c.unidad?" "+c.unidad:c.tipo==="angulo"?" °":""}`:String(v);}
-function tResumen(q){const t=tTipo(q.tipo); if(!t) return q.sn; return t.campos.filter(c=>(q.valores||{})[c.id]!==undefined&&(q.valores||{})[c.id]!=="").slice(0,5).map(c=>`${c.nombre}: ${tValor(q,c)}`).join(" · ");}
+export const TT_=()=>{if(!S.tierra) S.tierra=tierraDefecto(); return S.tierra;};
+export const tTipo=id=>TT_().tipos.find(x=>x.id===id), tEquipo=sn=>TT_().equipos.find(x=>x.sn===sn), tLanz=id=>TT_().lanzamientos.find(x=>x.id===id);
+export const tPorRol=rol=>TT_().equipos.filter(q=>(tTipo(q.tipo)||{}).rol===rol);
+export function tValor(q,c){const v=(q.valores||{})[c.id]; if(v===undefined||v==="") return "—"; return c.tipo==="numero"||c.tipo==="angulo"?`${v}${c.unidad?" "+c.unidad:c.tipo==="angulo"?" °":""}`:String(v);}
+export function tResumen(q){const t=tTipo(q.tipo); if(!t) return q.sn; return t.campos.filter(c=>(q.valores||{})[c.id]!==undefined&&(q.valores||{})[c.id]!=="").slice(0,5).map(c=>`${c.nombre}: ${tValor(q,c)}`).join(" · ");}
 /* Foto de una configuración de lanzamiento con los datos de sus equipos (lo que se guarda en la ejecución). */
-function tFoto(id){const L=tLanz(id); if(!L) return null; const eq=sn=>{const q=tEquipo(sn); const t=q&&tTipo(q.tipo); return q?{sn:q.sn,tipo:t?t.nombre:q.tipo,nombre:q.nombre||"",valores:t?t.campos.map(c=>[c.nombre,tValor(q,c)]):[]}:{sn,tipo:"",nombre:"(no existe)",valores:[]};};
+export function tFoto(id){const L=tLanz(id); if(!L) return null; const eq=sn=>{const q=tEquipo(sn); const t=q&&tTipo(q.tipo); return q?{sn:q.sn,tipo:t?t.nombre:q.tipo,nombre:q.nombre||"",valores:t?t.campos.map(c=>[c.nombre,tValor(q,c)]):[]}:{sn,tipo:"",nombre:"(no existe)",valores:[]};};
   return {id:L.id,nombre:L.nombre,notas:L.notas||"",catapulta:L.catapulta?eq(L.catapulta):null,boosters:(L.boosters||[]).slice().sort((a,b)=>a.orden-b.orden||a.retardo-b.retardo).map(b=>Object.assign(eq(b.sn),{orden:b.orden,retardo:b.retardo}))};}
-function tCambio(e){if(!e.lanzamiento||!e.lanzSnap) return false; const f=tFoto(e.lanzamiento); return !f||stable(f)!==stable(e.lanzSnap);}
+export function tCambio(e){if(!e.lanzamiento||!e.lanzSnap) return false; const f=tFoto(e.lanzamiento); return !f||stable(f)!==stable(e.lanzSnap);}
 
 /* ---- Edición ---- */
-const tSet=fn=>{fn(TT_()); persist(); renderAll();};
-function tAddTipo(){const id=gv("tt-id").trim().toUpperCase(), nombre=gv("tt-n").trim(); if(!id||!nombre) return toast("Indica código y nombre del tipo."); if(tTipo(id)) return toast("Ese código ya existe.");
+export const tSet=fn=>{fn(TT_()); persist(); renderAll();};
+export function tAddTipo(){const id=gv("tt-id").trim().toUpperCase(), nombre=gv("tt-n").trim(); if(!id||!nombre) return toast("Indica código y nombre del tipo."); if(tTipo(id)) return toast("Ese código ya existe.");
   tSet(T=>T.tipos.push({id,nombre,rol:gv("tt-r"),sistema:"",campos:[tc("fab","Fabricante","texto"),tc("mod","Modelo","texto")]}));}
-function tSetTipo(id,k,v){tSet(T=>{const t=T.tipos.find(x=>x.id===id); if(t) t[k]=v;});}
-async function tDelTipo(id){if(TT_().equipos.some(q=>q.tipo===id)) return toast("Hay equipos de ese tipo: quítalos antes.");
+export function tSetTipo(id,k,v){tSet(T=>{const t=T.tipos.find(x=>x.id===id); if(t) t[k]=v;});}
+export async function tDelTipo(id){if(TT_().equipos.some(q=>q.tipo===id)) return toast("Hay equipos de ese tipo: quítalos antes.");
   if(!await askConfirm({titulo:"Quitar el tipo "+id,texto:"No tiene equipos."})) return; tSet(T=>{T.tipos=T.tipos.filter(x=>x.id!==id);});}
-function tAddCampo(id){const n=gv("tc-n-"+id).trim(); if(!n) return toast("Indica el nombre del campo."); const tipo=gv("tc-t-"+id);
+export function tAddCampo(id){const n=gv("tc-n-"+id).trim(); if(!n) return toast("Indica el nombre del campo."); const tipo=gv("tc-t-"+id);
   tSet(T=>{const t=T.tipos.find(x=>x.id===id); let cid=n.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g,"").slice(0,10)||"c"; while(t.campos.some(c=>c.id===cid)) cid+="x";
     t.campos.push(tc(cid,n,tipo,gv("tc-u-"+id).trim(),tipo==="lista"?gv("tc-o-"+id).split(",").map(x=>x.trim()).filter(Boolean):[]));});}
-function tSetCampo(id,cid,k,v){tSet(T=>{const c=T.tipos.find(x=>x.id===id).campos.find(x=>x.id===cid); if(k==="opciones") v=String(v).split(",").map(x=>x.trim()).filter(Boolean); c[k]=v;});}
-function tDelCampo(id,cid){tSet(T=>{const t=T.tipos.find(x=>x.id===id); t.campos=t.campos.filter(c=>c.id!==cid);});}
-function tAddEquipo(){const sn=gv("te-sn").trim(), tipo=gv("te-t"); if(!sn||!tipo) return toast("Indica tipo y número de serie."); if(tEquipo(sn)) return toast("Ese número de serie ya existe.");
+export function tSetCampo(id,cid,k,v){tSet(T=>{const c=T.tipos.find(x=>x.id===id).campos.find(x=>x.id===cid); if(k==="opciones") v=String(v).split(",").map(x=>x.trim()).filter(Boolean); c[k]=v;});}
+export function tDelCampo(id,cid){tSet(T=>{const t=T.tipos.find(x=>x.id===id); t.campos=t.campos.filter(c=>c.id!==cid);});}
+export function tAddEquipo(){const sn=gv("te-sn").trim(), tipo=gv("te-t"); if(!sn||!tipo) return toast("Indica tipo y número de serie."); if(tEquipo(sn)) return toast("Ese número de serie ya existe.");
   tSet(T=>T.equipos.push({sn,tipo,nombre:gv("te-n").trim(),estado:"Operativo",valores:{}}));}
-function tSetEquipo(sn,k,v){tSet(T=>{const q=T.equipos.find(x=>x.sn===sn); if(q) q[k]=v;});}
-function tSetValor(sn,cid,v,num){tSet(T=>{const q=T.equipos.find(x=>x.sn===sn); q.valores=q.valores||{}; q.valores[cid]=num&&v!==""&&isFinite(+String(v).replace(",","."))?+String(v).replace(",","."):v;});}
-async function tDelEquipo(sn){if(TT_().lanzamientos.some(L=>L.catapulta===sn||(L.boosters||[]).some(b=>b.sn===sn))) return toast("Está en una configuración de lanzamiento: quítalo de ella antes.");
+export function tSetEquipo(sn,k,v){tSet(T=>{const q=T.equipos.find(x=>x.sn===sn); if(q) q[k]=v;});}
+export function tSetValor(sn,cid,v,num){tSet(T=>{const q=T.equipos.find(x=>x.sn===sn); q.valores=q.valores||{}; q.valores[cid]=num&&v!==""&&isFinite(+String(v).replace(",","."))?+String(v).replace(",","."):v;});}
+export async function tDelEquipo(sn){if(TT_().lanzamientos.some(L=>L.catapulta===sn||(L.boosters||[]).some(b=>b.sn===sn))) return toast("Está en una configuración de lanzamiento: quítalo de ella antes.");
   if(!await askConfirm({titulo:"Quitar "+sn,texto:"Las ejecuciones que lo usaron conservan su copia."})) return; tSet(T=>{T.equipos=T.equipos.filter(x=>x.sn!==sn);});}
-function tAddLanz(){const id=gv("tl-id").trim().toUpperCase(), nombre=gv("tl-n").trim(); if(!id||!nombre) return toast("Indica código y nombre."); if(tLanz(id)) return toast("Ese código ya existe.");
+export function tAddLanz(){const id=gv("tl-id").trim().toUpperCase(), nombre=gv("tl-n").trim(); if(!id||!nombre) return toast("Indica código y nombre."); if(tLanz(id)) return toast("Ese código ya existe.");
   tSet(T=>T.lanzamientos.push({id,nombre,catapulta:(tPorRol("catapulta")[0]||{}).sn||"",boosters:[],notas:""}));}
-function tSetLanz(id,k,v){tSet(T=>{const L=T.lanzamientos.find(x=>x.id===id); if(L) L[k]=v;});}
-function tAddBooster(id){const sn=gv("tb-"+id); if(!sn) return toast("Elige un booster."); tSet(T=>{const L=T.lanzamientos.find(x=>x.id===id); const n=(L.boosters||[]).length; L.boosters=(L.boosters||[]).concat([{sn,orden:n?Math.max(...L.boosters.map(b=>b.orden))+1:1,retardo:0}]);});}
-function tSetBooster(id,i,k,v){tSet(T=>{const b=T.lanzamientos.find(x=>x.id===id).boosters[i]; b[k]=k==="sn"?v:(+v||0);});}
-function tDelBooster(id,i){tSet(T=>{T.lanzamientos.find(x=>x.id===id).boosters.splice(i,1);});}
-async function tDelLanz(id){if(S.ejecuciones.some(e=>e.lanzamiento===id)&&!await askConfirm({titulo:"Quitar "+id,texto:"Hay ejecuciones que la usaron: conservan su copia."})) return; tSet(T=>{T.lanzamientos=T.lanzamientos.filter(x=>x.id!==id);});}
-async function tEjemplo(){if((TT_().equipos.length||TT_().lanzamientos.length)&&!await askConfirm({titulo:"Cargar el ejemplo",texto:"Sustituye los tipos, equipos y configuraciones de lanzamiento actuales."})) return; S.tierra=tierraEjemplo(); persist(); renderAll();}
+export function tSetLanz(id,k,v){tSet(T=>{const L=T.lanzamientos.find(x=>x.id===id); if(L) L[k]=v;});}
+export function tAddBooster(id){const sn=gv("tb-"+id); if(!sn) return toast("Elige un booster."); tSet(T=>{const L=T.lanzamientos.find(x=>x.id===id); const n=(L.boosters||[]).length; L.boosters=(L.boosters||[]).concat([{sn,orden:n?Math.max(...L.boosters.map(b=>b.orden))+1:1,retardo:0}]);});}
+export function tSetBooster(id,i,k,v){tSet(T=>{const b=T.lanzamientos.find(x=>x.id===id).boosters[i]; b[k]=k==="sn"?v:(+v||0);});}
+export function tDelBooster(id,i){tSet(T=>{T.lanzamientos.find(x=>x.id===id).boosters.splice(i,1);});}
+export async function tDelLanz(id){if(S.ejecuciones.some(e=>e.lanzamiento===id)&&!await askConfirm({titulo:"Quitar "+id,texto:"Hay ejecuciones que la usaron: conservan su copia."})) return; tSet(T=>{T.lanzamientos=T.lanzamientos.filter(x=>x.id!==id);});}
+export async function tEjemplo(){if((TT_().equipos.length||TT_().lanzamientos.length)&&!await askConfirm({titulo:"Cargar el ejemplo",texto:"Sustituye los tipos, equipos y configuraciones de lanzamiento actuales."})) return; S.tierra=tierraEjemplo(); persist(); renderAll();}
 
 /* ---- CSV de equipos: tipo; sn; nombre; estado; y una columna por campo (código del tipo.campo) ---- */
-function tExportCSV(){const T=TT_(), cols=T.tipos.flatMap(t=>t.campos.map(c=>t.id+"."+c.id));
+export function tExportCSV(){const T=TT_(), cols=T.tipos.flatMap(t=>t.campos.map(c=>t.id+"."+c.id));
   saveFile(`Segmento-tierra-${projSlug()}-${fileStamp()}.csv`,toCSV(["tipo","sn","nombre","estado",...cols],T.equipos.map(q=>[q.tipo,q.sn,q.nombre||"",q.estado||"",...cols.map(k=>{const [ti,ci]=k.split("."); return ti===q.tipo?((q.valores||{})[ci]??""):"";})])));}
-async function tImportCSV(inp){const f=inp.files&&inp.files[0]; inp.value=""; if(!f) return; const rows=parseCsvText(await f.text()); if(rows.length<2) return toast("El fichero está vacío.");
+export async function tImportCSV(inp){const f=inp.files&&inp.files[0]; inp.value=""; if(!f) return; const rows=parseCsvText(await f.text()); if(rows.length<2) return toast("El fichero está vacío.");
   const h=rows[0].map(x=>String(x).trim()), T=TT_(), err=[], out=[];
   rows.slice(1).forEach((r,n)=>{const g=k=>(r[h.indexOf(k)]||"").trim(), tipo=g("tipo"), sn=g("sn"); if(!sn) return; const t=T.tipos.find(x=>x.id===tipo); if(!t){err.push(`Línea ${n+2}: el tipo «${tipo}» no existe.`); return;}
     const valores={}; t.campos.forEach(c=>{const v=g(t.id+"."+c.id); if(v!=="") valores[c.id]=(c.tipo==="numero"||c.tipo==="angulo")&&isFinite(+v.replace(",","."))?+v.replace(",","."):v;}); out.push({sn,tipo,nombre:g("nombre"),estado:g("estado"),valores});});
@@ -74,7 +92,7 @@ async function tImportCSV(inp){const f=inp.files&&inp.files[0]; inp.value=""; if
   out.forEach(q=>{const i=T.equipos.findIndex(x=>x.sn===q.sn); if(i>=0) T.equipos[i]=q; else T.equipos.push(q);}); persist(); renderAll(); toast(`${out.length} equipos importados.`);}
 
 /* ---- Vista: Configuración › Segmento tierra ---- */
-function viewTierra(){
+export function viewTierra(){
   const T=TT_(), ss=S.subsistemas||[];
   const tipos=T.tipos.map(t=>`<details class="panel tplcard" ${UI.tTipo===t.id?"open":""} ontoggle="if(this.open)UI.tTipo='${esc(t.id)}'"><summary class="p" style="display:flex;gap:10px;align-items:baseline;cursor:pointer;list-style:none"><h3 style="font-size:16px">${esc(t.nombre)}</h3><span class="mono muted">${esc(t.id)}</span><span class="sub">${esc(T_ROL[t.rol||""])} · ${pl(t.campos.length,"campo")} · ${pl(T.equipos.filter(q=>q.tipo===t.id).length,"equipo")}</span></summary>
     <div class="p stack" style="padding-top:0"><div class="formgrid"><label class="f">Nombre<input class="inp" value="${esc(t.nombre)}" onchange="tSetTipo('${esc(t.id)}','nombre',this.value)"></label>
@@ -111,17 +129,17 @@ function viewTierra(){
   </div>`;}
 
 /* ---- En la ejecución ---- */
-function setLanzamiento(eid,id){if(lockGuard(eid)) return; const e=exById(eid); if(!e||preClosed(e)) return; e.lanzamiento=id||""; e.lanzSnap=id?tFoto(id):null; persist(); renderAll();}
-function lanzBlock(e){const T=S.tierra; if(!T||!(T.lanzamientos||[]).length&&!e.lanzamiento) return ""; const pc=preClosed(e), f=e.lanzSnap;
+export function setLanzamiento(eid,id){if(lockGuard(eid)) return; const e=exById(eid); if(!e||preClosed(e)) return; e.lanzamiento=id||""; e.lanzSnap=id?tFoto(id):null; persist(); renderAll();}
+export function lanzBlock(e){const T=S.tierra; if(!T||!(T.lanzamientos||[]).length&&!e.lanzamiento) return ""; const pc=preClosed(e), f=e.lanzSnap;
   return `<label class="f" style="margin-top:8px">Configuración de lanzamiento (segmento tierra)<select class="inp" ${pc?"disabled":""} onchange="setLanzamiento('${e.id}',this.value)"><option value="">Ninguna</option>${T.lanzamientos.map(L=>`<option value="${esc(L.id)}" ${L.id===e.lanzamiento?"selected":""}>${esc(L.id)} · ${esc(L.nombre)}</option>`).join("")}</select></label>
     ${f?`<details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">Lanzamiento ${esc(f.id)} en esta ejecución: ${f.catapulta?esc(f.catapulta.sn):"sin catapulta"}${f.boosters.length?` + ${pl(f.boosters.length,"booster")}`:""}</summary>${lanzTabla(f)}</details>`:""}
     ${tCambio(e)?`<div class="note h-ambar" style="margin-top:6px">La configuración de lanzamiento ${esc(e.lanzamiento)} ha cambiado desde esta ejecución${pc?"":" (se actualiza al volver a elegirla)"}. El resultado puede necesitar re-verificación.</div>`:""}`;}
-function lanzTabla(f){const fila=q=>`<tr><td class="mono">${esc(q.sn)}</td><td>${esc(q.tipo)}</td><td>${q.orden!=null?esc(q.orden):"—"}</td><td>${q.retardo!=null?esc(q.retardo)+" ms":"—"}</td><td class="sub">${q.valores.filter(v=>v[1]!=="—").map(v=>`${esc(v[0])}: ${esc(v[1])}`).join(" · ")}</td></tr>`;
+export function lanzTabla(f){const fila=q=>`<tr><td class="mono">${esc(q.sn)}</td><td>${esc(q.tipo)}</td><td>${q.orden!=null?esc(q.orden):"—"}</td><td>${q.retardo!=null?esc(q.retardo)+" ms":"—"}</td><td class="sub">${q.valores.filter(v=>v[1]!=="—").map(v=>`${esc(v[0])}: ${esc(v[1])}`).join(" · ")}</td></tr>`;
   return `<div class="tblwrap"><table class="ct"><thead><tr><th>S/N</th><th>Tipo</th><th>Orden</th><th>Retardo</th><th>Datos</th></tr></thead><tbody>${f.catapulta?fila(f.catapulta):""}${f.boosters.map(fila).join("")}</tbody></table></div>${f.notas?`<p class="sub" style="margin:4px 0 0">${esc(f.notas)}</p>`:""}`;}
 /* Sección del informe (Registro de configuración). */
-function lanzSeccion(e){const f=e.lanzSnap; if(!f) return []; const filas=[...(f.catapulta?[f.catapulta]:[]),...f.boosters].map(q=>[q.sn,q.tipo,q.orden!=null?String(q.orden):"—",q.retardo!=null?q.retardo+" ms":"—",q.valores.filter(v=>v[1]!=="—").map(v=>`${v[0]}: ${v[1]}`).join("; ")]);
+export function lanzSeccion(e){const f=e.lanzSnap; if(!f) return []; const filas=[...(f.catapulta?[f.catapulta]:[]),...f.boosters].map(q=>[q.sn,q.tipo,q.orden!=null?String(q.orden):"—",q.retardo!=null?q.retardo+" ms":"—",q.valores.filter(v=>v[1]!=="—").map(v=>`${v[0]}: ${v[1]}`).join("; ")]);
   return [{h:`Configuración de lanzamiento ${f.id} · ${f.nombre}`,table:{cols:["S/N","Tipo","Orden","Retardo","Datos"],rows:filas}},...(f.notas?[{p:f.notas}]:[])];}
 (function(){
-  const _ab=aircraftBlock; aircraftBlock=function(e){return _ab.apply(this,arguments)+lanzBlock(e);};
-  const _sp=syncPre; syncPre=function(e){const antes=!!e.preCerradaEn; const r=_sp.apply(this,arguments); if(!antes&&e.preCerradaEn&&e.lanzamiento) e.lanzSnap=tFoto(e.lanzamiento); return r;};
+  const _ab=aircraftBlock; set_aircraftBlock(function(e){return _ab.apply(this,arguments)+lanzBlock(e);});
+  const _sp=syncPre; set_syncPre(function(e){const antes=!!e.preCerradaEn; const r=_sp.apply(this,arguments); if(!antes&&e.preCerradaEn&&e.lanzamiento) e.lanzSnap=tFoto(e.lanzamiento); return r;});
 })();

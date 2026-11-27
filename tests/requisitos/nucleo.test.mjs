@@ -72,7 +72,7 @@ test('separación de funciones y permisos', async () => {
   assert.equal(p.conflictos, 1); assert.match(luis.conflictos[0].motivo, /Separación/);
   // Eva (solo autoridad) no puede guardar requisitos
   await eva.refrescar(); await eva.guardar('requisitos', nuevoReq(eva, sis)); await eva.publicar();
-  assert.match(eva.conflictos[0].motivo, /rol de autor/);
+  assert.match(eva.conflictos[0].motivo, /rol de técnico/);
 });
 
 test('ediciones simultáneas: campos distintos se combinan; mismos campos → conflicto visible y resolución', async () => {

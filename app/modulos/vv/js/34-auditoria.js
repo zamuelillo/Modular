@@ -1,7 +1,17 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './34-auditoria.js';
+import {
+  UI, // 02-estado.js
+  chip, esc, fdt, // 03-utilidades.js
+  renderAll, // 10-render.js
+  sha256, signStr, verifyStr, // 30-cripto.js
+  sessionBox, signerById, // 31-firmantes.js
+  SYNC, drain, stable, // 40-sync.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Registro de auditoría encadenado ---------- */
-function allEvents(){return Object.entries(SYNC.events||{}).flatMap(([id,d])=>(d.eventos||[]).map(ev=>Object.assign({bucket:id},ev))).sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);}
-function auditFromChanges(P,base,evs){
+export function allEvents(){return Object.entries(SYNC.events||{}).flatMap(([id,d])=>(d.eventos||[]).map(ev=>Object.assign({bucket:id},ev))).sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);}
+export function auditFromChanges(P,base,evs){
   if(SYNC.mode!=="db"||!evs.length) return;
   const items=[];
   evs.forEach(c=>{const rel=c.p===base?"proyecto":c.p.slice(base.length+1); const o=c.old?JSON.parse(c.old):null, nn=c.neu?JSON.parse(c.neu):null;
@@ -10,7 +20,7 @@ function auditFromChanges(P,base,evs){
   if(!items.length) return;
   recordEvents(P,base,items.length>25?[{doc:"(varios)",accion:"carga",campos:[],cantidad:items.length,docs:items.slice(0,12).map(x=>x.doc)}]:items);
 }
-async function recordEvents(P,base,items){
+export async function recordEvents(P,base,items){
   if(P&&P._tut) return;
   for(const it of items){
     if(!SYNC.evBucket||SYNC.evBucket.pid!==P.id||SYNC.evBucket.eventos.length>=150){SYNC.evN=(SYNC.evN||0)+1; SYNC.evBucket={pid:P.id,id:new Date().toISOString().slice(0,10)+"-"+SYNC.sess+"-"+SYNC.evN,eventos:[]};}
@@ -22,7 +32,7 @@ async function recordEvents(P,base,items){
   const bk=SYNC.evBucket, path=base+"/eventos/"+bk.id, body={id:bk.id,sesion:SYNC.sess,eventos:bk.eventos};
   SYNC.q.set(path,{body,j:stable(body)}); drain();
 }
-async function verifyAudit(){
+export async function verifyAudit(){
   UI.audBusy=true; renderAll();
   const res={total:0,firmados:0,validos:0,sinFirma:0,problemas:[],estado:{}}; const allH=new Set(allEvents().map(x=>x.h)); allH.add("genesis");
   for(const [id,d] of Object.entries(SYNC.events||{})){const evs=d.eventos||[];
@@ -35,7 +45,7 @@ async function verifyAudit(){
       res.estado[key]=!ok?"mal":ev.sig?"ok":"sinfirma"; if(why.length) res.problemas.push({key,t:ev.t,doc:ev.doc,why});}}
   res.fecha=new Date().toISOString(); SYNC.auditRes=res; UI.audBusy=false; renderAll();
 }
-function viewAuditoria(){
+export function viewAuditoria(){
   if(SYNC.mode!=="db") return `<div class="note h-gris">El registro de auditoría necesita la carpeta del proyecto. Sin proyecto activo, los datos solo se guardan en este navegador.</div>`;
   const all=allEvents().slice().reverse(), f=UI.audF.trim().toLowerCase(), res=SYNC.auditRes;
   const list=all.filter(ev=>!f||[ev.doc,ev.accion,(ev.campos||[]).join(" "),ev.autor&&ev.autor.nombre].join(" ").toLowerCase().includes(f)).slice(0,300);

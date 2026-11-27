@@ -183,8 +183,8 @@ export function vistaDiagrama(main, C) {
   $('#niv').onchange = e => { st.nivel = e.target.value; st.sel = null; draw(true); };
   $('#rel').onchange = e => { st.rels = e.target.checked; draw(); };
   $('#elim').onchange = e => { st.elim = e.target.checked; draw(true); };
-  $('#svg').onclick = () => descargar(C.io, `trazabilidad-${d.proyecto.codigo}.svg`, svg(d, G, { ...st, sel: null, bg: true }), 'image/svg+xml');
-  $('#mmd').onclick = () => descargar(C.io, `trazabilidad-${d.proyecto.codigo}.md`, '```mermaid\n' + mermaid(d, G) + '\n```\n', 'text/markdown');
+  $('#svg').onclick = () => descargar(C.io, `trazabilidad-${C.codigoProyecto()}.svg`, svg(d, G, { ...st, sel: null, bg: true }), 'image/svg+xml');
+  $('#mmd').onclick = () => descargar(C.io, `trazabilidad-${C.codigoProyecto()}.md`, '```mermaid\n' + mermaid(d, G) + '\n```\n', 'text/markdown');
   $('#zi').onclick = () => zoom(0.8); $('#zo').onclick = () => zoom(1.25); $('#fit').onclick = () => fit();
   // desplazamiento, zoom con rueda y pellizco; clic selecciona, doble clic abre
   const pts = new Map(); let p = null;

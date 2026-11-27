@@ -1,0 +1,71 @@
+flowchart TB
+  M00["00 Núcleo"]
+  M01["01 Estado"]
+  M02["02 CSV y cálculo"]
+  M03["03 Árbol y navegación"]
+  M04["04 Equipo"]
+  M05["05 KPIs"]
+  M06["06 Dashboards y config."]
+  M07["07 Productos e hitos"]
+  M08["08 Motor planificación"]
+  M09["09 Reparto"]
+  M10["10 Gantt"]
+  M11["11 Contrataciones y utilidades"]
+  M12["12 Subcontratación"]
+  M13["13 Informes"]
+  M14["14 Almacenamiento"]
+  M15["15 Actividades"]
+  M16["16 Edición de nodo"]
+  M17["17 Tema"]
+  M18["18 Validación"]
+  M19["19 Asistente"]
+  M20["20 Manual"]
+  M21["21 escritorio"]
+  M02 --> M01
+  M02 --> M06
+  M03 --> M00
+  M03 --> M01
+  M03 --> M02
+  M03 --> M16
+  M04 --> M00
+  M04 --> M03
+  M04 --> M06
+  M05 --> M00
+  M05 --> M01
+  M06 --> M00
+  M06 --> M01
+  M06 --> M02
+  M06 --> M03
+  M06 --> M04
+  M06 --> M16
+  M07 --> M00
+  M08 --> M01
+  M08 --> M06
+  M10 --> M00
+  M10 --> M01
+  M10 --> M08
+  M11 --> M00
+  M11 --> M06
+  M11 --> M08
+  M12 --> M00
+  M12 --> M06
+  M12 --> M07
+  M13 --> M00
+  M13 --> M02
+  M14 --> M00
+  M15 --> M00
+  M15 --> M01
+  M15 --> M03
+  M15 --> M08
+  M15 --> M14
+  M16 --> M00
+  M16 --> M02
+  M18 --> M00
+  M18 --> M03
+  M18 --> M09
+  M19 --> M00
+  M19 --> M02
+  M19 --> M03
+  M19 --> M06
+  M19 --> M16
+  M21 --> M00

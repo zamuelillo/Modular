@@ -1,6 +1,6 @@
 {
   "formato": "vertice-modulo",
-  "version": 1,
+  "version": 3,
   "id": "requisitos",
   "nombre": "Requisitos",
   "descripcion": "Redactar, revisar y aprobar los requisitos del sistema.",
@@ -8,21 +8,90 @@
   "entrada": "index.html",
   "tecla": "1",
   "datos": "requisitos",
-  "roles": {
-    "autor": "Autor",
-    "validador": "Validador",
-    "autoridad": "Autoridad competente",
-    "admin": "Administrador"
+  "tarjeta": {
+    "puntos": [
+      "Redacción EARS, criterios y márgenes SWaP",
+      "Árbol L0 → L1 → L2, derivación y diagrama",
+      "Decisiones por rol en la carpeta compartida"
+    ]
   },
-  "gestionaRoles": "admin",
+  "exportaPaquete": true,
   "mensajes": {
-    "peticion": { "nombre": "Petición de verificación", "para": "vv" },
-    "nota": { "nombre": "Nota", "para": "*" }
+    "peticion": {
+      "nombre": "Petición de verificación",
+      "para": "vv",
+      "estilo": "pet"
+    }
   },
   "trazas": {
     "prefijo": "req",
-    "objetos": { "requisito": "Requisito (por su ID, p. ej. req:EPS-L1-001)", "plan": "Plan VV de un requisito", "sistema": "Sistema o subsistema" }
+    "objetos": {
+      "requisito": "Requisito (por su ID, p. ej. req:EPS-L1-001)",
+      "plan": "Plan VV de un requisito",
+      "sistema": "Sistema o subsistema"
+    }
   },
   "resumen": null,
-  "paquete": { "incluir": ["requisitos/**"], "excluir": ["**/*.lock", "**/copia-*", "**/prueba-concurrencia/**"], "historial": ["requisitos/historial/**"] }
+  "marcadores": [
+    "requisitos/requisitos.json",
+    "requisitos.json"
+  ],
+  "paquete": {
+    "incluir": [
+      "requisitos/**"
+    ],
+    "excluir": [
+      "**/*.lock",
+      "**/copia-*",
+      "**/prueba-concurrencia/**"
+    ],
+    "historial": [
+      "requisitos/historial/**"
+    ],
+    "documentos": [
+      "requisitos/requisitos.json"
+    ]
+  },
+  "navegador": [
+    "vertice-requisitos-local"
+  ],
+  "ganchos": "js/motor.js",
+  "publico": "js/publico.js",
+  "roles": {
+    "admin": "admin",
+    "resp": "autoridad",
+    "tec": "autor",
+    "rev": "validador"
+  },
+  "ayudaRoles": {
+    "admin": "Sistemas, configuración, copias, migración y roles de Requisitos.",
+    "resp": "Aprueba formalmente los requisitos, reabre los aprobados y cierra baselines.",
+    "tec": "Crea, edita y propone requisitos y planes VV; responde a las solicitudes de V&V.",
+    "rev": "Revisa, acepta o rechaza; valida las derivaciones y confirma el estado VV."
+  },
+  "registro": {
+    "clave": "req",
+    "siempre": true
+  },
+  "atienden": {
+    "cambio": [
+      "tec"
+    ]
+  },
+  "demo": {
+    "porCuenta": {
+      "DEMO\\ana": [
+        "admin",
+        "tec",
+        "rev"
+      ],
+      "DEMO\\luis": [
+        "tec",
+        "rev"
+      ],
+      "DEMO\\eva": [
+        "resp"
+      ]
+    }
+  }
 }

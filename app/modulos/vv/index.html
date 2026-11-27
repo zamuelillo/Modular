@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost http://localhost:* http://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Trazabilidad V&amp;V</title>
 <script>window.VERTICE_VENDOR="../../vendor/";</script>
@@ -15,7 +16,7 @@
 <header class="top">
   <div class="titlerow vx-cab" id="cab">
     <h1>Vértice <span class="vx-sub">Trazabilidad V&amp;V</span></h1>
-    <div class="vx-centro"><select id="projsel" class="inp" aria-label="Proyecto activo" onchange="switchProject(this.value)"></select><button class="btn sm" onclick="openModal('proyectos')">Proyectos</button><span class="proj" id="proj"></span>
+    <div class="vx-centro"><select id="projsel" class="inp" aria-label="Proyecto activo" onchange="switchProject(this.value)"></select><button class="btn sm" id="btnproy" onclick="vvProyectos()">Proyectos</button><span class="proj" id="proj"></span>
     <button id="syncst" class="chip syncbtn h-gris" onclick="openModal('sync')">Guardado solo en este navegador</button></div>
     <span class="vx-acc" id="cab-acc"></span>
   </div>
@@ -28,50 +29,6 @@
 <div id="toast" role="status" hidden></div>
 <div id="modalRoot"></div>
 
-<script src="js/00-config.js"></script>
-<script src="js/01-demo.js"></script>
-<script src="js/02-estado.js"></script>
-<script src="js/03-utilidades.js"></script>
-<script src="js/04-motor.js"></script>
-<script src="js/05-esquema.js"></script>
-<script src="js/06-copias.js"></script>
-<script src="js/07-sintetico.js"></script>
-<script src="js/08-indices.js"></script>
-<script src="js/09-gestion.js"></script>
-<script src="js/10-render.js"></script>
-<script src="js/11-vista-v.js"></script>
-<script src="js/12-salud.js"></script>
-<script src="js/13-ensayos.js"></script>
-<script src="js/14-requisitos.js"></script>
-<script src="js/15-checklists.js"></script>
-<script src="js/16-datos.js"></script>
-<script src="js/17-detalle.js"></script>
-<script src="js/18-roles-aeronaves.js"></script>
-<script src="js/19-proyecto.js"></script>
-<script src="js/20-asistente.js"></script>
-<script src="js/21-documentos.js"></script>
-<script src="js/22-revisiones.js"></script>
-<script src="js/23-editores.js"></script>
-<script src="js/24-matriz.js"></script>
-<script src="js/25-campanas.js"></script>
-<script src="js/26-importacion.js"></script>
-<script src="js/27-nc.js"></script>
-<script src="js/28-tendencias.js"></script>
-<script src="js/30-cripto.js"></script>
-<script src="js/31-firmantes.js"></script>
-<script src="js/32-firmas.js"></script>
-<script src="js/33-roles-firma.js"></script>
-<script src="js/34-auditoria.js"></script>
-<script src="js/35-exportacion.js"></script>
-<script src="js/36-informes.js"></script>
-<script src="js/37-configuracion.js"></script>
-<script src="js/38-persistencia.js"></script>
-<script src="js/41-escritorio.js"></script>
-<script src="js/29-tutorial.js"></script>
-<script src="js/40-sync.js"></script>
-<script src="js/42-vinculo.js"></script>
-<script src="js/43-tierra.js"></script>
-<script src="js/99-arranque.js"></script>
-<script type="module" src="js/vinculo-carga.js"></script>
+<script type="module" src="js/vv.js"></script>
 </body>
 </html>

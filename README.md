@@ -1,48 +1,93 @@
-# Vértice · Trazabilidad V&V
+# Vértice 2.0
 
-App de requisitos y de trazabilidad visual de verificación y validación para prototipos. Al abrirla se elige el **perfil**:
+Plataforma de ingeniería para prototipos de sistemas aéreos no tripulados: un **motor común** y **cuatro módulos** que trabajan sobre la misma carpeta de proyecto (en red o en este navegador, en la demostración). Al abrirla se elige el módulo:
 
-- **Requisitos**: redacción EARS, criterios, márgenes SWaP, revisión y aprobación por rol, con JSON oficial en carpeta de red ([README del perfil](requisitos/README.md)).
-- **V&V**: trazabilidad de la verificación y la validación (lo que sigue en este documento).
+| Tecla | Módulo | Qué hace |
+| --- | --- | --- |
+| 1 | **Requisitos** | Redacción EARS, criterios y márgenes SWaP, revisión y aprobación por rol, baselines ([README](app/modulos/requisitos/README.md)) |
+| 2 | **V&V** | Trazabilidad de la verificación y la validación: actividades, ejecuciones, firmas, no conformidades, campañas |
+| 3 | **Planificación** | Árbol de producto (PBS) con tareas e hitos, avance técnico, Gantt, recursos, contrataciones y subcontratación ([README](planificacion/README.md)) |
+| 4 | **Calificación** | Bases de calificación: normas aplicables a cada elemento, métodos de cumplimiento, matriz, baselines, copiloto con IA local ([README](calificacion/README.md)) |
 
-Con «Entrar siempre con este perfil en este equipo» se salta la pantalla; **Cambiar perfil**, en la cabecera, vuelve a ella. La pantalla inicial muestra tu usuario, tus roles en cada perfil y los mensajes que esperan a cada uno.
+Lo común lo pone el motor: **el proyecto gobierna** (ficha, usuarios y roles de todos los módulos desde la pantalla inicial, con roles estándar Administrador, Responsable, Técnico y Revisor), la **misma cabecera** en todos (✉ buzón de mensajes entre módulos, Tutorial, Buscar con Ctrl K, Cambiar perfil), las **trazas** entre objetos de módulos distintos (requisito ↔ nodo de la PBS ↔ requisito normativo ↔ actividad de V&V, con enlaces directos y avisos si algo cambia), el paquete **`.vertice`** con el proyecto entero y la **política de seguridad**. Con «Entrar siempre con este perfil en este equipo» se salta la pantalla inicial.
 
-**Proyecto conectado (desde 1.5).** Los dos perfiles trabajan sobre **una sola carpeta de proyecto**, cada uno con su subcarpeta, y se ven entre sí:
-
-- **Proyecto completo (1.6)**: el proyecto se elige, crea, importa o exporta desde la pantalla inicial y lo usan los dos perfiles; V&V guarda su proyecto en `vv/proyecto.json` (uno por carpeta). El paquete `.vertice` lleva el proyecto entero con hash por fichero.
-- **Usuarios y roles únicos** para toda la aplicación (`usuarios/`): cada persona tiene roles en Requisitos y en V&V; un **superusuario** lo controla todo; el administrador de Requisitos asigna los roles de Requisitos y el Chief Engineer los de V&V. Sin rol en un perfil, se ve en solo lectura y se puede comentar. En el escritorio, el usuario es siempre la cuenta de Windows.
-- **Vínculo**: V&V toma los requisitos de Requisitos (con sus IDs, criterios EARS/SWaP y planes VV con MoV y MOC), las asignaciones de actividades se comparten y Requisitos ve ensayos, ejecuciones, tendencias y el estado VV sugerido.
-- **Mensajes** (✉ en las dos cabeceras): peticiones de verificación, solicitudes de cambio y notas, con respuestas y comentarios; lo que escribe un perfil es novedad para todos los usuarios del otro hasta que alguien lo lee, responde o comenta.
-- **Baselines** de requisitos (propuesta y cerrada con hash) y reapertura de aprobados.
-- **Segmento tierra** en V&V (catapultas, boosters y configuraciones de lanzamiento por ejecución) y checklists plegables con pasos añadidos durante la ejecución.
-
-Todos los módulos tienen la misma cabecera (✉, **Tutorial**, **Buscar** con Ctrl K o «/», y **Cambiar perfil**): el motor pone la cabecera, el buscador y el tutorial, y cada módulo aporta sus resultados de búsqueda y sus itinerarios (V&V, en modo práctica sobre un proyecto de ejemplo). Novedades por versión en [CAMBIOS.md](CAMBIOS.md).
+Novedades por versión en [CAMBIOS.md](CAMBIOS.md).
 
 ## Estructura: motor + módulos
 
-Modular organiza Vértice como un **motor común** y **módulos**. Hoy hay dos módulos (Requisitos y V&V); vendrán Planificación (desde PBS) y Calificación (desde qualify). Todos están siempre activos y van en un solo instalador.
+Modular organiza Vértice como un **motor común** y **módulos**. Hay cuatro módulos: Requisitos, V&V, Planificación (desde PBS) y Calificación (desde qualify). Todos están siempre activos y van en un solo instalador.
 
 ```
 app/
   inicio.html, usuarios.html   páginas del motor: pantalla inicial y «Usuarios y roles» (index.html redirige a inicio.html)
-  motor/                       proyecto activo y paquete .vertice, utilidades (util.js), usuarios y roles,
-                               buzón de mensajes y vínculo entre módulos
+  motor/
+    modulos.js                 lo que el motor sabe de los módulos, leído de sus manifiestos
+    proyecto.js                proyecto activo, registro de usuarios y roles, paquete .vertice, demostración
+    mensajes.js, enlaces.js    buzón entre módulos y trazas entre sus objetos
+    buzon.js, inicio.js, v-usuarios.js   interfaz del buzón, la pantalla inicial y «Usuarios y roles»
     almacen/                   io.js, documento.js (JSON con bloqueo) y coleccion.js (un sobre por elemento)
-    interfaz/                  cabecera común, buscador (Ctrl K) y motor del tutorial
-  modulos/<id>/                cada módulo con su modulo.json (nombre, icono, entrada, datos, roles, mensajes, trazas, paquete)
-    requisitos/                módulos ES
-    vv/                        scripts globales js/00…99
+    interfaz/                  cabecera común, buscador (Ctrl K), tutorial e iconos
+  modulos/
+    indice.js                  índice generado de los manifiestos (herramientas/indice-modulos.py)
+    <id>/modulo.json           manifiesto del módulo
+    <id>/js/motor.js           ganchos para el motor (crear su parte, demo, información, paquete)
+    <id>/js/publico.js         API pública de solo lectura para los demás módulos
+    requisitos/, vv/, planificacion/, calificacion/   (V&V: módulos ES con entrada js/vv.js)
   vendor/                      librerías de exportación compartidas
 motor/almacen/                 almacén en Rust (bloqueo y publicación condicionada en la carpeta de red)
 escritorio/                    app de escritorio Tauri 2 (Windows y macOS)
-herramientas/                  Redactor de requisitos y empaquetado de la demo
+planificacion/                 fuentes, pruebas y compilación de Planificación (genera app/modulos/planificacion/index.html)
+calificacion/                  herramientas de estilos de Calificación (Tailwind)
+herramientas/                  Redactor de requisitos, demo, índice de módulos y generador de módulos
 tests/motor, tests/requisitos, tests/vv   pruebas automatizadas
 ```
 
-Pruebas: `node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs`. Demo web: `python3 herramientas/empaquetar-demo.py` (genera `dist/demo`).
+Pruebas: `node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs` (lógica); `npm ci && npm run e2e` (en navegador: pantalla inicial, los cuatro módulos, roles, trazas, paquete e inyección); Planificación tiene las suyas en `planificacion/` (`./run-tests.sh`).
 
-**Reglas del contrato**: un módulo nunca lee las carpetas de datos de otro; se comunica por mensajes, enlaces y un resumen público de solo lectura (como `vv/resumen.json`). En la fase 1 los manifiestos son descriptivos (un test comprueba que cuadran con el código); el motor aún importa el modelo y el Sincronizador de Requisitos, y eso se separa en las fases 2 y 4.
+### Seguridad
 
+Todas las páginas y la app de escritorio llevan la misma **política de seguridad de contenido** (`app/motor/politica-seguridad.txt`, aplicada con `herramientas/aplicar-csp.py`): solo scripts y estilos de la propia app, ninguna librería ni conexión externa (salvo servidores locales, para la IA local del copiloto), sin objetos incrustados ni marcos. Las librerías de exportación van en `app/vendor/`. Una prueba en navegador escribe cargas de inyección en todos los campos que llegan de la carpeta compartida y comprueba que ninguna se interpreta como HTML. Demo web: `python3 herramientas/empaquetar-demo.py` (genera `dist/demo`).
+
+### Contrato de un módulo
+
+El motor no tiene nada escrito sobre ningún módulo: lo saca de su `modulo.json` (versión 3):
+
+| Campo | Para qué |
+| --- | --- |
+| `nombre`, `descripcion`, `icono`, `tecla`, `entrada`, `tarjeta.puntos` | Tarjeta de la pantalla inicial y cabecera |
+| `datos` | Su carpeta dentro del proyecto |
+| `roles`, `ayudaRoles` | Con qué id guarda el módulo cada uno de los cuatro roles estándar y qué significan en él |
+| `funciones`, `ayudaFunciones` | Funciones propias que no dan permisos (V&V: funciones de ensayo, quién firma cada paso) |
+| `registro` | Claves en el registro de usuarios (`u[clave]` roles, `u[claveFunciones]` funciones), si van siempre en la foto firmada, si las funciones admiten personas sin acceso, el catálogo ampliable de funciones y, para registros anteriores, cómo deducir los roles de las funciones |
+| `mensajes`, `atienden` | Tipos de mensaje que envía (y a qué módulo) y roles que atienden los que recibe |
+| `trazas` | Prefijo para nombrar sus objetos en los enlaces (`req:EPS-L1-001`, `vv:ACT-12`, `plan:TAC-AIR`, `cal:<programa>/<id>`); con el gancho `objetosTrazables` el módulo dice qué objetos se pueden enlazar, y `?ir=<referencia>` abre su página en uno |
+| `resumen` | Resumen público de solo lectura que publica |
+| `marcadores`, `paquete`, `navegador` | Qué indica que hay datos, qué va en el paquete `.vertice` (y qué documentos llevan revisión), almacenes del navegador |
+| `ganchos`, `publico` | `js/motor.js` y `js/publico.js` |
+| `demo` | Roles de los usuarios de demostración |
+
+Reglas, comprobadas por las pruebas: el motor no importa código de los módulos (solo `modulos/indice.js`); un módulo nunca lee las carpetas de otro y de otro módulo solo importa su `publico.js`; se comunican por mensajes, enlaces y resúmenes públicos.
+
+### Roles
+
+Además del **superusuario**, que administra todos los módulos (y el nombre del proyecto), cada módulo tiene los mismos cuatro roles:
+
+| Rol | Qué hace |
+| --- | --- |
+| Administrador | Configura el módulo y asigna sus roles y funciones. No aprueba contenido por serlo |
+| Responsable | Aprueba y decide: cierra, acepta y da la conformidad. Puede editar, pero no aprueba lo que ha editado |
+| Técnico | Crea y edita el contenido y responde a los mensajes que le llegan |
+| Revisor | Revisa y da el visto bueno intermedio (revisión independiente). No edita lo que revisa |
+
+Sin rol en un módulo se ve en solo lectura y se puede comentar. V&V tiene además **funciones de ensayo** (Chief Engineer, Responsable del ensayo, Piloto, Calidad, Gestor de claves…), que no dan permisos: dicen quién firma cada paso de una ejecución o asiste al briefing, y pueden ser personas sin acceso. Todo se asigna en la pantalla inicial, dentro del proyecto, y lo aplican los módulos.
+
+### Añadir un módulo
+
+```
+python3 herramientas/nuevo-modulo.py planificacion --nombre "Planificación" --prefijo plan --icono calendario
+```
+
+Crea `app/modulos/planificacion/` (manifiesto, página con la cabecera, el buscador y el tutorial comunes, un documento propio con bloqueo, ganchos, API pública y README) y regenera el índice. No toca el motor: la pantalla inicial, «Usuarios y roles», el buzón, el registro, la demo y el paquete lo incluyen solos. Tras cambiar un `modulo.json`: `python3 herramientas/indice-modulos.py`.
 
 Cada persona instala la app en su equipo. Todos trabajan sobre la **misma biblioteca de SharePoint**, sincronizada en cada equipo con OneDrive. Vértice guarda un JSON por elemento (requisito, actividad, ejecución, NC, firmante), detecta los cambios de los demás cada 3 segundos y nunca sobrescribe el trabajo de otro: si dos personas cambian lo mismo a la vez, la segunda ve su versión en **Conflictos** para aplicarla o descartarla.
 

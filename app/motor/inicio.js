@@ -1,35 +1,85 @@
 /* Pantalla inicial: el proyecto activo (abrir, crear, importar y exportar el proyecto completo), quién eres,
-   tus roles en cada módulo y lo que te espera en los mensajes. El proyecto vale para Requisitos y V&V. */
+   y una tarjeta por módulo (de su manifiesto) con tus roles y lo que te espera en los mensajes.
+   El proyecto vale para todos los módulos. */
 import * as PR from './proyecto.js';
-import * as V from './vinculo.js';
+import { VERSION_VERTICE } from './version.js';
+import * as V from './mensajes.js';
+import * as MOD from './modulos.js';
 import { contar } from './buzon.js';
+import { icono } from './interfaz/iconos.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const X = { io: null, ident: null, P: '', R: null, inf: null };
 const $ = s => document.querySelector(s);
 
+// ---------------------------------------------------------------- módulos (tarjetas)
+const K_URL = 'vertice-perfil-url', K_ID = 'vertice-perfil', K_ULT = 'vertice-perfil-ultimo';
+const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { } } };
+function pintarModulos() {
+  const caja = $('#perfiles'), ultimo = ls.get(K_ID) || ls.get(K_ULT), rec = $('#recordar');
+  if (ls.get(K_ID) && !ls.get(K_URL) && MOD.modulo(ls.get(K_ID))) ls.set(K_URL, MOD.entrada(ls.get(K_ID)));   // preferencia guardada por versiones anteriores
+  rec.checked = !!ls.get(K_URL);
+  caja.innerHTML = MOD.modulos().map(m => `<button class="perfil${m.id === ultimo ? ' ultimo' : ''}" data-p="${esc(m.id)}" aria-describedby="d-${esc(m.id)}">
+      ${m.tecla ? `<kbd>${esc(m.tecla)}</kbd>` : ''}<span class="ico" aria-hidden="true">${icono(m.icono)}</span>
+      <h2>${esc(m.nombre)}${m.id === ultimo ? '<span class="tag">último usado</span>' : ''}</h2><p id="d-${esc(m.id)}">${esc(m.descripcion)}</p>
+      <ul>${(m.tarjeta?.puntos || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div class="mis" data-mis="${esc(m.id)}"></div><span class="ir">Entrar <span aria-hidden="true">→</span></span></button>`).join('');
+  caja.querySelectorAll('.perfil').forEach(b => b.onclick = () => entrar(b.dataset.p));
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || document.querySelector('.mdl')) return;
+    const m = MOD.modulos().find(x => x.tecla === e.key); if (m) entrar(m.id);
+  });
+  (caja.querySelector('.perfil.ultimo') || caja.querySelector('.perfil'))?.focus();
+  if (!PR.ESCRITORIO) {
+    $('#demo').hidden = false;
+    $('#reiniciar').onclick = function () {
+      if (!this.dataset.armado) { this.dataset.armado = '1'; this.textContent = 'Pulsa otra vez: se borran los datos de todos los módulos'; return; }
+      try { localStorage.clear(); } catch { }
+      const dbs = ['vertice-requisitos-carpeta', ...MOD.almacenesNavegador()]; let n = 0;
+      dbs.forEach(d => { try { const q = indexedDB.deleteDatabase(d); q.onsuccess = q.onerror = q.onblocked = () => { if (++n === dbs.length) location.reload(); }; } catch { if (++n === dbs.length) location.reload(); } });
+    };
+  }
+}
+function entrar(id) {
+  ls.set(K_ULT, id);
+  if ($('#recordar').checked) { ls.set(K_ID, id); ls.set(K_URL, MOD.entrada(id)); } else { ls.set(K_ID, null); ls.set(K_URL, null); }
+  location.href = MOD.entrada(id);
+}
+
 async function iniciar() {
+  pintarModulos();
   X.io = await PR.abrirIo(PR.ESCRITORIO ? null : PR.identidadDemo()); X.ident = await PR.identidad(X.io); X.P = await PR.carpetaProyecto(X.io);
   if (!PR.ESCRITORIO && X.P === PR.CARPETA_DEMO) await PR.asegurarDemo(X.io, X.P);
   X.inf = X.P ? await PR.infoProyecto(X.io, X.P) : null; X.R = X.inf?.registro || null;
-  await pintarProyecto(); await pintarSesion();
+  await pintarProyecto(); await pintarSesion(); await pintarUsuarios();
+}
+/* Usuarios y roles del proyecto, aquí mismo: el registro común que aplican todos los módulos. */
+async function pintarUsuarios() {
+  const box = $('#usu'), inf = X.inf; if (!X.P || !inf || !(inf.almacen || inf.registro)) { box.hidden = true; return; }
+  box.hidden = false;
+  const cuenta = () => { const n = X.R ? Object.values(X.R.usuarios).filter(u => u.activo).length : 0; $('#usu-n').textContent = X.R ? `${n} personas · los aplican ${MOD.modulos().map(m => m.nombre).join(', ')}` : 'el proyecto todavía no tiene registro de usuarios'; };
+  cuenta();
+  if (!X.R || PR.esSuper(X.R, X.ident.cuenta) || MOD.modulos().some(m => PR.puedeGestionar(X.R, X.ident.cuenta, m.id))) box.open = true;
+  const { montarUsuarios } = await import('./v-usuarios.js');
+  await montarUsuarios($('#usu-c'), { compacto: true, alCambiar: async R => { X.R = R; cuenta(); await pintarSesion(); } });
 }
 
 async function pintarProyecto() {
   const box = $('#proy'), inf = X.inf, rec = (await PR.recientes(X.io)).filter(r => !PR.mismaCarpeta(r, X.P)).slice(0, 6);
-  const puedeExp = !!inf && (!X.R || PR.puedeGestionar(X.R, X.ident.cuenta, 'req'));
+  const puedeExp = !!inf && PR.puedeExportar(X.R, X.ident.cuenta);
   box.hidden = false;
-  box.innerHTML = `<div class="pt"><span class="lbl">Proyecto</span>${inf && (inf.almacen || inf.registro) ? `<b>${esc(inf.nombre || inf.codigo || 'Sin nombre')}</b><span class="mono">${esc(inf.codigo)}</span>` : `<b>${X.P ? 'Carpeta sin proyecto' : 'Ningún proyecto abierto'}</b>`}<span class="mono">${esc(X.P || '')}</span></div>
+  box.innerHTML = `<div class="pt"><span class="lbl">Proyecto</span>${inf && (inf.almacen || inf.registro) ? `<b>${esc(inf.nombre || inf.codigo || 'Sin nombre')}</b><span class="mono">${esc(inf.codigo)}</span>${!X.R || PR.esSuper(X.R, X.ident.cuenta) ? '<button class="pb" id="p-ren" style="padding:2px 9px;font-size:12.5px">Cambiar nombre…</button>' : ''}` : `<b>${X.P ? 'Carpeta sin proyecto' : 'Ningún proyecto abierto'}</b>`}<span class="mono">${esc(X.P || '')}</span></div>
     <div class="acc"><button class="pb" id="p-abrir">Abrir proyecto…</button><button class="pb" id="p-nuevo">Nuevo proyecto…</button><button class="pb" id="p-imp">Importar proyecto completo…</button>
-      <button class="pb" id="p-exp" ${puedeExp ? '' : 'disabled title="Exportan el proyecto completo el superusuario y el administrador de Requisitos"'}>Exportar proyecto completo</button></div>
+      <button class="pb" id="p-exp" ${puedeExp ? '' : `disabled title="Exportan el proyecto completo ${esc(PR.textoExportadores())}"`}>Exportar proyecto completo</button></div>
     ${rec.length ? `<div class="rec">Recientes: ${rec.map(r => `<button data-rec="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}`;
+  const ren = $('#p-ren'); if (ren) ren.onclick = renombrar;
   $('#p-abrir').onclick = abrir; $('#p-nuevo').onclick = () => nuevo(); $('#p-imp').onclick = importar; $('#p-exp').onclick = exportar;
   box.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => activar(b.dataset.rec));
 }
 async function pintarSesion() {
   const box = $('#sesion'), R = X.R, ident = X.ident, u = PR.usuarioDe(R, ident.cuenta); box.hidden = false;
   const sel = !PR.ESCRITORIO ? `<label>Usuario de demostración <select id="quien">${PR.DEMO_USUARIOS.map(d => `<option value="${esc(d.cuenta)}" ${d.cuenta === ident.cuenta ? 'selected' : ''}>${esc(d.nombre)} · ${esc(d.nota)}</option>`).join('')}</select></label>` : `<span><b>${esc(u?.nombre || ident.cuenta)}</b> <span class="mono">${esc(ident.cuenta)}</span></span>`;
-  box.innerHTML = `${sel}<span class="sp"></span>${X.P ? '<a href="usuarios.html?volver=inicio.html%3Felegir">Usuarios y roles</a>' : ''}`;
+  box.innerHTML = `${sel}<span class="sp"></span>`;
   const q = $('#quien'); if (q) q.onchange = () => { PR.fijarIdentidadDemo(q.value); location.reload(); };
   const ms = X.P ? await V.leerMensajes(X.io, X.P).catch(() => []) : [];
   const pinta = (perfil, roles, nombres) => {
@@ -37,11 +87,10 @@ async function pintarSesion() {
     if (!X.P) { el.innerHTML = '<span class="ro">Abre o crea un proyecto arriba</span>'; return; }
     const c = contar(ms, perfil), sup = PR.esSuper(R, ident.cuenta);
     const chips = !R ? '<span class="ro">Proyecto sin registro de usuarios</span>' : sup ? '<span class="r su">Superusuario</span>' : roles.length ? roles.map(r => `<span class="r">${esc(nombres(r))}</span>`).join('') : '<span class="ro">Solo lectura · puedes comentar</span>';
-    const bz = c.novedades || c.pendientes ? `<span class="bz${c.novedades ? ' pend' : ''}" title="Mensajes para ${perfil === 'vv' ? 'V&amp;V' : 'Requisitos'}">✉ ${[c.novedades ? c.novedades + ' nuevo' + (c.novedades > 1 ? 's' : '') : '', c.pendientes ? c.pendientes + ' por responder' : ''].filter(Boolean).join(' · ')}</span>` : '';
+    const bz = c.novedades || c.pendientes ? `<span class="bz${c.novedades ? ' pend' : ''}" title="Mensajes para ${esc(MOD.nombre(perfil))}">✉ ${[c.novedades ? c.novedades + ' nuevo' + (c.novedades > 1 ? 's' : '') : '', c.pendientes ? c.pendientes + ' por responder' : ''].filter(Boolean).join(' · ')}</span>` : '';
     el.innerHTML = chips + bz;
   };
-  pinta('requisitos', PR.rolesReq(R, ident.cuenta), r => PR.ROLES_REQ[r] || r);
-  pinta('vv', PR.rolesVV(R, ident.cuenta), r => PR.nombreRolVV(R, r));
+  for (const m of MOD.modulos()) pinta(m.id, PR.rolesEn(R, ident.cuenta, m.id), r => PR.nombreRol(R, m.id, r));
 }
 
 // ---------------------------------------------------------------- diálogos
@@ -74,8 +123,22 @@ async function abrir() {
   d.m.querySelectorAll('[data-p]').forEach(b => b.onclick = () => activar(b.dataset.p));
 }
 
+/* Código y nombre del proyecto: los gobierna el motor (ficha del proyecto) y los leen todos los módulos. */
+async function renombrar() {
+  const f = await PR.leerFicha(X.io, X.P) || {};
+  const d = dialogo(`<h2>Nombre del proyecto</h2><p>El nombre y el código son del proyecto y los usan todos los módulos (cabeceras, informes, exportaciones). Los cambia un superusuario.</p>
+    <label>Nombre<input type="text" id="r-n" value="${esc(f.nombre || '')}"></label><label>Código<input type="text" id="r-c" value="${esc(f.codigo || '')}"></label>
+    <p class="err"></p><div class="row"><button class="pb" data-x>Cancelar</button><button class="pb p" id="r-ok">Guardar</button></div>`);
+  d.q('#r-n').focus();
+  d.q('#r-ok').onclick = async () => {
+    const nombre = d.q('#r-n').value.trim(), codigo = d.q('#r-c').value.trim().toUpperCase(); if (!nombre || !codigo) return err(d, 'Indica nombre y código.');
+    d.q('#r-ok').disabled = true;
+    try { await PR.cambiarFicha(X.io, X.P, X.ident, { nombre, codigo }); location.reload(); } catch (ex) { d.q('#r-ok').disabled = false; err(d, ex.message || String(ex)); }
+  };
+}
+
 async function nuevo(carpeta) {
-  const d = dialogo(`<h2>Nuevo proyecto</h2><p>Crea el proyecto completo: almacén de Requisitos y registro de usuarios, contigo como <b>superusuario</b>. V&amp;V crea su parte, ya vinculada, la primera vez que lo abras.</p>
+  const d = dialogo(`<h2>Nuevo proyecto</h2><p>Crea el proyecto completo: la parte de cada módulo (${esc(MOD.modulos().map(m => m.nombre).join(', '))}) y el registro de usuarios, contigo como <b>superusuario</b>. Algunos módulos crean su parte la primera vez que se abren.</p>
     <label>Nombre<input type="text" id="n-n" placeholder="Prototipo de inspección UAV-X2"></label>
     <label>Código<input type="text" id="n-c" placeholder="UAV-X2"></label>
     ${PR.ESCRITORIO ? `<label>Carpeta (vacía, en la biblioteca compartida)<span style="display:flex;gap:6px"><input type="text" id="n-p" value="${esc(carpeta || '')}" style="flex:1"><button class="pb" id="n-e">Elegir…</button></span></label>` : `<label>Carpeta (simulada)<input type="text" id="n-p" placeholder="demo/UAV-X2"></label>`}
@@ -95,7 +158,7 @@ async function nuevo(carpeta) {
 }
 
 async function importar(destino) {
-  const d = dialogo(`<h2>Importar proyecto completo</h2><p>Un fichero <span class="mono">.vertice</span> con Requisitos, usuarios, V&amp;V, mensajes y enlaces. Se comprueban los hashes y la integridad antes de escribir nada.</p>
+  const d = dialogo(`<h2>Importar proyecto completo</h2><p>Un fichero <span class="mono">.vertice</span> con todos los módulos, usuarios, mensajes y enlaces. Se comprueban los hashes y la integridad antes de escribir nada.</p>
     <label>Fichero<input type="file" id="i-f" accept=".vertice,.json,application/json"></label><div id="i-res"></div><p class="err"></p>
     <div class="row"><button class="pb" data-x>Cancelar</button><button class="pb p" id="i-ok" disabled>Importar</button></div>`);
   let paq = null;
@@ -106,7 +169,7 @@ async function importar(destino) {
     if (!c.ok) { d.q('#i-res').innerHTML = ''; return err(d, c.problemas.join(' · ')); }
     const P0 = destino || (PR.ESCRITORIO ? '' : 'demo/' + slug(paq.proyecto?.codigo || 'proyecto'));
     d.q('#i-res').innerHTML = `<p class="ok">Paquete correcto: <b>${esc(paq.proyecto?.nombre || '')}</b> · exportado el ${esc(String(paq.creado).slice(0, 10))} por ${esc(paq.por?.nombre || '')}</p>
-      <p class="mono">${r.requisitos} requisitos · ${r.usuarios} personas · ${r.baselines} baselines · ${r.mensajes} mensajes · ${r.enlaces} asignaciones · ${r.vv ? 'con' : 'sin'} proyecto de V&amp;V · ${r.ficheros} ficheros</p>
+      <p class="mono">${[...(r.textos || []), `${r.usuarios} personas`, `${r.mensajes} mensajes`, `${r.enlaces} enlaces`, `${r.ficheros} ficheros`].map(esc).join(' · ')}</p>
       <label>Carpeta de destino<span style="display:flex;gap:6px"><input type="text" id="i-p" value="${esc(P0)}" style="flex:1">${PR.ESCRITORIO ? '<button class="pb" id="i-e">Elegir…</button>' : ''}</span></label>
       <div id="i-rep"></div>`;
     const ip = d.q('#i-p'), rep = async () => {
@@ -127,8 +190,8 @@ async function importar(destino) {
 function alertaCopia(c) { try { sessionStorage.setItem('vertice-copia', c); } catch { } }
 
 async function exportar() {
-  const d = dialogo(`<h2>Exportar proyecto completo</h2><p>Un único fichero <span class="mono">.vertice</span> con Requisitos (con sus baselines), usuarios y roles, el proyecto de V&amp;V, mensajes y enlaces. Sirve para copias, traslados y archivo.</p>
-    <label class="chk"><input type="checkbox" id="e-h"> Incluir el historial (revisiones anteriores de requisitos y usuarios; ocupa más)</label>
+  const d = dialogo(`<h2>Exportar proyecto completo</h2><p>Un único fichero <span class="mono">.vertice</span> con todos los módulos (${esc(MOD.modulos().map(m => m.nombre).join(', '))}), usuarios y roles, mensajes y enlaces. Sirve para copias, traslados y archivo.</p>
+    <label class="chk"><input type="checkbox" id="e-h"> Incluir el historial (revisiones anteriores de los documentos y del registro de usuarios; ocupa más)</label>
     <p class="err"></p><div class="row"><button class="pb" data-x>Cancelar</button><button class="pb p" id="e-ok">Exportar</button></div>`);
   d.q('#e-ok').onclick = async () => {
     d.q('#e-ok').disabled = true;
@@ -142,3 +205,4 @@ async function exportar() {
 }
 
 iniciar().then(() => { let c = null; try { c = sessionStorage.getItem('vertice-copia'); sessionStorage.removeItem('vertice-copia'); } catch { } if (c) dialogo(`<h2>Proyecto reemplazado</h2><p>Lo que había antes se ha copiado en <span class="mono">${esc(c)}</span>.</p><div class="row"><button class="pb p" data-x>Entendido</button></div>`); }).catch(e => console.error(e));
+{ const v = document.getElementById('version'); if (v) v.textContent = VERSION_VERTICE; }

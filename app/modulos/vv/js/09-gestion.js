@@ -1,8 +1,26 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './09-gestion.js';
+import {
+  DB, S, UI, persist, // 02-estado.js
+  chip, esc, fdt, pl, tutBlock, // 03-utilidades.js
+  backupProject, // 06-copias.js
+  renderAll, // 10-render.js
+  switchProject, // 19-proyecto.js
+  critDialog, importDialog, // 26-importacion.js
+  curAuthor, toast, // 30-cripto.js
+  saveFile, // 35-exportacion.js
+  zipDialog, // 36-informes.js
+  chkDialog, // 37-configuracion.js
+  persPanel, // 38-persistencia.js
+  deskDialog, deskPanel, // 41-escritorio.js
+  COLLS, SYNC, loadFull, projBase, syncProject, // 40-sync.js
+  bandejaDialog, identidadDialog, pedirCambioDialog, vinculoDialog, // 42-vinculo.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Gestión de proyectos y estado de la carpeta del proyecto ---------- */
-function openModal(kind){if(kind==="proyectos"&&tutBlock()) return;UI.modal=kind; renderModal(); clearInterval(UI.modalTimer); if(kind==="sync") UI.modalTimer=setInterval(()=>{if(UI.modal==="sync") renderModal(); else clearInterval(UI.modalTimer);},1000);}
-function closeModal(){UI.modal=null; clearInterval(UI.modalTimer); const r=document.getElementById("modalRoot"); if(r) r.innerHTML="";}
-function renderModal(){
+export function openModal(kind){if(kind==="proyectos"&&tutBlock()) return;UI.modal=kind; renderModal(); clearInterval(UI.modalTimer); if(kind==="sync") UI.modalTimer=setInterval(()=>{if(UI.modal==="sync") renderModal(); else clearInterval(UI.modalTimer);},1000);}
+export function closeModal(){UI.modal=null; clearInterval(UI.modalTimer); const r=document.getElementById("modalRoot"); if(r) r.innerHTML="";}
+export function renderModal(){
   const r=document.getElementById("modalRoot"); if(!r) return; if(!UI.modal){r.innerHTML=""; return;}
   const M={sync:[syncDialog,"Estado de los datos de V&V"],proyectos:[projectsDialog,"Gestión de proyectos"],paquete:[zipDialog,"Paquete de evidencias (ZIP)"],escritorio:[deskDialog,"Carpeta del proyecto"],checklists:[chkDialog,"Importar checklists (CSV)"],importar:[importDialog,"Importar requisitos: diferencias"],criterios:[critDialog,"Importar criterios de requisitos"],vinculo:[vinculoDialog,"Vínculo con el perfil Requisitos"],bandeja:[bandejaDialog,"Bandeja: peticiones de Requisitos"],pedircambio:[pedirCambioDialog,"Pedir un cambio al perfil Requisitos"],identidad:[identidadDialog,"Tu usuario en el proyecto"]}[UI.modal]||[projectsDialog,"Gestión de proyectos"];
   const body=M[0](), title=M[1];
@@ -10,10 +28,10 @@ function renderModal(){
   r.innerHTML=`<div class="docscrim" onclick="closeModal()"></div><div class="wiz modal" role="dialog" aria-label="${title}"><div class="dvbar"><b>${title}</b><button class="btn sm" onclick="closeModal()">Cerrar</button></div><div class="wbody mbody">${body}</div></div>`;
   const nb=r.querySelector(".mbody"); if(nb) nb.scrollTop=sc;
 }
-const ago=t=>{if(!t) return "—"; const s=Math.round((Date.now()-new Date(t).getTime())/1000); return s<60?`hace ${s} s`:s<3600?`hace ${Math.round(s/60)} min`:fdt(t);};
+export const ago=t=>{if(!t) return "—"; const s=Math.round((Date.now()-new Date(t).getTime())/1000); return s<60?`hace ${s} s`:s<3600?`hace ${Math.round(s/60)} min`:fdt(t);};
 
 /* Estado real de la sincronización */
-function syncDialog(){
+export function syncDialog(){
   if(SYNC.mode!=="db"){
     return `<div class="note h-gris"><b>Guardado en este equipo.</b> No hay un proyecto activo con carpeta: elígelo en la pantalla inicial. Los cambios se guardan en la base de datos local del navegador (IndexedDB) y, si vinculas una carpeta, también en disco; no los ve nadie más.</div>
       <dl class="meta"><dt>Proyectos locales</dt><dd>${DB.proyectos.length}</dd><dt>Tamaño aproximado</dt><dd>${Math.round(JSON.stringify(DB).length/1024)} KB</dd><dt>Descargas</dt><dd>${SYNC.downloads?"Disponibles":"Del navegador"}</dd></dl>${persPanel()}`;}
@@ -38,23 +56,23 @@ function syncDialog(){
     <div class="toolbar"><button class="btn sm" onclick="SYNC.err='';syncProject(S);drain();renderModal()">Reintentar guardado</button><button class="btn sm" onclick="listenProject(S);renderModal()">Volver a cargar desde la base de datos</button></div>
     <div class="sec"><h3>Últimas operaciones</h3>${log.length?`<div class="panel list">${log.map(x=>`<div class="row" style="cursor:default"><span class="rowname"><span class="mono muted" style="font-size:11.5px">${fdt(x.t)}</span><span class="mono" style="font-size:12px">${esc(x.op)} ${esc(x.p)}</span></span>${x.ok?chip("verde","Correcto"):chip("rojo",x.code||"Error")}</div>`).join("")}</div>`:'<p class="muted" style="margin:0">Sin operaciones en esta sesión.</p>'}</div>${typeof deskPanel==="function"?deskPanel():""}${persPanel()}`;
 }
-function syncLog(op,p,ok,code){SYNC.log=SYNC.log||[]; SYNC.log.push({t:new Date().toISOString(),op,p:p.replace(/^proyectos\/[^/]+\/?/,"")||"datos generales",ok,code}); if(SYNC.log.length>60) SYNC.log.shift(); if(ok) SYNC.lastOk=new Date().toISOString();}
+export function syncLog(op,p,ok,code){SYNC.log=SYNC.log||[]; SYNC.log.push({t:new Date().toISOString(),op,p:p.replace(/^proyectos\/[^/]+\/?/,"")||"datos generales",ok,code}); if(SYNC.log.length>60) SYNC.log.shift(); if(ok) SYNC.lastOk=new Date().toISOString();}
 
 /* Gestión de proyectos: abrir, duplicar, copiar, descargar, archivar y eliminar */
-const projCounts=P=>P._partial?null:{r:(P.requisitos||[]).length,a:(P.ensayos||[]).length,e:(P.ejecuciones||[]).length};
-async function ensureFull(P){if(SYNC.mode==="db"&&P._partial){await loadFull(P);} return P;}
-async function projBackup(pid){const P=DB.proyectos.find(x=>x.id===pid); if(!P) return; UI.pmBusy=pid; renderModal(); await ensureFull(P); backupProject(P,"Copia manual desde la gestión de proyectos"); UI.pmBusy=null; toast(`Copia de «${P.proyecto.nombre}» creada.`); renderModal();}
-async function projDownload(pid){const P=DB.proyectos.find(x=>x.id===pid); if(!P) return; UI.pmBusy=pid; renderModal(); await ensureFull(P); UI.pmBusy=null; renderModal();
+export const projCounts=P=>P._partial?null:{r:(P.requisitos||[]).length,a:(P.ensayos||[]).length,e:(P.ejecuciones||[]).length};
+export async function ensureFull(P){if(SYNC.mode==="db"&&P._partial){await loadFull(P);} return P;}
+export async function projBackup(pid){const P=DB.proyectos.find(x=>x.id===pid); if(!P) return; UI.pmBusy=pid; renderModal(); await ensureFull(P); backupProject(P,"Copia manual desde la gestión de proyectos"); UI.pmBusy=null; toast(`Copia de «${P.proyecto.nombre}» creada.`); renderModal();}
+export async function projDownload(pid){const P=DB.proyectos.find(x=>x.id===pid); if(!P) return; UI.pmBusy=pid; renderModal(); await ensureFull(P); UI.pmBusy=null; renderModal();
   const data=JSON.parse(JSON.stringify(P)); delete data._partial; delete data._loadingFull; saveFile(`Proyecto-${(P.proyecto.nombre||"proyecto").replace(/[^A-Za-z0-9]+/g,"_")}-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(data,null,1));}
-async function projSize(pid){const P=DB.proyectos.find(x=>x.id===pid); if(!P) return; UI.pmBusy=pid; renderModal(); await ensureFull(P); UI.pmBusy=null; renderModal();}
-function projOpen(pid){const i=DB.proyectos.findIndex(x=>x.id===pid); if(i<0) return; closeModal(); switchProject(i);}
-function projArchive(pid,on){const P=DB.proyectos.find(x=>x.id===pid); if(!P) return;
+export async function projSize(pid){const P=DB.proyectos.find(x=>x.id===pid); if(!P) return; UI.pmBusy=pid; renderModal(); await ensureFull(P); UI.pmBusy=null; renderModal();}
+export function projOpen(pid){const i=DB.proyectos.findIndex(x=>x.id===pid); if(i<0) return; closeModal(); switchProject(i);}
+export function projArchive(pid,on){const P=DB.proyectos.find(x=>x.id===pid); if(!P) return;
   if(on&&P===S){const other=DB.proyectos.find(x=>x!==P&&!x.archivado); if(!other){toast("No se puede archivar el único proyecto activo."); return;}}
   P.archivado=on?{fecha:new Date().toISOString(),por:curAuthor()}:null; if(!on) delete P.archivado;
   if(SYNC.mode==="db") syncProject(P); else persist();
   if(on&&P===S){projOpen(DB.proyectos.find(x=>x!==P&&!x.archivado).id); openModal("proyectos");} else renderAll();
   toast(on?`«${P.proyecto.nombre}» archivado.`:`«${P.proyecto.nombre}» vuelve a estar activo.`);}
-async function projDelete(pid){
+export async function projDelete(pid){
   const P=DB.proyectos.find(x=>x.id===pid); if(!P) return;
   if(DB.proyectos.length<2){toast("No se puede eliminar el único proyecto."); return;}
   const c=projCounts(P);
@@ -65,7 +83,7 @@ async function projDelete(pid){
 }
 /* Borrado en la base de datos: primero se cancelan las escrituras pendientes del proyecto, después
    desaparece de la lista (documento general) y por último se borran sus colecciones, con un repaso final. */
-async function deleteProjectDB(P){
+export async function deleteProjectDB(P){
   SYNC.deleting=SYNC.deleting||new Set(); SYNC.deleting.add(P.id); const base=projBase(P);
   [...SYNC.q.keys()].forEach(p=>{if(p===base||p.startsWith(base+"/")) SYNC.q.delete(p);});
   DB.proyectos=DB.proyectos.filter(x=>x!==P); DB.activo=Math.max(0,DB.proyectos.indexOf(S)); renderAll();
@@ -83,7 +101,7 @@ async function deleteProjectDB(P){
   }catch(e){toast("No se pudo eliminar por completo: "+(e.code||e.message)+". Vuelve a intentarlo desde la gestión de proyectos.");}
   UI.pmProg=null; renderModal(); renderAll();
 }
-function projectsDialog(){
+export function projectsDialog(){
   const showArch=!!UI.pmArch, list=DB.proyectos.filter(P=>showArch||!P.archivado), nArch=DB.proyectos.filter(P=>P.archivado).length;
   const rows=list.map(P=>{const c=projCounts(P), busy=UI.pmBusy===P.id, act=P===S, del=UI.pmDel===P.id;
     return `<div class="panel p stack" style="gap:6px;${act?"border-color:var(--accent)":""}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline"><span><b style="font-size:15px">${esc(P.proyecto.nombre)}</b> <span class="muted" style="font-size:12.5px">${esc(P.proyecto.fase||"")}</span></span><span class="toolbar">${act?chip("verde","Abierto"):""}${P.archivado?chip("gris","Archivado"):""}</span></div>
@@ -103,8 +121,8 @@ function projectsDialog(){
 }
 
 /* Recepción de cambios en tiempo real: lista de proyectos + colecciones del proyecto + auditoría */
-const LIVE_NAMES={proyectos:"lista de proyectos",requisitos:"requisitos",ensayos:"actividades",ejecuciones:"ejecuciones",firmantes:"firmantes",ncs:"no conformidades",eventos:"auditoría"};
-function liveRow(){
+export const LIVE_NAMES={proyectos:"lista de proyectos",requisitos:"requisitos",ensayos:"actividades",ejecuciones:"ejecuciones",firmantes:"firmantes",ncs:"no conformidades",eventos:"auditoría"};
+export function liveRow(){
   const total=COLLS.length+2, open=(SYNC.listUnsub?1:0)+SYNC.unsub.length, down=[...SYNC.down], ok=Math.max(0,Math.min(open,total)-down.length);
   const bad=ok<total;
   return `<dt>Recepción de cambios en tiempo real</dt><dd><span class="${bad?"txt-rojo":""}"><b>${ok}/${total} conectadas</b></span>${bad?` · sin conexión: ${(down.length?down:["parte de las colecciones"]).map(k=>esc(LIVE_NAMES[k]||k)).join(", ")}. Pulsa «Volver a cargar desde la base de datos».`:" · ves al momento lo que cambian los demás"}</dd>`;
@@ -113,11 +131,11 @@ function liveRow(){
 /* ---------- Confirmación única con Cancelar ----------
    askConfirm({titulo, texto, accion, peligro, escribir}) -> Promise<boolean>.
    Cancelar es el botón por defecto; Esc y pulsar fuera también cancelan. Si se indica `escribir`, hay que teclear ese texto. */
-let CONF=null;
-function askConfirm(o){if(window.__autoConfirm) return Promise.resolve(true); return new Promise(res=>{CONF=Object.assign({accion:"Eliminar",peligro:true},o,{res}); paintConfirm(); setTimeout(()=>{const el=document.getElementById(CONF&&CONF.escribir?"cf-in":"cf-cancel"); if(el) el.focus();},30);});}
-function closeConfirm(ok){if(!CONF) return; const r=CONF.res; CONF=null; paintConfirm(); r(!!ok);}
-function confirmOk(){if(!CONF) return; if(CONF.escribir){const v=(document.getElementById("cf-in")||{}).value||""; if(v.trim()!==String(CONF.escribir).trim()){const e=document.getElementById("cf-err"); if(e) e.textContent="El texto no coincide."; return;}} closeConfirm(true);}
-function paintConfirm(){let root=document.getElementById("confirmRoot"); if(!root){root=document.createElement("div"); root.id="confirmRoot"; document.body.appendChild(root);}
+export let CONF=null;
+export function askConfirm(o){if(window.__autoConfirm) return Promise.resolve(true); return new Promise(res=>{CONF=Object.assign({accion:"Eliminar",peligro:true},o,{res}); paintConfirm(); setTimeout(()=>{const el=document.getElementById(CONF&&CONF.escribir?"cf-in":"cf-cancel"); if(el) el.focus();},30);});}
+export function closeConfirm(ok){if(!CONF) return; const r=CONF.res; CONF=null; paintConfirm(); r(!!ok);}
+export function confirmOk(){if(!CONF) return; if(CONF.escribir){const v=(document.getElementById("cf-in")||{}).value||""; if(v.trim()!==String(CONF.escribir).trim()){const e=document.getElementById("cf-err"); if(e) e.textContent="El texto no coincide."; return;}} closeConfirm(true);}
+export function paintConfirm(){let root=document.getElementById("confirmRoot"); if(!root){root=document.createElement("div"); root.id="confirmRoot"; document.body.appendChild(root);}
   if(!CONF){root.innerHTML=""; return;}
   root.innerHTML=`<div class="cfback" onclick="if(event.target===this)closeConfirm(false)"><div class="cfbox" role="alertdialog" aria-modal="true" aria-labelledby="cf-t" aria-describedby="cf-x">
     <h2 id="cf-t" style="font-size:17px;margin:0">${esc(CONF.titulo||"¿Confirmas?")}</h2>

@@ -1,6 +1,11 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './01-demo.js';
+import {
+  plantillasActividad, // 00-config.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Datos de ejemplo ---------- */
-function demo(){
+export function demo(){
   const plantillas = {
     SIL:[
       {id:"cfg",fase:"pre",texto:"Versión de SW y del entorno de simulación registrada",ob:true},

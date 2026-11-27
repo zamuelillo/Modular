@@ -1,7 +1,11 @@
 {
   "name": "vertice-escritorio",
   "private": true,
-  "version": "1.6.0",
-  "scripts": { "tauri": "tauri" },
-  "devDependencies": { "@tauri-apps/cli": "^2" }
+  "version": "2.0.0",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
 }

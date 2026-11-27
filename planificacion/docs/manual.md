@@ -1,0 +1,200 @@
+---
+title: PBS Dashboard · Manual de uso
+version: 1.0
+---
+
+# Introducción {#introduccion}
+
+PBS Dashboard es una herramienta de gestión de ingeniería para seguir una cartera de productos organizada como **árbol PBS** (*Product Breakdown Structure*): portfolio → categoría → producto → sistema → subsistema → componente. Sobre ese árbol se registran **tareas** e **hitos**, se calcula el **avance** técnico, se **planifica** en un Gantt con recursos y se gestionan **contrataciones** y **subcontrataciones**.
+
+Conceptos básicos:
+
+- **Dashboard**: un conjunto de datos independiente (su árbol, equipo, familias, proveedores, calendario y planificación). Puedes tener varios y cambiar entre ellos pulsando el título.
+- **Nodo**: cada elemento del árbol. Tiene tipo, nombre, descripción breve, responsable, equipo, fechas, TRL, estado, tareas e hitos.
+- **Tarea**: trabajo dentro de un nodo, con avance (0, 25, 50, 75 o 100 %), fechas, peso y responsable. Las tareas determinan el avance y las fechas del nodo. La PBS no lleva datos económicos.
+- **Actividad**: cada barra del Gantt. Las tareas de la PBS se convierten en actividades de la planificación automáticamente.
+
+# Primeros pasos {#primeros-pasos}
+
+1. **Ver el ejemplo.** Al abrir la herramienta por primera vez se carga un dashboard de ejemplo para explorar.
+2. **Crear tus datos.** Usa el botón **🧭 ASISTENTE**: *Crear desde cero* te guía paso a paso; *Importar un CSV guiado* revisa un CSV antes de cargarlo (ver [Asistente de datos](#asistente)).
+3. **Validar.** El botón **✓ VALIDAR** revisa los datos y señala errores y avisos (ver [Validación de datos](#validacion)).
+4. **Planificar.** Abre **📅 PLANIFICACIÓN** para ver el Gantt (ver [Planificación](#planificacion)).
+5. **Tema.** El botón **☀/☾** cambia entre tema claro y oscuro (ver [Tema](#tema)).
+
+Todo lo que cambias se guarda solo en el navegador. Para tener una copia en disco usa **⚙ CONFIGURACIÓN → DATOS** (ver [Datos, copias y recuperación](#datos)).
+
+# Pantalla de inicio {#inicio}
+
+- **Indicadores**: número de productos, avance global, nodos en riesgo y nodos retrasados. Los que llevan ▸ abren el detalle.
+- **Familias**: las tarjetas de producto se agrupan por familia (cabeceras de producto). Puedes plegarlas y desplegarlas (▾ / ▸, o *COLAPSAR TODO* / *EXPANDIR TODO*).
+- **Tarjeta de producto**: tipo e ID, nombre, **descripción breve**, estado, TRL, avance técnico, responsable, fechas y próximo hito. Pulsa la tarjeta para abrir el producto.
+- **📈 VISTA DIRECCIÓN** y **👥 VISTA EQUIPO**: informes de seguimiento (ver [Informes](#informes)).
+
+# Ficha de un nodo {#nodo}
+
+Al abrir un producto aparece el árbol a la izquierda y la ficha del nodo seleccionado a la derecha.
+
+- **Cabecera**: tipo e ID, nombre, descripción, familia, de quién depende, responsable, fechas, equipo, estado y TRL.
+- **Avance técnico (ponderado)**: suma de *peso × avance* de las tareas del nodo, combinada con la de sus subniveles. Cada subnivel pesa según su **peso** (columna `Weight` del nodo, editable en ✎ EDITAR; vacío = 1, todos iguales); las tareas propias del nodo cuentan como un componente de peso 1.
+- **Pesos de las tareas**: si todas las tareas del nodo tienen inicio y fin, el peso de cada una es proporcional a su duración en días hábiles; si no, se usan los pesos del CSV (o reparto igual).
+- **Fechas del nodo**: el inicio es la fecha más temprana y el fin la más tardía de sus tareas y de sus nodos inferiores. Cuando se calculan así aparecen bloqueadas en edición (cámbialas en las tareas o en los subniveles).
+- **Tareas**: avance, texto, peso, inicio, fin y responsable. En una tarea al 100 % el responsable queda como *track record* («✔ Realizada por…»).
+- **Hitos**: línea de tiempo del nodo.
+
+## Editar {#edicion}
+
+Pulsa **✎ EDITAR** para cambiar campos, añadir o quitar tareas e hitos, cambiar el tipo, el padre o el peso del nodo, editar la descripción (máximo 400 caracteres, con contador) o eliminar el nodo. Pulsa **VISUALIZAR** para volver al modo lectura. Los cambios se guardan al momento.
+
+# Añadir productos y subniveles {#alta}
+
+En modo edición, **+ AÑADIR PRODUCTO** (inicio) o **+ AÑADIR SUBNIVEL** (ficha) abren una ventana cuyos campos siguen las **columnas del CSV** (cada etiqueta muestra el nombre de su columna):
+
+| Campo | Columna CSV |
+|---|---|
+| ID (se genera a partir del tipo y el nombre) | `ID` |
+| Tipo · Nombre · Descripción breve | `Type` · `Name` · `Description` |
+| Depende de · Familia | `Parent_ID` · `Family` |
+| Responsable · Estado · Equipo | `Owner` · `Status` · `Team` |
+| TRL · Inicio · Fecha límite | `TRL` · `Start` · `Due` |
+| Tarea inicial: nombre, inicio, fin, responsable | fila `Task` |
+| Hito: título y fecha | `Milestones` |
+
+El responsable se añade al equipo y es el responsable por defecto de la tarea inicial; la tarea y el hito toman por defecto las fechas del nodo. *Progress* del nodo se calcula a partir de sus tareas.
+
+**Cargar desde CSV**: despliega *⬆ O CARGAR DESDE CSV*, descarga la **plantilla** si la necesitas, pega o abre el CSV y pulsa **REVISAR**. Verás los errores con el número de línea del texto pegado, los ID que se renombrarán por existir ya y la validación. **AÑADIR** solo se activa cuando no hay errores.
+
+# Equipo {#equipo}
+
+En **⚙ CONFIGURACIÓN → EQUIPO** se gestionan las personas del dashboard (nombre y rol).
+
+- **Cambiar un nombre o un rol**: edita el campo directamente en la lista. Al cambiar un nombre se actualiza en todas sus asignaciones: responsable y equipo de los nodos, responsable o «realizada por» de las tareas, y recursos y dedicaciones de la planificación. No se admiten nombres vacíos ni repetidos.
+- **Quitar a una persona** (✕): si tiene asignaciones, se ofrece reasignarlas a otra persona.
+- **Cargar el equipo por CSV** (`Name;Role`): *Añadir* incorpora o actualiza roles; *Sustituir* reemplaza la lista. Si en *Sustituir* una persona cambia de nombre en la misma posición, se detecta como cambio de nombre y, tras confirmarlo, se conservan sus asignaciones.
+
+# Planificación {#planificacion}
+
+**📅 PLANIFICACIÓN** muestra el Gantt de todos los nodos; desde la ficha de un nodo puedes abrir el Gantt solo de ese nodo.
+
+- **Tarea = actividad**: cada tarea de la PBS es una actividad del Gantt, con el mismo ID. Lo que cambies en la ficha del nodo (nombre, fechas, avance, responsable) se ve en el Gantt, y lo que cambies en el Gantt (mover, alargar, editar la actividad) vuelve a la tarea, a las fechas del nodo y al CSV. Borrar la actividad de una tarea borra la tarea (se pide confirmación). Los hitos de la PBS aparecen como rombos.
+- **Calendario laboral**: de lunes a viernes; los festivos (o laborables extra) se cargan en *CALENDARIO LABORAL* con un CSV `Fecha;Nombre;Tipo`.
+- **Arrastrar**: arrastra una barra para moverla en el tiempo y tira de sus bordes para alargarla o acortarla.
+- **Árbol plegable**: ▾ / ▸ junto a cada nodo, o *▸ COLAPSAR* / *▾ EXPANDIR*.
+- **Dependencias y ruta crítica**: las actividades con predecesoras se encadenan (fin → inicio, con desfase opcional); la ruta crítica se marca en rojo.
+- **Avance**: el % aparece al final de la parte completada de cada barra.
+- **Recursos**: en modo edición, pulsa una actividad para asignar recursos y dedicación. Las sobrecargas (más del 100 % diario) se marcan; las tareas completadas no cuentan como carga.
+- **Proponer reparto por peso**: reparte la dedicación de cada persona entre sus tareas simultáneas según su peso (con un mínimo por tarea) y propone contrataciones cuando no llega.
+- **Generar / importar** y **EXPORTAR CSV**: rehace la planificación de un nodo desde la PBS o importa/exporta la planificación en CSV (`ID;Name;Type;Start;Duration;Predecessors;Resources;Progress;Weight;Node`).
+
+Al cargar un CSV de la PBS, sus tareas son las actividades del Gantt (conservan recursos y dedicaciones). Si el CSV trae la columna *Predecessors*, fija las dependencias.
+
+# Contrataciones {#contrataciones}
+
+**💼 CONTRATACIONES** reúne los perfiles que hay que contratar: aparecen cuando el reparto deja tareas sin cubrir o cuando se asigna un perfil «Contratación · …» en la planificación.
+
+- Por cada perfil: tareas que lo necesitan (con enlace al nodo), periodo y carga.
+- **Optimizar / Agrupar en el mínimo de personas**: reasigna las tareas pendientes al menor número de personas sin superar el 100 % diario y sin solapes.
+- **Perfil RRHH**: texto del puesto listo para copiar o descargar.
+- **Headhunter**: externaliza la búsqueda con seguimiento por estados (Propuesta → Encargo enviado → Candidatos presentados → Entrevistas → Oferta → Incorporado), candidatos, salario estimado.
+- Las tareas completadas no generan contratación.
+
+# Subcontratación {#subcontratacion}
+
+**🤝 SUBCONTRATACIÓN** recoge lo asignado a «Subcontratación» (nodos, tareas o actividades). Cada paquete sigue los estados Propuesto → Solicitud de oferta → Adjudicado → En curso → Entregado: solicitud de oferta a proveedores de la lista (⚙ Proveedores), registro de ofertas, adjudicación (se elige el proveedor; no se registran importes) y seguimiento. Lo subcontratado no cuenta como sobrecarga ni genera contrataciones.
+
+# Informes {#informes}
+
+- **Vista dirección**: compara el estado actual con una **foto de seguimiento** guardada (*GUARDAR FOTO ACTUAL*, *Comparar con*): avance, mejorado, retrasado, entra en riesgo, sale de riesgo, tareas hechas en el periodo y resumen de la parte subcontratada.
+- **Vista equipo**: por persona, tareas hechas en el periodo, pendientes y en nodos retrasados.
+
+# Validación de datos {#validacion}
+
+**✓ VALIDAR** (o Ctrl+Shift+D) revisa los datos sin modificarlos. El contador del botón muestra los errores (rojo) o, si no hay, los avisos (ámbar).
+
+- **Comprobaciones**: equipo, nodos, fechas (no válidas, invertidas o fuera de las del padre), tareas (avance, pesos, responsables), hitos, descripción (aviso si un producto no tiene; error si supera 400 caracteres), planificación (predecesoras, recursos, dedicaciones) y sobrecargas. Filtra por gravedad o texto; **ir** abre el nodo e **inspeccionar** muestra su ficha completa.
+- **Recursos**: actividades, esfuerzo y días de sobrecarga por persona.
+- **Inspector**: ficha de cualquier nodo, actividad o recurso.
+- **Datos** y **Errores**: tamaño de los datos y errores de ejecución.
+- **Copiar informe**: el informe en texto, para copiar o descargar.
+
+# Asistente de datos {#asistente}
+
+**🧭 ASISTENTE** ofrece dos caminos. El borrador se guarda solo: puedes cerrar y retomarlo, o descartarlo.
+
+- **Crear desde cero**: 1 Dashboard (nuevo o sustituir el actual) → 2 Organización (equipo `Nombre;Rol`, familias, proveedores, calendario) → 3 Árbol PBS (tipos permitidos según el padre, ID automático, responsable, familia, descripción) → 4 Tareas → 5 Hitos → 6 Revisión (estructura y validación) → **Crear**. No deja avanzar sin título ni con nodos sin nombre.
+- **Importar un CSV guiado** (también desde *Importación guiada* en la ventana de datos): pega o abre el CSV → vista previa con **todos los errores y su número de línea**, avisos (columnas de más, descripción demasiado larga, *Budget*/*Progress* que se recalcularán), árbol y validación → **Importar** en un dashboard nuevo o sustituyendo el actual.
+
+# Formato CSV {#csv}
+
+Separador **punto y coma (`;`)** (al importar también se aceptan coma y tabulador). Primera línea: cabecera. Así se exporta:
+
+```
+ID;Parent_ID;Type;Name;TRL;Budget;Status;Progress;Tasks;Milestones;Family;Owner;Team;Start;Due;RDI;Spent;Weight;Description;Predecessors
+```
+
+Al importar:
+
+- Las columnas se reconocen **por su nombre**, en cualquier orden, en inglés o en español (*Nombre*, *Padre*, *Tipo*, *Responsable*, *Inicio*, *Fin*, *Avance*, *Peso*, *Descripción*, *Predecesoras*…). Solo son obligatorias *ID* y *Name*; las columnas que no se reconocen se avisan.
+- **Comillas como en Excel**: un texto entre comillas puede llevar `;` (al exportar, los textos con `;` salen entre comillas).
+- **Fechas** `AAAA-MM-DD`, `DD/MM/AAAA` o `D/M/AA` (también con `-` o `.`), y fechas de Excel guardadas como número.
+- **Números** en formato español o inglés: `12.500`, `12.500,75`, `0,3`, `1,5`, `60 %`.
+- **Archivos** en UTF-8 o en el formato de Excel en Windows (los acentos y la ñ se leen bien).
+- El **avance** se redondea a pasos de 25 (0, 25, 50, 75, 100) y la revisión indica qué filas se han redondeado.
+- Los **responsables** se cotejan con el equipo: «ana garcia» se toma como «Ana García»; los que no están en el equipo se avisan.
+- Todas las vías de importación (*IMPORTAR DATOS*, asistente, alta desde CSV) hacen la **misma revisión**: los errores, todos con su línea, impiden cargar; los avisos se muestran y se confirma con *IMPORTAR IGUALMENTE*.
+
+| Columna | Nodos | Filas de tarea (`Type = Task`) |
+|---|---|---|
+| ID | Identificador único | Identificador único y estable de la tarea (p. ej. `NODO-T1`); no cambia aunque se borren o reordenen otras |
+| Parent_ID | Nodo padre (vacío = raíz; si no existe, es un error) | Nodo al que pertenece la tarea |
+| Type | Portfolio, Category, Product, System, Subsystem, Component | `Task` (o `Tarea`) |
+| Name | Nombre | Texto de la tarea |
+| TRL | 1–9 | — |
+| Status | On Track, Delayed, At Risk | — |
+| Progress | Se recalcula desde las tareas | 0, 25, 50, 75 o 100 |
+| Tasks | Formato antiguo (opcional) | — |
+| Milestones | `Título:AAAA-MM-DD` separados por barra vertical (`\|`) | — |
+| Family | Familia (productos) | — |
+| Owner | Responsable | Responsable (o quién la realizó) |
+| Team | Personas separadas por barra vertical (`\|`) | — |
+| Start / Due | Fechas (se calculan si hay tareas o subniveles con fechas) | Inicio / fin |
+| Weight | Peso del nodo en el avance de su padre (vacío = 1) | Peso (se recalcula por duración si todas las tareas del nodo tienen fechas) |
+
+Las columnas económicas de versiones anteriores (`Budget`, `Spent`, `RDI`) ya no se usan: se aceptan y se conservan tal cual al guardar, pero no se muestran ni intervienen en ningún cálculo.
+| Description | Descripción breve (máx. 400) | — |
+| Predecessors | — | Tareas de las que depende (fin → inicio), separadas por `\|`; con desfase en días hábiles: `T1:2` |
+
+Formato antiguo de tareas (columna *Tasks*), aún admitido: `[x] Texto~peso~€~Responsable~CosteReal` (los importes se conservan pero no se usan) separadas por `|`. Los CSV sin las columnas *Description* o *Predecessors* se cargan igual. Una carga con errores no cambia los datos: se mantiene lo anterior y se indica la línea del error.
+
+# Datos, copias y recuperación {#datos}
+
+- Los datos se guardan automáticamente en el navegador, con copias automáticas periódicas (se conservan las 10 últimas, restaurables desde DATOS).
+- **⚙ CONFIGURACIÓN → DATOS**: exportar/importar copia (`.pbs.json`), ver como texto, crear copia automática y **vincular un archivo de proyecto** (`.pbs.json`) que se actualiza solo al editar (Chrome y Edge).
+- **Descargas**: dentro del visor de Claude, cada descarga pide confirmación; abierto en Chrome se descarga directamente.
+- **Recuperación**: si los datos guardados no se pueden cargar, se apartan (nunca se borran), se restaura la última versión válida y aparece un aviso con acceso a los datos apartados y a las copias.
+- **Varios dashboards**: pulsa el título para cambiar, crear o eliminar dashboards. Equipo, familias, proveedores, calendario y planificación son propios de cada uno.
+
+# Dentro de Vértice {#vertice}
+
+La PBS es también el perfil **PBS y planificación** de **Vértice**, junto a Requisitos y V&V. Se instala con Vértice (Windows y Mac), no necesita navegador ni Internet y tiene el mismo aspecto que el resto de Vértice (claro u oscuro según el sistema).
+
+- En la pantalla inicial de Vértice, elige la tarjeta **PBS y planificación** (o pulsa **3**). Arriba: el proyecto, el dashboard (pulsa para cambiarlo) y el **estado de la carpeta**; **Manual** y **Cambiar perfil** a la derecha. Debajo, las pestañas: PBS, Planificación, Contrataciones, Subcontratación, Validación, Asistente y Configuración, y **✎ Editar**.
+- **La PBS del proyecto está en la carpeta del proyecto** (`pbs/pbs.json`), compartida por todo el equipo. La primera vez, quien tiene rol en la PBS elige qué dashboard usar para el proyecto (o crea uno vacío). Cada cambio se **publica solo** a los pocos segundos; los cambios de los demás llegan solos. En el equipo queda una copia para trabajar sin conexión.
+- Si dos personas cambian a la vez **elementos distintos** (tareas, nodos, actividades), se combinan. Si cambian **el mismo elemento**, se mantiene la versión que se publicó antes y la tuya queda en **Conflictos** (pulsa el estado de la carpeta).
+- **Roles de la PBS** (en *Usuarios y roles* de Vértice): **Dirección de programa** (asigna los roles de la PBS y edita todo), **Planificación** (edita todo) y **Responsable de producto** (edita los productos de los que es responsable). Sin rol, la PBS se ve en **solo lectura**.
+- **Equipo**: son las personas del registro de usuarios del proyecto. Altas, bajas y nombres se gestionan en *Usuarios y roles*; si cambias un nombre allí, se actualiza en todas sus tareas. En la PBS se edita el perfil profesional de cada persona.
+- Los demás dashboards siguen **solo en este equipo** (lo indica junto a su nombre). Las exportaciones preguntan dónde guardar con el diálogo del sistema.
+
+# App de escritorio (Mac) {#escritorio}
+
+La app de Mac independiente (versión 1.1.0) sigue funcionando, pero se sustituye por el perfil PBS de Vértice. Trabaja con archivos de proyecto `.pbs.json` (Nuevo, Abrir, Guardar como, autoguardado y copia `.bak`); sus instrucciones de instalación están en `LEEME-Mac.md`.
+
+# Tema claro / oscuro {#tema}
+
+El botón **☀/☾** cambia el tema. Sin elección guardada se sigue la preferencia del sistema; tu elección se recuerda en ese navegador. Al imprimir se usa siempre el tema claro.
+
+# Limitaciones conocidas {#limitaciones}
+
+- Los datos son **por navegador** (o por app): el artefacto, el HTML abierto en Chrome, la app de Mac y el perfil de Vértice no comparten datos (hasta que la PBS use la carpeta del proyecto de Vértice). Para pasarlos usa la copia `.pbs.json` o el CSV.
+- En Windows y en Mac, la PBS se usa como perfil de Vértice (ver *Dentro de Vértice*). La app de Mac independiente no está firmada por Apple: la primera apertura requiere el paso de `LEEME-Mac.md`.
+- Las tareas sin fechas toman las del nodo; el asistente para completarlas llegará en una próxima versión.

@@ -10,6 +10,8 @@ import { esc, $, toast, modal, confirmar, opciones } from './ui.js';
 import { vistaRequisitos, hayBorradores } from './v-requisitos.js';
 import { cargarVV, VV, responderCambio } from './v-verificacion.js';
 import * as PR from '../../../motor/proyecto.js';
+import * as MOD from '../../../motor/modulos.js';
+import { carpetaAlmacen } from './publico.js';
 import { crearBuzon } from '../../../motor/buzon.js';
 import { resultados, ITINERARIOS } from './guia.js';
 import { montarCabecera } from '../../../motor/interfaz/cabecera.js';
@@ -27,6 +29,9 @@ export const DEMO_USUARIOS = PR.DEMO_USUARIOS;
 
 /* Contexto compartido por las vistas. */
 export const C = {
+  ficha: null,
+  nombreProyecto() { return this.ficha?.nombre || this.d?.proyecto?.nombre || ''; },
+  codigoProyecto() { return this.ficha?.codigo || this.d?.proyecto?.codigo || ''; },
   escritorio: ESCRITORIO, io: null, ident: null, sync: null, cfgApp: {}, proyecto: '', registro: null, buzon: null, tab: 'requisitos', sel: null, filtros: { q: '', estado: '', tipo: '', eliminados: false },
   get d() { return this.sync?.vista; },
   roles() { return this.d ? M.rolesDe(this.d, this.ident.cuenta) : []; },
@@ -38,6 +43,12 @@ export const C = {
 };
 window.__C = C;     // para pruebas y diagnóstico
 
+/* ?ir=req:<ID>: abre ese requisito (enlace directo desde otro módulo). */
+function irPedido() {
+  const x = MOD.refPedida('requisitos'); if (!x || !C.d) return;
+  const r = Object.values(C.d.requisitos || {}).find(q => q.id === x.objeto);
+  if (r) { C.tab = 'requisitos'; C.sel = r.uid; } else toast(`El requisito ${x.objeto} no existe en este proyecto`, 'err');
+}
 // ------------------------------------------------ persistencia local (copia por usuario y configuración)
 class LocalFichero { constructor(io, ruta) { this.io = io; this.ruta = ruta; } async leer() { const l = await this.io.leer(this.ruta); return l ? JSON.parse(l.texto) : null; } async escribir(o) { await this.io.escribir(this.ruta, JSON.stringify(o)); } }
 class LocalIdb { constructor(k) { this.k = k; this.kv = new KvIdb('vertice-requisitos-local'); } async leer() { return (await this.kv.get(this.k)) ?? null; } async escribir(o) { await this.kv.put(this.k, JSON.parse(JSON.stringify(o))); } }
@@ -78,19 +89,20 @@ export async function abrirCarpeta(carpeta, { silencioso } = {}) {
   C.sync?.pararSondeo();
   M.fijarRoles(null); C.registro = null; C.proyecto = carpeta;
   if (!ESCRITORIO) { try { await PR.asegurarDemo(C.io, carpeta); } catch (e) { console.error(e); toast('No se pudo preparar el proyecto de ejemplo: ' + e.message, 'err'); } }
-  const almacen = await PR.carpetaAlmacen(C.io, carpeta);
+  const almacen = await carpetaAlmacen(C.io, carpeta);
   await cargarRegistro();
   const local = ESCRITORIO ? new LocalFichero(C.io, (await C.io.dirLocal()) + `/copia-${hash(almacen + '|' + C.ident.cuenta)}.json`) : new LocalIdb(`copia|${almacen}|${C.ident.cuenta}`);
   const s = new Sincronizador({ io: C.io, local, ident: C.ident, carpeta: almacen });
   if (!ESCRITORIO) await PR.fijarProyecto(C.io, carpeta);
   C.sync = s; C.cfgApp.carpeta = carpeta; C.cfgApp.recientes = [carpeta, ...(C.cfgApp.recientes || []).filter(x => x !== carpeta)].slice(0, 6); await guardarCfgApp();
-  let t; const sched = () => { clearTimeout(t); t = setTimeout(render, 60); };
+  let t; const sched = () => { clearTimeout(t); t = setTimeout(renderSiNoEscribe, 60); };
   s.addEventListener('cambio', sched);
   s.addEventListener('oficial', e => { if (e.detail.por && e.detail.por.cuenta !== C.ident.cuenta) toast(`Nueva revisión ${e.detail.revision} publicada por ${PR.nombreDe(C.registro, e.detail.por.cuenta)}`); });
   s.addEventListener('publicado', e => { const x = e.detail; if (x.aplicadas) toast(`Publicado: revisión ${x.revision} (${x.aplicadas} cambio${x.aplicadas > 1 ? 's' : ''})`); if (x.conflictos) toast(`${x.conflictos} cambio(s) en conflicto: revísalos en Conflictos`, 'err'); (x.avisos || []).forEach(a => toast(a)); });
   await s.iniciar();
   s.arrancarSondeo();
   await cargarVV(C); C.buzon.actualizar();
+  irPedido();
   render();
   sondearVV();
 }
@@ -99,15 +111,23 @@ export async function cargarRegistro() {
   let R; try { R = await PR.leerRegistro(C.io, C.proyecto); C.regError = ''; } catch (e) { C.regError = e.message; return false; }
   const cambio = (R?.revision || 0) !== (C.registro?.revision || 0) || !!R !== !!C.registro;
   C.registro = R; M.fijarRoles(R ? c => PR.rolesReq(R, c) : null);
+  /* Código y nombre del proyecto: los gobierna el motor (ficha del proyecto); Requisitos solo los lee. */
+  let fichaCambia = false; try { const f = await PR.leerFicha(C.io, C.proyecto); if (f && (f.revision !== C.ficha?.revision || f.nombre !== C.ficha?.nombre || f.codigo !== C.ficha?.codigo)) { C.ficha = f; fichaCambia = true; } } catch { }
   if (cambio && C.sync?.oficial) { C.sync.recalcular(); C.sync.actualizarFase(); }
-  return cambio;
+  return cambio || fichaCambia;
 }
 function accionesBuzon(m) {
   const r = m.requisito && C.d?.requisitos[m.requisito], out = [];
-  if (m.tipo === 'cambio' && !m.respuesta) out.push({ etiqueta: 'Responder', primaria: true, deshabilitada: C.puede('autor') ? null : 'Responde un autor de Requisitos', fn: () => responderCambio(C, m) });
+  if (m.tipo === 'cambio' && !m.respuesta) out.push({ etiqueta: 'Responder', primaria: true, deshabilitada: C.puede('autor') ? null : 'Responde un técnico de Requisitos', fn: () => responderCambio(C, m) });
   if (r) out.push({ etiqueta: `Abrir ${r.id}`, fn: () => C.irA('requisitos', r.uid) });
   return out;
 }
+/* Mientras escribes (un campo del módulo con el foco, o una ventana abierta) no se repinta: lo que llegue de la
+   carpeta se pinta al salir del campo. Así no se pierde lo que estás escribiendo. */
+const escribiendo = () => { const a = document.activeElement; return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'checkbox' && a.type !== 'radio' && (a.closest('#main') || a.closest('#cab'))) || !!document.querySelector('.modal, .vbz-panel textarea:focus'); };
+let renderPend = false;
+function renderSiNoEscribe() { if (escribiendo()) { renderPend = true; return; } renderPend = false; render(); }
+document.addEventListener('focusout', () => setTimeout(() => { if (renderPend && !escribiendo()) { renderPend = false; render(); } }, 80));
 /* Lo que publica el perfil V&V (resultados, asignaciones, mensajes). No se repinta mientras escribes. */
 let vvPend = false, vvTimer = null;
 function sondearVV() {
@@ -116,8 +136,7 @@ function sondearVV() {
     if (document.hidden) return;
     if (await cargarVV(C)) { vvPend = true; C.buzon.actualizar(); }
     if (await cargarRegistro()) vvPend = true;
-    const a = document.activeElement, escribiendo = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest('#main') || document.querySelector('.modal');
-    if (vvPend && !escribiendo) { vvPend = false; render(); }
+    if (vvPend && !escribiendo()) { vvPend = false; render(); }
   }, 5000);
 }
 export function cambiarUsuarioDemo(cuenta) { PR.fijarIdentidadDemo(cuenta); location.href = location.pathname; }
@@ -129,7 +148,7 @@ function cabecera() {
   const fase = est?.publicando ? 'publicando' : est?.fase;
   const txt = !s ? '' : est.publicando ? 'Publicando…' : `${FASES[est.fase] || est.fase}${s.oficial ? ' · r' + s.oficial.revision : ''}${s.pendientes.length ? ' · ' + s.pendientes.length + ' pendiente' + (s.pendientes.length > 1 ? 's' : '') : ''}`;
   const roles = C.esSuper() ? 'Superusuario' : C.roles().map(r => M.ROLES[r]).join(', ') || 'solo lectura';
-  return `${d ? `<span class="proj">${esc(d.proyecto.codigo)} · ${esc(d.proyecto.nombre)}</span>` : ''}
+  return `${d ? `<span class="proj">${esc(C.codigoProyecto())} · ${esc(C.nombreProyecto())}</span>` : ''}
     ${s ? `<span class="chip sync" data-f="${fase}" id="chipSync" title="Estado de sincronización (independiente del estado de los requisitos)"><i></i>${esc(txt)}</span>` : ''}
     ${!ESCRITORIO ? `<label class="who" title="Mismo usuario en los dos módulos. Roles en Requisitos: ${esc(roles)}">Usuario <select class="inp" id="demoUser" style="width:auto;display:inline-block;padding:3px 6px">${opciones(PR.DEMO_USUARIOS.map(u => [u.cuenta, u.nombre]), C.ident.cuenta)}</select> <span class="muted small">${esc(roles)}</span></label>`
       : `<span class="who" title="Identidad de la sesión de ${esc(C.ident.fuente)}: ${esc(C.ident.cuenta)}"><b>${esc(C.nombre())}</b> · ${esc(roles)}</span>`}
@@ -159,7 +178,7 @@ function avisos() {
   if (s.estado.fase === 'sin-conexion') out.push(`<div class="banner">Sin conexión con la carpeta: sigues trabajando en tu copia local; ${s.pendientes.length} cambio(s) se publicarán al recuperar la conexión. <span class="muted small">${esc(s.estado.error || '')}</span> <button class="btn sm" data-acc="reintentar">Reintentar</button></div>`);
   else if (s.estado.error && s.pendientes.length) out.push(`<div class="banner err">${esc(s.estado.error)} <button class="btn sm" data-acc="reintentar">Reintentar</button></div>`);
   if (s.conflictos.length && C.tab !== 'conflictos') out.push(`<div class="banner err">${s.conflictos.length} cambio(s) no se han publicado porque chocan con la versión de red. <button class="btn sm" data-tab="conflictos">Resolver</button></div>`);
-  if (s.oficial && !C.roles().length) out.push(`<div class="banner">${esc(C.nombre())} (<span class="mono">${esc(C.ident.cuenta)}</span>) no tiene rol en Requisitos: lo ves todo en <b>solo lectura</b> y puedes comentar en el buzón. Los roles los asigna el administrador de Requisitos o un superusuario.</div>`);
+  if (s.oficial && !C.roles().length) out.push(`<div class="banner">${esc(C.nombre())} (<span class="mono">${esc(C.ident.cuenta)}</span>) no tiene rol en Requisitos: lo ves todo en <b>solo lectura</b> y puedes comentar en el buzón. Los roles los asigna el administrador de Requisitos o un superusuario, en la pantalla inicial.</div>`);
   if (s.oficial && !C.registro && !C.regError && C.puede('admin')) out.push(`<div class="banner info">Este proyecto todavía no tiene el registro de usuarios común a Requisitos y V&amp;V. <button class="btn sm" data-tab="usuarios">Crearlo</button></div>`);
   if (s.vista && s._integridad && !s._integridad.ok) out.push(`<div class="banner err">El registro no cuadra: el JSON se ha modificado fuera de la aplicación. <button class="btn sm" data-tab="registro">Ver detalles</button></div>`);
   return out.join('');
@@ -186,7 +205,16 @@ function pantallaInicio() {
 
 // ------------------------------------------------ render
 const VISTAS = { requisitos: vistaRequisitos, diagrama: vistaDiagrama, baselines: vistaBaselines, conflictos: vistaConflictos, registro: vistaRegistro, copias: vistaCopias, usuarios: vistaUsuarios, config: vistaConfig, migracion: vistaMigracion, prueba: vistaPrueba };
+/* Repintar sin perder el sitio: si sigues en la misma pestaña y el mismo requisito, se conserva el desplazamiento
+   de la página y de los paneles con desplazamiento propio (árbol, ficha…). */
+let ultimaVista = '';
 export function render() {
+  const vista = C.tab + '|' + (C.sel || ''), misma = vista === ultimaVista; ultimaVista = vista;
+  const y = scrollY, paneles = misma ? [...document.querySelectorAll('#main [id], #main .scroll')].filter(e => e.scrollTop > 0).map(e => [e.id ? '#' + e.id : null, e.scrollTop]).filter(x => x[0]) : [];
+  pintar();
+  if (misma) { for (const [sel, top] of paneles) { const e = document.querySelector(sel); if (e) e.scrollTop = top; } if (Math.abs(scrollY - y) > 1) scrollTo(0, y); }
+}
+function pintar() {
   CAB ||= montarCabecera($('#cab'), { modulo: 'Requisitos', tutorial: abrirTutorialComun, buscar: buscarRequisitos, perfil: INICIO, antesDeSalir });
   CAB.ponerCentro(C.io ? cabecera() : '');
   CAB.ponerBuzon(C.buzon && C.proyecto ? C.buzon.boton : null);

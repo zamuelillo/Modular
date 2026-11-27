@@ -1,0 +1,321 @@
+        const toDay = s => { if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return null; const t = Date.parse(s); return isNaN(t) ? null : Math.round(t / DAY); }; // fechas imposibles (2027-13-45) → null
+        const fromDay = d => new Date(d * DAY).toISOString().slice(0, 10);
+        const todayDay = () => toDay(new Date().toISOString().slice(0, 10));
+        const plans = () => (cur().plans = cur().plans || []);
+        const curPlan = () => gplan();
+        const snapPr = v => Math.min(100, Math.max(0, Math.round((parseInt(v) || 0) / 25) * 25));
+        const allocOf = (i, n) => { const a = i.alloc && i.alloc[n]; return a === undefined || a === null ? 100 : a; };
+        function openPlan() { planMode = true; hireMode = subMode = repMode = false; ganttOf = null; currentRoot = null; selectedId = null; hideMsBubble(); applyView(); }
+
+        // Calendario laboral: lunes a viernes, con no laborables y laborables extra importados por CSV (Date,Name,Type)
+        let calCache = { csv: null, off: new Set(), on: new Set() };
+        function calSets() {
+            const csv = (cur().calendar && cur().calendar.csv) || '';
+            if (calCache.csv === csv) return calCache;
+            const off = new Set(), on = new Set();
+            csvRows(csv).forEach(r => {
+                const c = r.cells, d = toDay(dateIn(c[0]) || '');
+                if (d === null) return;
+                (/^(work|laborable|trabajo)/i.test(c[2] || '') ? on : off).add(d);
+            });
+            calCache = { csv, off, on };
+            return calCache;
+        }
+        const isWork = d => { const k = calSets(); if (k.on.has(d)) return true; if (k.off.has(d)) return false; return ((d + 3) % 7 + 7) % 7 < 5; };
+        function countWork(s, e) { let n = 0; for (let d = s; d <= e; d++) if (isWork(d)) n++; return n; }
+        const CAL_SAMPLE = 'Date;Name;Type\n2026-12-08;Inmaculada Concepción;Holiday\n2026-12-25;Navidad;Holiday\n2027-01-01;Año Nuevo;Holiday\n2027-01-06;Reyes;Holiday\n2027-03-26;Viernes Santo;Holiday\n2027-10-12;Fiesta Nacional;Holiday\n2027-11-01;Todos los Santos;Holiday\n2027-12-08;Inmaculada Concepción;Holiday';
+        function openCal() {
+            const k = calSets();
+            document.getElementById('cal-text').value = (cur().calendar && cur().calendar.csv) || '';
+            document.getElementById('cal-info').textContent = `${k.off.size} día(s) no laborable(s) y ${k.on.size} laborable(s) extra cargados. De lunes a viernes son laborables.`;
+            document.getElementById('cal-modal').classList.remove('hidden');
+        }
+        function closeCal() { document.getElementById('cal-modal').classList.add('hidden'); }
+        function applyCal() { cur().calendar = { csv: document.getElementById('cal-text').value }; dbSave(); closeCal(); renderPlan(); }
+
+        // Planificación hacia delante y hacia atrás en días hábiles (índices sobre la lista de días laborables)
+        function schedule(plan) {
+            const items = plan.items, by = {};
+            items.forEach(i => { by[i.id] = i; });
+            const baseDay = toDay(plan.start) ?? todayDay();
+            const cs = items.map(i => toDay(i.start)).filter(x => x !== null);
+            const from = Math.min(baseDay, ...cs) - 7, days = [];
+            for (let d = from; d <= from + 5000; d++) if (isWork(d)) days.push(d);
+            const wIdx = d => { let lo = 0, hi = days.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (days[m] >= d) hi = m; else lo = m + 1; } return lo; };
+            const b0 = wIdx(baseDay), res = {}, state = {};
+            let cyc = false;
+            const dur = i => i.type === 'ms' ? 0 : Math.max(1, Math.round(+i.dur || 1));
+            function calc(i) {
+                if (state[i.id] === 2) return res[i.id];
+                if (state[i.id] === 1) { cyc = true; return null; }
+                state[i.id] = 1;
+                const c = toDay(i.start), ci = c === null ? null : wIdx(c);
+                let bound = null;
+                (i.pred || []).forEach(p => {
+                    const q = by[p.id];
+                    if (!q || q === i) return;
+                    const r = calc(q);
+                    if (!r) return;
+                    const v = r.ef + (+p.lag || 0) - (i.type === 'ms' && q.type !== 'ms' ? 1 : 0);
+                    bound = bound === null ? v : Math.max(bound, v);
+                });
+                const es = ci === null ? (bound !== null ? bound : b0) : (bound !== null ? Math.max(ci, bound) : ci);
+                const ef = es + dur(i), ms = i.type === 'ms';
+                const r = { es, ef, s: days[es], e: ms ? days[es] : days[ef - 1] + 1, ci, lateDays: ms && ci !== null && es > ci ? es - ci : 0 };
+                state[i.id] = 2; res[i.id] = r;
+                return r;
+            }
+            items.forEach(calc);
+            const end = items.length ? Math.max(...items.map(i => i.type === 'ms' ? res[i.id].es + 1 : res[i.id].ef)) : b0;
+            const succ = {};
+            items.forEach(i => (i.pred || []).forEach(p => { const q = by[p.id]; if (q && q !== i) (succ[p.id] = succ[p.id] || []).push({ id: i.id, lag: +p.lag || 0, adj: i.type === 'ms' && q.type !== 'ms' ? 1 : 0 }); }));
+            const memo = {};
+            function ls(i) {
+                if (i.id in memo) return memo[i.id];
+                memo[i.id] = res[i.id].es;
+                let lf = i.type === 'ms' ? end - 1 : end;
+                (succ[i.id] || []).forEach(s => { lf = Math.min(lf, ls(by[s.id]) - s.lag + s.adj); });
+                return (memo[i.id] = lf - dur(i));
+            }
+            items.forEach(i => { const r = res[i.id]; r.slack = ls(i) - r.es; r.crit = r.slack <= 0; r.late = r.lateDays > 0; });
+            return { res, end, b0, days, cyc, baseDay };
+        }
+        // Carga por recurso: esfuerzo = días hábiles × dedicación; sobrecarga cuando la suma de dedicaciones supera el 100 %
+        function resInfo(plan, sch) {
+            const m = {};
+            plan.items.forEach(i => {
+                if (i.type !== 'task') return;
+                const r = sch.res[i.id];
+                (i.res || []).forEach(n => {
+                    const a = allocOf(i, n), o = m[n] = m[n] || { n: 0, effort: 0, list: [], load: {}, peak: 0, peakIdx: null, over: 0 };
+                    o.n++; o.effort += (r.ef - r.es) * a / 100; o.list.push({ i, r, a });
+                    if ((i.pr || 0) < 100) for (let d = r.es; d < r.ef; d++) o.load[d] = (o.load[d] || 0) + a;   // una tarea completada no cuenta para sobrecargas
+                });
+            });
+            Object.values(m).forEach(o => Object.entries(o.load).forEach(([d, v]) => { if (v > o.peak) { o.peak = v; o.peakIdx = +d; } if (v > 100.001) o.over++; }));
+            if (m[SUBC]) { m[SUBC].over = 0; m[SUBC].peak = 0; }
+            return m;
+        }
+        const isOver = (o, x) => { if (o === undefined || (x.i.pr || 0) >= 100) return false; for (let d = x.r.es; d < x.r.ef; d++) if (o.load[d] > 100.001) return true; return false; };
+
+        const nodePlans = () => (cur().nodePlans = cur().nodePlans || {});
+        const nodeItems = id => (nodePlans()[id] = nodePlans()[id] || []);
+        // Todas las actividades del dashboard, en el orden del árbol; cada una pertenece a un nodo
+        function planItems() {
+            const out = [], walk = n => { (nodePlans()[n.id] || []).forEach(i => { i.nodeId = n.id; out.push(i); }); n.children.forEach(walk); };
+            treeRoots.forEach(walk);
+            out.forEach(doneNoRes);
+            return out;
+        }
+        // Tarea al 100 %: sin recursos asignados; quien la realizó queda como track record dentro de la tarea de la PBS
+        function doneNoRes(i) {
+            // Sanea datos dañados (p. ej. por arrastres con versiones anteriores): fecha inválida o duración no numérica
+            if (i.type !== 'ms') {
+                if (i.start && !/^\d{4}-\d{2}-\d{2}$/.test(i.start)) i.start = '';
+                const dn = Math.round(+i.dur); i.dur = isFinite(dn) && dn >= 1 ? Math.min(dn, 3650) : 1;
+            }
+            if (i.type === 'ms' || (i.pr || 0) < 100 || !((i.res || []).length || Object.keys(i.alloc || {}).length)) return;
+            const x = taskOf(i), t = x && x.t;
+            const who = (i.res || []).filter(x => !isHire(x) && !isSub(x))[0] || '';
+            if (t && !t.o && who) t.o = who;
+            else if (!t && who && !i.by) i.by = who;
+            i.res = []; i.alloc = {};
+        }
+        const gplan = () => ({ id: 'g', name: cur().title, start: cur().planStart || '', items: planItems() });
+        // ---------- Tarea de la PBS = actividad de la planificación ----------
+        // Cada tarea tiene un ID estable (t.id) y una sola actividad con el mismo ID (marca tk). Nombre, fechas, avance, peso y responsable
+        // viven en la tarea; la actividad guarda solo lo propio de la planificación (predecesoras, recursos adicionales y dedicación).
+        const taskOf = i => { const n = i && globalNodes[i.nodeId], t = n && n.tasks.find(x => x.id === i.id); return t ? { n, t } : null; };
+        // Último día hábil de una actividad que empieza en el día s y dura dur días hábiles
+        function workEnd(s, dur) { let d = s, k = 0; for (;;) { if (isWork(d) && ++k >= Math.max(1, dur)) return d; d++; if (d - s > 4000) return d; } }
+        const nodeSpan = n => { const s = toDay(n.start), e = toDay(n.due); return s !== null && e !== null && e >= s ? Math.max(1, countWork(s, e)) : 10; };
+        function taskToItem(n, t, it) {
+            Object.assign(it, { nodeId: n.id, type: 'task', tk: true, name: cleanText(t.text), pr: t.pr || 0, w: t.w });
+            const s = toDay(t.s), e = toDay(t.e);
+            if (s !== null) { it.start = t.s; it.dur = e !== null && e >= s ? Math.max(1, countWork(s, e)) : Math.max(1, +it.dur || 1); }
+            else { it.start = toDay(n.start) !== null ? n.start : ''; if (!(+it.dur >= 1)) it.dur = nodeSpan(n); }
+            it.pred = it.pred || []; it.alloc = it.alloc || {};
+            if ((t.pr || 0) >= 100) return;
+            const r = it.res || [];
+            if (t.o) {
+                if (!r.length) it.res = [t.o];
+                else if (r[0] !== t.o && !isHire(r[0]) && !isSub(r[0])) {
+                    const old = r[0]; it.res = [t.o, ...r.slice(1).filter(x => x !== t.o)];
+                    if (it.alloc[old] !== undefined) { it.alloc[t.o] = it.alloc[old]; delete it.alloc[old]; }
+                }
+            } else if (!r.length) it.res = n.owner ? [n.owner] : n.team.slice(0, 1);
+        }
+        // Lo editado en la planificación (Gantt, ficha de la actividad) vuelve a la tarea de la PBS
+        function itemToTask(it) {
+            const x = taskOf(it); if (!x) return false;
+            const { n, t } = x, s = toDay(it.start);
+            t.text = cleanText(it.name) || t.text;
+            if (s !== null) { t.s = it.start; t.e = fromDay(workEnd(s, +it.dur || 1)); }
+            t.pr = snapPr(it.pr); t.done = t.pr === 100;
+            const p = (it.res || []).find(r => !isHire(r) && !isSub(r)); if (p) t.o = p;
+            if (it.w !== undefined && n.tasks.length > 1 && Math.abs((+it.w || 0) - t.w) > 1e-9) { let v = +it.w || 0; if (v > 1) v /= 100; setWeight(n.tasks, n.tasks.indexOf(t), v); }
+            return true;
+        }
+        // Guarda una edición de la planificación que afecta a tareas: recalcula fechas de nodos, actividades y CSV
+        function commitTaskEdits() { rollDates(); syncTaskPlan(false); persist(); }
+        // Sincroniza las actividades con las tareas. preds (carga manual de un CSV con columna Predecessors) fija las predecesoras.
+        // Los nodos hoja sin tareas tienen una actividad propia (NODO-A) que se crea una sola vez (si se borra, no vuelve).
+        function syncTaskPlan(update, preds) {
+            const d = cur(); if (!d) return;
+            const seeded = d.seeded = d.seeded || {}, nodes = treeRoots.flatMap(allNodes), byTk = new Map();
+            ensureTaskIds();
+            const tasks = new Map(); nodes.forEach(n => n.tasks.forEach(t => tasks.set(t.id, n)));
+            // datos anteriores: actividades NODO-T<n> de una tarea pasan a ser su actividad (mismo ID); las de tareas que ya no existen se quitan
+            const others = {};
+            nodes.forEach(n => { others[n.id] = (nodePlans()[n.id] || []).filter(i => {
+                if (i.type !== 'ms' && !i.tk && tasks.get(i.id) === n) i.tk = true;
+                if (!i.tk) return true;
+                if (tasks.has(i.id)) byTk.set(i.id, i);
+                return false;
+            }); });
+            nodes.forEach(n => {
+                const arr = nodePlans()[n.id] = [];
+                n.tasks.forEach(t => {
+                    const it = byTk.get(t.id) || { id: t.id, pred: [], res: [], alloc: {} };
+                    taskToItem(n, t, it); arr.push(it);
+                    if (update && preds) it.pred = (preds[t.id] || []).filter(p => p.id !== t.id).map(p => ({ id: p.id, lag: p.lag }));
+                });
+                arr.push(...others[n.id]);
+                if (!n.tasks.length && !n.children.length) {
+                    const id = n.id + '-A';
+                    if (!arr.some(i => i.id === id) && (update || !seeded[id])) arr.push(...planFromNode(n.id, false));
+                    seeded[id] = 1;
+                }
+            });
+            const live = new Set(planItems().map(i => i.id));
+            planItems().forEach(i => { i.pred = (i.pred || []).filter(p => live.has(p.id) && p.id !== i.id); });
+        }
+        const autoPlan = () => { syncTaskPlan(false); dbSave(); };
+        function migratePlans() {
+            const d = cur(), root = treeRoots[0];
+            if (!d.plans || !d.plans.length || !root) return;
+            const used = new Set(planItems().map(i => i.id));
+            d.plans.forEach(p => {
+                if (!d.planStart && p.start) d.planStart = p.start;
+                (p.items || []).forEach(i => {
+                    let nid = i.nodeId && globalNodes[i.nodeId] ? i.nodeId : null;
+                    if (!nid) { const m = String(i.id).match(/^(.+)-H\d+$/); if (m && globalNodes[m[1]]) nid = m[1]; }
+                    while (used.has(i.id)) i.id += '_';
+                    used.add(i.id);
+                    i.nodeId = nid || root.id;
+                    nodeItems(i.nodeId).push(i);
+                });
+            });
+            d.plans = []; d.planId = null; dbSave();
+        }
+        // ----- Arrastrar barras de la planificación: mover y alargar/acortar desde los bordes
+        let planDrag = null; window.__pdrag = false;
+        const nextWork = d => { while (!isWork(d)) d++; return d; };
+        function dragRange(d) {
+            let ns = d.s, ne = d.e;
+            if (d.mode === 'move') { ns = nextWork(d.s + d.delta); ne = ns + (d.e - d.s); }
+            else if (d.mode === 'r') ne = Math.max(d.s + 1, d.e + d.delta);
+            else { ns = Math.min(d.e - 1, d.s + d.delta); while (ns < d.e - 1 && !isWork(ns)) ns++; }
+            return { ns, ne };
+        }
+        document.addEventListener('pointerdown', e => {
+            const h = e.target.closest && e.target.closest('[data-drag]');
+            if (!h || e.button) return;
+            const bar = h.closest('[data-id]'), wrap = bar && bar.parentElement, w = wrap ? wrap.getBoundingClientRect().width : 0, tn = wrap ? +wrap.dataset.tn : 0;
+            if (!w || !tn) return;
+            planDrag = { id: bar.dataset.id, mode: h.dataset.drag, x0: e.clientX, ppd: w / tn, tn, s: +bar.dataset.s, e: +bar.dataset.e, bar, l0: parseFloat(bar.style.left), moved: false, delta: 0 };
+            e.preventDefault();
+        });
+        document.addEventListener('pointermove', e => {
+            const d = planDrag; if (!d) return;
+            const dx = e.clientX - d.x0;
+            if (!d.moved && Math.abs(dx) < 4) return;
+            d.moved = true; window.__pdrag = true;
+            d.delta = Math.round(dx / d.ppd);
+            const { ns, ne } = dragRange(d);
+            d.bar.style.left = (d.l0 + (ns - d.s) / d.tn * 100) + '%'; d.bar.style.width = Math.max((ne - ns) / d.tn * 100, 0.6) + '%';
+            let tip = document.getElementById('drag-tip');
+            if (!tip) { tip = document.createElement('div'); tip.id = 'drag-tip'; tip.className = 'fixed z-[120] bg-slate-800 border border-cyan-500 text-slate-100 text-[11px] px-2 py-1 rounded pointer-events-none'; document.body.appendChild(tip); }
+            tip.textContent = fromDay(ns) + ' → ' + fromDay(ne - 1) + ' · ' + Math.max(1, countWork(ns, ne - 1)) + ' d háb.';
+            tip.style.left = Math.min(e.clientX + 12, innerWidth - 190) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+        });
+        function endDrag() {
+            const d = planDrag; planDrag = null;
+            const tip = document.getElementById('drag-tip'); if (tip) tip.remove();
+            if (!d || !d.moved) return;
+            setTimeout(() => { window.__pdrag = false; }, 80);
+            const it = planItems().find(x => x.id === d.id);
+            if (!it || !d.delta) { refreshPlanView(); return; }
+            const { ns, ne } = dragRange(d);
+            if (!isFinite(ns) || !isFinite(ne)) { refreshPlanView(); return; }
+            if (d.mode === 'move') it.start = fromDay(ns);
+            else if (d.mode === 'r') { it.dur = Math.max(1, countWork(d.s, ne - 1)); if (!it.start) it.start = fromDay(d.s); }
+            else { it.start = fromDay(ns); it.dur = Math.max(1, countWork(ns, d.e - 1)); }
+            if (it.tk && itemToTask(it)) commitTaskEdits(); else dbSave();
+            refreshPlanView();
+        }
+        document.addEventListener('pointerup', endDrag);
+        document.addEventListener('pointercancel', () => { if (planDrag) { planDrag.moved = true; planDrag.delta = 0; endDrag(); } });
+        function setPlanStart(v) { cur().planStart = toDay(v) !== null ? v : ''; dbSave(); refreshPlanView(); }
+        let ganttOf = null, hireMode = false, subMode = false;
+        const planCollapsed = new Set();
+        function togglePlan(id) { if (planCollapsed.has(id)) planCollapsed.delete(id); else planCollapsed.add(id); refreshPlanView(); }
+        function planCollapseAll(scopeId, on) {
+            const roots = scopeId && globalNodes[scopeId] ? [globalNodes[scopeId]] : treeRoots;
+            roots.flatMap(allNodes).forEach(n => { if ((nodePlans()[n.id] || []).length || n.children.length) { if (on) planCollapsed.add(n.id); else planCollapsed.delete(n.id); } });
+            refreshPlanView();
+        }
+        function refreshPlanView() {
+            if (planMode) renderPlan();
+            else if (hireMode) renderHires();
+            else if (subMode) renderSub();
+            else if (repMode) renderRep();
+            else if (ganttOf && currentRoot && globalNodes[ganttOf]) showNodePlan(ganttOf);
+        }
+        // Confirmación dentro de la página (los diálogos del navegador no funcionan dentro del visor)
+        let cfYes = null;
+        function cfClose(ok) {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            const f = cfYes; cfYes = null;
+            if (ok && f) f();
+        }
+        function clearPlan(scopeId) {
+            const nodes = scopeId ? allNodes(globalNodes[scopeId]) : treeRoots.flatMap(allNodes);
+            uiConfirm(`¿Vaciar la planificación de ${scopeId ? '«' + globalNodes[scopeId].name + '» y sus subniveles' : 'todo el dashboard'}? Se eliminarán sus actividades e hitos de planificación.`, () => {
+                nodes.forEach(n => { nodePlans()[n.id] = []; });
+                syncTaskPlan(false); persist(); refreshPlanView();
+            });
+        }
+
+        function bubbleAt(ev, html) {
+            const b = document.getElementById('ms-bubble');
+            b.innerHTML = html;
+            b.style.visibility = 'hidden';
+            b.classList.remove('hidden');
+            const r = (ev.currentTarget || ev.target).getBoundingClientRect(), bw = b.offsetWidth, bh = b.offsetHeight, cx = r.left + r.width / 2;
+            const left = Math.min(Math.max(cx - bw / 2, 8), window.innerWidth - bw - 8);
+            let top = r.top - bh - 14, below = false;
+            if (top < 8) { top = r.bottom + 14; below = true; }
+            const tl = Math.min(Math.max(cx - left - 8, 14), bw - 30);
+            b.style.left = left + 'px';
+            b.style.top = top + 'px';
+            b.insertAdjacentHTML('beforeend', `<div style="left:${tl}px;${below ? 'top:-9px' : 'bottom:-9px'}" class="absolute w-4 h-4 bg-slate-100 border-slate-900 rotate-45 ${below ? 'border-l-2 border-t-2' : 'border-r-2 border-b-2'}"></div>`);
+            b.style.visibility = 'visible';
+        }
+        // Al pulsar un recurso en rojo: tareas que se solapan con la suya
+        function showOverlap(ev, id, res) {
+            ev.stopPropagation();
+            const plan = curPlan(), sch = schedule(plan), o = resInfo(plan, sch)[res];
+            const me = o && o.list.find(x => x.i.id === id);
+            if (!me) return;
+            const others = o.list.filter(x => x !== me && x.r.es < me.r.ef && me.r.es < x.r.ef);
+            let peak = 0, pk = me.r.es;
+            for (let d = me.r.es; d < me.r.ef; d++) if (o.load[d] > peak) { peak = o.load[d]; pk = d; }
+            const line = (x, bold) => `<div class="text-[11px] ${bold ? 'font-bold' : ''}">${bold ? '▶ ' : '• '}${esc(x.i.name)} <span class="text-slate-600">· ${fromDay(x.r.s)} → ${fromDay(x.r.e - 1)} · ${x.a}%</span></div>`;
+            bubbleAt(ev, `<div class="font-bold text-sm leading-tight">Solape · ${esc(res)}</div>
+                <div class="text-[11px] mt-1 mb-1">Dedicación total <b class="${peak > 100.001 ? 'text-red-600' : ''}">${peak}%</b> el ${fromDay(sch.days[pk])}</div>
+                ${line(me, true)}${others.map(x => line(x, false)).join('') || '<div class="text-[11px] italic">Sin otras tareas solapadas</div>'}
+                <div class="text-[10px] mt-1 text-slate-600">Ajusta la dedicación (%) o usa «Proponer reparto».</div>`);
+        }
+
+        // ---------- Reparto del esfuerzo: por peso, con mínimo del 40 % por tarea; lo que no se cubre pasa a contratación ----------

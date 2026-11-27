@@ -1,16 +1,33 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './29-tutorial.js';
+import {
+  MOTOR, // enlace-motor.js
+  demo, // 01-demo.js
+  C, S, UI, persist, set_S, // 02-estado.js
+  execsOf, lastExec, measured, preClosed, validity, // 04-motor.js
+  migrateProject, // 05-esquema.js
+  clearF, closeSearch, markDirty, // 08-indices.js
+  closeDrawer, go, renderAll, // 10-render.js
+  markPhase, // 17-detalle.js
+  closeDoc, // 21-documentos.js
+  toCSV, // 24-matriz.js
+  IMP_HEAD, esRevisar, reqCanonRows, // 26-importacion.js
+  toast, // 30-cripto.js
+  saveFile, set_saveFile, // 35-exportacion.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Tutorial interactivo ----------
    El motor del tutorial es común (motor/interfaz/tutorial.js); V&V aporta los itinerarios (datos: título, texto,
    elemento a resaltar y una comprobación de que se hizo) y el modo práctica: se practica sobre un proyecto de
    ejemplo local que nunca se guarda ni se sincroniza. TUT es el estado del modo práctica. */
-var TUT={on:false,realS:null,realSel:null,realTab:null,base:{},saved:[]};
-const TUT_KEY="vertice-tutorial";
-const tutProg=()=>{try{return JSON.parse(localStorage.getItem(TUT_KEY)||"{}");}catch(e){return {};}};
-const tutSaveProg=p=>{try{localStorage.setItem(TUT_KEY,JSON.stringify(p));}catch(e){}};
-const tsel=k=>UI.sel&&UI.sel.kind===k?UI.sel.id:null;
-const tlast=id=>lastExec(id);
+export var TUT={on:false,realS:null,realSel:null,realTab:null,base:{},saved:[]};
+export const TUT_KEY="vertice-tutorial";
+export const tutProg=()=>{try{return JSON.parse(localStorage.getItem(TUT_KEY)||"{}");}catch(e){return {};}};
+export const tutSaveProg=p=>{try{localStorage.setItem(TUT_KEY,JSON.stringify(p));}catch(e){}};
+export const tsel=k=>UI.sel&&UI.sel.kind===k?UI.sel.id:null;
+export const tlast=id=>lastExec(id);
 /* target: selector CSS, opcionalmente con texto que debe contener el elemento */
-const TUT_ITIN=[
+export const TUT_ITIN=[
  {id:"basico",titulo:"Primeros pasos",min:3,desc:"Indicadores, Vista V, fichas, propagación y buscador.",pasos:[
   {t:"Bienvenido a Vértice",x:"Vas a practicar en un proyecto de ejemplo (un dron, UAV-X1). Nada de lo que hagas aquí se guarda ni afecta a tus proyectos. Sigue cada paso: cuando lo completes, se activará «Siguiente»."},
   {t:"Indicadores",x:"Arriba tienes el estado global del proyecto. Pulsa «Requisitos verificados» para desplegar su resumen.",sel:".kpi",txt:"Requisitos verificados",ok:()=>UI.kpi==="ver"},
@@ -51,7 +68,7 @@ const TUT_ITIN=[
   {t:"MoV y MOC",x:"Ve a Trazabilidad › Requisitos. Con el proyecto vinculado, cada requisito muestra el MoV y el MOC de sus planes VV, y puedes filtrar por ellos con estos desplegables.",sel:"#f-mov",ok:()=>UI.tab==="requisitos"},
   {t:"Crear actividad desde un plan VV",x:"En la ficha de un requisito vinculado, cada plan VV tiene «Crear actividad»: rellena tipo, nombre, criterios y MOC, y al guardar queda asignada a ese plan.",sel:"nav.tabs"},
   {t:"Mensajes",x:"Con el proyecto vinculado, el sobre ✉ aparece a la izquierda de «Tutorial». Lo que escribe Requisitos es novedad para todos los usuarios de V&V (y al revés) hasta que alguien con rol lo marca como leído, responde o comenta. Las peticiones de verificación se atienden desde ahí o desde la bandeja.",sel:'header .btn[onclick="openModal(\'tutorial\')"]'},
-  {t:"Usuarios y roles",x:"Los usuarios y sus roles son los mismos en Requisitos y en V&V (página «Usuarios y roles»). El Chief Engineer asigna los roles de V&V y un superusuario lo controla todo. Quien no tiene rol en V&V lo ve en solo lectura y puede comentar. En el escritorio, tu usuario es tu cuenta de Windows.",sel:"#vincst"},
+  {t:"Usuarios y roles",x:"Los usuarios y sus roles son los mismos en Requisitos y en V&V (página «Usuarios y roles»). Cada módulo tiene los mismos roles (Administrador, Responsable, Técnico y Revisor), que asigna su administrador desde la pantalla inicial; las funciones de ensayo (Chief Engineer, Piloto, Calidad…) indican quién firma cada paso. Un superusuario lo controla todo. Quien no tiene rol en V&V lo ve en solo lectura y puede comentar. En el escritorio, tu usuario es tu cuenta de Windows.",sel:"#vincst"},
   {t:"¡Listo!",x:"Para probarlo de verdad, sal del tutorial, pulsa «Vincular con Requisitos» y abre el perfil Requisitos en otra pestaña."}]},
  {id:"tierra",titulo:"Segmento tierra",min:3,desc:"Tipos de equipo, equipos, configuraciones de lanzamiento y su uso en una ejecución.",pasos:[
   {t:"Segmento tierra",x:"Ve a Configuración › Segmento tierra.",sel:"nav.tabs",txt:"Configuración",ok:()=>UI.tab==="tierra"},
@@ -67,26 +84,26 @@ const TUT_ITIN=[
   {t:"Genera el paquete",x:"Revisa los filtros y lo que se incluye, y pulsa «Generar ZIP». Lleva informes, paquetes de verificación, Excel y un manifiesto con la huella SHA-256 de cada fichero.",sel:"#modalRoot .btn",txt:"Generar ZIP",ok:()=>TUT.saved.some(f=>/^Evidencias-/.test(f))},
   {t:"¡Listo!",x:"Ya conoces las exportaciones. Puedes repetir cualquier itinerario cuando quieras desde el botón «Tutorial»."}]}
 ];
-let TUTM=null;
-function tutMotor(){ if(TUTM||!window.MOTOR) return TUTM;
-  TUTM=window.MOTOR.crearTutorial({modulo:"V&V",intro:"Practica sobre un proyecto de ejemplo: nada de lo que hagas se guarda ni afecta a tus proyectos. Puedes salir en cualquier momento.",
+export let TUTM=null;
+export function tutMotor(){ if(TUTM) return TUTM;
+  TUTM=MOTOR.crearTutorial({modulo:"V&V",intro:"Practica sobre un proyecto de ejemplo: nada de lo que hagas se guarda ni afecta a tus proyectos. Puedes salir en cualquier momento.",
     itinerarios:TUT_ITIN,clave:TUT_KEY,practica:{entrar:tutEntrar,salir:tutSalir},alEntrarPaso:()=>renderAll()});
   return TUTM; }
-function vvTutorial(){ const t=tutMotor(); if(t) t.abrirLista(); }
-function tutStart(id){ const t=tutMotor(); if(t) t.empezar(id); }
-function tutPaint(){ if(TUTM) TUTM.repintar(); }
+export function vvTutorial(){ const t=tutMotor(); if(t) t.abrirLista(); }
+export function tutStart(id){ const t=tutMotor(); if(t) t.empezar(id); }
+export function tutPaint(){ if(TUTM) TUTM.repintar(); }
 /* Modo práctica: al empezar se sustituye el proyecto por uno de ejemplo; al salir se recupera el real. */
-function tutEntrar(){
+export function tutEntrar(){
   TUT.realS=S; TUT.realSel=UI.sel; TUT.realTab=UI.tab;
-  const P=demo(); P.id="__tutorial"; P._tut=true; migrateProject(P,{fresh:true}); S=P; markDirty();
+  const P=demo(); P.id="__tutorial"; P._tut=true; migrateProject(P,{fresh:true}); set_S(P); markDirty();
   Object.assign(TUT,{on:true,base:{},saved:[]}); document.body.classList.add("tutmode");
   UI.modal=null; UI.sel=null; UI.doc=null; UI.kpi=null; UI.f&&clearF&&Object.keys(UI.f).forEach(k=>UI.f[k]=""); go("vista-v");
 }
-function tutSalir(fin,it){
+export function tutSalir(fin,it){
   TUT.on=false; document.body.classList.remove("tutmode");
-  if(TUT.realS){S=TUT.realS; TUT.realS=null; markDirty();} UI.sel=null; UI.doc=null; UI.modal=null; UI.imp=null; UI.impTxt="";
+  if(TUT.realS){set_S(TUT.realS); TUT.realS=null; markDirty();} UI.sel=null; UI.doc=null; UI.modal=null; UI.imp=null; UI.impTxt="";
   if(UI.search) closeSearch(); go(TUT.realTab||"vista-v"); if(fin) toast(`Itinerario «${it.titulo}» completado.`);
 }
 /* Protecciones del modo práctica */
-const _tutSave=saveFile; saveFile=async function(name,data){if(TUT.on) TUT.saved.push(name); return _tutSave(name,data);};
+export const _tutSave=saveFile; set_saveFile(async function(name,data){if(TUT.on) TUT.saved.push(name); return _tutSave(name,data);});
 

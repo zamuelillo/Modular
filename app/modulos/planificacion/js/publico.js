@@ -1,0 +1,44 @@
+/* =====================================================================
+   API pública de Planificación para los demás módulos (solo lectura).
+     pbs/pbs.json   la PBS del proyecto { formato: 'vertice-pbs', revision, dash: { title, csv, nodePlans, … } }
+   Los nodos se guardan en el CSV de la PBS (una fila por nodo; columnas reconocidas por su nombre).
+   Sin dependencias del DOM.
+   ===================================================================== */
+import { carpetaDatos } from '../../../motor/modulos.js';
+
+export const FORMATO = 'vertice-pbs';
+const ruta = P => carpetaDatos(P, 'planificacion') + '/pbs.json';
+const TIPOS = { Portfolio: 'Portfolio', Product: 'Producto', System: 'Sistema', Subsystem: 'Subsistema', Component: 'Componente' };
+
+/* La PBS publicada (null si el proyecto aún no la tiene). */
+export async function leerPBS(io, P) {
+  const l = await io.leer(ruta(P)); if (!l) return null;
+  try { const d = JSON.parse(l.texto); return d && d.formato === FORMATO ? d : null; } catch { return null; }
+}
+/* Celdas de una línea del CSV de la PBS (separador «;», comillas dobles). */
+function celdas(linea) {
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < linea.length; i++) {
+    const c = linea[i];
+    if (q) { if (c === '"' && linea[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+    else if (c === '"') q = true; else if (c === ';') { out.push(cur); cur = ''; } else cur += c;
+  }
+  out.push(cur); return out;
+}
+/* Nodos de la PBS (sin las tareas): [{ id, padre, tipo, nombre, responsable, estado, inicio, fin }]. */
+export function nodos(pbs) {
+  const csv = pbs?.dash?.csv || ''; const ls = csv.split(/\r?\n/).filter(x => x.trim()); if (ls.length < 2) return [];
+  const cab = celdas(ls[0]).map(x => x.trim().toLowerCase()), col = n => cab.indexOf(n);
+  const [ci, cp, ct, cn, co, cs, cst, cd] = ['id', 'parent_id', 'type', 'name', 'owner', 'status', 'start', 'due'].map(col);
+  // Las tareas también van en el CSV (tipo Task): no son elementos de la PBS
+  return ls.slice(1).map(celdas).filter(c => c[ci] && !/^(task|milestone)$/i.test(String(c[ct] || '').trim())).map(c => ({ id: c[ci], padre: c[cp] || null, tipo: TIPOS[c[ct]] || c[ct] || '', nombre: c[cn] || '', responsable: c[co] || '', estado: c[cs] || '', inicio: c[cst] || '', fin: c[cd] || '' }));
+}
+
+// ---------------------------------------------------------------- resumen público y trazas
+export const FORMATO_RESUMEN = 'vertice-pbs-resumen';
+export const rutaResumen = P => carpetaDatos(P, 'planificacion') + '/resumen.json';
+/* El resumen publicado por Planificación (avance calculado, estado y fechas de cada nodo; null si aún no hay). */
+export async function leerResumen(io, P) {
+  const l = await io.leer(rutaResumen(P)); if (!l) return null;
+  try { const d = JSON.parse(l.texto); return d && d.formato === FORMATO_RESUMEN ? d : null; } catch { return null; }
+}

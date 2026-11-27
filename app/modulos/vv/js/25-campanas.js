@@ -1,30 +1,43 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './25-campanas.js';
+import {
+  TEST_ST, // 00-config.js
+  C, S, UI, persist, // 02-estado.js
+  chip, esc, fdate, pl, tchip, // 03-utilidades.js
+  askConfirm, // 09-gestion.js
+  renderAll, // 10-render.js
+  exById, // 17-detalle.js
+  toast, // 30-cripto.js
+  isClosed, // 32-firmas.js
+  execState, // 36-informes.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Campañas de ensayo ----------
    Agrupan ejecuciones (p. ej. «Campaña HIL noviembre», «Vuelos P2-01»). La campaña es un dato organizativo:
    no forma parte del contenido firmado, así que puede asignarse o cambiarse aunque la ejecución esté cerrada. */
-const campById=id=>(S.campanas||[]).find(c=>c.id===id);
-const campName=id=>{const c=campById(id); return c?`${c.id} · ${c.nombre}`:"";};
-const campExecs=id=>(S.ejecuciones||[]).filter(e=>e.campana===id);
-function nextCampId(){let n=0; (S.campanas||[]).forEach(c=>{const m=/(\d+)$/.exec(c.id); if(m) n=Math.max(n,+m[1]);}); return "CAM-"+String(n+1).padStart(2,"0");}
-function campFits(c,e){ if(c.desde&&(e.fecha||"")<c.desde) return false; if(c.hasta&&(e.fecha||"")>c.hasta) return false;
+export const campById=id=>(S.campanas||[]).find(c=>c.id===id);
+export const campName=id=>{const c=campById(id); return c?`${c.id} · ${c.nombre}`:"";};
+export const campExecs=id=>(S.ejecuciones||[]).filter(e=>e.campana===id);
+export function nextCampId(){let n=0; (S.campanas||[]).forEach(c=>{const m=/(\d+)$/.exec(c.id); if(m) n=Math.max(n,+m[1]);}); return "CAM-"+String(n+1).padStart(2,"0");}
+export function campFits(c,e){ if(c.desde&&(e.fecha||"")<c.desde) return false; if(c.hasta&&(e.fecha||"")>c.hasta) return false;
   if((c.aeronaves||[]).length&&!c.aeronaves.includes(e.aeronave)) return false; if((c.entornos||[]).length){const t=C.TT[e.ensayo]; if(!t||!c.entornos.includes(t.entorno)) return false;} return true;}
 /* Campaña por defecto para una ejecución nueva: la única campaña abierta que encaja; si no, la de la ejecución anterior si sigue abierta. */
-function defaultCamp(e,last){const open=(S.campanas||[]).filter(c=>c.estado!=="cerrada"&&campFits(c,e)); if(open.length===1) return open[0].id;
+export function defaultCamp(e,last){const open=(S.campanas||[]).filter(c=>c.estado!=="cerrada"&&campFits(c,e)); if(open.length===1) return open[0].id;
   const lc=last&&campById(last.campana); return lc&&lc.estado!=="cerrada"?lc.id:"";}
-function campOptions(cur,withNone){const cs=(S.campanas||[]).filter(c=>c.estado!=="cerrada"||c.id===cur);
+export function campOptions(cur,withNone){const cs=(S.campanas||[]).filter(c=>c.estado!=="cerrada"||c.id===cur);
   return `${withNone!==false?`<option value="">Sin campaña</option>`:""}${cs.map(c=>`<option value="${esc(c.id)}" ${c.id===cur?"selected":""}>${esc(c.id)} · ${esc(c.nombre)}${c.estado==="cerrada"?" (cerrada)":""}</option>`).join("")}`;}
-function setCampana(eid,id){const e=exById(eid); if(!e) return; const c=campById(id); if(c&&c.estado==="cerrada"&&e.campana!==id){toast("Esa campaña está cerrada."); return;} e.campana=id||""; persist(); renderAll();}
-function campSelect(e){return `<label class="f" for="cp-${esc(e.id)}" style="margin-top:8px">Campaña<select class="inp" id="cp-${esc(e.id)}" onchange="setCampana('${esc(e.id)}',this.value)">${campOptions(e.campana)}</select><span class="muted" style="font-size:12px">Dato organizativo: no forma parte del contenido firmado y puede cambiarse aunque la ejecución esté cerrada.</span></label>`;}
+export function setCampana(eid,id){const e=exById(eid); if(!e) return; const c=campById(id); if(c&&c.estado==="cerrada"&&e.campana!==id){toast("Esa campaña está cerrada."); return;} e.campana=id||""; persist(); renderAll();}
+export function campSelect(e){return `<label class="f" for="cp-${esc(e.id)}" style="margin-top:8px">Campaña<select class="inp" id="cp-${esc(e.id)}" onchange="setCampana('${esc(e.id)}',this.value)">${campOptions(e.campana)}</select><span class="muted" style="font-size:12px">Dato organizativo: no forma parte del contenido firmado y puede cambiarse aunque la ejecución esté cerrada.</span></label>`;}
 
 /* Resumen de una campaña */
-function campStats(id){const E=campExecs(id), st={OK:0,DESV:0,DEG:0,FALLO:0,PEND:0,INVAL:0,BLOQ:0}; let closed=0;
+export function campStats(id){const E=campExecs(id), st={OK:0,DESV:0,DEG:0,FALLO:0,PEND:0,INVAL:0,BLOQ:0}; let closed=0;
   E.forEach(e=>{const t=C.TT[e.ensayo]; if(!t) return; const s=execState(t,e); st[s in st?s:"PEND"]++; if(isClosed(t,e)) closed++;});
   return {n:E.length,acts:new Set(E.map(e=>e.ensayo)).size,ac:[...new Set(E.map(e=>e.aeronave).filter(Boolean))],st,closed,
     desde:E.reduce((m,e)=>!m||e.fecha<m?e.fecha:m,""),hasta:E.reduce((m,e)=>e.fecha>m?e.fecha:m,"")};}
 
 /* Panel en «Proyecto, campañas y aeronaves» */
 UI.campOpen=UI.campOpen||{}; UI.campEdit=UI.campEdit||null;
-function campForm(c){const isNew=!c; c=c||{nombre:"",objetivo:"",desde:"",hasta:"",aeronaves:[],entornos:[]};
+export function campForm(c){const isNew=!c; c=c||{nombre:"",objetivo:"",desde:"",hasta:"",aeronaves:[],entornos:[]};
   const ents=[...new Set(S.ensayos.map(t=>t.entorno).filter(Boolean))].sort(), k=isNew?"new":c.id;
   const cb=(name,v,on)=>`<label class="zchk"><input type="checkbox" data-${name}="${esc(v)}" ${on?"checked":""}> ${esc(v)}</label>`;
   return `<div class="panel p stack" id="cf-${esc(k)}" style="border-color:var(--accent)"><h3 style="font-size:15px">${isNew?"Nueva campaña":`Editar ${esc(c.id)}`}</h3>
@@ -35,7 +48,7 @@ function campForm(c){const isNew=!c; c=c||{nombre:"",objetivo:"",desde:"",hasta:
     ${ents.length?`<div><div class="muted" style="font-size:12px;margin-bottom:4px">Entornos (vacío = cualquiera)</div><div class="toolbar" style="flex-wrap:wrap">${ents.map(x=>cb("en",x,(c.entornos||[]).includes(x))).join("")}</div></div>`:""}
     <p class="muted" style="margin:0;font-size:12px">Fechas, aeronaves y entornos sirven para proponer la campaña al crear ejecuciones y para asignar de golpe las del periodo. Puedes asignar cualquier ejecución a mano desde su ficha.</p>
     <div class="toolbar"><button class="btn primary" onclick="saveCamp('${esc(k)}')">${isNew?"Crear campaña":"Guardar"}</button><button class="btn" onclick="UI.campEdit=null;renderAll()">Cancelar</button></div></div>`;}
-function saveCamp(k){const root=document.getElementById("cf-"+k); if(!root) return; const v=f=>root.querySelector(`[data-f="${f}"]`).value.trim();
+export function saveCamp(k){const root=document.getElementById("cf-"+k); if(!root) return; const v=f=>root.querySelector(`[data-f="${f}"]`).value.trim();
   const nombre=v("nombre"); if(!nombre){toast("Pon un nombre a la campaña."); return;}
   const desde=v("desde"), hasta=v("hasta"); if(desde&&hasta&&hasta<desde){toast("La fecha final es anterior a la inicial."); return;}
   const data={nombre,objetivo:v("objetivo"),desde,hasta,aeronaves:[...root.querySelectorAll("[data-ac]:checked")].map(x=>x.dataset.ac),entornos:[...root.querySelectorAll("[data-en]:checked")].map(x=>x.dataset.en)};
@@ -43,13 +56,13 @@ function saveCamp(k){const root=document.getElementById("cf-"+k); if(!root) retu
   if(k==="new"){const c=Object.assign({id:nextCampId(),estado:"abierta",creada:new Date().toISOString()},data); S.campanas.push(c); UI.campOpen[c.id]=true; toast(`Campaña ${c.id} creada.`);}
   else Object.assign(campById(k),data);
   UI.campEdit=null; persist(); renderAll();}
-const campCandidates=c=>(S.ejecuciones||[]).filter(e=>!e.campana&&campFits(c,e));
-function assignPeriod(id){const c=campById(id); if(!c||c.estado==="cerrada") return; const E=campCandidates(c); E.forEach(e=>{e.campana=id;}); persist(); renderAll(); toast(`${pl(E.length,"ejecución","ejecuciones")} asignadas a ${id}.`);}
-function toggleCamp(id){const c=campById(id); if(!c) return; c.estado=c.estado==="cerrada"?"abierta":"cerrada"; if(c.estado==="cerrada") c.cerradaEn=new Date().toISOString(); else delete c.cerradaEn; persist(); renderAll();}
-async function delCamp(id){const c=campById(id); if(!c) return; const n=campExecs(id).length;
+export const campCandidates=c=>(S.ejecuciones||[]).filter(e=>!e.campana&&campFits(c,e));
+export function assignPeriod(id){const c=campById(id); if(!c||c.estado==="cerrada") return; const E=campCandidates(c); E.forEach(e=>{e.campana=id;}); persist(); renderAll(); toast(`${pl(E.length,"ejecución","ejecuciones")} asignadas a ${id}.`);}
+export function toggleCamp(id){const c=campById(id); if(!c) return; c.estado=c.estado==="cerrada"?"abierta":"cerrada"; if(c.estado==="cerrada") c.cerradaEn=new Date().toISOString(); else delete c.cerradaEn; persist(); renderAll();}
+export async function delCamp(id){const c=campById(id); if(!c) return; const n=campExecs(id).length;
   if(!await askConfirm({titulo:`Eliminar la campaña ${id}`,texto:n?`${pl(n,"ejecución queda","ejecuciones quedan")} sin campaña; no se borra ninguna evidencia.`:"La campaña no tiene ejecuciones."})) return;
   campExecs(id).forEach(e=>{e.campana="";}); S.campanas=S.campanas.filter(x=>x.id!==id); UI.campDel=null; persist(); renderAll(); toast(`Campaña ${id} eliminada${n?`; ${n} ejecuciones quedan sin campaña`:""}.`);}
-function campPanel(){
+export function campPanel(){
   const cs=S.campanas||[], free=(S.ejecuciones||[]).filter(e=>!e.campana).length;
   const cards=cs.map(c=>{const s=campStats(c.id), open=!!UI.campOpen[c.id], cand=c.estado==="cerrada"?[]:campCandidates(c);
     const res=[["OK","verde"],["DESV","verde"],["DEG","ambar"],["FALLO","rojo"],["PEND","azul"],["INVAL","azul"],["BLOQ","azul"]].filter(([k])=>s.st[k]).map(([k,h])=>chip(h,`${s.st[k]} ${TEST_ST[k].lbl.toLowerCase()}`)).join(" ");

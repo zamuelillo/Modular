@@ -1,16 +1,26 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './31-firmantes.js';
+import {
+  S, UI, persist, // 02-estado.js
+  chip, esc, fdt, // 03-utilidades.js
+  renderAll, // 10-render.js
+  allPeople, // 18-roles-aeronaves.js
+  createKeyPair, decryptPk8, encryptPk8, fpGroups, fpShort, gv, sha256Bytes, signStr, toast, unlockKey, vcheck, // 30-cripto.js
+  SYNC, stable, // 40-sync.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Firmantes ---------- */
-const signerById=id=>(S.firmantes||[]).find(x=>x.id===id);
-function rolePeople(rid){return ((S.roles||[]).find(r=>r.id===rid)||{personas:[]}).personas;}
-function accState(s){
+export const signerById=id=>(S.firmantes||[]).find(x=>x.id===id);
+export function rolePeople(rid){return ((S.roles||[]).find(r=>r.id===rid)||{personas:[]}).personas;}
+export function accState(s){
   if(!s.acreditacion) return ["gris","No acreditado"];
   const ok=(s.acreditacion.verificaciones||[]).filter(v=>{const vs=signerById(v.verificador); return vs&&vcheck(vs.spki,v.sig,verifPayload(v))===true;});
   return ok.length?["verde",`Acreditado · declaración verificada por ${ok.map(v=>signerById(v.verificador).nombre).join(", ")}`]:["azul","Acreditado · declaración firmada adjunta, sin verificar"];
 }
-const accLabel=s=>accState(s)[1];
-function verifPayload(v){return stable({tipo:"verificacion-acreditacion",proyecto:S.id,firmante:v.firmante,sha256:v.sha256,fecha:v.fecha,verificador:v.verificador});}
-function revokePayload(r){return stable({tipo:"revocacion",proyecto:S.id,revocado:r.revocado,motivo:r.motivo,fecha:r.fecha,firmante:r.por});}
-async function createSigner(){
+export const accLabel=s=>accState(s)[1];
+export function verifPayload(v){return stable({tipo:"verificacion-acreditacion",proyecto:S.id,firmante:v.firmante,sha256:v.sha256,fecha:v.fecha,verificador:v.verificador});}
+export function revokePayload(r){return stable({tipo:"revocacion",proyecto:S.id,revocado:r.revocado,motivo:r.motivo,fecha:r.fecha,firmante:r.por});}
+export async function createSigner(){
   const nombre=gv("fa-n").trim(), p1=gv("fa-p1"), p2=gv("fa-p2");
   if(!nombre) return toast("Indica tu nombre tal y como aparece en los roles del proyecto.");
   if(p1.length<10) return toast("La frase de paso debe tener al menos 10 caracteres.");
@@ -21,13 +31,13 @@ async function createSigner(){
     persist(); toast("Clave creada. Ahora puedes acreditarla con tu certificado reconocido.");}
   catch(e){toast("No se pudo crear la clave: "+e.message);} UI.busy=""; renderAll();
 }
-async function changePass(fid,k){
+export async function changePass(fid,k){
   const s=signerById(fid), old=gv("cp-o-"+k), n1=gv("cp-1-"+k), n2=gv("cp-2-"+k);
   if(n1.length<10) return toast("La nueva frase de paso debe tener al menos 10 caracteres."); if(n1!==n2) return toast("Las nuevas frases de paso no coinciden.");
   UI.busy="cp"+k; renderAll();
   try{const pk8=await decryptPk8(s,old); s.enc=await encryptPk8(pk8,n1); persist(); toast("Frase de paso cambiada.");}catch(e){toast(e.message);} UI.busy=""; renderAll();
 }
-async function revokeSigner(fid,k){
+export async function revokeSigner(fid,k){
   const target=signerById(fid), actor=signerById(gv("rv-f-"+k)), pass=gv("rv-p-"+k), motivo=gv("rv-m-"+k).trim();
   if(!motivo) return toast("Indica el motivo de la revocación."); if(!actor) return toast("Elige quién firma la revocación.");
   if(actor.id!==fid&&!rolePeople("chief").includes(actor.nombre)&&!rolePeople("claves").includes(actor.nombre)) return toast("Solo el propio firmante, un Chief Engineer o un Gestor de claves pueden revocar una clave.");
@@ -35,7 +45,7 @@ async function revokeSigner(fid,k){
   try{const key=await unlockKey(actor,pass); const r={revocado:fid,motivo,fecha:new Date().toISOString(),por:actor.id}; r.sig=await signStr(key,revokePayload(r)); target.revocada=r; UI.faName=target.nombre; persist(); toast(`Clave revocada; las firmas anteriores siguen siendo válidas. ${target.nombre} puede crear una clave nueva abajo.`);}
   catch(e){toast(e.message);} UI.busy=""; renderAll();
 }
-async function uploadDeclaration(fid,inp){
+export async function uploadDeclaration(fid,inp){
   const f=inp.files&&inp.files[0]; if(!f) return; const s=signerById(fid);
   if(!SYNC.assets) return toast("Subir ficheros no está disponible en esta vista (requiere permiso de colaborador o editor en el artefacto).");
   try{const buf=new Uint8Array(await f.arrayBuffer()); if(String.fromCharCode(...buf.slice(0,4))!=="%PDF") return toast("El fichero no es un PDF.");
@@ -43,26 +53,26 @@ async function uploadDeclaration(fid,inp){
     s.acreditacion={assetId:r.id,sha256:sha,nombre:f.name,fecha:new Date().toISOString(),verificaciones:[]}; persist(); renderAll(); toast("Declaración firmada adjuntada.");}
   catch(e){toast("No se pudo subir: "+(e.code||e.message));}
 }
-async function verifyAccreditation(fid,k){
+export async function verifyAccreditation(fid,k){
   const s=signerById(fid), v=signerById(gv("va-f-"+k)), pass=gv("va-p-"+k);
   if(!v) return toast("Elige tu clave."); if(v.id===fid) return toast("La verificación debe hacerla otra persona.");
   UI.busy="va"+k; renderAll();
   try{const key=await unlockKey(v,pass); const rec={firmante:fid,sha256:s.acreditacion.sha256,fecha:new Date().toISOString(),verificador:v.id}; rec.sig=await signStr(key,verifPayload(rec)); s.acreditacion.verificaciones=(s.acreditacion.verificaciones||[]).concat([rec]); persist(); toast("Verificación registrada.");}
   catch(e){toast(e.message);} UI.busy=""; renderAll();
 }
-async function unlockSession(){
+export async function unlockSession(){
   const s=signerById(gv("us-f")), pass=gv("us-p"); if(!s) return toast("Elige tu clave."); UI.busy="us"; renderAll();
   try{const key=await unlockKey(s,pass); SYNC.sessKey={firmanteId:s.id,nombre:s.nombre,key}; toast(`Tus cambios se registrarán firmados como ${s.nombre}.`);}catch(e){toast(e.message);} UI.busy=""; renderAll();
 }
-function lockSession(){SYNC.sessKey=null; renderAll();}
-function sessionBox(){
+export function lockSession(){SYNC.sessKey=null; renderAll();}
+export function sessionBox(){
   const act=(S.firmantes||[]).filter(x=>!x.revocada);
   if(SYNC.sessKey) return `<div class="note h-verde">Tus cambios en este proyecto se registran firmados como <b>${esc(SYNC.sessKey.nombre)}</b>. La clave desbloqueada solo existe en esta pestaña. <button class="btn sm" onclick="lockSession()">Bloquear</button></div>`;
   if(!act.length) return "";
   return `<div class="panel p stack"><b style="font-size:14px">Firmar mis cambios en esta sesión</b><p class="muted" style="margin:0;font-size:12.5px">Desbloquea tu clave para que cada cambio que hagas quede firmado en el registro de auditoría. Sin desbloquear, tus cambios constan como «sin identificar».</p>
     <div class="formgrid"><label class="f" for="us-f">Mi clave<select class="inp" id="us-f">${act.map(x=>`<option value="${esc(x.id)}">${esc(x.nombre)} · ${fpShort(x.fp)}</option>`).join("")}</select></label><label class="f" for="us-p">Frase de paso<input class="inp" type="password" id="us-p" autocomplete="off"></label><div style="display:flex;align-items:end"><button class="btn" ${UI.busy==="us"?"disabled":""} onclick="unlockSession()">${UI.busy==="us"?"Desbloqueando…":"Desbloquear"}</button></div></div></div>`;
 }
-function viewFirmantes(){
+export function viewFirmantes(){
   const people=allPeople().map(x=>x.nombre), act=(S.firmantes||[]).filter(x=>!x.revocada), chiefKeys=act.filter(x=>rolePeople("chief").includes(x.nombre)||rolePeople("claves").includes(x.nombre));
   const cards=(S.firmantes||[]).map((x,k)=>{const a=accState(x);
     const revSt=x.revocada?(()=>{const by=signerById(x.revocada.por); const ok=by?vcheck(by.spki,x.revocada.sig,revokePayload(x.revocada)):false; return `<div class="note h-rojo">Revocada el ${fdt(x.revocada.fecha)} por ${esc(by?by.nombre:"?")}: ${esc(x.revocada.motivo)} ${ok===false?"· <b>firma de revocación no válida</b>":""}</div>`;})():"";

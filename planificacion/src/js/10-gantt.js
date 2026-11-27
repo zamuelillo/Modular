@@ -1,0 +1,163 @@
+
+        // ---------- Planificación por nodo (Gantt del nodo) y agregada ----------
+        // Responsable en la PBS de la actividad de una tarea o de un nodo (NODO-A)
+        function pbsWho(i) {
+            const x = taskOf(i); if (x) return x.t.o || x.n.owner || '';
+            const m = String(i.id).match(/^(.+)-A$/), n = m && globalNodes[m[1]];
+            return n ? n.owner || '' : '';
+        }
+        function planHTML(scopeId) {
+            const cal = calSets(), gp = gplan(), items = gp.items, sch = schedule(gp), ri = resInfo(gp, sch), D = sch.days, E = editMode;
+            const scope = scopeId && globalNodes[scopeId] ? globalNodes[scopeId] : null, sid = scope ? esc(scope.id) : '';
+            const rows = [], allI = [], walk = (n, d, vis) => {
+                const its = nodePlans()[n.id] || [], hid = planCollapsed.has(n.id);
+                if (vis) rows.push({ n, d, has: !!(its.length || n.children.length) });
+                its.forEach(i => { allI.push(i); if (vis && !hid) rows.push({ i, d: d + 1 }); });
+                n.children.forEach(c => walk(c, d + 1, vis && !hid));
+            };
+            (scope ? [scope] : treeRoots).forEach(n => walk(n, 0, true));
+            const sItems = allI;
+            const sp = {};
+            const span = n => {
+                let a = Infinity, b = -Infinity;
+                (nodePlans()[n.id] || []).forEach(i => { const r = sch.res[i.id]; a = Math.min(a, r.s); b = Math.max(b, i.type === 'ms' ? r.s + 1 : r.e); });
+                n.children.forEach(c => { const s = span(c); if (s) { a = Math.min(a, s.a); b = Math.max(b, s.b); } });
+                return (sp[n.id] = a === Infinity ? null : { a, b });
+            };
+            (scope ? [scope] : treeRoots).forEach(span);
+            const pts = [];
+            rows.forEach(x => {
+                if (x.i) { const r = sch.res[x.i.id]; pts.push(r.s, x.i.type === 'ms' ? r.s + 1 : r.e); return; }
+                const s = sp[x.n.id], a = toDay(x.n.start), b = toDay(x.n.due);
+                if (s) pts.push(s.a, s.b);
+                if (a !== null && b !== null) pts.push(a, b + 1);
+                x.n.milestones.forEach(m => { const t = toDay(m.date); if (t !== null) pts.push(t, t + 1); });
+            });
+            const tb = (c) => `px-3 py-2 rounded border ${c || 'border-slate-600 text-slate-200'} hover:bg-slate-700 text-xs font-bold`;
+            const sc = sid ? `'${sid}'` : "''";
+            const tools = `<div class="flex flex-wrap items-center gap-2 mb-4 text-xs text-slate-400">
+                <button onclick="openCal()" class="${tb()}" title="Días hábiles">📆 CALENDARIO LABORAL${cal.off.size || cal.on.size ? ' · ' + (cal.off.size + cal.on.size) : ''}</button>
+                <button onclick="proposeAlloc()" class="${tb('border-cyan-600 text-cyan-300')}" title="Reparte el esfuerzo según el peso (mínimo 40 %) y propone contrataciones">PROPONER REPARTO POR PESO</button>
+                <button onclick="planCollapseAll(${sc},true)" class="${tb()}" title="Pliega el árbol de la planificación">▸ COLAPSAR</button>
+                <button onclick="planCollapseAll(${sc},false)" class="${tb()}" title="Despliega todo el árbol">▾ EXPANDIR</button>
+                <button onclick="exportPlanCsv(${sc})" class="${tb()}">EXPORTAR CSV</button>
+                ${E ? `<label class="flex items-center gap-1">Inicio <input type="date" value="${esc(gp.start || fromDay(sch.baseDay))}" onchange="setPlanStart(this.value)" class="${INP}"></label>
+                <button onclick="openAct('','task',${sc})" class="${ADD_BTN}">+ ACTIVIDAD</button>
+                <button onclick="openAct('','ms',${sc})" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-400 text-xs font-bold px-4 py-2 rounded">+ HITO</button>
+                <button onclick="openGen(${sc})" class="${tb()}">GENERAR / IMPORTAR</button>
+                <button onclick="applyPlanToPbs(${sc})" class="${tb()}">APLICAR FECHAS A LA PBS</button>
+                <button onclick="clearPlan(${sc})" class="text-red-400 hover:text-red-300 underline ml-auto">Vaciar planificación</button>` : ''}
+            </div>`;
+            const crit = sItems.filter(i => sch.res[i.id].crit && i.type === 'task').length;
+            const sIdx = sItems.length ? Math.min(...sItems.map(i => sch.res[i.id].es)) : null, eIdx = sItems.length ? Math.max(...sItems.map(i => i.type === 'ms' ? sch.res[i.id].es + 1 : sch.res[i.id].ef)) : null;
+            const kpis = `<div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4">
+                ${kpBox('Inicio', sIdx === null ? '—' : fromDay(D[sIdx]))}${kpBox('Fin previsto', eIdx === null ? '—' : fromDay(D[eIdx - 1]))}${kpBox('Duración', sIdx === null ? '—' : (eIdx - sIdx) + ' días hábiles')}
+                <div onclick="showCritical(${sc})" class="cursor-pointer bg-slate-900 border border-slate-700 hover:bg-slate-800 rounded p-3"><div class="text-[9px] md:text-[10px] text-slate-500 uppercase tracking-normal whitespace-nowrap">Ruta crítica ▸</div><div class="text-sm ${crit ? 'text-red-400' : 'text-white'}">${crit} tarea(s)</div></div></div>`;
+            if (!pts.length) return tools + kpis + '<div class="border-2 border-dashed border-slate-800 rounded-lg p-8 text-center text-slate-500 text-sm">Sin planificación todavía. ' + (E ? 'Añade actividades e hitos, o genéralos a partir de las tareas del nodo.' : 'Pulsa ✎ EDITAR para planificar.') + '</div>';
+
+            let t0 = Math.min(...pts), t1 = Math.max(...pts);
+            const pad = Math.max((t1 - t0) * 0.3, 14);
+            t0 -= 3; t1 += pad;
+            const pos = d => ((d - t0) / (t1 - t0)) * 100;
+            const ticks = [], dd = new Date(t0 * DAY);
+            dd.setUTCDate(1); dd.setUTCMonth(dd.getUTCMonth() + 1);
+            for (; dd.getTime() / DAY < t1; dd.setUTCMonth(dd.getUTCMonth() + 1)) ticks.push({ t: dd.getTime() / DAY, l: dd.toISOString().slice(0, 7) });
+            const k = ticks.length > 14 ? 3 : ticks.length > 7 ? 2 : 1, now = todayDay(), RH = 32;
+            const lw = Math.ceil(Math.max(...rows.map(x => (x.n ? x.n.name.length + 3 : x.i.name.length + 2) + x.d * 1.7)) + 4);
+            let shade = '';
+            if (t1 - t0 <= 110) for (let x = Math.floor(t0); x < t1; x++) if (!isWork(x)) shade += `<div class="absolute top-0 bottom-0 bg-slate-800/50" style="left:${pos(x)}%;width:${100 / (t1 - t0)}%"></div>`;
+            const grid = shade + ticks.map(x => `<div class="absolute top-0 bottom-0 w-px bg-slate-800" style="left:${pos(x.t)}%"></div>`).join('')
+                + (now > t0 && now < t1 ? `<div class="absolute top-0 bottom-0 w-px bg-red-500/70" style="left:${pos(now)}%" title="Hoy"></div>` : '');
+            const rowOf = {};
+            rows.forEach((x, n) => { if (x.i) rowOf[x.i.id] = n; });
+            let lines = '';
+            rows.forEach((x, n) => { if (!x.i) return; (x.i.pred || []).forEach(p => {
+                const q = sch.res[p.id];
+                if (!q || !(p.id in rowOf)) return;
+                const r = sch.res[x.i.id], y1 = rowOf[p.id] * RH + RH / 2, y2 = n * RH + RH / 2, x1 = pos(q.e), x2 = Math.max(pos(r.s), x1), col = q.crit && r.crit ? 'rgb(var(--c-red-500))' : 'rgb(var(--c-slate-500))';
+                lines += `<line x1="${x1}%" y1="${y1}" x2="${x1}%" y2="${y2}" style="stroke:${col}" stroke-width="1.2"/><line x1="${x1}%" y1="${y2}" x2="${x2}%" y2="${y2}" style="stroke:${col}" stroke-width="1.2"/><circle cx="${x2}%" cy="${y2}" r="2.5" style="fill:${col}"/>`;
+            }); });
+            // % de avance al final de la parte completada de la barra (solo si es mayor que cero)
+            const pctLbl = (left, width, pr) => {
+                if (!(pr > 0) || width < 3) return '';   // barras muy cortas: el % ya figura en el tooltip
+                const end = left + width * Math.min(100, pr) / 100, narrow = width * pr / 100 < 3.5;
+                return `<span class="absolute top-2 h-4 flex items-center text-[9px] font-bold pointer-events-none whitespace-nowrap" style="left:${end}%;${narrow ? 'padding-left:3px;color:rgb(var(--c-slate-300))' : 'transform:translateX(-100%);padding-right:3px;color:#fff;text-shadow:0 0 2px #000'}">${Math.round(pr)}%</span>`;
+            };
+            const body = rows.map(x => {
+                if (x.n) {
+                    const n = x.n, s = sp[n.id], pct = pctOf(agg(n)) ?? (parseInt(n.progress) || 0), bc = stc(n.status)[1];
+                    let a = null, b = null, planned = !!s;
+                    if (s) { a = s.a; b = s.b; } else { const u = toDay(n.start), v = toDay(n.due); if (u !== null && v !== null) { a = u; b = v + 1; } }
+                    const bar = a === null ? '' : `<div class="absolute top-2 h-4 rounded border border-slate-600 ${planned ? 'bg-slate-500/40' : 'bg-slate-700/30'} overflow-hidden" style="left:${pos(a)}%;width:${Math.max(pos(b) - pos(a), 0.6)}%" title="${esc(n.name)} · ${esc(fromDay(a))} → ${esc(fromDay(b - 1))}${planned ? ' (planificado)' : ''} · ${pct}%"><div class="h-full ${bc}" style="width:${pct}%"></div></div>${pctLbl(pos(a), Math.max(pos(b) - pos(a), 0.6), pct)}`;
+                    const ms = n.milestones.map((m, kk) => { const t = toDay(m.date); return t === null ? '' : `<div onclick="showMsBubble(event,'${esc(n.id)}',${kk})" class="absolute top-2.5 w-3 h-3 rotate-45 bg-cyan-400 border border-slate-900 cursor-pointer hover:scale-125" style="left:calc(${pos(t)}% - 6px)" title="${esc(m.title)} · ${esc(m.date)}"></div>`; }).join('');
+                    const own = n.owner ? `<span class="absolute top-2.5 text-[9px] whitespace-nowrap ${isSub(n.owner) ? 'text-violet-300' : 'text-slate-400'}" style="${a !== null ? (pos(b) > 76 && pos(a) > 38 ? `right:calc(${100 - pos(a)}% + 5px)` : `left:calc(${pos(b)}% + 5px)`) : 'left:4px'}">👤 ${esc(n.owner)}</span>` : '';
+                    return `<div class="relative flex items-center border-b border-slate-800/60 h-8">
+                        <div class="shrink-0 whitespace-nowrap text-xs font-bold text-white" style="width:${lw}ch;padding-left:${x.d * 10}px">${x.has ? `<span onclick="togglePlan('${esc(n.id)}')" class="inline-block w-4 text-slate-400 hover:text-cyan-300 cursor-pointer select-none" title="${planCollapsed.has(n.id) ? 'Desplegar' : 'Plegar'}">${planCollapsed.has(n.id) ? '▸' : '▾'}</span>` : '<span class="inline-block w-4"></span>'}<span onclick="goNode('${esc(n.id)}')" class="cursor-pointer hover:underline" title="Ir al nodo">${esc(n.name)}</span>${E ? ` <span onclick="openAct('','task','${esc(n.id)}')" class="text-cyan-400 cursor-pointer hover:text-cyan-300" title="Añadir actividad a este nodo">＋</span>` : ''}</div>
+                        <div class="relative flex-1 h-full">${bar}${ms}${own}</div></div>`;
+                }
+                const i = x.i, r = sch.res[i.id], ms = i.type === 'ms';
+                const who = (i.res || []).map(n => {
+                    const o = ri[n], me = o && o.list.find(y => y.i === i), a = allocOf(i, n), over = !isSub(n) && !ms && o && me && isOver(o, me), txt = esc(n) + (a !== 100 ? ' ' + a + '%' : '');
+                    return over ? `<span onclick="showOverlap(event,'${esc(i.id)}','${esc(n)}')" title="Sobrecarga: pulsa para ver las tareas solapadas" class="text-red-400 font-bold underline decoration-dotted cursor-pointer">${txt}</span>` : `<span class="${isHire(n) ? 'text-amber-300' : isSub(n) ? 'text-violet-300' : ''}">${txt}</span>`;
+                }).join(', ') || ((i.pr || 0) < 100 && pbsWho(i) ? `<span class="text-slate-500 italic" title="Responsable en la PBS: la actividad no tiene recursos asignados en la planificación">${esc(pbsWho(i))} (PBS)</span>` : '');
+                const dateTxt = ms ? esc(fromDay(r.s)) + (r.late ? ` ⚠ +${r.lateDays} d háb.` : '') : '';
+                const label = dateTxt || who ? `<span class="absolute top-2.5 text-[9px] ${r.late ? 'text-red-400' : 'text-slate-400'} whitespace-nowrap" style="${pos(ms ? r.s + 1 : r.e) > 76 && pos(r.s) > 38 ? `right:calc(${100 - pos(r.s)}% + ${ms ? 12 : 5}px)` : `left:calc(${pos(ms ? r.s + 1 : r.e)}% + ${ms ? 12 : 5}px)`}">${dateTxt}${dateTxt && who ? ' · ' : ''}${who ? '👤 ' + who : ''}</span>` : '';
+                const bar = ms
+                    ? `<div class="absolute top-2.5 w-3 h-3 rotate-45 ${r.late ? 'bg-red-500' : r.crit ? 'bg-amber-400' : 'bg-cyan-400'} border border-slate-900" style="left:calc(${pos(r.s)}% - 6px)" title="${esc(i.name)} · ${esc(fromDay(r.s))}"></div>`
+                    : `<div class="absolute top-2 h-4 rounded border ${r.crit ? 'bg-red-500/30 border-red-400' : 'bg-cyan-500/30 border-slate-600'} overflow-hidden cursor-grab" data-drag="move" data-id="${esc(i.id)}" data-s="${r.s}" data-e="${r.e}" style="left:${pos(r.s)}%;width:${Math.max(pos(r.e) - pos(r.s), 0.6)}%;touch-action:none" title="${esc(i.name)} · ${esc(fromDay(r.s))} → ${esc(fromDay(r.e - 1))} · ${r.ef - r.es} d háb. · peso ${i.w ?? 1} · holgura ${r.slack} d · arrastra para mover; tira de los bordes para alargar o acortar"><div class="h-full ${r.crit ? 'bg-red-500' : 'bg-cyan-500'} pointer-events-none" style="width:${i.pr || 0}%"></div><div data-drag="l" class="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div><div data-drag="r" class="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div></div>${pctLbl(pos(r.s), Math.max(pos(r.e) - pos(r.s), 0.6), i.pr || 0)}`;
+                return `<div ${E ? `onclick="if(!window.__pdrag)openAct('${esc(i.id)}')"` : ''} class="relative flex items-center border-b border-slate-800/60 h-8 ${E ? 'cursor-pointer hover:bg-slate-800/40' : ''}">
+                    <div class="shrink-0 whitespace-nowrap text-xs ${ms ? 'text-cyan-300' : 'text-slate-300'}" style="width:${lw}ch;padding-left:${x.d * 10}px">${ms ? '◆ ' : ''}<span onclick="event.stopPropagation();goNode('${esc(i.nodeId)}')" class="cursor-pointer hover:underline" title="Ir al nodo: ${esc((globalNodes[i.nodeId] || {}).name || '')}">${esc(i.name)}</span></div>
+                    <div class="relative flex-1 h-full" data-t0="${t0}" data-tn="${t1 - t0}">${bar}${label}</div></div>`;
+            }).join('');
+            const names = new Set(sItems.flatMap(i => i.res || [])), nOver = [...names].reduce((s, n) => s + (ri[n] ? ri[n].over : 0), 0);
+            const resRows = Object.entries(ri).filter(([n]) => names.has(n)).sort((a, b) => b[1].effort - a[1].effort).map(([n, o]) => `<tr class="border-t border-slate-700"><td class="py-1 pr-2 ${o.over ? 'text-red-400 font-bold' : isHire(n) ? 'text-amber-300' : isSub(n) ? 'text-violet-300' : 'text-white'}">${esc(n)}</td><td class="text-right font-mono">${o.n}</td><td class="text-right font-mono">${+o.effort.toFixed(1)} d·p</td><td class="text-right font-mono ${o.peak > 100.001 ? 'text-red-400' : ''}">${o.peak}%</td><td class="pl-3 ${o.over ? 'text-red-400' : 'text-green-400'}">${o.over ? o.over + ' día(s) en sobrecarga' : 'sin sobrecarga'}</td></tr>`).join('');
+            const nHires = new Set(items.flatMap(i => (i.res || []).filter(isHire))).size;
+            return tools + kpis + `
+                <div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-lg p-3">
+                    <div style="min-width:${Math.max(680, lw * 8 + 480)}px">
+                        <div class="relative flex h-6 text-[10px] text-slate-500"><div class="shrink-0" style="width:${lw}ch"></div><div class="relative flex-1">${ticks.map((t, n) => n % k ? '' : `<span class="absolute" style="left:${pos(t.t)}%">${t.l}</span>`).join('')}</div></div>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 right-0 pointer-events-none" style="left:${lw}ch">${grid}</div>
+                            <svg class="absolute pointer-events-none" style="left:${lw}ch;top:0;height:${rows.length * RH}px;width:calc(100% - ${lw}ch)">${lines}</svg>
+                            ${body}
+                        </div>
+                    </div>
+                </div>
+                <div class="text-[10px] text-slate-500 mt-2">Cada nodo resume la planificación de todo lo que cuelga de él (barra gris, relleno = avance) · ◆ cian = hito de la PBS · días hábiles (L-V menos el calendario laboral; no laborables sombreados) · barra cian = actividad (rojo = ruta crítica) · <span class="text-red-400">recurso en rojo</span> = sobrecarga (púlsalo) · <span class="text-amber-300">ámbar</span> = contratación propuesta${E ? ' · pulsa una actividad para editarla, ＋ para añadir a un nodo' : ''}</div>
+                <div class="mt-5 bg-slate-900 border border-slate-800 rounded-lg p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div class="text-slate-400 text-xs font-bold tracking-widest uppercase">Recursos${nOver ? ` · <span class="text-red-400">${nOver} día(s) en sobrecarga</span>` : ''}</div>
+                        <div class="flex gap-2">${nHires ? `<button onclick="openHires()" class="${tb('border-amber-500 text-amber-300')}">VER CONTRATACIONES (${nHires})</button>` : ''}<button onclick="proposeAlloc()" class="${tb('border-slate-600 text-cyan-400')}">PROPONER REPARTO POR PESO</button></div>
+                    </div>
+                    ${resRows ? `<div class="overflow-x-auto"><table class="w-full text-xs text-slate-400 min-w-[420px]"><thead><tr class="text-[10px] uppercase tracking-widest text-slate-500"><th class="text-left font-normal">Recurso</th><th class="text-right font-normal">Tareas</th><th class="text-right font-normal">Esfuerzo</th><th class="text-right font-normal">Pico</th><th class="text-left font-normal pl-3">Estado</th></tr></thead><tbody>${resRows}</tbody></table></div>` : '<div class="text-slate-500 text-xs italic">Ninguna actividad tiene recursos asignados.</div>'}
+                    <div class="text-[10px] text-slate-500 mt-2">Esfuerzo = días hábiles × dedicación (%) de cada tarea. Hay sobrecarga cuando la suma de dedicaciones de una persona supera el 100 % en un día.</div>
+                </div>`;
+        }
+        function renderPlan() {
+            const el = document.getElementById('plan-container');
+            if (!el) return;
+            el.innerHTML = `<div class="flex flex-wrap items-center gap-2 mb-4"><h2 class="text-xl font-bold text-white mr-2">Planificación · todos los nodos</h2>${helpBtn('planificacion')}</div>` + planHTML(null);
+        }
+        // Gantt del nodo = planificación del nodo y de todo lo que cuelga de él
+        function showNodePlan(id) {
+            const n = globalNodes[id];
+            if (!n) return;
+            ganttOf = id;
+            hideMsBubble();
+            const box = document.getElementById('dashboard-content');
+            box.className = 'h-full';
+            box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3 mb-4"><div><div class="text-cyan-500 text-xs font-bold tracking-widest uppercase">Gantt y planificación</div><h2 class="text-xl font-bold text-white">${esc(n.name)}</h2></div>
+                <button onclick="renderDashboard('${esc(id)}')" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-400 text-xs font-bold px-3 py-2 rounded">← VOLVER AL DETALLE</button></div>` + planHTML(id);
+        }
+        function showGantt(id) { showNodePlan(id); }
+        function showCritical(scopeId) {
+            const gp = gplan(), sch = schedule(gp), ids = new Set((scopeId && globalNodes[scopeId] ? allNodes(globalNodes[scopeId]) : treeRoots.flatMap(allNodes)).map(n => n.id));
+            const list = gp.items.filter(i => ids.has(i.nodeId) && sch.res[i.id].crit).sort((a, b) => sch.res[a.id].es - sch.res[b.id].es);
+            document.getElementById('list-title').textContent = `Ruta crítica (${list.length})`;
+            document.getElementById('list-body').innerHTML = list.length ? `<div class="text-xs text-slate-400">Actividades sin holgura: cualquier retraso en ellas retrasa el fin previsto.</div>` + list.map(i => {
+                const r = sch.res[i.id], n = globalNodes[i.nodeId];
+                return `<div class="bg-slate-900 border-l-4 border-red-500 rounded p-3"><div class="flex justify-between gap-2"><div class="font-bold text-white text-sm">${i.type === 'ms' ? '◆ ' : ''}${esc(i.name)}</div><div class="text-xs text-slate-300 whitespace-nowrap">${i.type === 'ms' ? esc(fromDay(r.s)) : esc(fromDay(r.s)) + ' → ' + esc(fromDay(r.e - 1))}</div></div>
+                    <div class="text-[11px] text-slate-400 mt-1">${n ? 'Nodo: ' + esc(n.name) + ' · ' : ''}${i.type === 'ms' ? 'hito' : (r.ef - r.es) + ' d háb.'}${(i.res || []).length ? ' · 👤 ' + esc(i.res.join(', ')) : ''}</div></div>`;
+            }).join('') : '<div class="text-slate-500 text-xs italic">No hay actividades en la ruta crítica.</div>';
+            document.getElementById('list-modal').classList.remove('hidden');
+        }

@@ -1,0 +1,802 @@
+{
+ "formato": "vertice-usuarios",
+ "version": 1,
+ "revision": 3,
+ "creado": "2026-11-26T21:03:11.176Z",
+ "actualizado": "2026-11-26T21:03:11.180Z",
+ "publicadoPor": {
+  "cuenta": "DEMO\\ana",
+  "equipo": "NAVEGADOR",
+  "fecha": "2026-11-26T21:03:11.180Z",
+  "sello": "1a219ab5f4c-2b-b76c0f:pmwy1hi6k1403b5bcd7"
+ },
+ "proyecto": {
+  "codigo": "UAV-X1",
+  "nombre": "UAV-X1 · Prototipo de inspección"
+ },
+ "vvAdoptado": true,
+ "catalogoVV": [
+  {
+   "id": "chief",
+   "nombre": "Chief Engineer"
+  },
+  {
+   "id": "resp",
+   "nombre": "Responsable del ensayo"
+  },
+  {
+   "id": "ing",
+   "nombre": "Ingeniería de ensayos"
+  },
+  {
+   "id": "vv",
+   "nombre": "Jefatura de V&V (aprobación)"
+  },
+  {
+   "id": "dir",
+   "nombre": "Director de ensayo en vuelo"
+  },
+  {
+   "id": "pil",
+   "nombre": "Piloto"
+  },
+  {
+   "id": "insp",
+   "nombre": "Inspección de mantenimiento"
+  },
+  {
+   "id": "seg",
+   "nombre": "Seguridad de vuelo"
+  },
+  {
+   "id": "tlm",
+   "nombre": "Telemetría"
+  },
+  {
+   "id": "rev",
+   "nombre": "Revisión independiente"
+  },
+  {
+   "id": "cal",
+   "nombre": "Calidad"
+  },
+  {
+   "id": "claves",
+   "nombre": "Gestor de claves"
+  }
+ ],
+ "usuarios": {
+  "c:demo\\ana": {
+   "clave": "c:demo\\ana",
+   "cuenta": "DEMO\\ana",
+   "nombre": "Ana Ruiz",
+   "acceso": true,
+   "activo": true,
+   "super": true,
+   "req": [
+    "admin",
+    "autor",
+    "validador"
+   ],
+   "vv": [],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 1
+  },
+  "c:demo\\luis": {
+   "clave": "c:demo\\luis",
+   "cuenta": "DEMO\\luis",
+   "nombre": "Luis Gómez",
+   "acceso": true,
+   "activo": true,
+   "super": false,
+   "req": [
+    "autor",
+    "validador"
+   ],
+   "vv": [
+    "ing"
+   ],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 1
+  },
+  "c:demo\\eva": {
+   "clave": "c:demo\\eva",
+   "cuenta": "DEMO\\eva",
+   "nombre": "Eva Martín",
+   "acceso": true,
+   "activo": true,
+   "super": false,
+   "req": [
+    "autoridad"
+   ],
+   "vv": [],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 1
+  },
+  "c:demo\\mcastillo": {
+   "clave": "c:demo\\mcastillo",
+   "cuenta": "DEMO\\mcastillo",
+   "nombre": "M. Castillo",
+   "acceso": true,
+   "activo": true,
+   "super": false,
+   "req": [],
+   "vv": [
+    "chief"
+   ],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 1
+  },
+  "c:demo\\lprieto": {
+   "clave": "c:demo\\lprieto",
+   "cuenta": "DEMO\\lprieto",
+   "nombre": "L. Prieto",
+   "acceso": true,
+   "activo": true,
+   "super": false,
+   "req": [],
+   "vv": [
+    "resp",
+    "ing"
+   ],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 1
+  },
+  "c:demo\\nferrer": {
+   "clave": "c:demo\\nferrer",
+   "cuenta": "DEMO\\nferrer",
+   "nombre": "N. Ferrer",
+   "acceso": true,
+   "activo": true,
+   "super": false,
+   "req": [],
+   "vv": [
+    "cal",
+    "claves"
+   ],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 1
+  },
+  "c:demo\\marta": {
+   "clave": "c:demo\\marta",
+   "cuenta": "DEMO\\marta",
+   "nombre": "Marta Sanz",
+   "acceso": true,
+   "activo": true,
+   "super": false,
+   "req": [
+    "autor"
+   ],
+   "vv": [
+    "pil"
+   ],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 2
+  },
+  "p:m-ortega": {
+   "clave": "p:m-ortega",
+   "cuenta": null,
+   "nombre": "M. Ortega",
+   "acceso": false,
+   "activo": true,
+   "super": false,
+   "req": [],
+   "vv": [
+    "resp",
+    "ing"
+   ],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 1
+  },
+  "p:r-gil": {
+   "clave": "p:r-gil",
+   "cuenta": null,
+   "nombre": "R. Gil",
+   "acceso": false,
+   "activo": true,
+   "super": false,
+   "req": [],
+   "vv": [
+    "resp",
+    "tlm"
+   ],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 1
+  },
+  "p:a-vidal": {
+   "clave": "p:a-vidal",
+   "cuenta": null,
+   "nombre": "A. Vidal",
+   "acceso": false,
+   "activo": true,
+   "super": false,
+   "req": [],
+   "vv": [
+    "resp",
+    "ing"
+   ],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 1
+  },
+  "p:c-navarro": {
+   "clave": "p:c-navarro",
+   "cuenta": null,
+   "nombre": "C. Navarro",
+   "acceso": false,
+   "activo": true,
+   "super": false,
+   "req": [],
+   "vv": [
+    "vv",
+    "rev"
+   ],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 1
+  },
+  "p:j-herrera": {
+   "clave": "p:j-herrera",
+   "cuenta": null,
+   "nombre": "J. Herrera",
+   "acceso": false,
+   "activo": true,
+   "super": false,
+   "req": [],
+   "vv": [
+    "dir"
+   ],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 1
+  },
+  "p:p-soler": {
+   "clave": "p:p-soler",
+   "cuenta": null,
+   "nombre": "P. Soler",
+   "acceso": false,
+   "activo": true,
+   "super": false,
+   "req": [],
+   "vv": [
+    "pil"
+   ],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 1
+  },
+  "p:i-ramos": {
+   "clave": "p:i-ramos",
+   "cuenta": null,
+   "nombre": "I. Ramos",
+   "acceso": false,
+   "activo": true,
+   "super": false,
+   "req": [],
+   "vv": [
+    "pil"
+   ],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 1
+  },
+  "p:d-molina": {
+   "clave": "p:d-molina",
+   "cuenta": null,
+   "nombre": "D. Molina",
+   "acceso": false,
+   "activo": true,
+   "super": false,
+   "req": [],
+   "vv": [
+    "insp"
+   ],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 1
+  },
+  "p:e-castro": {
+   "clave": "p:e-castro",
+   "cuenta": null,
+   "nombre": "E. Castro",
+   "acceso": false,
+   "activo": true,
+   "super": false,
+   "req": [],
+   "vv": [
+    "seg"
+   ],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 1
+  },
+  "p:f-lozano": {
+   "clave": "p:f-lozano",
+   "cuenta": null,
+   "nombre": "F. Lozano",
+   "acceso": false,
+   "activo": true,
+   "super": false,
+   "req": [],
+   "vv": [
+    "tlm"
+   ],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 1
+  },
+  "p:t-benitez": {
+   "clave": "p:t-benitez",
+   "cuenta": null,
+   "nombre": "T. Benítez",
+   "acceso": false,
+   "activo": true,
+   "super": false,
+   "req": [],
+   "vv": [
+    "rev"
+   ],
+   "alta": "2026-11-26T21:03:11.177Z",
+   "ver": 1
+  },
+  "p:persona-nueva": {
+   "clave": "p:persona-nueva",
+   "cuenta": null,
+   "nombre": "Persona Nueva",
+   "acceso": false,
+   "activo": true,
+   "super": false,
+   "req": [],
+   "vv": [
+    "seg"
+   ],
+   "alta": "2026-11-26T21:03:11.180Z",
+   "ver": 1
+  }
+ },
+ "registro": [
+  {
+   "n": 1,
+   "uid": "gmwy1hi6hcfb063fa69",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "c:demo\\ana",
+   "detalle": "Proyecto de ejemplo · superusuario",
+   "datos": {
+    "cuenta": "DEMO\\ana",
+    "nombre": "Ana Ruiz",
+    "acceso": true,
+    "activo": true,
+    "super": true,
+    "req": [
+     "admin",
+     "autor",
+     "validador"
+    ],
+    "vv": []
+   },
+   "prev": "",
+   "hash": "3fb95f7aa7df26d5f5b9ac47ef0933fb5a9a02d5cac8d5ca373e759dc5742c28"
+  },
+  {
+   "n": 2,
+   "uid": "gmwy1hi6hfda4c1ad88",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "c:demo\\luis",
+   "detalle": "Proyecto de ejemplo",
+   "datos": {
+    "cuenta": "DEMO\\luis",
+    "nombre": "Luis Gómez",
+    "acceso": true,
+    "activo": true,
+    "super": false,
+    "req": [
+     "autor",
+     "validador"
+    ],
+    "vv": [
+     "ing"
+    ]
+   },
+   "prev": "3fb95f7aa7df26d5f5b9ac47ef0933fb5a9a02d5cac8d5ca373e759dc5742c28",
+   "hash": "a91344d7395bd11ba77da038d1345af1daaef79593ce8babf23f10f21f44d42c"
+  },
+  {
+   "n": 3,
+   "uid": "gmwy1hi6h92660d9077",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "c:demo\\eva",
+   "detalle": "Proyecto de ejemplo",
+   "datos": {
+    "cuenta": "DEMO\\eva",
+    "nombre": "Eva Martín",
+    "acceso": true,
+    "activo": true,
+    "super": false,
+    "req": [
+     "autoridad"
+    ],
+    "vv": []
+   },
+   "prev": "a91344d7395bd11ba77da038d1345af1daaef79593ce8babf23f10f21f44d42c",
+   "hash": "e41150d1047e36000a3da22afed383d2005d1a0b920952f89e9c559e8186be45"
+  },
+  {
+   "n": 4,
+   "uid": "gmwy1hi6h41245a0672",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "c:demo\\mcastillo",
+   "detalle": "Proyecto de ejemplo",
+   "datos": {
+    "cuenta": "DEMO\\mcastillo",
+    "nombre": "M. Castillo",
+    "acceso": true,
+    "activo": true,
+    "super": false,
+    "req": [],
+    "vv": [
+     "chief"
+    ]
+   },
+   "prev": "e41150d1047e36000a3da22afed383d2005d1a0b920952f89e9c559e8186be45",
+   "hash": "fa8f6af39a6c576d0bfaef8ab4954fd6f4e3214d5c317d23b390efb00448f182"
+  },
+  {
+   "n": 5,
+   "uid": "gmwy1hi6h5a4c55bffc",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "c:demo\\lprieto",
+   "detalle": "Proyecto de ejemplo",
+   "datos": {
+    "cuenta": "DEMO\\lprieto",
+    "nombre": "L. Prieto",
+    "acceso": true,
+    "activo": true,
+    "super": false,
+    "req": [],
+    "vv": [
+     "ing",
+     "resp"
+    ]
+   },
+   "prev": "fa8f6af39a6c576d0bfaef8ab4954fd6f4e3214d5c317d23b390efb00448f182",
+   "hash": "3a9598bfc7fc54956aef374a655e176e6759b09e229263ba05d8bfb7bb52722c"
+  },
+  {
+   "n": 6,
+   "uid": "gmwy1hi6h487a74de33",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "c:demo\\nferrer",
+   "detalle": "Proyecto de ejemplo",
+   "datos": {
+    "cuenta": "DEMO\\nferrer",
+    "nombre": "N. Ferrer",
+    "acceso": true,
+    "activo": true,
+    "super": false,
+    "req": [],
+    "vv": [
+     "cal",
+     "claves"
+    ]
+   },
+   "prev": "3a9598bfc7fc54956aef374a655e176e6759b09e229263ba05d8bfb7bb52722c",
+   "hash": "ac3067b9c13258b5379f855c42523b5e0975ba459e7601bbce12f5c3c89b8614"
+  },
+  {
+   "n": 7,
+   "uid": "gmwy1hi6h8608742a71",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "c:demo\\marta",
+   "detalle": "Proyecto de ejemplo",
+   "datos": {
+    "cuenta": "DEMO\\marta",
+    "nombre": "Marta Sanz",
+    "acceso": true,
+    "activo": true,
+    "super": false,
+    "req": [],
+    "vv": []
+   },
+   "prev": "ac3067b9c13258b5379f855c42523b5e0975ba459e7601bbce12f5c3c89b8614",
+   "hash": "d0c150d5faf34835cf5fcbc583138c97ef362d509514eb64aeee2d4af321dbc8"
+  },
+  {
+   "n": 8,
+   "uid": "gmwy1hi6ha5571877b7",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "p:m-ortega",
+   "detalle": "Proyecto de ejemplo",
+   "datos": {
+    "cuenta": null,
+    "nombre": "M. Ortega",
+    "acceso": false,
+    "activo": true,
+    "super": false,
+    "req": [],
+    "vv": [
+     "ing",
+     "resp"
+    ]
+   },
+   "prev": "d0c150d5faf34835cf5fcbc583138c97ef362d509514eb64aeee2d4af321dbc8",
+   "hash": "b66fb01d9e88b0b3b9eaf065260d26e414893be97a7440b523e57ab9b501f81c"
+  },
+  {
+   "n": 9,
+   "uid": "gmwy1hi6he469e21543",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "p:r-gil",
+   "detalle": "Proyecto de ejemplo",
+   "datos": {
+    "cuenta": null,
+    "nombre": "R. Gil",
+    "acceso": false,
+    "activo": true,
+    "super": false,
+    "req": [],
+    "vv": [
+     "resp",
+     "tlm"
+    ]
+   },
+   "prev": "b66fb01d9e88b0b3b9eaf065260d26e414893be97a7440b523e57ab9b501f81c",
+   "hash": "ec829668fc306c844739f75ec9af3decbe5ef28d48e6dd0547bb827b185c4237"
+  },
+  {
+   "n": 10,
+   "uid": "gmwy1hi6h122073c545",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "p:a-vidal",
+   "detalle": "Proyecto de ejemplo",
+   "datos": {
+    "cuenta": null,
+    "nombre": "A. Vidal",
+    "acceso": false,
+    "activo": true,
+    "super": false,
+    "req": [],
+    "vv": [
+     "ing",
+     "resp"
+    ]
+   },
+   "prev": "ec829668fc306c844739f75ec9af3decbe5ef28d48e6dd0547bb827b185c4237",
+   "hash": "270ba8bec0872b714e6ba14ea45a35c947c0bf638afc6bacfc868a15d2ee8104"
+  },
+  {
+   "n": 11,
+   "uid": "gmwy1hi6h01b0e1ce14",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "p:c-navarro",
+   "detalle": "Proyecto de ejemplo",
+   "datos": {
+    "cuenta": null,
+    "nombre": "C. Navarro",
+    "acceso": false,
+    "activo": true,
+    "super": false,
+    "req": [],
+    "vv": [
+     "rev",
+     "vv"
+    ]
+   },
+   "prev": "270ba8bec0872b714e6ba14ea45a35c947c0bf638afc6bacfc868a15d2ee8104",
+   "hash": "b0a44138e58882c6d962c54517a3d8489a98164a076c3517ea242bdedd41742a"
+  },
+  {
+   "n": 12,
+   "uid": "gmwy1hi6h80380272c8",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "p:j-herrera",
+   "detalle": "Proyecto de ejemplo",
+   "datos": {
+    "cuenta": null,
+    "nombre": "J. Herrera",
+    "acceso": false,
+    "activo": true,
+    "super": false,
+    "req": [],
+    "vv": [
+     "dir"
+    ]
+   },
+   "prev": "b0a44138e58882c6d962c54517a3d8489a98164a076c3517ea242bdedd41742a",
+   "hash": "f040a2887d26e8d73d6febe7fa4c2102143dea6091ab7505a6040510fe3cede6"
+  },
+  {
+   "n": 13,
+   "uid": "gmwy1hi6h0b3e3674d6",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "p:p-soler",
+   "detalle": "Proyecto de ejemplo",
+   "datos": {
+    "cuenta": null,
+    "nombre": "P. Soler",
+    "acceso": false,
+    "activo": true,
+    "super": false,
+    "req": [],
+    "vv": [
+     "pil"
+    ]
+   },
+   "prev": "f040a2887d26e8d73d6febe7fa4c2102143dea6091ab7505a6040510fe3cede6",
+   "hash": "fbdb19a6d9338f684e82a43edf41c613c07f4a351dd99ccbdc3a2604f7912282"
+  },
+  {
+   "n": 14,
+   "uid": "gmwy1hi6h7744021c48",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "p:i-ramos",
+   "detalle": "Proyecto de ejemplo",
+   "datos": {
+    "cuenta": null,
+    "nombre": "I. Ramos",
+    "acceso": false,
+    "activo": true,
+    "super": false,
+    "req": [],
+    "vv": [
+     "pil"
+    ]
+   },
+   "prev": "fbdb19a6d9338f684e82a43edf41c613c07f4a351dd99ccbdc3a2604f7912282",
+   "hash": "3cf69968590dca461d849753263dc6f259269884af318c1473575ee7c13f3a6f"
+  },
+  {
+   "n": 15,
+   "uid": "gmwy1hi6hf21fbe338a",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "p:d-molina",
+   "detalle": "Proyecto de ejemplo",
+   "datos": {
+    "cuenta": null,
+    "nombre": "D. Molina",
+    "acceso": false,
+    "activo": true,
+    "super": false,
+    "req": [],
+    "vv": [
+     "insp"
+    ]
+   },
+   "prev": "3cf69968590dca461d849753263dc6f259269884af318c1473575ee7c13f3a6f",
+   "hash": "c5d94bf20def4938857e167057662a57efc03689ceccd244446afffead6dbc37"
+  },
+  {
+   "n": 16,
+   "uid": "gmwy1hi6h7e46562717",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "p:e-castro",
+   "detalle": "Proyecto de ejemplo",
+   "datos": {
+    "cuenta": null,
+    "nombre": "E. Castro",
+    "acceso": false,
+    "activo": true,
+    "super": false,
+    "req": [],
+    "vv": [
+     "seg"
+    ]
+   },
+   "prev": "c5d94bf20def4938857e167057662a57efc03689ceccd244446afffead6dbc37",
+   "hash": "8cae4a7fe9f21866ed06d831be2eb886a674771f9097b1aceac85a7de74e5584"
+  },
+  {
+   "n": 17,
+   "uid": "gmwy1hi6h0a60671703",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "p:f-lozano",
+   "detalle": "Proyecto de ejemplo",
+   "datos": {
+    "cuenta": null,
+    "nombre": "F. Lozano",
+    "acceso": false,
+    "activo": true,
+    "super": false,
+    "req": [],
+    "vv": [
+     "tlm"
+    ]
+   },
+   "prev": "8cae4a7fe9f21866ed06d831be2eb886a674771f9097b1aceac85a7de74e5584",
+   "hash": "9635990bb2649b34dd782b6c6f380c957ee9417f819b27465aee56ee291bf7ea"
+  },
+  {
+   "n": 18,
+   "uid": "gmwy1hi6h6108324fd1",
+   "fecha": "2026-11-26T21:03:11.177Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "p:t-benitez",
+   "detalle": "Proyecto de ejemplo",
+   "datos": {
+    "cuenta": null,
+    "nombre": "T. Benítez",
+    "acceso": false,
+    "activo": true,
+    "super": false,
+    "req": [],
+    "vv": [
+     "rev"
+    ]
+   },
+   "prev": "9635990bb2649b34dd782b6c6f380c957ee9417f819b27465aee56ee291bf7ea",
+   "hash": "08be9d9e2a83335ec0a0110864d8de3d37b42a301ac64671084df9e5fb2cc502"
+  },
+  {
+   "n": 19,
+   "uid": "gmwy1hi6k5bd3173e1f",
+   "fecha": "2026-11-26T21:03:11.180Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "cambio",
+   "objetivo": "c:demo\\marta",
+   "detalle": "roles de Requisitos; roles de V&V",
+   "datos": {
+    "cuenta": "DEMO\\marta",
+    "nombre": "Marta Sanz",
+    "acceso": true,
+    "activo": true,
+    "super": false,
+    "req": [
+     "autor"
+    ],
+    "vv": [
+     "pil"
+    ]
+   },
+   "prev": "08be9d9e2a83335ec0a0110864d8de3d37b42a301ac64671084df9e5fb2cc502",
+   "hash": "54dd15e1e98eec70310f98dd81e6bde60ad406a1f8bb40977df57d91f6d17778"
+  },
+  {
+   "n": 20,
+   "uid": "gmwy1hi6k2ebf407e84",
+   "fecha": "2026-11-26T21:03:11.180Z",
+   "cuenta": "DEMO\\ana",
+   "tipo": "alta",
+   "objetivo": "p:persona-nueva",
+   "detalle": "Alta (sin acceso)",
+   "datos": {
+    "cuenta": null,
+    "nombre": "Persona Nueva",
+    "acceso": false,
+    "activo": true,
+    "super": false,
+    "req": [],
+    "vv": [
+     "seg"
+    ]
+   },
+   "prev": "54dd15e1e98eec70310f98dd81e6bde60ad406a1f8bb40977df57d91f6d17778",
+   "hash": "ddd5b5fbf24ed8fdd64ea6248f2d7a7ffa574c1ed0ccb611d5622c254df56bcd"
+  }
+ ]
+}

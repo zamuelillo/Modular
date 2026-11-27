@@ -3,3 +3,11 @@ escritorio/src-tauri/target/
 escritorio/src-tauri/gen/
 motor/almacen/target/
 dist/
+
+# Planificación (fuente de la PBS)
+planificacion/node_modules/
+planificacion/dist/
+planificacion/tests/.build/
+planificacion/tests/fixtures/grande.csv
+calificacion/node_modules/
+node_modules/

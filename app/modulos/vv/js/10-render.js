@@ -1,11 +1,53 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './10-render.js';
+import {
+  HEALTH, LVL_REQ, TAB_GROUPS, applyNiveles, groupOf, // 00-config.js
+  C, DB, S, UI, set_C, // 02-estado.js
+  chip, esc, hchip, pl, tchip, // 03-utilidades.js
+  compute, progress, validityInfo, // 04-motor.js
+  DATA_STAMP, DIRTY, observeMore, prepFilters, set_DIRTY, // 08-indices.js
+  renderModal, // 09-gestion.js
+  vToggle, viewV, // 11-vista-v.js
+  causeChips, viewSalud, // 12-salud.js
+  viewEnsayos, // 13-ensayos.js
+  viewReqs, // 14-requisitos.js
+  viewChecklists, // 15-checklists.js
+  viewDatos, // 16-datos.js
+  renderDrawer, // 17-detalle.js
+  viewProyecto, viewRoles, // 19-proyecto.js
+  viewMatriz, // 24-matriz.js
+  reqActivos, // 26-importacion.js
+  NC_NIVEL, ncCounts, ncRestringe, ncRow, viewNC, // 27-nc.js
+  viewTendencias, // 28-tendencias.js
+  viewFirmantes, // 31-firmantes.js
+  viewAuditoria, // 34-auditoria.js
+  viewParametros, // 37-configuracion.js
+  DESK, // 41-escritorio.js
+  TUT, tutPaint, // 29-tutorial.js
+  SYNC, dbBanner, setSt, // 40-sync.js
+  viewTierra, // 43-tierra.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Render general ---------- */
-function renderAll(){
-  applyNiveles(); if(DIRTY||!C||C._S!==S||C._stamp!==DATA_STAMP){C=compute(); C._S=S; C._stamp=DATA_STAMP; DIRTY=false;} prepFilters();
-  document.getElementById("projsel").innerHTML=DB.proyectos.map((x,i)=>x.archivado&&i!==DB.activo?"":`<option value="${i}" ${i===DB.activo?"selected":""}>${esc(x.proyecto.nombre)}</option>`).join(""); document.getElementById("proj").textContent=S.proyecto.fase;
+/* Repintar sin perder el sitio: en la misma pestaña se conserva el desplazamiento de la página y de los paneles con desplazamiento propio. */
+export let _vistaAnt="";
+export function renderAll(){
+  const vista=UI.tab+"|"+(UI.sel?UI.sel.kind+":"+UI.sel.id:""), misma=vista===_vistaAnt; _vistaAnt=vista;
+  const clave=e=>e.id?"#"+e.id:(e.matches("#drawerRoot aside")?"#drawerRoot aside":null);
+  const y=window.scrollY||0, pan=misma?[...document.querySelectorAll("#main [id], #drawerRoot [id], #drawerRoot aside")].filter(e=>e.scrollTop>0).map(e=>[clave(e),e.scrollTop]).filter(x=>x[0]):[];
+  pintarTodo();
+  if(misma){pan.forEach(([sel,t])=>{const e=document.querySelector(sel); if(e) e.scrollTop=t;}); if(Math.abs((window.scrollY||0)-y)>1) window.scrollTo(0,y);}
+}
+export function pintarTodo(){
+  applyNiveles(); if(DIRTY||!C||C._S!==S||C._stamp!==DATA_STAMP){set_C(compute()); C._S=S; C._stamp=DATA_STAMP; set_DIRTY(false);} prepFilters();
+  /* En la carpeta del proyecto hay un solo proyecto de V&V (el del proyecto activo): el selector solo aparece si una carpeta antigua tiene varios. */
+  const ps=document.getElementById("projsel"), carpeta=SYNC.mode==="db", visibles=DB.proyectos.filter((x,i)=>!x.archivado||i===DB.activo);
+  ps.innerHTML=DB.proyectos.map((x,i)=>x.archivado&&i!==DB.activo?"":`<option value="${i}" ${i===DB.activo?"selected":""}>${esc(x.proyecto.nombre)}</option>`).join(""); ps.hidden=carpeta&&visibles.length<=1;
+  const bp=document.getElementById("btnproy"); if(bp){bp.textContent=carpeta||DESK.sinProyecto?"Proyecto…":"Proyectos"; bp.title=carpeta||DESK.sinProyecto?"El proyecto se abre, crea, importa o exporta en la pantalla inicial":"Gestión de proyectos";}
+  document.getElementById("proj").textContent=carpeta&&visibles.length<=1?`${S.proyecto.nombre} · ${S.proyecto.fase||""}`:S.proyecto.fase;
   renderKpis(); renderTabs(); renderMain(); renderDrawer(); setSt(); renderModal(); if(typeof TUT!=="undefined"&&TUT.on) tutPaint();
 }
-function renderKpis(){
+export function renderKpis(){
   const RQ=reqActivos(), nReq=RQ.length, verL=RQ.filter(r=>C.reqEff[r.id]==="verde");
   const ssL=S.subsistemas.filter(s=>C.ssEff[s.id]==="rojo");
   const valL=S.ensayos.filter(t=>["PEND","INVAL"].includes(C.test[t.id].st));
@@ -48,21 +90,21 @@ function renderKpis(){
   pn.hidden=!UI.kpi;
   pn.innerHTML=UI.kpi?`<div class="kpip">${panel}<div class="p" style="padding-top:8px"><button class="btn sm" onclick="UI.kpi=null;renderAll()">Cerrar resumen</button></div></div>`:"";
 }
-function renderTabs(){
+export function renderTabs(){
   const g=groupOf(UI.tab);
   document.getElementById("tabs").innerHTML=`<div class="tgroups" role="tablist" aria-label="Secciones">${TAB_GROUPS.map(x=>`<button role="tab" aria-selected="${x===g}" onclick="goGroup('${x[0]}')">${x[1]}${x[0]==="cal"&&ncCounts().bloqueante?' <span class="dot h-rojo" aria-label="hay NC bloqueantes"></span>':""}</button>`).join("")}</div>
     <div class="tsub" role="tablist" aria-label="${esc(g[1])}">${g[2].map(([k,l])=>`<button role="tab" aria-selected="${UI.tab===k}" onclick="go('${k}')">${l}</button>`).join("")}</div>`;
 }
 UI.lastTab=UI.lastTab||{};
-function goGroup(gid){const g=TAB_GROUPS.find(x=>x[0]===gid); if(!g) return; go(UI.lastTab[gid]&&g[2].some(t=>t[0]===UI.lastTab[gid])?UI.lastTab[gid]:g[2][0][0]);}
-function go(k){UI.tab=k; UI.lastTab[groupOf(k)[0]]=k; try{history.replaceState(null,"","#"+k);}catch(e){} renderAll(); window.scrollTo({top:0});}
-function legend(){
+export function goGroup(gid){const g=TAB_GROUPS.find(x=>x[0]===gid); if(!g) return; go(UI.lastTab[gid]&&g[2].some(t=>t[0]===UI.lastTab[gid])?UI.lastTab[gid]:g[2][0][0]);}
+export function go(k){UI.tab=k; UI.lastTab[groupOf(k)[0]]=k; try{history.replaceState(null,"","#"+k);}catch(e){} renderAll(); window.scrollTo({top:0});}
+export function legend(){
   return `<div class="legend">${chip("verde","Verificado (OK, OK con desviación o con concesión)")}${chip("ambar","Degradado o limitado por NC")}${chip("rojo","Fallo o bloqueado por NC")}${chip("azul","Pendiente de validación, inválido o bloqueado")}${chip("gris","No ejecutado")}${chip("sincob","Sin cobertura")}</div>`;
 }
-function renderMain(){
+export function renderMain(){
   const m=document.getElementById("main");
   const f={"vista-v":viewV,"salud":viewSalud,"ensayos":viewEnsayos,"requisitos":viewReqs,"nc":viewNC,"matriz":viewMatriz,"tendencias":viewTendencias,"checklists":viewChecklists,"roles":viewRoles,"tierra":viewTierra,"firmantes":viewFirmantes,"auditoria":viewAuditoria,"proyecto":viewProyecto,"parametros":viewParametros,"datos":viewDatos}[UI.tab]||viewV;
-  const bn=dbBanner(); m.innerHTML=bn+((SYNC.mode==="db"&&(SYNC.empty||S.id==="__loading"))?"":f());
+  const bn=dbBanner(); m.innerHTML=bn+((DESK.sinProyecto&&!TUT.on)||(SYNC.mode==="db"&&(SYNC.empty||S.id==="__loading"))?"":f());
   if(UI.tab==="vista-v"&&m.querySelector("svg.v")){
     const svg=m.querySelector("svg.v");
     const act=e=>{const g=e.target.closest(".vn,.vg"); if(!g) return; if(g.dataset.kind==="grp") vToggle(g.dataset.id); else select(g.dataset.kind,g.dataset.id);};
@@ -71,6 +113,9 @@ function renderMain(){
   }
   observeMore();
 }
-function select(kind,id){UI.sel={kind,id}; UI.newExec=null; UI.flash=""; renderAll();}
-function closeDrawer(){UI.doc=null; UI.sel=null; UI.newExec=null; UI.flash=""; renderAll();}
+export function select(kind,id){UI.sel={kind,id}; UI.newExec=null; UI.flash=""; renderAll();}
+export function closeDrawer(){UI.doc=null; UI.sel=null; UI.newExec=null; UI.flash=""; renderAll();}
 
+
+/* Asignación desde otros módulos (ES: un módulo no reasigna lo que importa). */
+export function set_renderAll(v) { renderAll = v; return v; }

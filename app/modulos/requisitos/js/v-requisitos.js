@@ -4,6 +4,7 @@ import * as M from './modelo.js';
 import * as E from './ears.js';
 import { tarjetaVerificacion, enlazarVerificacion, puntoVV, confirmarImpacto, responderAceptadas } from './v-verificacion.js';
 import { esc, toast, modal, confirmar, chipEstado, chipVV, fecha, opciones, COLOR_ESTADO } from './ui.js';
+import { montarTrazas } from '../../../motor/interfaz/trazas.js';
 
 const borradores = new Map();       // uid → datos editados sin guardar (se conservan al cambiar de requisito)
 const CAMPOS_EDIT = ['titulo', 'texto', 'modo', 'ears', 'criterio', 'swap', 'tipo', 'nivel', 'sistema', 'padre', 'fuenteExterna', 'justificacion', 'notas'];
@@ -106,7 +107,7 @@ function ficha(C, r) {
       <h2 style="margin-top:6px">${esc(x.titulo || '(sin título)')}</h2>
       <div class="muted small">${esc(sis ? sis.codigo + ' · ' + sis.nombre : 'Sin sistema')} · autor <span class="mono">${esc(r.autor)}</span> · creado ${fecha(r.creado)} · última revisión ${fecha(r.modificado)} por <span class="mono">${esc(r.modificadoPor)}</span></div></div>
       <div class="row"><button class="btn sm" id="verDiag">Ver en diagrama</button>${C.puede('autor') ? '<button class="btn sm" id="derivar">Derivar…</button>' : ''}</div></div>
-    ${r.pendienteRevision ? `<div class="note" style="--c:var(--vio)">Copia derivada de <a href="#" data-sel="${esc(r.origen?.uid)}" class="mono">${esc(r.origen?.id)}</a> (rev ${r.origen?.rev}), pendiente de revisión: un validador debe validarla antes de trabajar sobre ella.</div>` : ''}
+    ${r.pendienteRevision ? `<div class="note" style="--c:var(--vio)">Copia derivada de <a href="#" data-sel="${esc(r.origen?.uid)}" class="mono">${esc(r.origen?.id)}</a> (rev ${r.origen?.rev}), pendiente de revisión: un revisor debe validarla antes de trabajar sobre ella.</div>` : ''}
     ${conflicto ? `<div class="note err">Hay un cambio tuyo sobre este requisito en conflicto: ${esc(conflicto.motivo)}. <a href="#" data-tab="conflictos">Resolver</a></div>` : ''}
     <div class="card"><h3>Datos<span class="sp"></span>${editable ? `<button class="btn sm" id="descartar" ${sucio ? '' : 'disabled'}>Descartar</button><button class="btn sm primary" id="guardar" ${sucio ? '' : 'disabled'}>Guardar cambios</button>` : '<span class="muted small">Solo lectura</span>'}</h3>
       <label class="f"><span>Título (summary)</span><input class="inp" data-c="titulo" value="${esc(x.titulo)}" placeholder="Se propone a partir de la acción si lo dejas vacío" ${ro}></label>
@@ -144,6 +145,8 @@ function ficha(C, r) {
         ${rels.filter(l => l.tipo !== 'derivado').map(l => { const otro = d.requisitos[l.de === r.uid ? l.a : l.de]; const dir = l.de === r.uid ? M.TIPOS_RELACION[l.tipo] : `${M.TIPOS_RELACION[l.tipo]} (inversa)`;
           return `<tr><td>${esc(dir)}</td><td>${otro ? enlace(otro) : '<span class="muted">requisito inexistente</span>'} ${C.puede('autor') ? `<button class="btn sm ghost" data-quitar="${l.uid}">Quitar</button>` : ''}</td></tr>`; }).join('')}
       </tbody></table></div>
+
+    <div class="card" id="vx-trazas"></div>
 
     <div class="card"><h3>Historial</h3>${historial(C, r)}</div>`;
 }
@@ -252,6 +255,11 @@ function historial(C, r) {
 }
 
 function enlazar(main, C) {
+  // Trazas con Planificación y Calificación (panel común del motor): editan el Técnico y el Responsable
+  const rt = C.sel && C.d.requisitos[C.sel];
+  if (rt) montarTrazas(main.querySelector('#vx-trazas'), { io: C.io, P: C.proyecto, ref: 'req:' + rt.id, con: ['planificacion', 'calificacion:requisito'],
+    puedeEditar: rt.estado !== 'Eliminado' && (C.puede('autor') || C.puede('autoridad')), perfil: 'requisitos', autor: { nombre: C.nombre(), cuenta: C.ident.cuenta },
+    titulo: 'Elementos de la PBS y normas que cubre' });
   const d = C.d, r = C.sel && d.requisitos[C.sel];
   const va = main.querySelector('#verArbol'); if (va) va.onclick = () => { arbolOculto = false; try { localStorage.removeItem('rq-arbol-oculto'); } catch { } C.render(); };
   const q = main.querySelector('#fq');

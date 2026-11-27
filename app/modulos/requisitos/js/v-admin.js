@@ -19,7 +19,7 @@ export function vistaRegistro(main, C) {
   main.querySelector('#expReg').onclick = () => {
     const q = x => { x = String(x ?? ''); return /[;"\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
     const csv = '﻿' + [['n', 'fecha', 'tipo', 'cuenta', 'rol', 'requisito', 'rev', 'de', 'a', 'comentario', 'hash'], ...d.registro.map(e => [e.n, e.fecha, e.tipo, e.cuenta, e.rol, d.requisitos[e.requisito]?.id || e.objetivo || '', e.rev, e.estadoDe, e.estadoA, e.comentario || e.detalle, e.hash])].map(r => r.map(q).join(';')).join('\r\n');
-    descargar(C.io, `registro-${d.proyecto.codigo}.csv`, csv, 'text/csv');
+    descargar(C.io, `registro-${C.codigoProyecto()}.csv`, csv, 'text/csv');
   };
 }
 
@@ -53,7 +53,7 @@ export function vistaUsuarios(main, C) {
   main.innerHTML = `<div class="view"><h2>Usuarios y roles</h2>
     <div class="note">Tu sesión: <b class="mono">${esc(C.ident.cuenta)}</b> en <span class="mono">${esc(C.ident.equipo)}</span>, obtenida de ${C.ident.fuente === 'windows-sesion' ? 'la sesión de Windows del dominio (sin Entra ID)' : esc(C.ident.fuente)}.
       Los roles los administra quien tenga el rol de administrador; cada cambio queda en el registro encadenado.</div>
-    <p class="muted small">Autor: crea y edita requisitos y los propone. Validador: revisa, acepta (validación técnica) o rechaza, y valida las derivaciones. Autoridad competente: aprueba formalmente. Administrador: gestiona usuarios, roles, sistemas y configuración, y restaura copias. Con la separación de funciones activa, nadie acepta ni aprueba una revisión que ha modificado él mismo.</p>
+    <p class="muted small">Técnico: crea, edita y propone requisitos y planes VV. Revisor: revisa, acepta o rechaza, valida derivaciones y confirma el estado VV. Responsable: aprueba formalmente, reabre aprobados y cierra baselines. Administrador: sistemas, configuración, copias y roles de Requisitos. Quien edita un requisito no lo acepta ni lo aprueba.</p>
     <table class="t"><thead><tr><th>Cuenta</th><th>Nombre</th>${Object.values(M.ROLES).map(r => `<th>${esc(r)}</th>`).join('')}<th>Activo</th><th></th></tr></thead><tbody>
     ${us.map(u => `<tr data-u="${esc(u.cuenta)}"><td class="mono">${esc(u.cuenta)}</td><td><input class="inp" data-k="nombre" value="${esc(u.nombre)}" ${admin ? '' : 'disabled'}></td>
       ${Object.keys(M.ROLES).map(r => `<td><input type="checkbox" data-rol="${r}" ${u.roles.includes(r) ? 'checked' : ''} ${admin ? '' : 'disabled'}></td>`).join('')}
@@ -74,7 +74,7 @@ export function vistaUsuarios(main, C) {
   });
   const cr = main.querySelector('#crearReg'); if (cr) cr.onclick = async () => {
     cr.disabled = true;
-    try { await PR.crearRegistro(C.io, C.proyecto, C.ident, { proyecto: d.proyecto, almacen: d, nombre: d.usuarios[C.ident.cuenta]?.nombre }); const { cargarRegistro } = await import('./app.js'); await cargarRegistro(); toast('Registro de usuarios creado: eres superusuario'); C.render(); }
+    try { const { semillaRegistro } = await import('./motor.js'), sem = await semillaRegistro(C.io, C.proyecto); await PR.crearRegistro(C.io, C.proyecto, C.ident, { proyecto: d.proyecto, semilla: sem && { modulo: 'requisitos', usuarios: sem.usuarios }, nombre: d.usuarios[C.ident.cuenta]?.nombre }); const { cargarRegistro } = await import('./app.js'); await cargarRegistro(); toast('Registro de usuarios creado: eres superusuario'); C.render(); }
     catch (e) { cr.disabled = false; toast(e.message, 'err'); }
   };
   const add = main.querySelector('#add'); if (add) add.onclick = async () => {
@@ -90,7 +90,7 @@ function vistaRegistroProyecto(main, C) {
   const gestiona = PR.puedeGestionar(R, C.ident.cuenta, 'req');
   main.innerHTML = `<div class="view"><h2>Usuarios y roles</h2>
     <div class="note">Los usuarios y sus roles son los mismos en Requisitos y en V&amp;V: están en el registro del proyecto (<span class="mono">usuarios/usuarios.json</span>, revisión ${R.revision}). Tu sesión: <b>${esc(C.nombre())}</b> · <span class="mono">${esc(C.ident.cuenta)}</span>${C.esSuper() ? ' · <b>superusuario</b>' : ''}.</div>
-    <p class="muted small">Autor: crea y edita requisitos y los propone. Validador: revisa, acepta o rechaza, valida derivaciones y confirma el estado VV. Autoridad competente: aprueba formalmente. Administrador: sistemas, configuración, copias y roles de Requisitos. El superusuario lo controla todo. Quien no tiene rol en Requisitos lo ve en solo lectura y puede comentar en el buzón.</p>
+    <p class="muted small">Técnico: crea, edita y propone requisitos y planes VV. Revisor: revisa, acepta o rechaza, valida derivaciones y confirma el estado VV. Responsable: aprueba formalmente, reabre aprobados y cierra baselines. Administrador: sistemas, configuración, copias y roles de Requisitos. Quien edita un requisito no lo acepta ni lo aprueba.</p>
     <div class="row" style="margin:6px 0 10px"><a class="btn ${gestiona ? 'primary' : ''}" href="../../usuarios.html?volver=modulos/requisitos/index.html">${gestiona ? 'Gestionar usuarios y roles' : 'Ver usuarios y roles del proyecto'}</a></div>
     <table class="t"><thead><tr><th>Nombre</th><th>Cuenta</th><th>Requisitos</th><th>V&amp;V</th><th>Estado</th></tr></thead><tbody>
     ${us.map(u => `<tr><td><b>${esc(u.nombre)}</b></td><td class="mono small">${esc(u.cuenta || '—')}</td>
@@ -115,8 +115,9 @@ function tarjetaRedaccion(d, ro) {
 export function vistaConfig(main, C) {
   const d = C.d, admin = C.puede('admin'), ro = admin ? '' : 'disabled', cfg = d.config;
   main.innerHTML = `<div class="view"><h2>Configuración del proyecto</h2>${admin ? '' : '<div class="note">Solo un administrador puede cambiar la configuración.</div>'}
-    <div class="card"><h3>Proyecto</h3><div class="grid3"><label class="f"><span>Nombre</span><input class="inp" id="pn" value="${esc(d.proyecto.nombre)}" ${ro}></label><label class="f"><span>Código</span><input class="inp mono" id="pc" value="${esc(d.proyecto.codigo)}" ${ro}></label>
+    <div class="card"><h3>Proyecto</h3><div class="grid3"><label class="f"><span>Nombre</span><input class="inp" value="${esc(C.nombreProyecto())}" disabled></label><label class="f"><span>Código</span><input class="inp mono" value="${esc(C.codigoProyecto())}" disabled></label>
       <label class="tog" style="align-self:end"><input type="checkbox" id="sep" ${cfg.separacion ? 'checked' : ''} ${ro}> Separación de funciones</label></div>
+      <p class="muted small">El nombre y el código son del proyecto: los cambia un superusuario en la <a href="../../inicio.html?elegir">pantalla inicial</a> y valen para todos los módulos.</p>
       <p class="muted small">Carpeta: <span class="mono">${esc(C.sync.carpeta)}</span> · almacén creado ${fecha(d.creado)} · esquema ${d.esquema}</p></div>
     <div class="grid2"><div class="card"><h3>Tipos de requisito (${cfg.tipos.length})</h3><table class="t"><thead><tr><th>Código</th><th>Nombre</th></tr></thead><tbody id="tipos">${cfg.tipos.map(t => `<tr><td><input class="inp mono" value="${esc(t.codigo)}" data-t="codigo" ${ro}></td><td><input class="inp" value="${esc(t.nombre)}" data-t="nombre" ${ro}></td></tr>`).join('')}</tbody></table>
       ${admin ? '<button class="btn sm" id="masTipo" style="margin-top:6px">+ Tipo</button>' : ''}</div>
@@ -138,7 +139,7 @@ export function vistaConfig(main, C) {
     const n = k => { const v = Number(String(main.querySelector(`[data-rd="${k}"]`).value).replace(',', '.')); return isFinite(v) ? v : 0; }, u = k => main.querySelector(`[data-rd="${k}"]`).value.trim();
     const redaccion = { tol: { acc: n('tol.acc'), lim: n('tol.lim') }, swapTol: { acc: n('swapTol.acc'), lim: n('swapTol.lim') },
       crecimiento: { Estimado: n('crecimiento.Estimado'), Calculado: n('crecimiento.Calculado'), Medido: n('crecimiento.Medido') }, unidades: { size: u('unidades.size') || 'L', weight: u('unidades.weight') || 'kg', power: u('unidades.power') || 'W' } };
-    await C.sync.config({ ...cfg, tipos, fases, separacion: main.querySelector('#sep').checked, redaccion }, { nombre: main.querySelector('#pn').value.trim(), codigo: main.querySelector('#pc').value.trim().toUpperCase() });
+    await C.sync.config({ ...cfg, tipos, fases, separacion: main.querySelector('#sep').checked, redaccion }, undefined);
     toast('Configuración guardada; se publicará');
   };
   main.querySelectorAll('[data-s]').forEach(tr => {

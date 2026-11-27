@@ -2,7 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../../app/modulos/requisitos/js/modelo.js';
-import * as V from '../../app/motor/vinculo.js';
+import * as MEN from '../../app/motor/mensajes.js';
+import * as ENL from '../../app/motor/enlaces.js';
+import * as RQP from '../../app/modulos/requisitos/js/publico.js';
+import * as VVP from '../../app/modulos/vv/js/publico.js';
+const V = { ...MEN, ...ENL, ...RQP, ...VVP };
 import { IoSimulado, KvMemoria } from '../../app/motor/almacen/io.js';
 
 const P = 'red/UAV-X1';

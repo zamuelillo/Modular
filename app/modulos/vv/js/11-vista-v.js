@@ -1,13 +1,24 @@
-"use strict";
+import { exponer } from './global.js';
+import * as __este from './11-vista-v.js';
+import {
+  DEF_NIVELES, HEALTH, LVL_REQ, LVL_TEST, TEST_ST, TIPO_ABBR, TIPO_ACT, tipoOf, // 00-config.js
+  C, S, UI, // 02-estado.js
+  esc, worst, // 03-utilidades.js
+  highlight, // 04-motor.js
+  fActive, filterBar, primarySS, reqMatch, testMatch, topOf, // 08-indices.js
+  legend, renderAll, // 10-render.js
+  reqActivos, // 26-importacion.js
+} from './vv.js';
+exponer(__este);
 /* ---------- Vista V ----------
    Cada nivel muestra sus requisitos (izquierda) y actividades (derecha). Si un nivel tiene más de
    V_AUTO elementos visibles, se agrupan por subsistema de primer nivel y se despliegan bajo demanda.
    Los enlaces entre grupos plegados se agregan (grosor según el número de enlaces, color del peor estado). */
-const V_AUTO=12;
-function vToggle(key){UI.vOpen=UI.vOpen||{}; UI.vOpen[key]=!vIsOpen(key); renderAll();}
-function vIsOpen(key){const o=UI.vOpen||{}; if(key in o) return o[key]; return !!(UI.vAll||(UI.focus&&UI.sel));}
-function vAll(on){UI.vAll=on; UI.vOpen={}; renderAll();}
-function viewV(){
+export const V_AUTO=12;
+export function vToggle(key){UI.vOpen=UI.vOpen||{}; UI.vOpen[key]=!vIsOpen(key); renderAll();}
+export function vIsOpen(key){const o=UI.vOpen||{}; if(key in o) return o[key]; return !!(UI.vAll||(UI.focus&&UI.sel));}
+export function vAll(on){UI.vAll=on; UI.vOpen={}; renderAll();}
+export function viewV(){
   const L=(S.niveles||DEF_NIVELES).map(n=>[n.req,n.test]);
   const W=1100,NW=284,RH=30,PAD=38,M=14,ST=L.length>1?Math.min(66,Math.floor((W/2-NW-M-16)/(L.length-1))):0;
   const hl=highlight(), focus=!!(UI.focus&&hl);
