@@ -36,9 +36,10 @@ async function abrir(ctx, usuario = 'DEMO\\ana') {
   return page;
 }
 const oficial = page => page.evaluate(async () => { const f = await VX.io.leer(VX.P + '/pbs/pbs.json'); return f ? JSON.parse(f.texto) : null; });
-const publicarComoOtro = (page, cambiar) => page.evaluate(async src => {
+// cambiar: [buscar, reemplazo] sobre el CSV publicado (sin evaluar código en la página: la política de seguridad no lo permite)
+const publicarComoOtro = (page, cambiar) => page.evaluate(async ([de, a, re]) => {
   const off = JSON.parse((await VX.io.leer(VX.P + '/pbs/pbs.json')).texto), b = await VX.io.bloquear(VX.P + '/pbs', 'pbs.json.lock', 'DEMO\\luis', 'OTRO', 30000, 5, 50);
-  (new Function('dash', src))(off.dash); off.revision++; off.publicadoPor = { cuenta: 'DEMO\\luis', nombre: 'Luis Gómez' };
+  off.dash.csv = off.dash.csv.replace(re ? new RegExp(de) : de, a); off.revision++; off.publicadoPor = { cuenta: 'DEMO\\luis', nombre: 'Luis Gómez' };
   await VX.io.publicar(VX.P + '/pbs', 'pbs.json', 'pbs.json.lock', b.token, off.revision - 1, JSON.stringify(off), 5); await VX.io.liberar(VX.P + '/pbs', 'pbs.json.lock', b.token);
 }, cambiar);
 const H = 'ID;Parent_ID;Type;Name;TRL;Budget;Status;Progress;Tasks;Milestones;Family;Owner;Team;Start;Due;RDI;Spent;Weight;Description;Predecessors';
@@ -84,14 +85,14 @@ test('proyecto: los cambios propios se publican solos; los de otros se fusionan 
   // otro usuario cambia P2 mientras aquí se cambia P1 (sin publicar todavía)
   await page.evaluate(() => { clearTimeout(VX.timer); VX.applying = true; });
   await page.evaluate(() => { update('P1', n => { n.tasks[0].pr = 50; }); VX.applying = false; });
-  await publicarComoOtro(page, `dash.csv = dash.csv.replace('T2;P2;Task;Pruebas;', 'T2;P2;Task;Pruebas de banco;');`);
+  await publicarComoOtro(page, ['T2;P2;Task;Pruebas;', 'T2;P2;Task;Pruebas de banco;', false]);
   await page.evaluate(() => vxSync());
   await page.waitForFunction(() => !vxPending(cur()) && globalNodes.P2.tasks[0].text === 'Pruebas de banco');
   assert.equal(await page.evaluate(() => globalNodes.P1.tasks[0].pr), 50, 'se conserva el cambio local');
   assert.match((await oficial(page)).dash.csv, /T1;P1;Task;Diseño preliminar;;0;;50;/);
   // los dos cambian la misma tarea: se mantiene la publicada y queda en Conflictos
   await page.evaluate(() => { VX.applying = true; update('P1', n => { n.tasks[0].text = 'Mío'; }); VX.applying = false; clearTimeout(VX.timer); });
-  await publicarComoOtro(page, `dash.csv = dash.csv.replace(/T1;P1;Task;[^;]*;/, 'T1;P1;Task;Suyo;');`);
+  await publicarComoOtro(page, ['T1;P1;Task;[^;]*;', 'T1;P1;Task;Suyo;', true]);
   await page.evaluate(() => vxSync());
   await page.waitForFunction(() => !vxPending(cur()) && VX.conflictos.length > 0);
   assert.equal(await page.evaluate(() => globalNodes.P1.tasks[0].text), 'Suyo');

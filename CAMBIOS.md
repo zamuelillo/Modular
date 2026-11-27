@@ -1,5 +1,15 @@
 # Historial de cambios
 
+## Modular · seguridad y pruebas en navegador (sin publicar)
+
+| Tema | Cambio |
+| --- | --- |
+| Política de seguridad (CSP) | Misma política en todas las páginas, en Planificación compilada, en los módulos que crea el generador y en la app de escritorio (Tauri, que antes no tenía ninguna): sin scripts ni conexiones externas, sin `eval`, sin objetos ni marcos. Una sola fuente (`app/motor/politica-seguridad.txt`) y `herramientas/aplicar-csp.py` |
+| Sin descargas de internet | V&V ya no intenta bajar las librerías de exportación de un CDN: solo usa las de `app/vendor/` |
+| Inyección | Prueba en navegador que escribe cargas de inyección en la ficha del proyecto, usuarios, mensajes, trazas, requisitos, actividades y no conformidades de V&V, nodos y tareas de la PBS y programas de Calificación, y recorre las vistas: ninguna se interpreta como HTML (comprobado también que la prueba detecta un campo sin escapar) |
+| Pruebas en navegador en CI | `tests/e2e` (Playwright): pantalla inicial y los cuatro módulos (cabecera común, proyecto activo, buscador, móvil, modo oscuro), roles y solo lectura, trazas (ver, abrir el otro extremo, añadir, retirar, sugerencia de evidencia), paquete con los cuatro módulos e inyección. Jobs nuevos `e2e` y `seguridad` |
+| Integración continua | El job de Planificación vuelve a pasar (generaba su fichero grande antes de compilar la app) |
+
 ## Modular · Planificación sin parte económica (sin publicar)
 
 | Tema | Cambio |

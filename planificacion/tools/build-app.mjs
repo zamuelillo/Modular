@@ -36,7 +36,9 @@ fs.writeFileSync(path.join(root, 'dist', 'pbs-dashboard.offline.html'), offline)
 let msg = 'pbs-dashboard.offline.html ' + (offline.length / 1024).toFixed(0) + ' KB (CSS ' + (css.length / 1024).toFixed(0) + ' KB)';
 if (!args.includes('--sin-vertice')) {
   // Dentro de Vértice: la marca va antes que cualquier otro script de la página
-  const app = offline.replace(/<head>/i, () => '<head>\n<script>window.PBS_VERTICE = true;</script>');
+  // La marca va tras la política de seguridad (que debe preceder a todo script); sin política, tras <head>
+  const csp = /(<meta http-equiv="Content-Security-Policy"[^>]*>)/i;
+  const app = csp.test(offline) ? offline.replace(csp, m => m + '\n<script>window.PBS_VERTICE = true;</script>') : offline.replace(/<head>/i, () => '<head>\n<script>window.PBS_VERTICE = true;</script>');
   const dst = path.join(root, '..', 'app', 'modulos', 'planificacion', 'index.html');
   fs.mkdirSync(path.dirname(dst), { recursive: true });
   fs.writeFileSync(dst, app);

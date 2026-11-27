@@ -61,10 +61,13 @@ manifiesto = {
   "demo": {"porCuenta": {"DEMO\\ana": ["admin"]}},
 }
 
+# Política de seguridad de contenido común (app/motor/politica-seguridad.txt; herramientas/aplicar-csp.py)
+CSP = ' '.join((AQUI.parent / 'app' / 'motor' / 'politica-seguridad.txt').read_text(encoding='utf-8').split())
 INDEX = f'''<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{CSP}">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vértice · {nombre}</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">

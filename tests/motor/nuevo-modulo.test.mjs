@@ -22,6 +22,7 @@ test('nuevo módulo: se crea sin tocar el motor y el motor lo usa entero', async
   assert.match(salida, /Módulo «Prueba» creado/);
   assert.equal(huella(path.join(tmp, 'app/motor')), antes, 'el generador no toca el motor');
   for (const f of ['modulo.json', 'index.html', 'js/app.js', 'js/motor.js', 'js/publico.js', 'README.md']) assert.ok(fs.existsSync(path.join(tmp, 'app/modulos/prueba', f)), f);
+  assert.ok(fs.readFileSync(path.join(tmp, 'app/modulos/prueba/index.html'), 'utf8').includes('Content-Security-Policy'), 'el módulo nuevo lleva la política de seguridad');
   assert.throws(() => execFileSync('python3', [path.join(tmp, 'herramientas/nuevo-modulo.py'), 'otro', '--nombre', 'Otro', '--prefijo', 'req', '--raiz', path.join(tmp, 'app')], { stdio: 'pipe' }), 'prefijo repetido');
 
   const imp = f => import(path.join(tmp, 'app', f));

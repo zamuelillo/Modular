@@ -47,7 +47,11 @@ herramientas/                  Redactor de requisitos, demo, índice de módulos
 tests/motor, tests/requisitos, tests/vv   pruebas automatizadas
 ```
 
-Pruebas: `node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs`; Planificación tiene las suyas en `planificacion/` (`./run-tests.sh`). Demo web: `python3 herramientas/empaquetar-demo.py` (genera `dist/demo`).
+Pruebas: `node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs` (lógica); `npm ci && npm run e2e` (en navegador: pantalla inicial, los cuatro módulos, roles, trazas, paquete e inyección); Planificación tiene las suyas en `planificacion/` (`./run-tests.sh`).
+
+### Seguridad
+
+Todas las páginas y la app de escritorio llevan la misma **política de seguridad de contenido** (`app/motor/politica-seguridad.txt`, aplicada con `herramientas/aplicar-csp.py`): solo scripts y estilos de la propia app, ninguna librería ni conexión externa (salvo servidores locales, para la IA local del copiloto), sin objetos incrustados ni marcos. Las librerías de exportación van en `app/vendor/`. Una prueba en navegador escribe cargas de inyección en todos los campos que llegan de la carpeta compartida y comprueba que ninguna se interpreta como HTML. Demo web: `python3 herramientas/empaquetar-demo.py` (genera `dist/demo`).
 
 ### Contrato de un módulo
 

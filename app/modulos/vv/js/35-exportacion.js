@@ -16,8 +16,8 @@ exponer(__este);
 /* ---------- PDF, paquete de verificación y descargas ---------- */
 export const CDN_JSPDF="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", CDN_AT="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js";
 export function loadScript1(src){return new Promise((res,rej)=>{const s=document.createElement("script"); s.src=src; s.onload=()=>res(); s.onerror=()=>{s.remove(); rej(new Error("No se pudo cargar una librería de exportación ("+src.split("/").pop()+")."));}; document.head.appendChild(s);});}
-/* Copia local: si index.html define window.VERTICE_VENDOR (carpeta vendor/ del paquete), se intenta primero allí y, si falla, desde cdnjs. */
-export async function loadScript(src){const v=window.VERTICE_VENDOR; if(v){try{return await loadScript1(v+src.split("/").pop());}catch(e){}} return loadScript1(src);}
+/* Solo la copia local (carpeta vendor/ de la app, window.VERTICE_VENDOR): nada se descarga de internet (política de seguridad). */
+export async function loadScript(src){return loadScript1((window.VERTICE_VENDOR||"../../vendor/")+src.split("/").pop());}
 export async function ensurePdf(){if(!(window.jspdf&&window.jspdf.jsPDF)) await loadScript(CDN_JSPDF); if(typeof window.jspdf.jsPDF.API.autoTable!=="function") await loadScript(CDN_AT); return window.jspdf.jsPDF;}
 export function latin(x){return String(x??"").replace(/≤/g,"<=").replace(/≥/g,">=").replace(/→/g,"->").replace(/Ω/g,"Ohm").replace(/√/g,"raiz ").replace(/☐/g,"[ ]").replace(/[“”«»]/g,'"').replace(/[‘’]/g,"'").replace(/[–—]/g,"-").replace(/…/g,"...").replace(/[^\x00-\xFF]/g,"?");}
 /* docToPdf está en 36-informes.js */

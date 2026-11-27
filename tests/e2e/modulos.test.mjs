@@ -1,0 +1,53 @@
+// Pantalla inicial y los cuatro módulos: se llega a cada uno por su tecla, todos tienen la cabecera común, trabajan
+// sobre el proyecto activo, cargan sin errores (ni rechazos de la política de seguridad) y caben en un móvil.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { arrancar, pagina, erroresReales } from './entorno.mjs';
+
+let E; before(async () => { E = await arrancar(); }); after(async () => { await E?.cerrar(); });
+const MODULOS = [[1, 'requisitos', 'Requisitos'], [2, 'vv', 'V&V'], [3, 'planificacion', 'Planificación'], [4, 'calificacion', 'Calificación']];
+
+test('pantalla inicial: cuatro módulos con su tecla, y cada uno con la cabecera común sobre el proyecto activo', { timeout: 240000 }, async () => {
+  const page = await pagina(E);
+  await page.ir('inicio.html?elegir', 2500);
+  const tarjetas = await page.$$eval('.perfil h2', e => e.map(x => x.textContent.trim()));
+  assert.equal(tarjetas.length, 4, JSON.stringify(tarjetas));
+  for (const [tecla, id, nombre] of MODULOS) {
+    await page.modulo(tecla);
+    assert.match(page.url(), new RegExp(`modulos/${id}/index\\.html`));
+    const cab = await page.evaluate(() => ({ marca: document.querySelector('.vx-cab h1')?.textContent.replace(/\s+/g, ' ').trim(),
+      acciones: ['#vx-tut', '#vx-buscar', '#vx-perfil'].map(s => !!document.querySelector(s)), buzon: !!document.querySelector('.vbz-btn'),
+      csp: !!document.querySelector('meta[http-equiv="Content-Security-Policy"]') }));
+    assert.ok(cab.marca.includes('Vértice') && cab.marca.includes(nombre === 'V&V' ? 'V&V' : nombre), `${id}: ${cab.marca}`);
+    assert.deepEqual(cab.acciones, [true, true, true], `${id}: acciones comunes`); assert.ok(cab.buzon, `${id}: buzón`); assert.ok(cab.csp, `${id}: política de seguridad`);
+    assert.ok((await page.locator('.vx-cab').innerText()).includes('UAV-X1'), `${id}: proyecto activo en la cabecera`);
+    // Buscador común
+    await page.keyboard.press('Control+k'); await page.waitForTimeout(300);
+    assert.equal(await page.locator('.vx-buscar').count(), 1, `${id}: buscador`); await page.keyboard.press('Escape');
+    // «Cambiar perfil» vuelve a la pantalla inicial
+    assert.match(await page.getAttribute('#vx-perfil', 'href'), /inicio\.html/);
+  }
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
+
+test('en un móvil (390 px) ningún módulo se sale de la pantalla', { timeout: 240000 }, async () => {
+  const page = await pagina(E, { ancho: 390, alto: 800 });
+  for (const [tecla, id] of MODULOS) {
+    await page.modulo(tecla);
+    const [sw, w] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+    assert.ok(sw <= w + 1, `${id}: ancho ${sw} > ${w}`);
+  }
+  await page.cerrar();
+});
+
+test('modo oscuro: los cuatro módulos usan la paleta oscura de Vértice', { timeout: 240000 }, async () => {
+  const page = await pagina(E); await page.emulateMedia({ colorScheme: 'dark' });
+  for (const [tecla, id] of MODULOS) {
+    await page.modulo(tecla, 4000);
+    const fondo = await page.evaluate(() => getComputedStyle(document.querySelector('.vx-cab')).backgroundColor);
+    const [r, g, b] = fondo.match(/\d+/g).map(Number);
+    assert.ok(r + g + b < 200, `${id}: cabecera oscura (${fondo})`);
+  }
+  await page.cerrar();
+});
