@@ -43,3 +43,7 @@ test('el código no carga scripts ni librerías de internet (solo app/vendor)', 
   const vv = fs.readFileSync(path.join(RAIZ, 'app/modulos/vv/js/35-exportacion.js'), 'utf8');
   assert.match(vv, /export async function loadScript\(src\)\{return loadScript1\(\(window\.VERTICE_VENDOR\|\|"\.\.\/\.\.\/vendor\/"\)\+src\.split\("\/"\)\.pop\(\)\);\}/, 'V&V solo carga sus librerías de vendor/');
 });
+
+test('V&V publica en window solo lo que usan sus manejadores en línea (lista generada al día)', () => {
+  execFileSync('python3', [path.join(RAIZ, 'herramientas/globales-vv.py'), '--comprobar'], { stdio: 'pipe' });
+});

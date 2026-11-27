@@ -31,16 +31,21 @@ test('trazas en los cuatro módulos: ver, abrir el otro extremo, añadir y retir
   // V&V: la actividad I-01 muestra su nodo de la PBS
   await page.ir('modulos/vv/index.html?ir=vv:I-01', 9000);
   assert.ok((await texto(page, '#vx-trazas-vv')).includes('TAC-AIR'));
-  // Calificación: el requisito normativo enlazado con I-04 (OK) sugiere «Evidencia emitida» y el Responsable lo confirma
-  const ref = await page.evaluate(async () => { const PR = await import('/motor/proyecto.js'), ENL = await import('/motor/enlaces.js'), io = await PR.abrirIo(PR.identidadDemo());
-    return (await ENL.leerEnlaces(io, PR.CARPETA_DEMO)).find(e => e.activo && e.a === 'vv:I-04' && e.de.startsWith('cal:')).de; });
+  // Calificación: un requisito normativo pendiente enlazado con una actividad que cumple (OK) sugiere «Evidencia emitida»
+  // y el Responsable lo confirma. Se elige en este momento una actividad en OK (si se publica una revisión nueva de un
+  // requisito, V&V marca sus ejecuciones como «Re-verificar» y entonces, con razón, no hay sugerencia).
+  const { ref, act } = await page.evaluate(async () => { const PR = await import('/motor/proyecto.js'), ENL = await import('/motor/enlaces.js'), C = await import('/modulos/calificacion/js/publico.js');
+    const io = await PR.abrirIo(PR.identidadDemo()), P = PR.CARPETA_DEMO, vv = JSON.parse((await io.leer(P + '/vv/resumen.json')).texto);
+    const act = vv.ensayos.find(t => t.st === 'OK').id, item = (await C.leerResumen(io, P)).items.find(i => ['Propuesto', 'Acordado'].includes(i.estado));
+    await ENL.crearTraza(io, P, { de: item.ref, a: 'vv:' + act, por: 'Ana Ruiz', cuenta: 'DEMO\\ana', perfil: 'calificacion' });
+    return { ref: item.ref, act }; });
   await page.ir('modulos/calificacion/index.html?ir=' + encodeURIComponent(ref), 6000);
   const caja = `[data-trz="${ref}"]`;
   const hay = await page.waitForSelector(caja + ' .vx-trz-sug button', { timeout: 15000 }).catch(() => null);
   assert.ok(hay, 'sin sugerencia de evidencia: ' + await page.evaluate(r => document.querySelector(`[data-trz="${r}"]`)?.innerText + ' | ' + JSON.stringify(Store.roles), ref));
   await page.click(caja + ' .vx-trz-sug button'); await page.waitForTimeout(1500);
   const [estado, evidencia] = await page.evaluate(r => { const [p, i] = r.slice(4).split('/'); const x = S.programas.find(q => q.id === p).base.find(q => q.id === i); return [x.estado, x.evidencia]; }, ref);
-  assert.equal(estado, 'Evidencia emitida'); assert.match(evidencia, /^V&V I-04/);
+  assert.equal(estado, 'Evidencia emitida'); assert.ok(evidencia.startsWith('V&V ' + act), evidencia);
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });

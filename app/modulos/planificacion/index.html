@@ -4272,7 +4272,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             // Cabecera común del motor: Vértice · Planificación · proyecto y estado · ✉ · Tutorial · Buscar · Cambiar perfil (acciones: vxBoot)
             const top = document.createElement('div'); top.id = 'vx-top'; top.className = 'vx-top vx-cab';
             top.innerHTML = `<h1>Vértice <span class="vx-sub">Planificación</span></h1>
-                <div class="vx-centro"><button type="button" class="vx-proj" id="vx-proj" onclick="openDashSwitcher()" title="Dashboards de la PBS"></button>
+                <div class="vx-centro"><button type="button" class="vx-proj" id="vx-proj" onclick="vxEstadoModal()" title="PBS del proyecto: estado y conflictos"></button>
                 <button type="button" class="vx-chip" id="vx-chip" onclick="vxEstadoModal()"><span class="vx-dot"></span><span id="vx-chip-t">Iniciando…</span></button>
                 <span class="vx-chip vx-who" id="vx-who" data-st="user" title="Mismo usuario en todos los módulos. Los roles se asignan en la pantalla inicial."><span class="vx-dot"></span><span id="vx-who-t"></span></span>
                 <button type="button" class="vx-btn vx-sm" onclick="openManual()" title="Manual (F1)">Manual</button>
@@ -4286,7 +4286,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             const mb = document.getElementById('mode-btn'), bar = mb && mb.parentElement;
             if (bar) { bar.insertBefore(home, bar.firstChild); bar.appendChild(mb); }
             if (old.firstElementChild && old.firstElementChild !== bar) old.firstElementChild.classList.add('vx-hide');
-            ['theme-btn', 'man-btn', 'back-btn'].forEach(id => { const e = document.getElementById(id); if (e) e.classList.add('vx-hide'); });
+            ['theme-btn', 'man-btn', 'back-btn', 'tab-dash'].forEach(id => { const e = document.getElementById(id); if (e) e.classList.add('vx-hide'); });
             const t = document.getElementById('app-title'); if (t) t.closest('div.min-w-0') && t.closest('div.min-w-0').classList.add('vx-hide');
         }
         /* Botones con el estilo de Vértice: texto en minúsculas (con siglas) y sin emojis. La PBS original escribe sus botones
@@ -4357,7 +4357,8 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             document.querySelectorAll('[data-vx-tab]').forEach(b => b.classList.toggle('vx-on', b.dataset.vxTab === act));
             const p = document.getElementById('vx-proj'), d = cur();
             // Como en Requisitos y V&V: código y nombre del proyecto (ficha del motor); la PBS concreta, en el título
-            if (p && d) { const pr = VX.proyecto || {}; p.innerHTML = `${pr.codigo ? `<b>${esc(pr.codigo)}</b> · ` : ''}${esc(pr.nombre || d.title || '')}${d.vertice ? '' : ' <span class="vx-local">solo en este equipo</span>'} ▾`; p.title = `PBS: ${d.title || ''} · pulsa para cambiar de PBS`; }
+            // Dentro de Vértice hay una sola PBS, la del proyecto (sin el gestor de dashboards locales de la PBS independiente)
+            if (p && d) { const pr = VX.proyecto || {}; p.innerHTML = `${pr.codigo ? `<b>${esc(pr.codigo)}</b> · ` : ''}${esc(pr.nombre || d.title || '')}${d.vertice ? '' : ' <span class="vx-local">sin PBS del proyecto</span>'}`; }
             const w = document.getElementById('vx-who-t');
             if (w) { const su = VX.R && VX.ident && VX.PR.esSuper(VX.R, VX.ident.cuenta), rs = su ? ['Superusuario'] : (VX.roles || []).map(r => VX.PR.nombreRol(VX.R, VX_MOD, r));
                 w.textContent = `${(VX.R && VX.ident && VX.PR.nombreDe(VX.R, VX.ident.cuenta, '')) || (VX.ident && (VX.ident.nombre || VX.ident.cuenta)) || ''} · ${rs.length ? rs.join(', ') : 'sin rol en Planificación'}`; }
@@ -4421,6 +4422,10 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
         if (VX.on) {
             document.documentElement.classList.add('en-vertice', 'vx');
             vxHeader(); vxCaso();
+            // Una sola PBS, la del proyecto: sin gestor ni cambio de dashboards locales
+            openDashSwitcher = function () { vxEstadoModal(); };
+            const _showTab = typeof showTab === 'function' ? showTab : null;
+            if (_showTab) showTab = function (t) { return _showTab.call(this, t === 'dash' ? 'base' : t); };
             // Las vistas y el equipo se envuelven para el aspecto de Vértice y los roles
             const _applyView = applyView; applyView = function () { const r = _applyView.apply(this, arguments); vxTabs(); return r; };
             const _renderDashboard = renderDashboard; renderDashboard = function (nodeId) { const r = _renderDashboard.apply(this, arguments); try { vxTrazas(nodeId); } catch (e) { console.warn(e); } return r; };

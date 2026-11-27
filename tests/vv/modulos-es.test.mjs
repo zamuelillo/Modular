@@ -24,7 +24,11 @@ test("V&V como módulos ES: enlazan, se evalúan y publican sus nombres en windo
   assert.equal(vv.S, otro); assert.equal(window.S, otro);
   window.S = vv.DB.proyectos[0]; assert.equal(vv.S, vv.DB.proyectos[0], "window.S = … usa set_S");
   assert.throws(() => { window.UI = {}; }, /solo se reasigna en su módulo/);
-  for (const f of ["renderAll", "go", "compute", "viewMatriz", "openSearch"]) assert.equal(typeof window[f], "function", f);
+  // En window solo lo que usan los manejadores en línea y las pruebas (globales.js); el resto queda dentro de los módulos
+  const { GLOBALES } = await import(path.join(JS, "globales.js"));
+  for (const f of ["renderAll", "go", "compute", "select", "closeDrawer"]) assert.equal(typeof window[f], "function", f);
+  for (const f of ["vincResumen", "ETQ_ST", "execHash"]) if (!GLOBALES.has(f)) assert.equal(window[f], undefined, f + " no se publica");
+  assert.ok(GLOBALES.size < 300, "lista acotada: " + GLOBALES.size);
   // El motor se usa importándolo, sin puente en window
   assert.equal(window.VINCULO, undefined); assert.equal(window.MOTOR, undefined);
   assert.equal(typeof vv.VINCULO.PR.leerRegistro, "function"); assert.equal(vv.vincV(), vv.VINCULO);
