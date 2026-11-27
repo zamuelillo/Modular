@@ -18,6 +18,7 @@
 | Propagación | El registro del proyecto gobierna los roles de todos los módulos desde que se crea (catálogo del manifiesto, nada que adoptar). V&V toma siempre las personas de cada rol del registro y se actualiza solo; los proyectos anteriores sin personas propias en V&V pasan a gobernarse también desde el registro. La adopción solo se ofrece si hay personas antiguas que pasar |
 | V&V y el proyecto activo | V&V trabaja siempre sobre el proyecto activo y prepara y vincula su parte sola; fuera su gestión de proyectos y de datos propia |
 | Interfaz | No se vacían los campos ni se pierde el desplazamiento al llegar cambios de la carpeta |
+| Ficha del proyecto | Código y nombre en `<proyecto>/proyecto.json`, propiedad del motor (revisión, bloqueo e historial); los cambia un superusuario desde la pantalla inicial y los leen todos los módulos. Requisitos y V&V dejan de tener su propio campo de nombre; V&V lo refleja en sus datos para informes y exportaciones. Los proyectos anteriores la heredan del registro o de Requisitos |
 
 ## Modular · fase 4 (sin publicar)
 

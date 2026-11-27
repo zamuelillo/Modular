@@ -67,10 +67,11 @@ async function pintarProyecto() {
   const box = $('#proy'), inf = X.inf, rec = (await PR.recientes(X.io)).filter(r => !PR.mismaCarpeta(r, X.P)).slice(0, 6);
   const puedeExp = !!inf && PR.puedeExportar(X.R, X.ident.cuenta);
   box.hidden = false;
-  box.innerHTML = `<div class="pt"><span class="lbl">Proyecto</span>${inf && (inf.almacen || inf.registro) ? `<b>${esc(inf.nombre || inf.codigo || 'Sin nombre')}</b><span class="mono">${esc(inf.codigo)}</span>` : `<b>${X.P ? 'Carpeta sin proyecto' : 'Ningún proyecto abierto'}</b>`}<span class="mono">${esc(X.P || '')}</span></div>
+  box.innerHTML = `<div class="pt"><span class="lbl">Proyecto</span>${inf && (inf.almacen || inf.registro) ? `<b>${esc(inf.nombre || inf.codigo || 'Sin nombre')}</b><span class="mono">${esc(inf.codigo)}</span>${!X.R || PR.esSuper(X.R, X.ident.cuenta) ? '<button class="pb" id="p-ren" style="padding:2px 9px;font-size:12.5px">Cambiar nombre…</button>' : ''}` : `<b>${X.P ? 'Carpeta sin proyecto' : 'Ningún proyecto abierto'}</b>`}<span class="mono">${esc(X.P || '')}</span></div>
     <div class="acc"><button class="pb" id="p-abrir">Abrir proyecto…</button><button class="pb" id="p-nuevo">Nuevo proyecto…</button><button class="pb" id="p-imp">Importar proyecto completo…</button>
       <button class="pb" id="p-exp" ${puedeExp ? '' : `disabled title="Exportan el proyecto completo ${esc(PR.textoExportadores())}"`}>Exportar proyecto completo</button></div>
     ${rec.length ? `<div class="rec">Recientes: ${rec.map(r => `<button data-rec="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}`;
+  const ren = $('#p-ren'); if (ren) ren.onclick = renombrar;
   $('#p-abrir').onclick = abrir; $('#p-nuevo').onclick = () => nuevo(); $('#p-imp').onclick = importar; $('#p-exp').onclick = exportar;
   box.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => activar(b.dataset.rec));
 }
@@ -119,6 +120,20 @@ async function abrir() {
     <div class="lista">${infos.map(i => `<button data-p="${esc(i.carpeta)}"><b>${esc(i.nombre || i.codigo || i.carpeta)}</b><span class="mono">${esc(i.carpeta)}${PR.mismaCarpeta(i.carpeta, X.P) ? ' · activo' : ''}</span></button>`).join('') || '<p>No hay proyectos.</p>'}</div>
     <div class="row"><button class="pb" data-x>Cancelar</button></div>`);
   d.m.querySelectorAll('[data-p]').forEach(b => b.onclick = () => activar(b.dataset.p));
+}
+
+/* Código y nombre del proyecto: los gobierna el motor (ficha del proyecto) y los leen todos los módulos. */
+async function renombrar() {
+  const f = await PR.leerFicha(X.io, X.P) || {};
+  const d = dialogo(`<h2>Nombre del proyecto</h2><p>El nombre y el código son del proyecto y los usan todos los módulos (cabeceras, informes, exportaciones). Los cambia un superusuario.</p>
+    <label>Nombre<input type="text" id="r-n" value="${esc(f.nombre || '')}"></label><label>Código<input type="text" id="r-c" value="${esc(f.codigo || '')}"></label>
+    <p class="err"></p><div class="row"><button class="pb" data-x>Cancelar</button><button class="pb p" id="r-ok">Guardar</button></div>`);
+  d.q('#r-n').focus();
+  d.q('#r-ok').onclick = async () => {
+    const nombre = d.q('#r-n').value.trim(), codigo = d.q('#r-c').value.trim().toUpperCase(); if (!nombre || !codigo) return err(d, 'Indica nombre y código.');
+    d.q('#r-ok').disabled = true;
+    try { await PR.cambiarFicha(X.io, X.P, X.ident, { nombre, codigo }); location.reload(); } catch (ex) { d.q('#r-ok').disabled = false; err(d, ex.message || String(ex)); }
+  };
 }
 
 async function nuevo(carpeta) {

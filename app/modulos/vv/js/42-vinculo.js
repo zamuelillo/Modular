@@ -130,13 +130,15 @@ async function vincSync(opts){
   try{
     const V=vincV(), io=await vincIo(), P=S.vinculo.carpeta; let cambio=false;
     try{const R=await V.PR.leerRegistro(io,P); if((R&&R.revision)!==(VINC.reg&&VINC.reg.revision)){VINC.reg=R; opts.pintar=true;}}catch(e){}
+    /* Código y nombre los gobierna el proyecto (ficha del motor): V&V los refleja para sus informes y exportaciones. */
+    try{const F=await V.PR.leerFicha(io,P); if(F&&(F.nombre||F.codigo)&&(S.proyecto.nombre!==F.nombre||S.proyecto.codigo!==F.codigo||(S.vinculo.proyecto||{}).nombre!==F.nombre)){S.proyecto.nombre=F.nombre||S.proyecto.nombre; S.proyecto.codigo=F.codigo||""; S.vinculo.proyecto={codigo:F.codigo,nombre:F.nombre}; cambio=true;}}catch(e){}
     /* Sin personas propias en los roles de V&V no hay nada que adoptar: desde ya, los roles los gobierna el registro. */
     if(VINC.reg&&!VINC.reg.vvAdoptado&&!S.vinculo.rolesDelRegistro&&!(S.roles||[]).some(r=>(r.personas||[]).length)){S.vinculo.rolesDelRegistro=true; cambio=true;}
     if(vincRolesDelRegistro()&&vincRolesEspejo()) cambio=true;
     const doc=await V.leerOficial(io,P);
     if(!doc) throw new Error("No hay requisitos publicados en la carpeta del proyecto");
     if(doc.revision!==S.vinculo.rev||opts.forzar||VINC.bl===undefined){try{VINC.bl=V.baselineVigente(await V.leerBaselines(io,P));}catch(e){VINC.bl=null;}}
-    if(doc.revision!==S.vinculo.rev||opts.forzar){const r=vincEspejo(doc,false); S.vinculo.rev=doc.revision; S.vinculo.proyecto={codigo:doc.proyecto.codigo,nombre:doc.proyecto.nombre}; cambio=true;
+    if(doc.revision!==S.vinculo.rev||opts.forzar){const r=vincEspejo(doc,false); S.vinculo.rev=doc.revision; cambio=true;
       if(r.nuevos||r.cambian||r.revisar) toast(`Requisitos (r${doc.revision}): ${[r.nuevos?pl(r.nuevos,"nuevo"):"",r.cambian?pl(r.cambian,"cambio","cambios"):"",r.revisar?r.revisar+" a revisar":""].filter(Boolean).join(", ")}.`);}
     if(await vincEnlaces(io)) cambio=true;
     VINC.mensajes=await V.leerMensajes(io,P); vincBuzon(); if(VINC.buzon) VINC.buzon.actualizar();

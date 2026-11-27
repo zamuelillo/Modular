@@ -25,7 +25,7 @@ test('estructura: requisitos, usuarios, vv, mensajes y enlaces en subcarpetas de
   const doc = await V.leerOficial(io, P); assert.equal(doc.proyecto.codigo, 'UAV-X1');
   await V.escribirResumen(io, P, { ensayos: [] }); await V.enviarMensaje(io, P, { tipo: 'nota', texto: 'x' });
   const dirs = new Set((await kv.keys(P + '/')).map(k => k.slice(P.length + 1).split('/')[0]));
-  assert.deepEqual([...dirs].sort(), ['mensajes', 'requisitos', 'usuarios', 'vv']);
+  assert.deepEqual([...dirs].sort(), ['mensajes', 'proyecto.json', 'requisitos', 'usuarios', 'vv']);
 });
 
 test('almacén antiguo con requisitos.json en la raíz: se sigue abriendo donde está', async () => {
@@ -150,4 +150,22 @@ test('el proyecto gobierna: un proyecto nuevo nace con los roles de todos los m�
   assert.equal(R.vvAdoptado, true); assert.deepEqual(PR.catalogoVV(R).map(r => r.id), PR.ROLES_VV_DEF.map(r => r.id));
   const R2 = await PR.modificarRegistro(io, 'red/NUEVO', ana, R => PR.guardarUsuario(R, ana.cuenta, { nombre: 'Pepe', cuenta: 'DEMO\\pepe', req: ['autor'], vv: ['ing'] }));
   assert.deepEqual(PR.rolesReq(R2, 'DEMO\\pepe'), ['autor']); assert.deepEqual(PR.personasVV(R2).ing, ['Pepe']);
+});
+
+test('ficha del proyecto: la crea el proyecto nuevo, la cambia solo un superusuario y los proyectos antiguos la heredan', async () => {
+  const io = new IoSimulado(new KvMemoria());
+  const inf = await PR.crearProyecto(io, 'red/F', ana, { nombre: 'Nombre inicial', codigo: 'FI' });
+  assert.equal(inf.nombre, 'Nombre inicial'); assert.equal((await PR.leerFicha(io, 'red/F')).revision, 1);
+  await PR.modificarRegistro(io, 'red/F', ana, R => PR.guardarUsuario(R, ana.cuenta, { nombre: 'Luis', cuenta: luis.cuenta, req: ['admin'] }));
+  await assert.rejects(PR.cambiarFicha(io, 'red/F', luis, { nombre: 'Otro' }), /superusuario/);
+  const f = await PR.cambiarFicha(io, 'red/F', ana, { nombre: 'Nombre nuevo', codigo: 'fn2' });
+  assert.equal(f.revision, 2); assert.equal((await PR.infoProyecto(io, 'red/F')).nombre, 'Nombre nuevo');
+  // Proyecto anterior a la ficha: se hereda del registro
+  const { io: io2 } = await demo(); await io2.kv.del(P + '/proyecto.json');
+  const h = await PR.leerFicha(io2, P); assert.equal(h.heredada, 'registro'); assert.equal(h.codigo, 'UAV-X1');
+  const g = await PR.cambiarFicha(io2, P, ana, { nombre: 'Renombrado' }); assert.equal(g.codigo, 'UAV-X1'); assert.equal(g.revision, 1);
+  // Viaja en el paquete y, al reemplazar, sigue numerando
+  const paq = await PR.exportarPaquete(io, 'red/F', ana); assert.ok(paq.ficheros.some(x => x.ruta === 'proyecto.json')); assert.equal(paq.proyecto.nombre, 'Nombre nuevo');
+  await PR.importarPaquete(io, 'red/F', ana, paq, { reemplazar: true });
+  assert.equal((await PR.leerFicha(io, 'red/F')).revision, 3);
 });

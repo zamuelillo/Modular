@@ -2,6 +2,7 @@
    Proyecto de Vértice: una carpeta compartida con una subcarpeta por módulo, más lo común.
 
      <proyecto>/
+       proyecto.json ficha del proyecto: código y nombre (los gobierna el motor; los módulos solo los leen)
        usuarios/     registro de usuarios y roles de todos los módulos (usuarios.json, bloqueo, historial)
        mensajes/     buzón entre módulos: mensajes de los tipos que declaran, notas, respuestas y comentarios
        enlaces/      trazas entre objetos de módulos distintos
@@ -26,11 +27,13 @@ export const CARPETA_DEMO = 'demo/UAV-X1';
 export const ESCRITORIO = typeof window !== 'undefined' && !!(window.__TAURI__ && window.__TAURI__.core);
 export const FORMATO_REG = 'vertice-usuarios';
 const REG_F = 'usuarios.json', REG_L = 'usuarios.json.lock';
+export const FORMATO_FICHA = 'vertice-proyecto';
+const FICHA_F = 'proyecto.json', FICHA_L = 'proyecto.json.lock';
 
 const limpia = p => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
 export const rutas = P => {
   P = limpia(P);
-  const r = { proyecto: P, usuarios: P + '/usuarios', registro: P + '/usuarios/' + REG_F, mensajes: P + '/mensajes', enlaces: P + '/enlaces' };
+  const r = { proyecto: P, ficha: P + '/' + FICHA_F, usuarios: P + '/usuarios', registro: P + '/usuarios/' + REG_F, mensajes: P + '/mensajes', enlaces: P + '/enlaces' };
   for (const m of MOD.modulos()) r[m.id] = MOD.carpetaDatos(P, m.id);
   return r;
 };
@@ -80,15 +83,44 @@ export async function infoProyecto(io, P) {
   let R = null; try { R = await leerRegistro(io, P); } catch { }
   const mods = await MOD.llamar('info', io, P).catch(() => ({})), vs = Object.values(mods);
   const pri = k => vs.map(x => x?.[k]).find(v => v != null && v !== '');
-  return { carpeta: limpia(P), almacen: vs.some(x => x?.hay), registro: R, modulos: mods,
-    codigo: R?.proyecto?.codigo || pri('codigo') || '', nombre: R?.proyecto?.nombre || pri('nombre') || '', revision: pri('revision') ?? null };
+  const f = await leerFichaGuardada(io, P);
+  return { carpeta: limpia(P), almacen: vs.some(x => x?.hay) || !!f, registro: R, modulos: mods, ficha: f,
+    codigo: f?.codigo || R?.proyecto?.codigo || pri('codigo') || '', nombre: f?.nombre || R?.proyecto?.nombre || pri('nombre') || '', revision: pri('revision') ?? null };
+}
+
+// ---------------------------------------------------------------- ficha del proyecto
+/* El proyecto gobierna su identidad: código y nombre están en <proyecto>/proyecto.json (con revisión, bloqueo e
+   historial) y los módulos solo los leen. Un proyecto anterior sin ficha la toma del registro de usuarios o de lo que
+   informen los módulos (el almacén de Requisitos). */
+async function leerFichaGuardada(io, P) { try { const l = await io.leer(rutas(P).ficha); const f = l ? JSON.parse(l.texto) : null; return f && f.formato === FORMATO_FICHA ? f : null; } catch { return null; } }
+export async function leerFicha(io, P) {
+  const f = await leerFichaGuardada(io, P); if (f) return f;
+  let R = null; try { R = await leerRegistro(io, P); } catch { }
+  if (R?.proyecto?.nombre || R?.proyecto?.codigo) return { formato: FORMATO_FICHA, revision: 0, codigo: R.proyecto.codigo || '', nombre: R.proyecto.nombre || '', heredada: 'registro' };
+  const mods = Object.values(await MOD.llamar('info', io, P).catch(() => ({}))), m = mods.find(x => x?.nombre || x?.codigo);
+  return m ? { formato: FORMATO_FICHA, revision: 0, codigo: m.codigo || '', nombre: m.nombre || '', heredada: 'modulo' } : null;
+}
+/* Cambia la ficha. Solo un superusuario (sin registro todavía: quien crea el proyecto). */
+export async function cambiarFicha(io, P, ident, { codigo, nombre, descripcion } = {}, { creando = false } = {}) {
+  const R = await leerRegistro(io, P).catch(() => null);
+  if (!creando && R && !esSuper(R, ident.cuenta)) throw new Error('El nombre y el código del proyecto los cambia un superusuario');
+  if (!String(nombre ?? '').trim() && !String(codigo ?? '').trim()) throw new Error('Indica el nombre y el código del proyecto');
+  return conBloqueo(io, limpia(P), FICHA_L, ident, async token => {
+    const antes = await leerFichaGuardada(io, P), base = antes || await leerFicha(io, P) || {};
+    const f = { formato: FORMATO_FICHA, version: 1, creado: antes?.creado || M.ahora(), ...base, heredada: undefined,
+      codigo: String(codigo ?? base.codigo ?? '').trim(), nombre: String(nombre ?? base.nombre ?? '').trim(), descripcion: String(descripcion ?? base.descripcion ?? '').trim(),
+      revision: (antes?.revision || 0) + 1, actualizado: M.ahora(), por: { cuenta: ident.cuenta, nombre: nombreDe(R, ident.cuenta, ident.nombre) } };
+    delete f.heredada;
+    await io.publicar(limpia(P), FICHA_F, FICHA_L, token, antes?.revision ?? 0, JSON.stringify(f, null, 1), 20);
+    return f;
+  }, { mensaje: t => `La ficha del proyecto está ocupada por ${t?.cuenta || 'otro equipo'}; inténtalo de nuevo` });
 }
 /* Proyectos en la carpeta simulada del navegador: los que tienen registro o datos de algún módulo (marcadores). */
 export async function listarDemo(io) {
   const out = new Set(), mk = MOD.marcadores();
   for (const k of await io.kv.keys('demo/')) {
     const p = k.split('/'), rel = p.slice(2).join('/');
-    if (rel === 'usuarios/' + REG_F || mk.some(({ f }) => rel === f || rel.startsWith(f + '/'))) out.add(p[0] + '/' + p[1]);
+    if (rel === 'usuarios/' + REG_F || rel === FICHA_F || mk.some(({ f }) => rel === f || rel.startsWith(f + '/'))) out.add(p[0] + '/' + p[1]);
   }
   return [...out].sort();
 }
@@ -98,6 +130,7 @@ export async function crearProyecto(io, P, ident, { nombre, codigo, nombreUsuari
   if (!String(nombre || '').trim() || !String(codigo || '').trim()) throw new Error('Indica nombre y código del proyecto');
   const ya = await infoProyecto(io, P); if (ya.almacen || ya.registro) throw new Error('En esa carpeta ya hay un proyecto: ábrelo en lugar de crearlo');
   const datos = { nombre: nombre.trim(), codigo: codigo.trim(), nombreUsuario: nombreUsuario || ident.nombre || ident.usuario || ident.cuenta };
+  await cambiarFicha(io, P, ident, { nombre: datos.nombre, codigo: datos.codigo }, { creando: true });
   const res = await MOD.llamar('crear', io, P, ident, datos);
   const [id, sem] = Object.entries(res).find(([, x]) => x?.usuarios) || [];
   await crearRegistro(io, P, ident, { proyecto: { codigo: datos.codigo, nombre: datos.nombre }, semilla: sem ? { modulo: id, usuarios: sem.usuarios } : null, nombre: nombreUsuario });
@@ -142,8 +175,8 @@ export async function comprobarPaquete(paq) {
   const cuenta = p => fs.filter(f => f.ruta.startsWith(p)).length;
   const mods = await MOD.llamar('comprobarPaquete', por, fs), resumen = { ficheros: fs.length, usuarios: R ? Object.keys(R.usuarios).length : 0, mensajes: cuenta('mensajes/'), enlaces: cuenta('enlaces/'), textos: [] };
   for (const [id, x] of Object.entries(mods)) { problemas.push(...(x?.problemas || [])); Object.assign(resumen, x?.resumen || {}); if (x?.texto) resumen.textos.push(x.texto); }
-  const doc = Object.values(mods).map(x => x?.doc).find(Boolean) || null;
-  return { ok: !problemas.length, problemas, doc, R, modulos: mods, resumen };
+  const doc = Object.values(mods).map(x => x?.doc).find(Boolean) || null, ficha = jr(por(FICHA_F) || { texto: 'null' });
+  return { ok: !problemas.length, problemas, doc, R, ficha, modulos: mods, resumen };
 }
 const leerRevision = async (io, ruta) => { try { const l = await io.leer(ruta); return l ? (JSON.parse(l.texto).revision || 0) : 0; } catch { return 0; } };
 /* Importa en una carpeta vacía o, si es un superusuario del proyecto que ya hay, la reemplaza
@@ -152,22 +185,22 @@ const leerRevision = async (io, ruta) => { try { const l = await io.leer(ruta); 
 export async function importarPaquete(io, P, ident, paq, { reemplazar = false } = {}) {
   P = limpia(P); const c = await comprobarPaquete(paq); if (!c.ok) throw new Error(c.problemas.join('; '));
   const ya = await infoProyecto(io, P); let copia = null; const rev = new Map();
-  const docs = ['usuarios/' + REG_F, ...MOD.documentosConRevision()], base = r => r.split('/').pop();
-  const esDoc = r => docs.includes(r) || (!r.includes('/') && docs.some(d => base(d) === r));
+  const docs = [FICHA_F, 'usuarios/' + REG_F, ...MOD.documentosConRevision()], base = r => r.split('/').pop();
+  const esDoc = r => docs.includes(r) || (!r.includes('/') && docs.some(d => d.includes('/') && base(d) === r));
   if (ya.almacen || ya.registro) {
     if (!reemplazar) throw new Error('En esa carpeta ya hay un proyecto');
     if (!ya.registro || !esSuper(ya.registro, ident.cuenta)) throw new Error('Solo un superusuario del proyecto que hay en la carpeta puede reemplazarlo');
     const todos = []; await recorrer(io, P, '', todos, (r, f) => /\.lock$/.test(f.n));
     copia = P + '-copia-' + M.ahora().slice(0, 19).replace(/[-:T]/g, '');
     for (const r of todos) { const l = await io.leer(P + '/' + r); if (l) await io.escribir(copia + '/' + r, l.texto); }
-    for (const r of todos) if (esDoc(r)) rev.set(base(r) === r ? docs.find(d => base(d) === r) : r, await leerRevision(io, P + '/' + r));
+    for (const r of todos) if (esDoc(r)) rev.set(docs.includes(r) ? r : docs.find(d => base(d) === r), await leerRevision(io, P + '/' + r));
     const nuevos = new Set(paq.ficheros.map(f => f.ruta));
     for (const r of todos) if (!nuevos.has(r) && io.borrar) await io.borrar(P + '/' + r);
   }
   const t = M.ahora(), ganchos = []; for (const m of MOD.modulos()) { const g = await MOD.ganchos(m.id); if (g.ajustarImportado) ganchos.push(g.ajustarImportado); }
   for (const f of paq.ficheros) {
     let texto = f.texto;
-    const clave = esDoc(f.ruta) ? (base(f.ruta) === f.ruta ? docs.find(d => base(d) === f.ruta) : f.ruta) : null, antes = clave ? rev.get(clave) || 0 : 0;
+    const clave = esDoc(f.ruta) ? (docs.includes(f.ruta) ? f.ruta : docs.find(d => base(d) === f.ruta)) : null, antes = clave ? rev.get(clave) || 0 : 0;
     if (antes) { const o = JSON.parse(texto); o.revision = Math.max(o.revision || 0, antes) + 1; texto = JSON.stringify(o, null, 1); }
     for (const g of ganchos) texto = g(f.ruta, texto, t);
     await io.escribir(P + '/' + f.ruta, texto);
@@ -401,5 +434,6 @@ export async function asegurarDemo(io, P = CARPETA_DEMO, { cualquiera = false } 
   const hechos = await MOD.llamar('sembrarDemo', io, P, DEMO_USUARIOS);
   let hecho = Object.values(hechos).some(Boolean);
   if (!await existe(io, rutas(P).registro)) { await crearRegistroDemo(io, P); hecho = true; }
+  if (!await existe(io, rutas(P).ficha)) { await cambiarFicha(io, P, DEMO_USUARIOS[0], { codigo: 'UAV-X1', nombre: 'UAV-X1 · Prototipo de inspección' }, { creando: true }); hecho = true; }
   return hecho;
 }

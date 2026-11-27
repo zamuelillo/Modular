@@ -28,6 +28,9 @@ export const DEMO_USUARIOS = PR.DEMO_USUARIOS;
 
 /* Contexto compartido por las vistas. */
 export const C = {
+  ficha: null,
+  nombreProyecto() { return this.ficha?.nombre || this.d?.proyecto?.nombre || ''; },
+  codigoProyecto() { return this.ficha?.codigo || this.d?.proyecto?.codigo || ''; },
   escritorio: ESCRITORIO, io: null, ident: null, sync: null, cfgApp: {}, proyecto: '', registro: null, buzon: null, tab: 'requisitos', sel: null, filtros: { q: '', estado: '', tipo: '', eliminados: false },
   get d() { return this.sync?.vista; },
   roles() { return this.d ? M.rolesDe(this.d, this.ident.cuenta) : []; },
@@ -100,8 +103,10 @@ export async function cargarRegistro() {
   let R; try { R = await PR.leerRegistro(C.io, C.proyecto); C.regError = ''; } catch (e) { C.regError = e.message; return false; }
   const cambio = (R?.revision || 0) !== (C.registro?.revision || 0) || !!R !== !!C.registro;
   C.registro = R; M.fijarRoles(R ? c => PR.rolesReq(R, c) : null);
+  /* Código y nombre del proyecto: los gobierna el motor (ficha del proyecto); Requisitos solo los lee. */
+  let fichaCambia = false; try { const f = await PR.leerFicha(C.io, C.proyecto); if (f && (f.revision !== C.ficha?.revision || f.nombre !== C.ficha?.nombre || f.codigo !== C.ficha?.codigo)) { C.ficha = f; fichaCambia = true; } } catch { }
   if (cambio && C.sync?.oficial) { C.sync.recalcular(); C.sync.actualizarFase(); }
-  return cambio;
+  return cambio || fichaCambia;
 }
 function accionesBuzon(m) {
   const r = m.requisito && C.d?.requisitos[m.requisito], out = [];
@@ -135,7 +140,7 @@ function cabecera() {
   const fase = est?.publicando ? 'publicando' : est?.fase;
   const txt = !s ? '' : est.publicando ? 'Publicando…' : `${FASES[est.fase] || est.fase}${s.oficial ? ' · r' + s.oficial.revision : ''}${s.pendientes.length ? ' · ' + s.pendientes.length + ' pendiente' + (s.pendientes.length > 1 ? 's' : '') : ''}`;
   const roles = C.esSuper() ? 'Superusuario' : C.roles().map(r => M.ROLES[r]).join(', ') || 'solo lectura';
-  return `${d ? `<span class="proj">${esc(d.proyecto.codigo)} · ${esc(d.proyecto.nombre)}</span>` : ''}
+  return `${d ? `<span class="proj">${esc(C.codigoProyecto())} · ${esc(C.nombreProyecto())}</span>` : ''}
     ${s ? `<span class="chip sync" data-f="${fase}" id="chipSync" title="Estado de sincronización (independiente del estado de los requisitos)"><i></i>${esc(txt)}</span>` : ''}
     ${!ESCRITORIO ? `<label class="who" title="Mismo usuario en los dos módulos. Roles en Requisitos: ${esc(roles)}">Usuario <select class="inp" id="demoUser" style="width:auto;display:inline-block;padding:3px 6px">${opciones(PR.DEMO_USUARIOS.map(u => [u.cuenta, u.nombre]), C.ident.cuenta)}</select> <span class="muted small">${esc(roles)}</span></label>`
       : `<span class="who" title="Identidad de la sesión de ${esc(C.ident.fuente)}: ${esc(C.ident.cuenta)}"><b>${esc(C.nombre())}</b> · ${esc(roles)}</span>`}

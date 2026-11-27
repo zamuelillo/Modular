@@ -28,12 +28,12 @@ export async function listar(io, almacen) {
 export const vigente = bs => bs.filter(b => b.estado === 'cerrada').sort((a, b) => String(b.cerrada).localeCompare(String(a.cerrada)))[0] || null;
 
 /* Crea o regenera una propuesta (todos los activos). */
-export async function proponer(io, almacen, d, { id, nombre, descripcion = '', por, cuenta }) {
+export async function proponer(io, almacen, d, { id, nombre, descripcion = '', por, cuenta, proyecto = null }) {
   const t = M.ahora(); id = id || slug(nombre) + '-' + t.slice(0, 10).replace(/-/g, '');
   const ruta = dirDe(almacen) + '/' + id + '.json', prev = await io.leer(ruta);
   if (prev && JSON.parse(prev.texto).estado === 'cerrada') throw new Error('Esa baseline está cerrada y no se puede modificar');
   const b = { formato: FORMATO_BL, version: 1, id, nombre, descripcion, estado: 'propuesta', creada: prev ? JSON.parse(prev.texto).creada : t, actualizada: t, por, cuenta,
-    revisionAlmacen: d.revision, proyecto: { codigo: d.proyecto.codigo, nombre: d.proyecto.nombre }, requisitos: activos(d).map(r => foto(d, r)) };
+    revisionAlmacen: d.revision, proyecto: proyecto || { codigo: d.proyecto.codigo, nombre: d.proyecto.nombre }, requisitos: activos(d).map(r => foto(d, r)) };
   await io.escribir(ruta, JSON.stringify(b, null, 1)); return b;
 }
 /* Cierra una propuesta: congela los aprobados de la versión actual, con hash del contenido. */

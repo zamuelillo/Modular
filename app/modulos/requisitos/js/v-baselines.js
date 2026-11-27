@@ -14,7 +14,7 @@ export async function vistaBaselines(main, C) {
     <div id="bl" class="empty">Leyendo baselines…</div></div>`;
   const nb = main.querySelector('#bnew'); if (nb) nb.onclick = async () => {
     const nombre = main.querySelector('#bn').value.trim(); if (!nombre) return toast('Pon un nombre a la baseline', 'err');
-    try { const b = await B.proponer(C.io, alm, d, { nombre, descripcion: main.querySelector('#bd').value.trim(), por: C.nombre(), cuenta: C.ident.cuenta }); await C.sync.evento({ tipo: 'baseline', detalle: `Propuesta de baseline «${nombre}» (${b.requisitos.length} requisitos)` }); toast('Propuesta creada'); cache.abierta = b.id; vistaBaselines(main, C); }
+    try { const b = await B.proponer(C.io, alm, d, { proyecto: { codigo: C.codigoProyecto(), nombre: C.nombreProyecto() }, nombre, descripcion: main.querySelector('#bd').value.trim(), por: C.nombre(), cuenta: C.ident.cuenta }); await C.sync.evento({ tipo: 'baseline', detalle: `Propuesta de baseline «${nombre}» (${b.requisitos.length} requisitos)` }); toast('Propuesta creada'); cache.abierta = b.id; vistaBaselines(main, C); }
     catch (e) { toast(e.message, 'err'); }
   };
   cache.lista = await B.listar(C.io, alm);

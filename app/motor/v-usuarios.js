@@ -28,7 +28,7 @@ async function cargar() {
   await recargar();
 }
 async function recargar() {
-  const rev0 = X.R?.revision;
+  const rev0 = X.R?.revision; try { X.ficha = await PR.leerFicha(X.io, X.P); } catch { X.ficha = null; }
   try { X.R = await PR.leerRegistro(X.io, X.P); X.ver = X.R ? await PR.verificarRegistro(X.R) : null; } catch (e) { RAIZ.innerHTML = `<div class="note err">No se puede leer la carpeta del proyecto: ${esc(e.message)}</div>`; return; }
   /* Usuarios que ya tenía un módulo antes del registro común (gancho semillaRegistro) y resúmenes públicos (para adoptar roles). */
   X.semilla = null; for (const [id, x] of Object.entries(await MOD.llamar('semillaRegistro', X.io, X.P).catch(() => ({})))) if (x?.usuarios && !X.semilla) X.semilla = { modulo: id, ...x };
@@ -49,7 +49,7 @@ function sesion() {
 
 function render() {
   if (PAGINA) sesion();
-  if (PAGINA) $('#proj').textContent = X.R ? `${X.R.proyecto.codigo || ''} · ${X.R.proyecto.nombre || ''} · registro r${X.R.revision}` : X.P;
+  if (PAGINA) $('#proj').textContent = X.R ? `${X.ficha?.codigo || X.R.proyecto.codigo || ''} · ${X.ficha?.nombre || X.R.proyecto.nombre || ''} · registro r${X.R.revision}` : X.P;
   if (!X.R) return renderSinRegistro();
   const p = permisos(), mios = MODS().filter(m => p.g[m.id]);
   const us = Object.values(X.R.usuarios).filter(u => (X.bajas || u.activo) && (!X.q || (u.nombre + ' ' + (u.cuenta || '')).toLowerCase().includes(X.q)))

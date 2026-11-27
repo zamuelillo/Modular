@@ -19,7 +19,7 @@ export function vistaRegistro(main, C) {
   main.querySelector('#expReg').onclick = () => {
     const q = x => { x = String(x ?? ''); return /[;"\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
     const csv = '﻿' + [['n', 'fecha', 'tipo', 'cuenta', 'rol', 'requisito', 'rev', 'de', 'a', 'comentario', 'hash'], ...d.registro.map(e => [e.n, e.fecha, e.tipo, e.cuenta, e.rol, d.requisitos[e.requisito]?.id || e.objetivo || '', e.rev, e.estadoDe, e.estadoA, e.comentario || e.detalle, e.hash])].map(r => r.map(q).join(';')).join('\r\n');
-    descargar(C.io, `registro-${d.proyecto.codigo}.csv`, csv, 'text/csv');
+    descargar(C.io, `registro-${C.codigoProyecto()}.csv`, csv, 'text/csv');
   };
 }
 
@@ -115,8 +115,9 @@ function tarjetaRedaccion(d, ro) {
 export function vistaConfig(main, C) {
   const d = C.d, admin = C.puede('admin'), ro = admin ? '' : 'disabled', cfg = d.config;
   main.innerHTML = `<div class="view"><h2>Configuración del proyecto</h2>${admin ? '' : '<div class="note">Solo un administrador puede cambiar la configuración.</div>'}
-    <div class="card"><h3>Proyecto</h3><div class="grid3"><label class="f"><span>Nombre</span><input class="inp" id="pn" value="${esc(d.proyecto.nombre)}" ${ro}></label><label class="f"><span>Código</span><input class="inp mono" id="pc" value="${esc(d.proyecto.codigo)}" ${ro}></label>
+    <div class="card"><h3>Proyecto</h3><div class="grid3"><label class="f"><span>Nombre</span><input class="inp" value="${esc(C.nombreProyecto())}" disabled></label><label class="f"><span>Código</span><input class="inp mono" value="${esc(C.codigoProyecto())}" disabled></label>
       <label class="tog" style="align-self:end"><input type="checkbox" id="sep" ${cfg.separacion ? 'checked' : ''} ${ro}> Separación de funciones</label></div>
+      <p class="muted small">El nombre y el código son del proyecto: los cambia un superusuario en la <a href="../../inicio.html?elegir">pantalla inicial</a> y valen para todos los módulos.</p>
       <p class="muted small">Carpeta: <span class="mono">${esc(C.sync.carpeta)}</span> · almacén creado ${fecha(d.creado)} · esquema ${d.esquema}</p></div>
     <div class="grid2"><div class="card"><h3>Tipos de requisito (${cfg.tipos.length})</h3><table class="t"><thead><tr><th>Código</th><th>Nombre</th></tr></thead><tbody id="tipos">${cfg.tipos.map(t => `<tr><td><input class="inp mono" value="${esc(t.codigo)}" data-t="codigo" ${ro}></td><td><input class="inp" value="${esc(t.nombre)}" data-t="nombre" ${ro}></td></tr>`).join('')}</tbody></table>
       ${admin ? '<button class="btn sm" id="masTipo" style="margin-top:6px">+ Tipo</button>' : ''}</div>
@@ -138,7 +139,7 @@ export function vistaConfig(main, C) {
     const n = k => { const v = Number(String(main.querySelector(`[data-rd="${k}"]`).value).replace(',', '.')); return isFinite(v) ? v : 0; }, u = k => main.querySelector(`[data-rd="${k}"]`).value.trim();
     const redaccion = { tol: { acc: n('tol.acc'), lim: n('tol.lim') }, swapTol: { acc: n('swapTol.acc'), lim: n('swapTol.lim') },
       crecimiento: { Estimado: n('crecimiento.Estimado'), Calculado: n('crecimiento.Calculado'), Medido: n('crecimiento.Medido') }, unidades: { size: u('unidades.size') || 'L', weight: u('unidades.weight') || 'kg', power: u('unidades.power') || 'W' } };
-    await C.sync.config({ ...cfg, tipos, fases, separacion: main.querySelector('#sep').checked, redaccion }, { nombre: main.querySelector('#pn').value.trim(), codigo: main.querySelector('#pc').value.trim().toUpperCase() });
+    await C.sync.config({ ...cfg, tipos, fases, separacion: main.querySelector('#sep').checked, redaccion }, undefined);
     toast('Configuración guardada; se publicará');
   };
   main.querySelectorAll('[data-s]').forEach(tr => {
