@@ -263,14 +263,12 @@
                     ${nnLab('Inicio', 'Start', `<input id="nn-start" type="date" onchange="nnDates()" class="${S}">`)}
                     ${nnLab('Fecha límite', 'Due', `<input id="nn-due" type="date" onchange="nnDates()" class="${S}">`)}
                 </div>
-                ${isProd ? `<div class="border border-slate-700 rounded p-2"><label class="text-xs text-slate-300 flex items-center gap-2"><input id="nn-rdi" type="checkbox" onchange="document.getElementById('nn-rdi-box').classList.toggle('hidden',!this.checked)" class="accent-cyan-500"> I+D+I <span class="font-mono text-[10px] text-slate-500">RDI</span></label>
-                    <div id="nn-rdi-box" class="hidden grid grid-cols-2 gap-2 mt-2">${nnLab('Techo de gasto (€)', 'Budget', `<input id="nn-budget" type="number" min="0" step="1000" value="0" class="${S}">`)}${nnLab('Gastado (€)', 'Spent', `<input id="nn-spent" type="number" min="0" step="1000" value="0" class="${S}">`)}</div></div>` : ''}
-                <div class="text-[11px] text-slate-500"><span class="font-mono">Budget</span> y <span class="font-mono">Progress</span> se calculan a partir de las tareas${isProd ? ' (salvo el techo de gasto de un producto I+D+I)' : ''}.</div>
+                <div class="text-[11px] text-slate-500"><span class="font-mono">Progress</span> se calcula a partir de las tareas.</div>
                 <div class="border-t border-slate-700 pt-2 text-xs font-bold text-slate-300">Tarea inicial <span class="font-mono text-[10px] font-normal text-slate-500">fila Type = Task</span></div>
                 ${nnLab('Tarea', 'Name', `<input id="nn-task" class="${S}" placeholder="Definición y alcance">`)}
                 <div class="grid grid-cols-2 gap-2">
                     ${nnLab('Inicio', 'Start', `<input id="nn-ts" type="date" oninput="this.dataset.touched=1" class="${S}">`)}${nnLab('Fin', 'Due', `<input id="nn-te" type="date" oninput="this.dataset.touched=1" class="${S}">`)}
-                    ${nnLab('Responsable', 'Owner', ownerSelect('', '', S).replace('<select ', '<select id="nn-towner" '))}${nnLab('Presupuesto (€)', 'Budget', `<input id="nn-tb" type="number" min="0" step="500" value="0" class="${S}">`)}
+                    ${nnLab('Responsable', 'Owner', ownerSelect('', '', S).replace('<select ', '<select id="nn-towner" '))}
                 </div>
                 <div class="border-t border-slate-700 pt-2 text-xs font-bold text-slate-300">Hito <span class="font-mono text-[10px] font-normal text-slate-500">Milestones</span></div>
                 <div class="grid grid-cols-2 gap-2">${nnLab('Título', 'Título', `<input id="nn-ms" class="${S}" placeholder="Hito de entrega">`)}${nnLab('Fecha', 'AAAA-MM-DD', `<input id="nn-msd" type="date" oninput="this.dataset.touched=1" class="${S}">`)}</div>
@@ -304,10 +302,10 @@
             const isProd = !newNodeCtx.parentId, own = (team[0] || {}).name || '';
             const t0 = isProd ? 'Product' : (NEXT_TYPE[(globalNodes[newNodeCtx.parentId].type || '').toLowerCase()] || 'System'), t1 = NEXT_TYPE[t0.toLowerCase()] || 'Component';
             return [H,
-                `NUEVO-1;;${t0};Nombre del ${isProd ? 'producto' : 'nodo'};3;0;On Track;0;;Hito de entrega:2027-06-30;${isProd ? (cur().families[0] || '') : ''};${own};${own};;;;;;Descripción breve (hasta ${DESC_MAX} caracteres, sin punto y coma)`,
-                `NUEVO-1-1;NUEVO-1;${t1};Primer subnivel;3;0;On Track;0;;;;${own};${own};;;;;;`,
-                `NUEVO-1-1-T1;NUEVO-1-1;Task;Diseño;;10000;;0;;;;${own};;2027-01-11;2027-02-26;;0;;`,
-                `NUEVO-1-1-T2;NUEVO-1-1;Task;Pruebas;;5000;;0;;;;${own};;2027-03-01;2027-04-30;;0;;`].join('\n') + '\n';
+                `NUEVO-1;;${t0};Nombre del ${isProd ? 'producto' : 'nodo'};3;;On Track;0;;Hito de entrega:2027-06-30;${isProd ? (cur().families[0] || '') : ''};${own};${own};;;;;;Descripción breve (hasta ${DESC_MAX} caracteres, sin punto y coma)`,
+                `NUEVO-1-1;NUEVO-1;${t1};Primer subnivel;3;;On Track;0;;;;${own};${own};;;;;;`,
+                `NUEVO-1-1-T1;NUEVO-1-1;Task;Diseño;;;;0;;;;${own};;2027-01-11;2027-02-26;;;;`,
+                `NUEVO-1-1-T2;NUEVO-1-1;Task;Pruebas;;;;0;;;;${own};;2027-03-01;2027-04-30;;;;`].join('\n') + '\n';
         }
         // Revisión del CSV antes de añadirlo: IDs renombrados, errores por línea, recálculos y validación
         let nnPending = null;
@@ -396,14 +394,14 @@
             if (g('nn-start') && g('nn-due') && g('nn-due') < g('nn-start')) { toast('La fecha límite no puede ser anterior a la fecha de inicio.'); return; }
             const ts = g('nn-ts'), te = g('nn-te');
             if (ts && te && te < ts) { toast('La tarea inicial no puede terminar antes de empezar.'); return; }
-            const owner0 = g('nn-owner'), rdi = !!(document.getElementById('nn-rdi') || {}).checked && type === 'Product';
+            const owner0 = g('nn-owner');
             const tm = [...document.querySelectorAll('#nn-team .nn-on')].map(b => b.dataset.n);
             if (owner0 && !tm.includes(owner0)) tm.unshift(owner0);
             globalNodes[id] = {
-                id, parentId: parentId || null, type, name, trl: g('nn-trl') || '1', budget: rdi ? String(Math.max(0, parseInt(g('nn-budget')) || 0)) : '0', status: g('nn-status') || 'On Track', progress: '0',
-                tasks: [{ pr: 0, done: false, text: clean(g('nn-task')) || 'Definición y alcance', w: 1, b: Math.max(0, parseFloat(g('nn-tb')) || 0), o: g('nn-towner') || owner0, ac: 0, s: ts, e: te }],
+                id, parentId: parentId || null, type, name, trl: g('nn-trl') || '1', budget: '', status: g('nn-status') || 'On Track', progress: '0',
+                tasks: [{ pr: 0, done: false, text: clean(g('nn-task')) || 'Definición y alcance', w: 1, o: g('nn-towner') || owner0, s: ts, e: te }],
                 milestones: [{ title: clean(g('nn-ms')) || 'Hito de entrega', date: g('nn-msd') || g('nn-due') || '' }], children: [], inheritedRisk: false, family: type === 'Product' ? g('nn-family') : '', owner: owner0, team: tm,
-                start: g('nn-start'), due: g('nn-due'), rdi, spent: rdi ? String(Math.max(0, parseInt(g('nn-spent')) || 0)) : '', desc: descClean(g('nn-desc')).slice(0, DESC_MAX)
+                start: g('nn-start'), due: g('nn-due'), rdi: false, spent: '', weight: null, desc: descClean(g('nn-desc')).slice(0, DESC_MAX)
             };
             closeNewNode();
             persist();

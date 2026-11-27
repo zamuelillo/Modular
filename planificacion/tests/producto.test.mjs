@@ -53,8 +53,10 @@ test('nuevo producto: la ventana muestra las columnas del CSV y lo que se introd
   const { page, close } = await openApp();
   await page.evaluate(() => { goHome(); openNewNode(''); });
   const labels = await page.evaluate(() => [...document.querySelectorAll('#nn-body .font-mono')].map(e => e.textContent.trim()));
-  for (const c of ['ID', 'Type', 'Name', 'Description', 'Parent_ID', 'Family', 'Owner', 'Status', 'Team', 'TRL', 'Start', 'Due', 'RDI', 'Budget', 'Spent', 'Milestones'])
+  for (const c of ['ID', 'Type', 'Name', 'Description', 'Parent_ID', 'Family', 'Owner', 'Status', 'Team', 'TRL', 'Start', 'Due', 'Milestones'])
     assert.ok(labels.includes(c), 'falta la columna ' + c + ' en la ventana');
+  for (const c of ['RDI', 'Budget', 'Spent']) assert.ok(!labels.includes(c), 'sin datos económicos: ' + c);
+  assert.equal(await page.locator('#nn-rdi, #nn-budget, #nn-spent, #nn-tb').count(), 0);
   await page.fill('#nn-name', 'Misil Beta');
   assert.equal(await page.textContent('#nn-idp'), 'PROD-MISIL-BETA');
   await page.fill('#nn-desc', 'Misil de corto alcance; segunda iteración');
@@ -66,17 +68,15 @@ test('nuevo producto: la ventana muestra las columnas del CSV y lo que se introd
   await page.selectOption('#nn-trl', '4');
   await page.fill('#nn-start', '2027-01-04'); await page.dispatchEvent('#nn-start', 'change');
   await page.fill('#nn-due', '2027-06-30'); await page.dispatchEvent('#nn-due', 'change');
-  await page.check('#nn-rdi');
-  await page.fill('#nn-budget', '250000'); await page.fill('#nn-spent', '1000');
-  await page.fill('#nn-task', 'Requisitos'); await page.fill('#nn-tb', '12000');
+  await page.fill('#nn-task', 'Requisitos');
   await page.fill('#nn-ms', 'PDR');
   const fam = await page.evaluate(() => document.getElementById('nn-family').value);
   await page.click('#node-modal button:has-text("CREAR")');
   await page.waitForTimeout(300);
   const [p] = await csvRows(page, 'PROD-MISIL-BETA;'), [t] = await csvRows(page, 'PROD-MISIL-BETA-T1;');
   assert.deepEqual([p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[9], p[10], p[11], p[12], p[13], p[14], p[15], p[16], p[18]],
-    ['PROD-MISIL-BETA', '', 'Product', 'Misil Beta', '4', '250000', 'At Risk', 'PDR:2027-06-30', fam, 'Carlos Ruiz', 'Carlos Ruiz|Marta Vidal', '2027-01-04', '2027-06-30', 'RDI', '1000', 'Misil de corto alcance, segunda iteración']);
-  assert.deepEqual([t[1], t[2], t[3], t[5], t[11], t[13], t[14]], ['PROD-MISIL-BETA', 'Task', 'Requisitos', '12000', 'Carlos Ruiz', '2027-01-04', '2027-06-30']);
+    ['PROD-MISIL-BETA', '', 'Product', 'Misil Beta', '4', '', 'At Risk', 'PDR:2027-06-30', fam, 'Carlos Ruiz', 'Carlos Ruiz|Marta Vidal', '2027-01-04', '2027-06-30', '', '', 'Misil de corto alcance, segunda iteración']);
+  assert.deepEqual([t[1], t[2], t[3], t[5], t[11], t[13], t[14]], ['PROD-MISIL-BETA', 'Task', 'Requisitos', '', 'Carlos Ruiz', '2027-01-04', '2027-06-30']);
   // la tarea inicial aparece en el Gantt con esas fechas
   const it = await page.evaluate(() => { const i = planItems().find(x => x.id === 'PROD-MISIL-BETA-T1'); return [i.start, fromDay(schedule(gplan()).res[i.id].e - 1)]; });
   assert.deepEqual(it, ['2027-01-04', '2027-06-30']);
@@ -90,9 +90,9 @@ test('nuevo producto desde CSV: plantilla, revisión con errores por línea, IDs
   const tpl = await page.evaluate(() => nnTemplate());
   assert.match(tpl.split('\n')[0], /;Weight;Description$/);
   // con errores: línea 3 apunta a un padre inexistente dentro del CSV pegado
-  await page.fill('#nn-csv', tpl.replace('NUEVO-1-1;NUEVO-1;', 'NUEVO-1-1;NUEVO-1;').replace('NUEVO-1-1-T2;NUEVO-1-1;Task;Pruebas;;5000', 'NUEVO-1-1-T2;NUEVO-1-1;Task;Pruebas;;cinco'));
+  await page.fill('#nn-csv', tpl.replace('NUEVO-1-1;NUEVO-1;', 'NUEVO-1-1;NUEVO-1;').replace('NUEVO-1-1-T2;NUEVO-1-1;Task;Pruebas;;;;0', 'NUEVO-1-1-T2;NUEVO-1-1;Task;Pruebas;;;;cinco'));
   await page.click('#node-modal button:has-text("REVISAR")');
-  assert.match(await page.textContent('#nn-review'), /Línea 5 · Budget «cinco» no es un número/);
+  assert.match(await page.textContent('#nn-review'), /Línea 5 · Progress «cinco» no es un número/);
   assert.equal(await page.isDisabled('#nn-imp'), true);
   // válido: se añade
   await page.fill('#nn-csv', tpl);
@@ -110,13 +110,13 @@ test('nuevo producto desde CSV: plantilla, revisión con errores por línea, IDs
   await close();
 });
 
-test('importación: avisa de columnas de más y de Budget/Progress que se recalculan', async () => {
+test('importación: avisa de columnas de más y de Progress que se recalcula; Budget ya no se usa', async () => {
   const { page, close } = await openApp();
   const csv = HEAD + '\nP;;Product;P;5;90000;On Track;40;;;;;;;;;;;Con ; dentro;extra\nP-T1;P;Task;T;;1000;;0;;;;;;;;;;;\n';
   const L = await page.evaluate(c => lintCsv(c), csv);
   const w = L.warns.map(x => x.line + ':' + x.msg).join('\n');
   assert.match(w, /^2:Tiene 21 columnas/m);
-  assert.match(w, /^2:Budget de «P» \(90000\) se recalcula/m);
+  assert.doesNotMatch(w, /Budget/);
   assert.match(w, /^2:Progress de «P» \(40\) se recalcula/m);
   assert.deepEqual(L.errors, []);
   await close();

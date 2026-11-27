@@ -225,3 +225,17 @@ test('caso grande (111 nodos, 400 tareas) carga y planifica en menos de 3 s', as
   assert.ok(t[0] < 3000, 'tardó ' + Math.round(t[0]) + ' ms');
   assert.equal(t[1], 400);
 });
+
+test('sin datos económicos: el avance de cada nivel pondera a los hijos por su Weight (vacío = 1) y conserva Budget/Spent/RDI', async () => {
+  const H = 'ID;Parent_ID;Type;Name;TRL;Budget;Status;Progress;Tasks;Milestones;Family;Owner;Team;Start;Due;RDI;Spent;Weight;Description';
+  const csv = [H, 'P;;Product;P;3;500000;On Track;;;;;;;;;RDI;12000;;', 'A;P;System;A;;900000;;;;;;;;;;;;3;', 'B;P;System;B;;10;;;;;;;;;;;;;',
+    'A-T1;A;Task;Hecha;;7000;;100;;;;;;;;;;1;', 'B-T1;B;Task;Pendiente;;5;;0;;;;;;;;;;1;'].join('\n');
+  await fresh(csv);
+  const r = await ev(() => ({ p: pctOf(agg(globalNodes.P)), w: [globalNodes.A.weight, globalNodes.B.weight], csv: document.getElementById('csv-input').value }));
+  assert.equal(r.p, 75, 'A pesa 3 y B pesa 1 (sin Weight): 3·100 % + 1·0 % = 75 %, sin importar los presupuestos');
+  assert.deepEqual(r.w, [3, null]);
+  const fila = id => r.csv.split('\n').find(l => l.startsWith(id + ';')).split(';');
+  assert.deepEqual([fila('P')[5], fila('P')[15], fila('P')[16], fila('A')[17], fila('A-T1')[5]], ['500000', 'RDI', '12000', '3', '7000'], 'los datos económicos antiguos se conservan al guardar');
+  const t = await ev(() => document.body.innerText);
+  assert.doesNotMatch(t, /€|Línea base|valor ganado|I\+D\+I/i);
+});

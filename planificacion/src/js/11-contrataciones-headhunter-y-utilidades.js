@@ -138,8 +138,7 @@
         function hhSet(k, f, v) {
             const hh = hireStore[k]; if (!hh) return;
             const d = hhD(hh.name);
-            if (f === 'fee') d.fee = Math.max(0, Math.min(100, parseFloat(v) || 0));
-            else if (f === 'salary') d.salary = Math.max(0, parseFloat(v) || 0);
+            if (f === 'salary') d.salary = Math.max(0, parseFloat(v) || 0);
             else d[f] = v;
             if (f === 'firm' && v && d.st === HH_ST[0]) d.st = HH_ST[1];
             dbSave(); showHh(k); renderHires();
@@ -162,25 +161,23 @@
         function hhBrief(k) { const hh = hireStore[k]; if (hh) showText('Encargo a headhunter · ' + hh.name, hhText(hh), 'encargo-headhunter.txt'); }
         function hhText(hh) {
             const d = hhD(hh.name), txt = hrText(hh.role, [hh]).replace('OFERTA DE EMPLEO', 'ENCARGO A EMPRESA DE SELECCIÓN (HEADHUNTER)');
-            return txt + '\n\n' + ['CONDICIONES DEL ENCARGO', '- Empresa: ' + (d.firm || '[a completar]'), '- Tipo: búsqueda directa / retained search.', '- Honorarios: ' + (d.fee ? d.fee + ' % del salario bruto anual' + (d.salary ? ' (' + eur(d.salary * d.fee / 100) + ')' : '') : '[a completar]'), '- Plazo de presentación de candidatos: [a completar]', '- Garantía de reposición: [a completar]', '- Confidencialidad: el proyecto y el cliente no se revelan hasta fase final.'].join('\n');
+            return txt + '\n\n' + ['CONDICIONES DEL ENCARGO', '- Empresa: ' + (d.firm || '[a completar]'), '- Tipo: búsqueda directa / retained search.', '- Plazo de presentación de candidatos: [a completar]', '- Garantía de reposición: [a completar]', '- Confidencialidad: el proyecto y el cliente no se revelan hasta fase final.'].join('\n');
         }
         // Ficha de seguimiento de la búsqueda con headhunter
         function showHh(k) {
             const hh = hireStore[k];
             if (!hh) return;
             const d = hhD(hh.name), IN = 'bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-cyan-500';
-            const fee = d.fee && d.salary ? d.salary * d.fee / 100 : 0, names = provs().map(m => m.name);
+            const names = provs().map(m => m.name);
             document.getElementById('list-title').textContent = 'Headhunter · ' + hh.name;
             document.getElementById('list-body').innerHTML = `
-                <div class="text-xs text-slate-400">La búsqueda se externaliza a una empresa de selección, pero la persona se incorpora a plantilla (no es subcontratación). Aquí controlas el estado, los honorarios y los candidatos.</div>
+                <div class="text-xs text-slate-400">La búsqueda se externaliza a una empresa de selección, pero la persona se incorpora a plantilla (no es subcontratación). Aquí controlas el estado y los candidatos.</div>
                 <div class="flex flex-wrap gap-1">${HH_ST.map((s, i) => `<button onclick="hhSet(${k},'st','${s}')" class="px-2 py-1 rounded border text-[10px] font-bold ${d.st === s ? HH_COL[i] + ' bg-slate-700' : 'border-slate-700 text-slate-500 hover:bg-slate-800'}">${s}</button>`).join('')}</div>
                 <div class="grid grid-cols-2 gap-2 text-xs">
                     <label class="text-slate-400">Empresa de selección<input list="hh-firms" value="${esc(d.firm || '')}" onchange="hhSet(${k},'firm',this.value)" class="${IN} w-full mt-1" placeholder="Nombre"><datalist id="hh-firms">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
                     <label class="text-slate-400">Fecha del encargo<input type="date" value="${esc(d.date || '')}" onchange="hhSet(${k},'date',this.value)" class="${IN} w-full mt-1"></label>
                     <label class="text-slate-400">Salario bruto anual estimado (€)<input type="number" min="0" step="1000" value="${d.salary || ''}" onchange="hhSet(${k},'salary',this.value)" class="${IN} w-full mt-1"></label>
-                    <label class="text-slate-400">Honorarios (% del salario)<input type="number" min="0" max="100" step="1" value="${d.fee || ''}" onchange="hhSet(${k},'fee',this.value)" class="${IN} w-full mt-1"></label>
                 </div>
-                ${fee ? `<div class="text-xs text-slate-300">Honorarios estimados: <b class="text-white">${eur(fee)}</b></div>` : ''}
                 <div class="text-slate-400 text-xs font-bold tracking-widest uppercase">Candidatos (${d.cands.length})</div>
                 ${d.cands.map((c, i) => `<div class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded p-2 text-xs"><span class="flex-1 text-white">${esc(c.name)}</span><select onchange="hhCand(${k},${i},this.value)" class="${IN}">${CAND_ST.map(s => `<option ${s === c.st ? 'selected' : ''}>${s}</option>`).join('')}</select><button onclick="hhDelCand(${k},${i})" class="text-slate-500 hover:text-red-400" title="Quitar">✕</button></div>`).join('') || '<div class="text-slate-500 text-xs italic">Aún no hay candidatos presentados.</div>'}
                 <div class="flex gap-2"><input id="hh-cn" class="${IN} flex-1" placeholder="Nombre del candidato" onkeydown="if(event.key==='Enter')hhAddCand(${k})"><button onclick="hhAddCand(${k})" class="${ADD_BTN}">AÑADIR</button></div>

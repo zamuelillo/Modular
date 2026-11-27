@@ -1,11 +1,8 @@
 
-        // ---------- Valor ganado / análisis económico / TRL ----------
+        // ---------- TRL ----------
         const productsList = () => { const pr = Object.values(globalNodes).filter(x => /^product$/i.test(x.type)); return pr.length ? pr : treeRoots; };
         const TRL_DESC = ['—', 'Principios básicos observados', 'Concepto tecnológico formulado', 'Prueba de concepto experimental', 'Validación en laboratorio', 'Validación en entorno relevante', 'Prototipo demostrado en entorno relevante', 'Prototipo demostrado en entorno operativo', 'Sistema completo y cualificado', 'Sistema probado en misión real'];
         const trlDesc = v => TRL_DESC[parseInt(v)] || '';
-        const ratio = (a, b) => b > 0 ? a / b : null;
-        const f2 = v => v === null ? '—' : v.toFixed(2);
-        const idxCls = v => v === null ? 'text-slate-400' : v < 0.9 ? 'text-red-400' : v < 1 ? 'text-amber-400' : 'text-green-400';
         function openTrl(id) {
             const n = globalNodes[id];
             if (!n) return;
@@ -13,36 +10,6 @@
             document.getElementById('trl-modal').classList.remove('hidden');
         }
         function pickTrl(id, v) { document.getElementById('trl-modal').classList.add('hidden'); setField(id, 'trl', v); }
-        function showEco() {
-            const rows = productsList().map(p => ({ p, a: agg(p) }));
-            const std = rows.filter(x => !x.p.rdi), rd = rows.filter(x => x.p.rdi);
-            const T = combine(std.map(x => x.a));
-            const cpi = ratio(T.bd, T.ac), spi = ratio(T.evs, T.pv), eac = cpi ? T.b / cpi : null;
-            const kp = (l, v, c = 'text-white') => `<div class="bg-slate-900 border border-slate-700 rounded p-3"><div class="text-[9px] md:text-[10px] text-slate-500 uppercase tracking-normal whitespace-nowrap">${l}</div><div class="font-mono text-lg ${c}">${v}</div></div>`;
-            const td = 'text-right font-mono';
-            const tr = x => { const a = x.a; return `<tr class="border-t border-slate-700"><td class="py-1 pr-2 text-white">${esc(x.p.name)}</td><td class="${td}">${eur(a.b)}</td><td class="${td} text-green-400">${eur(a.bd)}</td><td class="${td}">${eur(a.ac)}</td><td class="${td} ${idxCls(ratio(a.bd, a.ac))}">${f2(ratio(a.bd, a.ac))}</td><td class="${td} ${idxCls(ratio(a.evs, a.pv))}">${f2(ratio(a.evs, a.pv))}</td><td class="${td}">${pctOf(a) ?? '—'}%</td><td class="${td}">${a.b > 0 ? Math.round(100 * a.bd / a.b) + '%' : '—'}</td></tr>`; };
-            const ce = rd.reduce((s, x) => s + x.a.ce, 0), cs = rd.reduce((s, x) => s + x.a.cs, 0);
-            const th = h => `<th class="text-right font-normal">${h}</th>`;
-            document.getElementById('list-title').textContent = 'Análisis económico · valor ganado';
-            document.getElementById('list-body').innerHTML = `
-                <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
-                    ${kp('Asignado (BAC)', eur(T.b))}${kp('Valor ganado (VG)', eur(T.bd), 'text-green-400')}${kp('Coste real (CR)', eur(T.ac))}${kp('Valor planificado (VP)', eur(T.pv))}
-                    ${kp('CPI = VG/CR', f2(cpi), idxCls(cpi))}${kp('SPI = VG/VP', f2(spi), idxCls(spi))}${kp('EAC = BAC/CPI', eac === null ? '—' : eur(eac))}${kp('VAC = BAC − EAC', eac === null ? '—' : eur(T.b - eac), eac !== null && T.b < eac ? 'text-red-400' : 'text-white')}
-                </div>
-                <div class="grid grid-cols-2 gap-2">${kp('Avance técnico', (pctOf(T) ?? '—') + '%', 'text-cyan-400')}${kp('Avance económico (VG/BAC)', (T.b > 0 ? Math.round(100 * T.bd / T.b) : '—') + '%', 'text-green-400')}</div>
-                <div class="overflow-x-auto"><table class="w-full text-xs text-slate-400 min-w-[560px]"><thead><tr class="text-[10px] uppercase tracking-widest text-slate-500"><th class="text-left font-normal">Producto</th>${['BAC', 'VG', 'CR', 'CPI', 'SPI', 'Téc.', 'Econ.'].map(th).join('')}</tr></thead><tbody>${std.map(tr).join('')}</tbody></table></div>
-                ${rd.length ? `<div class="border-t border-slate-600 pt-3">
-                    <div class="text-xs font-bold text-cyan-400 uppercase tracking-widest mb-2">Asignado a productos I+D+I (techo de gasto, no agregado)</div>
-                    <div class="overflow-x-auto"><table class="w-full text-xs text-slate-400 min-w-[420px]"><thead><tr class="text-[10px] uppercase tracking-widest text-slate-500"><th class="text-left font-normal">Producto</th>${['Techo', 'Gastado', 'Consumido', 'Téc.'].map(th).join('')}</tr></thead><tbody>
-                        ${rd.map(x => `<tr class="border-t border-slate-700"><td class="py-1 pr-2 text-white">${esc(x.p.name)}</td><td class="${td}">${eur(x.a.ce)}</td><td class="${td}">${eur(x.a.cs)}</td><td class="${td} ${x.a.cs > x.a.ce ? 'text-red-400' : ''}">${x.a.ce > 0 ? Math.round(100 * x.a.cs / x.a.ce) + '%' : '—'}</td><td class="${td}">${pctOf(x.a) ?? '—'}%</td></tr>`).join('')}
-                        ${rd.length > 1 ? `<tr class="border-t border-slate-600 font-bold text-white"><td class="py-1 pr-2">Total I+D+I</td><td class="${td}">${eur(ce)}</td><td class="${td}">${eur(cs)}</td><td class="${td}">${ce > 0 ? Math.round(100 * cs / ce) + '%' : '—'}</td><td></td></tr>` : ''}
-                    </tbody></table></div>
-                </div>` : ''}
-                <div class="border-t border-slate-600 pt-3"><div class="text-xs font-bold text-violet-300 uppercase tracking-widest mb-2">Subcontratación</div>${subTable(subSummary())}</div>
-                <div class="text-[10px] text-slate-500">VG = presupuesto × % de avance de cada tarea · CR = coste real registrado · VP = presupuesto × tiempo transcurrido entre inicio y fecha límite del nodo (solo nodos con ambas fechas; el SPI se calcula sobre ese subconjunto).</div>`;
-            document.getElementById('list-modal').classList.remove('hidden');
-        }
-
         // ---------- Listas de nodos en riesgo / retrasados ----------
         function prodOf(n) { let p = n; while (p) { if (/^product$/i.test(p.type)) return p; p = globalNodes[p.parentId]; } return null; }
         function scopeNodes() {

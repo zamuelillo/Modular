@@ -36,7 +36,8 @@ test('importación: formato de Excel en español (fechas dd/mm/aaaa y serie, mil
   const r = await ev(page, () => ({ name: globalNodes.P1.name, desc: globalNodes.P1.desc, t: globalNodes.S1.tasks.map(t => [t.id, t.b, t.pr, t.s, t.e, t.ac].join('|')) }));
   assert.equal(r.name, 'Radar; banda X, rev. 2');
   assert.equal(r.desc, 'Desc, con, punto y coma');
-  assert.deepEqual(r.t, ['T1|12500|50|2027-01-15|2027-02-28|1200.5', 'T2|8000.75|25|2027-03-01|2027-03-31|0']);
+  // Budget y Spent ya no se usan: se conservan tal cual, sin convertir
+  assert.deepEqual(r.t, ['T1|12.500|50|2027-01-15|2027-02-28|1.200,50', 'T2|8000,75|25|2027-03-01|2027-03-31|']);
   // el nombre con «;» sale entre comillas y vuelve igual
   const back = await ev(page, () => { const c = document.getElementById('csv-input').value; return [c.split('\n').find(l => l.startsWith('P1;')), parsePbs(c).nodes.P1.name]; });
   assert.match(back[0], /^P1;;Product;"Radar; banda X, rev. 2";/);

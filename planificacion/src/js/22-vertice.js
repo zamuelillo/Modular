@@ -333,7 +333,7 @@
                 .map(n => ({ id: n.id, titulo: n.name, sub: (T[n.type] || n.type) + (n.owner ? ' · ' + n.owner : '') + (n.status ? ' · ' + n.status : ''), abrir: () => goNode(n.id) }));
         }
         const VX_TUT = [{ id: 'basico', titulo: 'Primeros pasos', desc: 'Cabecera, árbol PBS, planificación y manual.', pasos: [
-            { t: 'Planificación', x: 'Árbol de producto (PBS) con tareas e hitos, avance técnico y económico, planificación, recursos, contrataciones y subcontratación. La PBS es la del proyecto activo y la comparte todo el equipo.' },
+            { t: 'Planificación', x: 'Árbol de producto (PBS) con tareas e hitos, avance técnico, planificación, recursos, contrataciones y subcontratación. La PBS es la del proyecto activo y la comparte todo el equipo.' },
             { t: 'Pestañas', x: 'PBS (árbol y fichas), Planificación (Gantt), Contrataciones, Subcontratación y Configuración.', sel: 'header.vx-tabs' },
             { t: 'Estado', x: 'Si tus cambios están guardados en la carpeta del proyecto, la revisión publicada y los conflictos.', sel: '#vx-chip' },
             { t: 'Buscar', x: 'Pulsa «Buscar» o Ctrl K para ir a un producto, sistema o componente.', sel: '#vx-buscar' },

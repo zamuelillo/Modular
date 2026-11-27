@@ -5,13 +5,13 @@ version: 1.0
 
 # Introducción {#introduccion}
 
-PBS Dashboard es una herramienta de gestión de ingeniería para seguir una cartera de productos organizada como **árbol PBS** (*Product Breakdown Structure*): portfolio → categoría → producto → sistema → subsistema → componente. Sobre ese árbol se registran **tareas** e **hitos**, se calcula el **avance** técnico y económico, se **planifica** en un Gantt con recursos y se gestionan **contrataciones** y **subcontrataciones**.
+PBS Dashboard es una herramienta de gestión de ingeniería para seguir una cartera de productos organizada como **árbol PBS** (*Product Breakdown Structure*): portfolio → categoría → producto → sistema → subsistema → componente. Sobre ese árbol se registran **tareas** e **hitos**, se calcula el **avance** técnico, se **planifica** en un Gantt con recursos y se gestionan **contrataciones** y **subcontrataciones**.
 
 Conceptos básicos:
 
 - **Dashboard**: un conjunto de datos independiente (su árbol, equipo, familias, proveedores, calendario y planificación). Puedes tener varios y cambiar entre ellos pulsando el título.
 - **Nodo**: cada elemento del árbol. Tiene tipo, nombre, descripción breve, responsable, equipo, fechas, TRL, estado, tareas e hitos.
-- **Tarea**: trabajo dentro de un nodo, con avance (0, 25, 50, 75 o 100 %), fechas, responsable, presupuesto y coste real. Las tareas determinan el avance, el presupuesto y las fechas del nodo.
+- **Tarea**: trabajo dentro de un nodo, con avance (0, 25, 50, 75 o 100 %), fechas, peso y responsable. Las tareas determinan el avance y las fechas del nodo. La PBS no lleva datos económicos.
 - **Actividad**: cada barra del Gantt. Las tareas de la PBS se convierten en actividades de la planificación automáticamente.
 
 # Primeros pasos {#primeros-pasos}
@@ -26,9 +26,9 @@ Todo lo que cambias se guarda solo en el navegador. Para tener una copia en disc
 
 # Pantalla de inicio {#inicio}
 
-- **Indicadores**: número de productos, avance global técnico y económico, línea base total, nodos en riesgo y nodos retrasados. Los que llevan ▸ abren el detalle.
+- **Indicadores**: número de productos, avance global, nodos en riesgo y nodos retrasados. Los que llevan ▸ abren el detalle.
 - **Familias**: las tarjetas de producto se agrupan por familia (cabeceras de producto). Puedes plegarlas y desplegarlas (▾ / ▸, o *COLAPSAR TODO* / *EXPANDIR TODO*).
-- **Tarjeta de producto**: tipo e ID, nombre, **descripción breve**, estado, TRL, avance técnico y económico (valor ganado), línea base o techo de gasto (I+D+I), responsable, fechas y próximo hito. Pulsa la tarjeta para abrir el producto.
+- **Tarjeta de producto**: tipo e ID, nombre, **descripción breve**, estado, TRL, avance técnico, responsable, fechas y próximo hito. Pulsa la tarjeta para abrir el producto.
 - **📈 VISTA DIRECCIÓN** y **👥 VISTA EQUIPO**: informes de seguimiento (ver [Informes](#informes)).
 
 # Ficha de un nodo {#nodo}
@@ -36,16 +36,15 @@ Todo lo que cambias se guarda solo en el navegador. Para tener una copia en disc
 Al abrir un producto aparece el árbol a la izquierda y la ficha del nodo seleccionado a la derecha.
 
 - **Cabecera**: tipo e ID, nombre, descripción, familia, de quién depende, responsable, fechas, equipo, estado y TRL.
-- **Avance técnico (ponderado)**: suma de *peso × avance* de las tareas del nodo, combinada con la de sus subniveles.
+- **Avance técnico (ponderado)**: suma de *peso × avance* de las tareas del nodo, combinada con la de sus subniveles. Cada subnivel pesa según su **peso** (columna `Weight` del nodo, editable en ✎ EDITAR; vacío = 1, todos iguales); las tareas propias del nodo cuentan como un componente de peso 1.
 - **Pesos de las tareas**: si todas las tareas del nodo tienen inicio y fin, el peso de cada una es proporcional a su duración en días hábiles; si no, se usan los pesos del CSV (o reparto igual).
-- **Línea base presupuestaria**: suma de los presupuestos de tareas y subniveles; valor ganado (VG), coste real (CR), CPI (VG/CR) y SPI (VG/VP).
 - **Fechas del nodo**: el inicio es la fecha más temprana y el fin la más tardía de sus tareas y de sus nodos inferiores. Cuando se calculan así aparecen bloqueadas en edición (cámbialas en las tareas o en los subniveles).
-- **Tareas**: avance, texto, peso, inicio, fin, presupuesto, coste real y responsable. En una tarea al 100 % el responsable queda como *track record* («✔ Realizada por…»).
+- **Tareas**: avance, texto, peso, inicio, fin y responsable. En una tarea al 100 % el responsable queda como *track record* («✔ Realizada por…»).
 - **Hitos**: línea de tiempo del nodo.
 
 ## Editar {#edicion}
 
-Pulsa **✎ EDITAR** para cambiar campos, añadir o quitar tareas e hitos, cambiar el tipo o el padre, marcar el producto como I+D+I (con techo de gasto), editar la descripción (máximo 400 caracteres, con contador) o eliminar el nodo. Pulsa **VISUALIZAR** para volver al modo lectura. Los cambios se guardan al momento.
+Pulsa **✎ EDITAR** para cambiar campos, añadir o quitar tareas e hitos, cambiar el tipo, el padre o el peso del nodo, editar la descripción (máximo 400 caracteres, con contador) o eliminar el nodo. Pulsa **VISUALIZAR** para volver al modo lectura. Los cambios se guardan al momento.
 
 # Añadir productos y subniveles {#alta}
 
@@ -58,11 +57,10 @@ En modo edición, **+ AÑADIR PRODUCTO** (inicio) o **+ AÑADIR SUBNIVEL** (fich
 | Depende de · Familia | `Parent_ID` · `Family` |
 | Responsable · Estado · Equipo | `Owner` · `Status` · `Team` |
 | TRL · Inicio · Fecha límite | `TRL` · `Start` · `Due` |
-| I+D+I → Techo de gasto · Gastado (solo productos) | `RDI` → `Budget` · `Spent` |
-| Tarea inicial: nombre, inicio, fin, responsable, presupuesto | fila `Task` |
+| Tarea inicial: nombre, inicio, fin, responsable | fila `Task` |
 | Hito: título y fecha | `Milestones` |
 
-El responsable se añade al equipo y es el responsable por defecto de la tarea inicial; la tarea y el hito toman por defecto las fechas del nodo. *Budget* y *Progress* del nodo se calculan a partir de sus tareas (salvo el techo de gasto I+D+I).
+El responsable se añade al equipo y es el responsable por defecto de la tarea inicial; la tarea y el hito toman por defecto las fechas del nodo. *Progress* del nodo se calcula a partir de sus tareas.
 
 **Cargar desde CSV**: despliega *⬆ O CARGAR DESDE CSV*, descarga la **plantilla** si la necesitas, pega o abre el CSV y pulsa **REVISAR**. Verás los errores con el número de línea del texto pegado, los ID que se renombrarán por existir ya y la validación. **AÑADIR** solo se activa cuando no hay errores.
 
@@ -97,12 +95,12 @@ Al cargar un CSV de la PBS, sus tareas son las actividades del Gantt (conservan 
 - Por cada perfil: tareas que lo necesitan (con enlace al nodo), periodo y carga.
 - **Optimizar / Agrupar en el mínimo de personas**: reasigna las tareas pendientes al menor número de personas sin superar el 100 % diario y sin solapes.
 - **Perfil RRHH**: texto del puesto listo para copiar o descargar.
-- **Headhunter**: externaliza la búsqueda con seguimiento por estados (Propuesta → Encargo enviado → Candidatos presentados → Entrevistas → Oferta → Incorporado), candidatos, salario estimado y honorarios.
+- **Headhunter**: externaliza la búsqueda con seguimiento por estados (Propuesta → Encargo enviado → Candidatos presentados → Entrevistas → Oferta → Incorporado), candidatos, salario estimado.
 - Las tareas completadas no generan contratación.
 
 # Subcontratación {#subcontratacion}
 
-**🤝 SUBCONTRATACIÓN** recoge lo asignado a «Subcontratación» (nodos, tareas o actividades). Cada paquete sigue los estados Propuesto → Solicitud de oferta → Adjudicado → En curso → Entregado: solicitud de oferta a proveedores de la lista (⚙ Proveedores), registro de ofertas, adjudicación y seguimiento. Lo subcontratado no cuenta como sobrecarga ni genera contrataciones.
+**🤝 SUBCONTRATACIÓN** recoge lo asignado a «Subcontratación» (nodos, tareas o actividades). Cada paquete sigue los estados Propuesto → Solicitud de oferta → Adjudicado → En curso → Entregado: solicitud de oferta a proveedores de la lista (⚙ Proveedores), registro de ofertas, adjudicación (se elige el proveedor; no se registran importes) y seguimiento. Lo subcontratado no cuenta como sobrecarga ni genera contrataciones.
 
 # Informes {#informes}
 
@@ -113,7 +111,7 @@ Al cargar un CSV de la PBS, sus tareas son las actividades del Gantt (conservan 
 
 **✓ VALIDAR** (o Ctrl+Shift+D) revisa los datos sin modificarlos. El contador del botón muestra los errores (rojo) o, si no hay, los avisos (ámbar).
 
-- **Comprobaciones**: equipo, nodos, fechas (no válidas, invertidas o fuera de las del padre), tareas (avance, pesos, responsables, coste real), hitos, descripción (aviso si un producto no tiene; error si supera 400 caracteres), planificación (predecesoras, recursos, dedicaciones) y sobrecargas. Filtra por gravedad o texto; **ir** abre el nodo e **inspeccionar** muestra su ficha completa.
+- **Comprobaciones**: equipo, nodos, fechas (no válidas, invertidas o fuera de las del padre), tareas (avance, pesos, responsables), hitos, descripción (aviso si un producto no tiene; error si supera 400 caracteres), planificación (predecesoras, recursos, dedicaciones) y sobrecargas. Filtra por gravedad o texto; **ir** abre el nodo e **inspeccionar** muestra su ficha completa.
 - **Recursos**: actividades, esfuerzo y días de sobrecarga por persona.
 - **Inspector**: ficha de cualquier nodo, actividad o recurso.
 - **Datos** y **Errores**: tamaño de los datos y errores de ejecución.
@@ -136,7 +134,7 @@ ID;Parent_ID;Type;Name;TRL;Budget;Status;Progress;Tasks;Milestones;Family;Owner;
 
 Al importar:
 
-- Las columnas se reconocen **por su nombre**, en cualquier orden, en inglés o en español (*Nombre*, *Padre*, *Tipo*, *Responsable*, *Inicio*, *Fin*, *Avance*, *Presupuesto*, *Peso*, *Descripción*, *Predecesoras*…). Solo son obligatorias *ID* y *Name*; las columnas que no se reconocen se avisan.
+- Las columnas se reconocen **por su nombre**, en cualquier orden, en inglés o en español (*Nombre*, *Padre*, *Tipo*, *Responsable*, *Inicio*, *Fin*, *Avance*, *Peso*, *Descripción*, *Predecesoras*…). Solo son obligatorias *ID* y *Name*; las columnas que no se reconocen se avisan.
 - **Comillas como en Excel**: un texto entre comillas puede llevar `;` (al exportar, los textos con `;` salen entre comillas).
 - **Fechas** `AAAA-MM-DD`, `DD/MM/AAAA` o `D/M/AA` (también con `-` o `.`), y fechas de Excel guardadas como número.
 - **Números** en formato español o inglés: `12.500`, `12.500,75`, `0,3`, `1,5`, `60 %`.
@@ -152,7 +150,6 @@ Al importar:
 | Type | Portfolio, Category, Product, System, Subsystem, Component | `Task` (o `Tarea`) |
 | Name | Nombre | Texto de la tarea |
 | TRL | 1–9 | — |
-| Budget | Se recalcula desde las tareas (salvo techo I+D+I) | Presupuesto (€) |
 | Status | On Track, Delayed, At Risk | — |
 | Progress | Se recalcula desde las tareas | 0, 25, 50, 75 o 100 |
 | Tasks | Formato antiguo (opcional) | — |
@@ -161,13 +158,13 @@ Al importar:
 | Owner | Responsable | Responsable (o quién la realizó) |
 | Team | Personas separadas por barra vertical (`\|`) | — |
 | Start / Due | Fechas (se calculan si hay tareas o subniveles con fechas) | Inicio / fin |
-| RDI | `RDI` en productos I+D+I | — |
-| Spent | Gastado (I+D+I) | Coste real (€) |
-| Weight | — | Peso (se recalcula por duración si todas las tareas del nodo tienen fechas) |
+| Weight | Peso del nodo en el avance de su padre (vacío = 1) | Peso (se recalcula por duración si todas las tareas del nodo tienen fechas) |
+
+Las columnas económicas de versiones anteriores (`Budget`, `Spent`, `RDI`) ya no se usan: se aceptan y se conservan tal cual al guardar, pero no se muestran ni intervienen en ningún cálculo.
 | Description | Descripción breve (máx. 400) | — |
 | Predecessors | — | Tareas de las que depende (fin → inicio), separadas por `\|`; con desfase en días hábiles: `T1:2` |
 
-Formato antiguo de tareas (columna *Tasks*), aún admitido: `[x] Texto~peso~€~Responsable~CosteReal` separadas por `|`. Los CSV sin las columnas *Description* o *Predecessors* se cargan igual. Una carga con errores no cambia los datos: se mantiene lo anterior y se indica la línea del error.
+Formato antiguo de tareas (columna *Tasks*), aún admitido: `[x] Texto~peso~€~Responsable~CosteReal` (los importes se conservan pero no se usan) separadas por `|`. Los CSV sin las columnas *Description* o *Predecessors* se cargan igual. Una carga con errores no cambia los datos: se mantiene lo anterior y se indica la línea del error.
 
 # Datos, copias y recuperación {#datos}
 

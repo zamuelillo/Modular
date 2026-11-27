@@ -53,19 +53,19 @@
                 if (!own && !tasks.length && !acts.length) return;
                 const rs = acts.map(a => sch.res[a.id]).filter(Boolean);
                 const from = rs.length ? fromDay(Math.min(...rs.map(r => r.s))) : (n.start || ''), to = rs.length ? fromDay(Math.max(...rs.map(r => r.e - 1))) : (n.due || '');
-                const effort = rs.reduce((a, r) => a + (r.ef - r.es), 0), budget = tasks.reduce((a, t) => a + (t.b || 0), 0);
+                const effort = rs.reduce((a, r) => a + (r.ef - r.es), 0);
                 const tw = tasks.reduce((a, t) => a + (t.w || 0), 0);
                 const prog = tasks.length ? Math.round(tw ? tasks.reduce((a, t) => a + (t.w || 0) * t.pr, 0) / tw : tasks.reduce((a, t) => a + t.pr, 0) / tasks.length) : acts.length ? Math.round(acts.reduce((a, i) => a + (i.pr || 0), 0) / acts.length) : (parseInt(n.progress) || 0);
                 const d = subData()[n.id] = subData()[n.id] || {};
                 d.offers = d.offers || [];
-                out.push({ n, own, tasks, acts, from, to, effort, budget, prog, d });
+                out.push({ n, own, tasks, acts, from, to, effort, prog, d });
             });
             return out;
         }
         const subD = id => { const d = subData()[id] = subData()[id] || {}; d.offers = d.offers || []; return d; };
         function subSet(id, f, v) {
             const d = subD(id);
-            d[f] = f === 'val' ? Math.max(0, parseFloat(v) || 0) : v;
+            d[f] = v;
             dbSave(); renderSub();
         }
         function subRequest(id, pk) {
@@ -75,23 +75,23 @@
             if (free) names.push(free);
             const add = names.filter(nm => !d.offers.some(o => o.prov === nm));
             if (!add.length) { toast('Elige al menos un proveedor nuevo (de la lista o escrito a mano).'); return; }
-            add.forEach(nm => d.offers.push({ prov: nm, st: 'Solicitada', amt: 0 }));
+            add.forEach(nm => d.offers.push({ prov: nm, st: 'Solicitada' }));
             if (!SUB_ST.includes(d.st) || SUB_ST.indexOf(d.st) < 1) d.st = SUB_ST[1];
             dbSave(); renderSub(); subRfq(id, add);
         }
-        function subOffer(id, k, f, v) { const o = subD(id).offers[k]; if (!o) return; if (f === 'amt') o.amt = Math.max(0, parseFloat(v) || 0); else o.st = v; dbSave(); renderSub(); }
+        function subOffer(id, k, f, v) { const o = subD(id).offers[k]; if (!o) return; o.st = v; dbSave(); renderSub(); }
         function subAward(id, k) {
             const d = subD(id), o = d.offers[k];
             if (!o) return;
             d.offers.forEach((x, j) => { x.st = j === k ? 'Adjudicada' : (x.st === 'Descartada' ? x.st : 'No adjudicada'); });
-            d.award = o.prov; d.val = o.amt || d.val || 0;
+            d.award = o.prov;
             if (SUB_ST.indexOf(d.st) < 2) d.st = SUB_ST[2];
             dbSave(); renderSub();
         }
         function subUnaward(id) {
             const d = subD(id);
             d.offers.forEach(x => { if (x.st === 'Adjudicada' || x.st === 'No adjudicada') x.st = 'Recibida'; });
-            d.award = ''; d.val = 0; d.st = SUB_ST[1];
+            d.award = ''; d.st = SUB_ST[1];
             dbSave(); renderSub();
         }
         function subDelOffer(id, k) { const d = subD(id), o = d.offers[k]; if (!o) return; if (o.st === 'Adjudicada') { subUnaward(id); } d.offers.splice(k, 1); if (!d.offers.length && SUB_ST.indexOf(d.st) === 1) d.st = SUB_ST[0]; dbSave(); renderSub(); }
@@ -107,8 +107,7 @@
             p.acts.forEach(a => L.push(`- Actividad: ${a.name} (${a.dur} d háb.)`));
             L.push('', '2. PLAZOS', `- Inicio previsto: ${p.from || '[a completar]'}`, `- Fin previsto: ${p.to || '[a completar]'}`, `- Esfuerzo estimado de referencia: ${p.effort ? p.effort + ' días-persona' : '[a completar]'}`);
             if (n.milestones.length) { L.push('', '3. HITOS DE ENTREGA'); n.milestones.forEach(m => L.push(`- ${m.title}${m.date ? ' · ' + m.date : ''}`)); }
-            L.push('', `${n.milestones.length ? '4' : '3'}. PRESUPUESTO DE REFERENCIA`, `- ${p.budget ? eur(p.budget) : '[a completar]'}`);
-            L.push('', 'DOCUMENTACIÓN A PRESENTAR', '- Propuesta técnica y plan de trabajo', '- Oferta económica desglosada', '- Referencias de proyectos similares', '- Condiciones de calidad, confidencialidad y propiedad intelectual', '', 'Fecha límite de ofertas: [a completar]', 'Contacto: ' + (n.owner && n.owner !== SUBC ? n.owner : '[a completar]'));
+            L.push('', 'DOCUMENTACIÓN A PRESENTAR', '- Propuesta técnica y plan de trabajo', '- Referencias de proyectos similares', '- Condiciones de calidad, confidencialidad y propiedad intelectual', '', 'Fecha límite de ofertas: [a completar]', 'Contacto: ' + (n.owner && n.owner !== SUBC ? n.owner : '[a completar]'));
             showText('Solicitud de oferta · ' + n.name, L.join('\n'), 'solicitud-oferta.txt');
         }
         function subRelease(id) {
@@ -127,7 +126,7 @@
             const P = subPackages(), st = p => SUB_ST.includes(p.d.st) ? p.d.st : SUB_ST[0], inp = INP + ' w-full';
             const head = `<div class="flex flex-wrap items-center gap-2 mb-4"><h2 class="text-xl font-bold text-violet-300 mr-2">Subcontratación</h2>${helpBtn('subcontratacion')}<span class="text-[11px] text-slate-500">Todo lo asignado a «${SUBC}» (nodos, tareas de la PBS y actividades de planificación). No cuenta como sobrecarga ni genera contrataciones.</span><button onclick="openConfig('prov')" class="ml-auto px-3 py-1 rounded border border-slate-600 text-slate-300 hover:bg-slate-700 text-[11px] font-bold">⚙ PROVEEDORES (${provs().length})</button></div>`;
             if (!P.length) { el.innerHTML = head + `<div class="border-2 border-dashed border-slate-800 rounded-lg p-8 text-center text-slate-500 text-sm">Todavía no hay nada subcontratado. Asigna «${SUBC}» como responsable de un nodo o tarea (modo edición), como recurso de una actividad, o pulsa «SUBCONTRATAR» en una contratación propuesta.</div>`; return; }
-            const ref = P.reduce((a, p) => a + p.budget, 0), val = P.reduce((a, p) => a + (p.d.award ? (p.d.val || 0) : 0), 0), cnt = s => P.filter(p => st(p) === s).length;
+            const cnt = s => P.filter(p => st(p) === s).length;
             const pend = P.reduce((a, p) => a + p.d.offers.filter(o => o.st === 'Solicitada').length, 0);
             const cards = P.map((p, pk) => {
                 const s = st(p), k = SUB_ST.indexOf(s), pr = prodOf(p.n), id = esc(p.n.id), d = p.d, awarded = !!d.award;
@@ -138,7 +137,6 @@
                     return `<div class="flex flex-wrap items-center gap-2 text-xs bg-slate-950 border ${won ? 'border-violet-500' : 'border-slate-800'} rounded p-2">
                         <span class="flex-1 min-w-[8rem] truncate ${won ? 'text-violet-300 font-bold' : 'text-slate-200'}">${esc(o.prov)}</span>
                         ${lock ? `<span class="text-[10px] ${won ? 'text-violet-300' : 'text-slate-500'}">${o.st}</span>` : `<select onchange="subOffer('${id}',${j},'st',this.value)" class="${INP}">${OFF_ST.map(x => `<option ${x === o.st ? 'selected' : ''}>${x}</option>`).join('')}</select>`}
-                        <input type="number" min="0" value="${o.amt || ''}" placeholder="Oferta €" onchange="subOffer('${id}',${j},'amt',this.value)" class="${INP} w-24" ${lock ? 'disabled' : ''}>
                         ${!awarded && o.st !== 'Descartada' ? `<button onclick="subAward('${id}',${j})" class="px-2 py-0.5 rounded border border-violet-500 text-violet-300 hover:bg-slate-700 text-[10px] font-bold">ADJUDICAR</button>` : ''}
                         <button onclick="subDelOffer('${id}',${j})" class="text-slate-500 hover:text-red-400" title="Quitar">✕</button></div>`;
                 }).join('')}</div>` : '';
@@ -147,23 +145,21 @@
                     <div class="flex gap-2 mt-2"><input id="sf-${pk}" placeholder="Otra empresa (opcional)" class="${inp}"><button onclick="subRequest('${id}',${pk})" class="${ADD_BTN} whitespace-nowrap">SOLICITAR</button></div></details>`;
                 return `<div class="bg-slate-900 border border-slate-700 border-l-4 ${SUB_COL[k].split(' ')[0]} rounded-lg p-4">
                     <div class="flex flex-wrap justify-between gap-2"><div class="min-w-0"><div class="text-[10px] text-cyan-500 uppercase">${esc(p.n.type)} // ${id}${pr && pr !== p.n ? ' · ' + esc(pr.name) : ''}</div><div class="font-bold text-white text-sm">${esc(p.n.name)}</div></div>
-                        <div class="text-xs text-slate-400 text-right">${p.from || '—'} → ${p.to || '—'}<br>${p.effort ? p.effort + ' d·p · ' : ''}ref. ${p.budget ? eur(p.budget) : '—'} · avance ${p.prog}%</div></div>
+                        <div class="text-xs text-slate-400 text-right">${p.from || '—'} → ${p.to || '—'}<br>${p.effort ? p.effort + ' d·p · ' : ''}avance ${p.prog}%</div></div>
                     <div class="mt-2 text-xs text-slate-300 space-y-0.5">${p.own ? '<div class="text-violet-300">◆ Nodo completo subcontratado</div>' : ''}${p.tasks.map(t => `<div>· ${esc(t.text)}</div>`).join('')}${p.acts.map(a => `<div>· <span class="text-slate-500">Plan:</span> ${esc(a.name)}</div>`).join('')}</div>
                     ${p.n.milestones.length ? `<div class="mt-1 text-[10px] text-slate-500">Hitos: ${p.n.milestones.map(m => esc(m.title) + (m.date ? ' (' + esc(m.date) + ')' : '')).join(' · ')}</div>` : ''}
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
-                        <label class="text-[10px] text-slate-500 flex flex-col gap-1">Estado<select onchange="subSet('${id}','st',this.value)" class="${INP} w-full">${SUB_ST.map(x => `<option ${x === s ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
-                        ${awarded ? `<label class="text-[10px] text-slate-500 flex flex-col gap-1">Importe contratado (€)<input type="number" min="0" value="${d.val || ''}" onchange="subSet('${id}','val',this.value)" class="${inp}"></label>` : ''}</div>
+                        <label class="text-[10px] text-slate-500 flex flex-col gap-1">Estado<select onchange="subSet('${id}','st',this.value)" class="${INP} w-full">${SUB_ST.map(x => `<option ${x === s ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
                     <div class="mt-2 text-xs">${provLine}</div>${offers}${req}
                     <div class="flex flex-wrap gap-2 mt-3"><button onclick="subRfq('${id}')" class="px-3 py-1 rounded border border-violet-500 text-violet-300 hover:bg-slate-700 text-[11px] font-bold">TEXTO DE LA SOLICITUD</button><button onclick="goNode('${id}')" class="px-3 py-1 rounded border border-slate-600 text-slate-300 hover:bg-slate-700 text-[11px] font-bold">VER NODO</button><button onclick="subRelease('${id}')" class="px-3 py-1 rounded border border-slate-600 text-slate-400 hover:bg-slate-700 text-[11px] font-bold">DEVOLVER A EQUIPO INTERNO</button></div>
                 </div>`;
             }).join('');
             const flow = SUB_ST.map((x, k) => `<div class="flex-1 min-w-[90px] border ${SUB_COL[k].split(' ')[0]} rounded p-2 text-center"><div class="text-[10px] text-slate-500 uppercase leading-tight">${x}</div><div class="font-mono text-lg ${SUB_COL[k].split(' ')[1]}">${cnt(x)}</div></div>`).join('');
-            const dev = val && ref ? val - ref : null;
             el.innerHTML = head + `
-                <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">${kpBox('Paquetes', P.length)}${kpBox('Presupuesto de referencia', eur(ref))}${kpBox('Importe adjudicado', eur(val), 'text-violet-300')}${kpBox('Ofertas pendientes', pend, pend ? 'text-sky-300' : 'text-white')}</div>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">${kpBox('Paquetes', P.length)}${kpBox('Adjudicados', P.filter(p => p.d.award).length, 'text-violet-300')}${kpBox('Ofertas pendientes', pend, pend ? 'text-sky-300' : 'text-white')}${kpBox('Proveedores', provs().length)}</div>
                 <div class="flex flex-wrap gap-2 mb-4">${flow}</div>
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">${cards}</div>
-                <div class="text-[10px] text-slate-500 mt-3">Se puede pedir oferta a varios proveedores por paquete y adjudicar a uno. El presupuesto de referencia es la suma de los presupuestos de las tareas subcontratadas${dev === null ? '' : ` · desviación adjudicado vs. referencia: ${dev >= 0 ? '+' : ''}${eur(dev)}`}.</div>`;
+                <div class="text-[10px] text-slate-500 mt-3">Se puede pedir oferta a varios proveedores por paquete y adjudicar a uno.</div>`;
         }
 
         // ---------- Subcontratación: marcas en el dashboard y resumen ----------
@@ -177,16 +173,16 @@
             const P = subPackages(), count = {};
             SUB_ST.forEach(x => { count[x] = 0; });
             P.forEach(p => { count[SUB_ST.includes(p.d.st) ? p.d.st : SUB_ST[0]]++; });
-            return { P, count, ref: P.reduce((a, p) => a + p.budget, 0), val: P.reduce((a, p) => a + (p.d.award ? (p.d.val || 0) : 0), 0), pend: P.reduce((a, p) => a + p.d.offers.filter(o => o.st === 'Solicitada').length, 0) };
+            return { P, count, pend: P.reduce((a, p) => a + p.d.offers.filter(o => o.st === 'Solicitada').length, 0) };
         }
-        // Tabla de subcontratación (para análisis económico y vista de dirección)
+        // Tabla de subcontratación (vista de dirección)
         function subTable(S) {
             const td = 'text-right font-mono', th = h => `<th class="text-right font-normal">${h}</th>`;
             if (!S.P.length) return '<div class="text-xs italic text-slate-500">No hay nada subcontratado.</div>';
-            return `<div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-2">${kpBox('Paquetes', S.P.length)}${kpBox('Presupuesto de referencia', eur(S.ref))}${kpBox('Importe adjudicado', eur(S.val), 'text-violet-300')}${kpBox('Ofertas pendientes', S.pend)}</div>
+            return `<div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-2">${kpBox('Paquetes', S.P.length)}${kpBox('Adjudicados', S.P.filter(p => p.d.award).length, 'text-violet-300')}${kpBox('Ofertas pendientes', S.pend)}${kpBox('Proveedores', provs().length)}</div>
                 <div class="flex flex-wrap gap-2 mb-2 text-[10px] text-slate-400">${SUB_ST.map(x => `<span class="px-2 py-0.5 rounded border border-slate-700">${x}: <b class="text-white">${S.count[x]}</b></span>`).join('')}</div>
-                <div class="overflow-x-auto"><table class="w-full text-xs text-slate-400 min-w-[520px]"><thead><tr class="text-[10px] uppercase tracking-widest text-slate-500"><th class="text-left font-normal">Paquete</th><th class="text-left font-normal">Estado</th><th class="text-left font-normal">Adjudicataria</th>${th('Referencia')}${th('Adjudicado')}</tr></thead><tbody>
-                ${S.P.map(p => `<tr class="border-t border-slate-700"><td class="py-1 pr-2 text-white">${esc(p.n.name)}</td><td>${esc(SUB_ST.includes(p.d.st) ? p.d.st : SUB_ST[0])}</td><td class="${p.d.award ? 'text-violet-300' : ''}">${esc(p.d.award || '—')}</td><td class="${td}">${p.budget ? eur(p.budget) : '—'}</td><td class="${td}">${p.d.award ? eur(p.d.val || 0) : '—'}</td></tr>`).join('')}</tbody></table></div>`;
+                <div class="overflow-x-auto"><table class="w-full text-xs text-slate-400 min-w-[520px]"><thead><tr class="text-[10px] uppercase tracking-widest text-slate-500"><th class="text-left font-normal">Paquete</th><th class="text-left font-normal">Estado</th><th class="text-left font-normal">Adjudicataria</th>${th('Fin previsto')}</tr></thead><tbody>
+                ${S.P.map(p => `<tr class="border-t border-slate-700"><td class="py-1 pr-2 text-white">${esc(p.n.name)}</td><td>${esc(SUB_ST.includes(p.d.st) ? p.d.st : SUB_ST[0])}</td><td class="${p.d.award ? 'text-violet-300' : ''}">${esc(p.d.award || '—')}</td><td class="${td}">${esc(p.to || '—')}</td></tr>`).join('')}</tbody></table></div>`;
         }
 
         // ---------- Vistas de seguimiento (dirección / equipo) comparando con una foto anterior ----------

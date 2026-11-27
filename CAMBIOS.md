@@ -1,5 +1,14 @@
 # Historial de cambios
 
+## Modular · Planificación sin parte económica (sin publicar)
+
+| Tema | Cambio |
+| --- | --- |
+| Fuera lo económico | Línea base, presupuesto y coste real de nodos y tareas, valor ganado, CPI/SPI/EAC, análisis económico, techo de gasto y marca I+D+I; en Subcontratación, presupuesto de referencia, importes de ofertas e importe adjudicado (adjudicar es elegir proveedor); en Contrataciones, los honorarios del headhunter |
+| Avance | Entre niveles, cada hijo pesa según su `Weight` (vacío = 1); antes pesaba su presupuesto, así que los porcentajes de los proyectos con presupuesto pueden cambiar. Campo «Peso» en la ficha del nodo |
+| Datos | `Budget`, `Spent` y `RDI` se conservan tal cual en el fichero, sin validarlos ni usarlos (nada se pierde) |
+| Documentación y pruebas | Manual (F1), diseño, estructuras de datos y validación al día; pruebas adaptadas y una nueva de ponderación y conservación |
+
 ## Modular · trazas entre módulos, etapa 2 (sin publicar)
 
 | Tema | Cambio |

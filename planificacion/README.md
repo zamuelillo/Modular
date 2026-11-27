@@ -1,6 +1,6 @@
 # Vértice · Planificación
 
-Módulo **Planificación** de Vértice (antes, perfil «PBS y planificación» del repositorio PBS): árbol PBS (portfolio → producto → sistema → subsistema → componente) con tareas e hitos, avance técnico y económico (valor ganado), planificación con recursos (Gantt), contrataciones, subcontratación, informes, validación de datos, asistente, tema claro/oscuro y manual integrado.
+Módulo **Planificación** de Vértice (antes, perfil «PBS y planificación» del repositorio PBS): árbol PBS (portfolio → producto → sistema → subsistema → componente) con tareas e hitos, avance técnico (sin parte económica), planificación con recursos (Gantt), contrataciones, subcontratación, informes, validación de datos, asistente, tema claro/oscuro y manual integrado.
 
 El mismo código se publica de dos formas:
 

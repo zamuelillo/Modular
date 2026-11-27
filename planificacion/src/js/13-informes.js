@@ -6,7 +6,7 @@
                 nodes[n.id] = { name: n.name, prod: (prodOf(n) || {}).id || '', s: n.status, p: pctOf(agg(n)) ?? (parseInt(n.progress) || 0), due: n.due || '', t };
             });
             const S = subSummary();
-            return { at: new Date().toISOString(), nodes, sub: { n: S.P.length, ref: S.ref, val: S.val, count: S.count } };
+            return { at: new Date().toISOString(), nodes, sub: { n: S.P.length, count: S.count } };
         }
         function takeSnap() {
             const a = (cur().snaps = cur().snaps || []);
@@ -62,7 +62,7 @@
             let mid = '';
             if (dir) {
                 const prods = productsList(), cnt = s => scope.filter(x => x.status === s).length, cb = s => scope.filter(x => x.status === s && (base.nodes[x.id] || {}).s !== s).length - scope.filter(x => x.status !== s && (base.nodes[x.id] || {}).s === s).length;
-                const T = combine(prods.filter(x => !x.rdi).map(x => agg(x))), dl = v => (v > 0 ? '+' : '') + v;
+                const T = combine(prods.map(x => agg(x))), dl = v => (v > 0 ? '+' : '') + v;
                 mid = `<div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">${kpBox('Productos', prods.length)}${kpBox('Avance global', (pctOf(T) ?? '—') + '%', 'text-cyan-400')}${kpBox('Nodos en riesgo', cnt('At Risk') + ' (' + dl(cb('At Risk')) + ')', cnt('At Risk') ? 'text-red-400' : 'text-green-400')}${kpBox('Nodos retrasados', cnt('Delayed') + ' (' + dl(cb('Delayed')) + ')', cnt('Delayed') ? 'text-amber-400' : 'text-green-400')}</div>
                     <div class="bg-slate-900/50 border border-slate-800 rounded-lg p-3 mb-3 overflow-x-auto"><table class="w-full text-xs text-slate-400 min-w-[480px]"><thead><tr class="text-[10px] uppercase tracking-widest text-slate-500"><th class="text-left font-normal">Producto</th><th class="text-left font-normal">Estado</th><th class="text-right font-normal">Avance</th><th class="text-right font-normal">Variación</th></tr></thead><tbody>
                     ${prods.map(p => { const b = base.nodes[p.id], a = pctOf(agg(p)) ?? (parseInt(p.progress) || 0); return `<tr class="border-t border-slate-700"><td class="py-1 pr-2 text-white">${esc(p.name)}</td><td>${b && b.s !== p.status ? esc(b.s) + ' → ' : ''}<b class="${stc(p.status)[0]}">${esc(p.status)}</b></td><td class="text-right font-mono">${a}%</td><td class="text-right font-mono ${b && a > b.p ? 'text-green-400' : ''}">${b ? dl(a - b.p) + ' pts' : 'nuevo'}</td></tr>`; }).join('')}</tbody></table></div>`;

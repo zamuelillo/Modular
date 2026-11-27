@@ -44,15 +44,15 @@ Herramienta de gestión de ingeniería para carteras de productos organizadas co
 
 - **DB**: `{ current, list: [dashboard], wizard }`.
 - **Dashboard**: `id, title, families[], team[{name, role}], csv, lastGood, rejected, nodePlans{nodeId: [actividad]}, seeded{}, calendar{csv}, providers[], subc, hh, snaps[]`.
-- **Nodo** (se reconstruye desde el CSV): `id, parentId, type, name, desc, trl, budget, status, progress, tasks[], milestones[], family, owner, team[], start, due, rdi, spent, children[]`.
-- **Tarea**: `text, pr (0/25/50/75/100), w (peso), b (€), ac (coste real), o (responsable), s, e (fechas)`.
+- **Nodo** (se reconstruye desde el CSV): `id, parentId, type, name, desc, trl, status, progress, tasks[], milestones[], family, owner, team[], start, due, weight, children[]` (y `budget`, `spent` y `rdi`, datos económicos antiguos que se conservan sin usarlos).
+- **Tarea**: `text, pr (0/25/50/75/100), w (peso), o (responsable), s, e (fechas)` (y `b`, `ac`: importes antiguos que se conservan sin usarlos).
 - **Actividad**: `id, nodeId, name, type (task|ms), start, dur (días hábiles), pred[{id, lag}], res[], alloc{}, pr, w`.
 - **Fuente de verdad del árbol**: el CSV del dashboard. Cada edición actualiza los nodos en memoria y regenera el CSV (`persist`).
 
 ## 4. Reglas de cálculo
 
 - **Pesos**: si todas las tareas de un nodo tienen inicio y fin, peso ∝ días hábiles; si no, pesos del CSV normalizados a 1.
-- **Avance del nodo**: Σ peso × avance de sus tareas, agregado con sus subniveles. **Económico**: valor ganado (presupuesto × avance) frente a línea base; CPI = VG/CR; SPI = VG/VP.
+- **Avance del nodo**: Σ peso × avance de sus tareas, agregado con sus subniveles, que pesan según su `Weight` (vacío = 1); las tareas propias cuentan como un componente de peso 1. No hay parte económica (desde Vértice Modular).
 - **Fechas**: cada nodo toma el mínimo y el máximo de las fechas de sus tareas y nodos inferiores, de abajo arriba (`rollDates`). Se bloquean en edición cuando son derivadas.
 - **Planificación**: días hábiles (L–V menos festivos del calendario); predecesoras fin→inicio con desfase; holgura y ruta crítica.
 - **Siembra del Gantt**: cada tarea genera la actividad `NODO-Tn` una sola vez (registro `seeded`); lo borrado no reaparece salvo en carga manual de CSV, que además actualiza nombre, fechas, avance y peso y quita las actividades de tareas eliminadas.

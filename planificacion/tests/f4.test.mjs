@@ -73,7 +73,7 @@ test('importación: lista todos los errores del CSV con su línea', async () => 
   assert.match(msgs, /^11:.*padre inexistente «NADA»/m);
   assert.match(msgs, /^12:Start «2027-13-45»|^12:.*no es una fecha/m);
   assert.match(msgs, /^12:Progress «150» no es un número entre 0 y 100/m);
-  assert.match(msgs, /^12:Budget «abc» no es un número/m);
+  assert.doesNotMatch(msgs, /Budget/, 'las columnas económicas antiguas no se validan: se conservan tal cual');
   await close();
 });
 

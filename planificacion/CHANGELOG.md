@@ -1,5 +1,11 @@
 # Cambios · PBS Dashboard
 
+## Vértice Modular · sin parte económica
+
+- Fuera todo lo económico: línea base y presupuesto, valor ganado, coste real, CPI/SPI/EAC, análisis económico, techo de gasto y marca I+D+I, importes de Subcontratación (presupuesto de referencia, ofertas, importe adjudicado) y honorarios del headhunter.
+- **Avance entre niveles**: cada hijo pesa según su columna `Weight` (vacío = 1, todos iguales); las tareas propias del nodo cuentan como un componente de peso 1. Antes pesaba el presupuesto. Campo «Peso» en la ficha del nodo (✎ EDITAR).
+- **Datos antiguos**: `Budget`, `Spent` y `RDI` (y los importes de las tareas) se aceptan y se conservan tal cual al guardar, pero ni se validan, ni se muestran, ni intervienen en ningún cálculo.
+
 ## 1.4.0 · 2026-11-26 · Proyecto compartido de Vértice (P2)
 
 - **Aspecto de Vértice** dentro de Vértice: cabecera común (proyecto, dashboard, estado de la carpeta, Manual, Cambiar perfil), pestañas, tipografía IBM Plex, paleta y componentes de Vértice; claro u oscuro según el sistema. La web independiente conserva su aspecto.

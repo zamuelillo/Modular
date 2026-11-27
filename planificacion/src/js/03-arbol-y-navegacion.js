@@ -125,20 +125,18 @@
             const today = new Date().toISOString().slice(0, 10);
             const E = editMode;
             const comps = [];
-            let base = 0, risk = 0, delayed = 0;
+            let risk = 0, delayed = 0;
             const prods = Object.values(globalNodes).filter(x => /^product$/i.test(x.type)), subIds = subNodeIds();
             const list = prods.length ? prods : treeRoots;
             const catOf = x => { let p = globalNodes[x.parentId]; while (p) { if (/^categor/i.test(p.type)) return p.name; p = globalNodes[p.parentId]; } return ''; };
             const items = list.map(r => {
                 const a = agg(r);
                 comps.push(a);
-                base += parseFloat(r.budget) || 0;
                 const nodes = allNodes(r);
                 const nRisk = nodes.filter(x => x.status === 'At Risk').length, nSub = nodes.filter(x => subIds.has(x.id)).length;
                 risk += nRisk;
                 delayed += nodes.filter(x => x.status === 'Delayed').length;
                 const pct = pctOf(a) ?? (parseInt(r.progress) || 0);
-                const over = (parseFloat(r.budget) || 0) > 0 && a.b > parseFloat(r.budget);
                 const [tc, bc, brc] = stc(r.status);
                 const next = nodes.flatMap(x => x.milestones.map((m, i) => ({ ...m, src: x.id, i })))
                     .filter(m => /^\d{4}-\d{2}-\d{2}$/.test(m.date) && m.date >= today)
@@ -162,11 +160,6 @@
                     <div>
                         <div class="flex justify-between text-xs mb-1"><span class="text-slate-400">${a.p !== null ? 'Avance técnico' : 'Avance'}</span><span class="text-white font-mono">${pct}%</span></div>
                         <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800"><div class="h-full ${bc}" style="width:${pct}%"></div></div>
-                        <div class="flex justify-between text-[10px] mt-1 text-slate-500"><span>Económico (valor ganado)</span><span class="font-mono text-slate-300">${r.rdi || !(a.b > 0) ? '—' : Math.round(100 * a.bd / a.b) + '%'}</span></div>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2 text-xs">
-                        <div><div class="text-slate-500 text-[10px]">${r.rdi ? 'Techo de gasto' : 'Línea base'}</div><div class="font-mono text-slate-200">${eur(r.rdi ? a.ce : a.b)}</div></div>
-                        <div><div class="text-slate-500 text-[10px]">${r.rdi ? 'Gastado' : 'Ejecutado (VG)'}</div><div class="font-mono text-green-400">${eur(r.rdi ? a.cs : a.bd)}</div></div>
                     </div>
                     <div class="flex flex-wrap justify-between gap-1 text-[10px] text-slate-400 border-t border-slate-800 pt-2">
                         <span>${nodes.length} nodos · ${a.nd}/${a.nt} tareas</span>
@@ -176,7 +169,7 @@
                         <input value="${esc(r.name)}" onchange="setField('${esc(r.id)}','name',this.value)" title="Nombre" class="${INP} col-span-2">
                         <select onchange="setField('${esc(r.id)}','status',this.value)" class="${INP} col-span-2">${['On Track','Delayed','At Risk'].map(s => `<option value="${s}" ${r.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
                         <div class="col-span-2">${metaEdit(r)}</div>
-                    </div>` : `<div class="text-[10px] text-slate-400">${[r.owner ? 'Resp.: <span class="text-white">' + esc(r.owner) + '</span>' : '', r.start || r.due ? esc((r.start || '?') + ' → ' + (r.due || '?')) : '', r.rdi ? '<span class="text-cyan-400">I+D+I</span>' : ''].filter(Boolean).join(' · ')}</div>`}
+                    </div>` : `<div class="text-[10px] text-slate-400">${[r.owner ? 'Resp.: <span class="text-white">' + esc(r.owner) + '</span>' : '', r.start || r.due ? esc((r.start || '?') + ' → ' + (r.due || '?')) : ''].filter(Boolean).join(' · ')}</div>`}
                     ${next ? `<div onclick="event.stopPropagation();showMilestone('${esc(next.src)}',${next.i})" class="text-[10px] text-slate-400 cursor-pointer hover:text-white" title="Ver datos del hito">Próximo hito: <span class="text-cyan-400">${esc(next.title)}</span> · ${esc(next.date)} <span class="text-slate-600">(${esc(next.src)})</span></div>` : ''}
                     ${nSub ? `<div class="absolute bottom-2 right-3 text-[10px] font-bold text-violet-300 border border-violet-500 rounded px-2 py-0.5 bg-slate-950" title="${nSub} nodo(s) con parte subcontratada">🤝 SUBCONTRATADO${nSub > 1 ? ' · ' + nSub : ''}</div>` : ''}
                 </div>` };
@@ -193,10 +186,9 @@
             const top = treeRoots.length === 1 ? `<div class="mb-4"><div class="text-cyan-500 text-xs font-bold tracking-widest uppercase">${esc(treeRoots[0].type)} // ${esc(treeRoots[0].id)}</div><h2 class="text-2xl font-bold text-white">${esc(treeRoots[0].name)}</h2></div>` : '';
             el.innerHTML = `${dataBanner()}<div class="flex flex-wrap gap-2 mb-4"><button onclick="openRep('dir')" class="px-3 py-2 rounded border border-cyan-600 text-cyan-300 hover:bg-slate-800 text-xs font-bold">📈 VISTA DIRECCIÓN</button><button onclick="openRep('team')" class="px-3 py-2 rounded border border-cyan-600 text-cyan-300 hover:bg-slate-800 text-xs font-bold">👥 VISTA EQUIPO</button><span class="flex-1"></span><button onclick="setAllFam(true)" class="px-3 py-2 rounded border border-slate-600 text-slate-300 hover:bg-slate-800 text-xs font-bold">▸ COLAPSAR TODO</button><button onclick="setAllFam(false)" class="px-3 py-2 rounded border border-slate-600 text-slate-300 hover:bg-slate-800 text-xs font-bold">▾ EXPANDIR TODO</button></div>
                 ${E ? famList() + `<div class="mb-4"><button onclick="openNewNode('')" class="${ADD_BTN}">+ AÑADIR PRODUCTO</button></div>` : ''}
-                <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
                     ${kpi('Productos', list.length, 'text-white', 'showProducts()')}
-                    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4"><div class="text-slate-500 text-[10px] uppercase tracking-widest">Avance global</div><div class="font-mono text-cyan-400 text-lg leading-tight">${pctOf(tot) ?? '—'}% <span class="text-[10px] text-slate-500">técnico</span></div><div class="font-mono text-green-400 text-lg leading-tight">${tot.b > 0 ? Math.round(100 * tot.bd / tot.b) : '—'}% <span class="text-[10px] text-slate-500">económico</span></div></div>
-                    ${kpi('Línea base total', eur(tot.b), 'text-white', 'showEco()')}
+                    <div class="bg-slate-900 border border-slate-800 rounded-lg p-4"><div class="text-slate-500 text-[10px] uppercase tracking-widest">Avance global</div><div class="font-mono text-cyan-400 text-lg leading-tight">${pctOf(tot) ?? '—'}% <span class="text-[10px] text-slate-500">técnico</span></div></div>
                     ${kpi('Nodos en riesgo', risk, risk ? 'text-red-400' : 'text-green-400', "showList('At Risk')")}
                     ${kpi('Nodos retrasados', delayed, delayed ? 'text-amber-400' : 'text-green-400', "showList('Delayed')")}
                 </div>

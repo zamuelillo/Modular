@@ -37,7 +37,6 @@
                         if (!t.s && !t.e && (t.pr || 0) < 100) add('info', 'Fechas', n.name + ' › «' + t.text + '»: sin fechas', tr);
                         if (t.o && !isSub(t.o) && !isHire(t.o) && !names[t.o]) add('warn', 'Asignaciones', n.name + ' › «' + t.text + '»: responsable «' + t.o + '» no está en el equipo', tr);
                         if (!t.o && (t.pr || 0) < 100) add('info', 'Asignaciones', n.name + ' › «' + t.text + '»: sin responsable', tr);
-                        if (t.ac > 0 && t.b > 0 && t.ac > t.b * 1.2) add('warn', 'Económico', n.name + ' › «' + t.text + '»: coste real ' + eur(t.ac) + ' supera en más de un 20 % el presupuesto ' + eur(t.b), tr);
                     });
                 }
                 if (n.owner && !isSub(n.owner) && !isHire(n.owner) && !names[n.owner]) add('warn', 'Asignaciones', n.name + ': responsable «' + n.owner + '» no está en el equipo', ref);
@@ -96,7 +95,7 @@
             const out = {}, n = ctx.GN[q], it = ctx.items.find(i => i.id === q), r = ctx.ri && ctx.ri[q];
             if (n) {
                 out.nodo = { id: n.id, tipo: n.type, nombre: n.name, padre: n.parentId, hijos: n.children.map(c => c.id), estado: n.status, inicio: n.start, fin: n.due, responsable: n.owner, equipo: n.team, tareas: n.tasks, hitos: n.milestones };
-                try { const a = agg(n); out.agregado = { presupuesto: a.b, coste_real: a.ac, tareas: a.nt, hechas: a.nd, avance: pctOf(a) }; } catch (e) { }
+                try { const a = agg(n); out.agregado = { tareas: a.nt, hechas: a.nd, avance: pctOf(a) }; } catch (e) { }
                 out.actividades = ctx.items.filter(i => i.nodeId === n.id).map(i => { const x = ctx.sch && ctx.sch.res[i.id]; return { id: i.id, nombre: i.name, recursos: i.res, avance: i.pr, inicio: x && vFmt(x.s), fin: x && vFmt(x.e - 1), holgura: x && x.slack, critica: x && x.crit }; });
             }
             if (it) { const x = ctx.sch && ctx.sch.res[it.id]; out.actividad = it; if (x) out.calendario = { inicio: vFmt(x.s), fin: vFmt(x.e - 1), holgura: x.slack, critica: x.crit }; }

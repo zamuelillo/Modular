@@ -115,7 +115,7 @@ classDiagram
 | `name` | string | Name | Nombre |
 | `desc` | string | Description | Descripción breve (≤ 400, sin `;` ni saltos de línea) |
 | `trl` | string | TRL | 1–9 |
-| `budget` | string | Budget | Techo de gasto si I+D+I; si no, se recalcula |
+| `budget` | string | Budget | Dato económico antiguo: se conserva tal cual, no se usa |
 | `status` | string | Status | On Track, Delayed, At Risk |
 | `progress` | string | Progress | Se recalcula a partir de las tareas |
 | `tasks` | Tarea[] | filas Task (o columna Tasks) | Tareas propias |
@@ -124,8 +124,9 @@ classDiagram
 | `owner` | string | Owner | Responsable |
 | `team` | string[] | Team | Equipo del nodo |
 | `start`, `due` | `AAAA-MM-DD` | Start, Due | Derivadas de tareas y subniveles cuando existen |
-| `rdi` | boolean | RDI | Producto I+D+I |
-| `spent` | string | Spent | Gastado (I+D+I) |
+| `rdi` | boolean | RDI | Dato antiguo (producto I+D+I): se conserva, no se usa |
+| `spent` | string | Spent | Dato económico antiguo: se conserva, no se usa |
+| `weight` | número o null | Weight | Peso del nodo en el avance de su padre (null = 1) |
 | `children` | Nodo[] | — | Hijos (calculado) |
 | `inheritedRisk` | boolean | — | Riesgo heredado de algún descendiente (calculado) |
 
@@ -138,8 +139,8 @@ classDiagram
 | `pr` | 0 · 25 · 50 · 75 · 100 | Avance |
 | `done` | boolean | `pr === 100` |
 | `w` | número | Peso en el avance del nodo (Σ = 1 por nodo; por duración si todas tienen fechas) |
-| `b` | número | Presupuesto (€) |
-| `ac` | número | Coste real (€) |
+| `b` | texto | Importe antiguo (Budget): se conserva, no se usa |
+| `ac` | texto | Coste real antiguo (Spent): se conserva, no se usa |
 | `o` | string | Responsable; en tareas al 100 %, quién la realizó (*track record*) |
 | `s`, `e` | `AAAA-MM-DD` | Inicio y fin |
 
@@ -188,7 +189,7 @@ Separador `;` (al importar se aceptan `,` y tabulador). Comillas dobles como en 
 `ID;Parent_ID;Type;Name;TRL;Budget;Status;Progress;Tasks;Milestones;Family;Owner;Team;Start;Due;RDI;Spent;Weight;Description;Predecessors`
 
 - Al importar, las columnas se reconocen por su nombre (en cualquier orden; alias en español en `COL_ALIAS`).
-- Fila de nodo: columnas 1–17 y 19. Fila de tarea (`Type = Task`): ID (estable), Parent_ID (nodo), Name (texto), Budget, Progress, Owner, Start, Due, Spent (coste real), Weight, Predecessors (`ID[:desfase]|…`).
+- Fila de nodo: columnas 1–17 y 19. Fila de tarea (`Type = Task`): ID (estable), Parent_ID (nodo), Name (texto), Progress, Owner, Start, Due, Weight, Predecessors (y Budget y Spent antiguos, conservados sin usarlos) (`ID[:desfase]|…`).
 - Listas internas con `|` (Team, Milestones). Hito: `Título:AAAA-MM-DD`.
 - Formato antiguo de tareas (columna Tasks): `[x] Texto~peso~€~Responsable~CosteReal~inicio~fin` separadas por `|`.
 

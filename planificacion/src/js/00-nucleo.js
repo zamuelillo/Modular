@@ -21,7 +21,6 @@
         const cleanText = s => String(s == null ? '' : s).replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
         // Redondeo a 4 decimales (pesos)
         const r4 = x => Math.round(x * 1e4) / 1e4;
-        const eur = v => '€' + Math.round(v).toLocaleString('es-ES');
         function toast(msg) {
             const t = document.createElement('div');
             t.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 bg-slate-800 border border-cyan-500 text-slate-100 text-xs px-4 py-2 rounded shadow-lg z-[100] max-w-[90vw] text-center';

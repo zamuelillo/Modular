@@ -78,11 +78,10 @@
             others.forEach(t => t.w = so > 0 ? t.w * (1 - v) / so : (1 - v) / others.length);
             fixSum(ts);
         }
-        // Avance propio = suma(peso x avance); null si no hay tareas
-        const KEYS = ['b', 'bd', 'nt', 'nd', 'ac', 'pv', 'evs', 'ce', 'cs', 'cev'];
-        const zeroAgg = () => ({ p: null, b: 0, bd: 0, nt: 0, nd: 0, ac: 0, pv: 0, evs: 0, ce: 0, cs: 0, cev: 0 });
-        // Nodo I+D+I (o dentro de uno): las tareas solo cuantifican peso
-        const inRdi = n => { let p = n; while (p) { if (p.rdi) return p; p = globalNodes[p.parentId]; } return null; };
+        // Avance propio = suma(peso x avance de sus tareas); null si no hay tareas. Sin datos económicos: el avance es solo técnico.
+        const KEYS = ['nt', 'nd'];
+        const zeroAgg = () => ({ p: null, w: 1, nt: 0, nd: 0 });
+        // Fracción del plazo del nodo ya transcurrida (null sin fechas): para el estado automático
         function planFrac(n) {
             const s = Date.parse(n.start), e = Date.parse(n.due);
             return isNaN(s) || isNaN(e) || e <= s ? null : Math.min(1, Math.max(0, (Date.now() - s) / (e - s)));
@@ -90,42 +89,22 @@
         function aggOwn(n) {
             const r = zeroAgg();
             if (!n.tasks.length) return r;
-            const money = !inRdi(n), f = planFrac(n);
             r.p = n.tasks.reduce((a, t) => a + t.w * t.pr / 100, 0);
-            n.tasks.forEach(t => {
-                r.nt++; if (t.pr === 100) r.nd++;
-                if (!money) return;
-                const ev = t.b * t.pr / 100;
-                r.b += t.b; r.bd += ev; r.ac += t.ac || 0;
-                if (f !== null) { r.pv += t.b * f; r.evs += ev; }
-            });
+            n.tasks.forEach(t => { r.nt++; if (t.pr === 100) r.nd++; });
             return r;
         }
-        // Agrega componentes ponderando por presupuesto (los de presupuesto 0 pesan como la media)
+        // Agrega componentes ponderando por su peso: el de cada hijo es su columna Weight (si falta, todos pesan igual);
+        // las tareas propias del nodo cuentan como un componente de peso 1
         function combine(comps) {
             const r = zeroAgg();
             comps.forEach(c => KEYS.forEach(k => r[k] += c[k]));
-            const wp = comps.filter(c => c.p !== null);
-            if (wp.length) {
-                const pos = wp.filter(c => c.b > 0);
-                const avg = pos.length ? pos.reduce((a, c) => a + c.b, 0) / pos.length : 1;
-                const wt = c => c.b > 0 ? c.b : avg;
-                r.p = wp.reduce((a, c) => a + c.p * wt(c), 0) / wp.reduce((a, c) => a + wt(c), 0);
-            }
+            const wp = comps.filter(c => c.p !== null), wt = c => c.w > 0 ? c.w : 0, tot = wp.reduce((a, c) => a + wt(c), 0);
+            if (wp.length) r.p = tot > 0 ? wp.reduce((a, c) => a + c.p * wt(c), 0) / tot : wp.reduce((a, c) => a + c.p, 0) / wp.length;
             return r;
         }
-        function aggCalc(n) { return combine([aggOwn(n), ...n.children.map(agg)]); }
-        // I+D+I: el coste es un techo de gasto fijo; no se agrega al coste de niveles superiores
-        function agg(n) {
-            const r = aggCalc(n);
-            if (n.rdi) {
-                r.b = r.bd = r.ac = r.pv = r.evs = 0;
-                r.ce = Math.max(0, parseFloat(n.budget) || 0);
-                r.cs = Math.max(0, parseFloat(n.spent) || 0);
-                r.cev = r.ce * (r.p ?? 0);
-            }
-            return r;
-        }
+        const pesoNodo = n => { const v = parseFloat(n.weight); return isNaN(v) || v < 0 ? 1 : v; };
+        function agg(n) { const r = combine([aggOwn(n), ...n.children.map(agg)]); r.w = pesoNodo(n); return r; }
+        const aggCalc = agg;
         const pctOf = a => a.p === null ? null : Math.round(100 * a.p);
         // ---------- Lectura de CSV ----------
         // Separador: «;» por defecto (Excel en español); al leer se aceptan también «,» y tabulador. Comillas dobles como en
@@ -210,7 +189,7 @@
                 const pr = !m ? 0 : /x/i.test(m[1]) ? 100 : Math.min(100, Math.max(0, Math.round((parseInt(m[1]) || 0) / 25) * 25));
                 const p = raw.replace(/^\[[^\]]*\]\s*/, '').split('~'), w = numIn(p[1], false), dt = x => dateIn(x) || '';
                 return { pr, done: pr === 100, text: p[0].trim(), w: w === null || isNaN(w) ? 1 : Math.max(0, w),
-                    b: Math.max(0, numIn(p[2]) || 0), o: (p[3] || '').trim(), ac: Math.max(0, numIn(p[4]) || 0), s: dt(p[5]), e: dt(p[6]) };
+                    b: (p[2] || '').trim(), o: (p[3] || '').trim(), ac: (p[4] || '').trim(), s: dt(p[5]), e: dt(p[6]) };  // b y ac: importes antiguos, se conservan sin usarlos
             }) : [];
         }
         function parseMilestones(str) {
@@ -283,20 +262,20 @@
                     const pid = g('parent');
                     if (!pid) { E(ln, `La tarea «${g('name') || id}» no indica su nodo en Parent_ID.`); return; }
                     taskRows.push({ ln, pid, wSet: wv !== null && !isNaN(wv), t: { id, pr: pg ? pg.pr : 0, done: !!pg && pg.pr === 100, text: cleanText(g('name')) || 'Tarea',
-                        w: wv === null || isNaN(wv) ? 1 : Math.max(0, wv), b: num('budget', 'Budget'), o: person(g('owner'), ln), ac: num('spent', 'Spent'), s, e } });
+                        w: wv === null || isNaN(wv) ? 1 : Math.max(0, wv), b: g('budget'), o: person(g('owner'), ln), ac: g('spent'), s, e } });  // b y ac: datos económicos antiguos, se conservan sin usarlos
                     return;
                 }
                 if (!type) W(ln, `«${id}» no tiene Type.`);
                 if (g('parent') === id) E(ln, `«${id}» no puede ser su propio padre.`);
-                const bud = num('budget', 'Budget'), sp = numIn(g('spent'));
-                if (sp !== null && (isNaN(sp) || sp < 0)) S(ln, `Spent «${g('spent')}» no es un número válido.`);
+                // Budget, Spent y RDI: datos económicos de versiones anteriores; ya no se usan, pero se conservan tal cual al guardar
+                const bud = g('budget'), sp = g('spent');
                 nodes[id] = {
                     id, parentId: g('parent') || null, type: type || 'Unknown', name: cleanText(g('name')) || 'Unnamed', ln,
-                    trl: g('trl') || '0', budget: String(bud), status: g('status') || 'Unknown', progress: String(pg ? pg.pr : 0),
+                    trl: g('trl') || '0', budget: bud || '', status: g('status') || 'Unknown', progress: String(pg ? pg.pr : 0),
                     tasks: parseTasks(g('tasks')), milestones: parseMilestones(g('milestones')), family: g('family'), owner: person(g('owner'), ln),
                     team: listIn(g('team')).map(x => person(x, ln)), start: s, due: e,
                     rdi: /^(rdi|i\+d\+i|idi|s[ií]|yes|true|1)$/i.test(g('rdi')) && /^product$/i.test(type),
-                    spent: sp === null || isNaN(sp) ? '' : String(sp), desc, pRaw: g('progress'), children: [], inheritedRisk: false
+                    spent: sp || '', weight: wv === null || isNaN(wv) ? null : Math.max(0, wv), desc, pRaw: g('progress'), children: [], inheritedRisk: false
                 };
             });
             const all = Object.values(nodes);
@@ -312,7 +291,6 @@
             all.forEach(n => {
                 if (n.parentId && !nodes[n.parentId]) S(n.ln, taskIds.has(n.parentId) ? `«${n.id}» cuelga de una tarea («${n.parentId}»); debe colgar de un nodo.` : `El nodo «${n.name}» apunta a un padre inexistente «${n.parentId}».`);
                 const hasT = n.tasks.length > 0;
-                if (hasT && +n.budget > 0 && !n.rdi) W(n.ln, `Budget de «${n.id}» (${n.budget}) se recalcula a partir de sus tareas.`);
                 if (hasT && numIn(n.pRaw, false) > 0) W(n.ln, `Progress de «${n.id}» (${n.pRaw}) se recalcula a partir de sus tareas.`);
                 if (wSet[n.id] && n.tasks.length > 1 && n.tasks.every(t => t.s && t.e)) W(wSet[n.id], `Las tareas de «${n.id}» tienen fechas: su peso se calcula por duración y se ignora la columna Weight.`);
                 normW(n.tasks);
@@ -388,12 +366,12 @@
             ensureTaskIds();
             const np = (cur() && cur().nodePlans) || {};
             const rows = Object.values(globalNodes).flatMap(n => [[
-                n.id, n.parentId || '', n.type, n.name, n.trl, String(n.rdi ? (parseFloat(n.budget) || 0) : agg(n).b), n.status, String(pctOf(agg(n)) ?? n.progress),
+                n.id, n.parentId || '', n.type, n.name, n.trl, n.budget || '', n.status, String(pctOf(agg(n)) ?? n.progress),
                 '',
                 n.milestones.map(m => m.title + (m.date ? ':' + m.date : '')).join('|'),
-                n.family || '', n.owner || '', n.team.join('|'), n.start || '', n.due || '', n.rdi ? 'RDI' : '', n.spent || '', '', n.desc || '', ''
+                n.family || '', n.owner || '', n.team.join('|'), n.start || '', n.due || '', n.rdi ? 'RDI' : '', n.spent || '', n.weight ?? '', n.desc || '', ''
             ].map(cellOut).join(SEP), ...n.tasks.map(t => [
-                t.id, n.id, 'Task', t.text, '', String(t.b || 0), '', String(t.pr || 0), '', '', '', t.o || '', '', t.s || '', t.e || '', '', String(t.ac || 0), String(r4(t.w)), '',
+                t.id, n.id, 'Task', t.text, '', t.b ? String(t.b) : '', '', String(t.pr || 0), '', '', '', t.o || '', '', t.s || '', t.e || '', '', t.ac ? String(t.ac) : '', String(r4(t.w)), '',
                 predOut(((np[n.id] || []).find(i => i.id === t.id) || {}).pred)
             ].map(cellOut).join(SEP))]);
             const csv = PBS_HEADER + '\n' + rows.join('\n');

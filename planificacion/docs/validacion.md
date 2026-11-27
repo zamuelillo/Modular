@@ -52,7 +52,7 @@ Columnas por nombre de cabecera (alias en inglés y español), comillas RFC 4180
 | CSV-06 | Start y Due son fechas válidas (no imposibles) (T) | E |
 | CSV-07 | Due no es anterior a Start (T) | E |
 | CSV-08 | Progress numérico (o `x`) entre 0 y 100 (T); se redondea a pasos de 25 y se avisa | E |
-| CSV-09 | Budget, Spent y Weight numéricos y no negativos (T) | E |
+| CSV-09 | Weight numérico y no negativo (Budget y Spent ya no se validan: se conservan tal cual) | E |
 | CSV-10 | Una fila Task indica su nodo en Parent_ID | E |
 | CSV-11 | Parent_ID apunta a un ID existente (T: el nodo pasa a raíz) | E |
 | CSV-12 | Nada cuelga de una tarea | E |
@@ -60,7 +60,7 @@ Columnas por nombre de cabecera (alias en inglés y español), comillas RFC 4180
 | CSV-14 | Fila sin Type | A |
 | CSV-15 | Fila con más celdas que la cabecera (posible `;` dentro de un texto sin comillas) | A |
 | CSV-16 | Descripción de más de 400 caracteres | A |
-| CSV-17 | Budget o Progress de un nodo con tareas se recalcularán | A |
+| CSV-17 | Progress de un nodo con tareas se recalculará | A |
 | CSV-18 | Responsable o persona del equipo: se corrige a la grafía del equipo (mayúsculas, acentos) o se avisa si no está | A |
 | CSV-19 | Peso de tareas con fechas: se calcula por duración y se ignora Weight | A |
 | CSV-20 | Predecessors apunta a un ID que no está en el CSV (se ignora) | A |
@@ -97,7 +97,7 @@ Fecha límite ≥ inicio (nodo y tarea inicial) · fechas de nodo derivadas bloq
 | VAL-18 | Asignaciones | Responsable de tarea o nodo fuera del equipo | A |
 | VAL-19 | Asignaciones | Tarea pendiente sin responsable | I |
 | VAL-20 | Asignaciones | Miembro del equipo del nodo fuera del equipo | I |
-| VAL-21 | Económico | Coste real > presupuesto + 20 % | A |
+| VAL-21 | (retirada: sin parte económica) | — | — |
 | VAL-22 | Hitos | Fecha de hito no válida | E |
 | VAL-23 | Plan | Actividades de un nodo que ya no existe | A |
 | VAL-24 | Plan | ID de actividad duplicado | E |
