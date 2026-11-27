@@ -57,8 +57,8 @@ function contextoItem(p, b) {
 /* Abre un modal "pensando…" mientras se ejecuta la llamada. */
 async function conEspera(texto, fn) {
   const el = document.createElement('div');
-  el.className = 'fixed inset-0 z-40 bg-slate-900/30 flex items-center justify-center';
-  el.innerHTML = `<div class="bg-white rounded-xl shadow-xl px-6 py-4 text-sm flex items-center gap-3"><span class="animate-spin">✨</span>${esc(texto)}</div>`;
+  el.className = 'fixed inset-0 z-40 bg-black/30 flex items-center justify-center';
+  el.innerHTML = `<div class="bg-white rounded-xl shadow-xl px-6 py-4 text-sm flex items-center gap-3"><span class="vx-spin"></span>${esc(texto)}</div>`;
   document.body.appendChild(el);
   try { return await fn(); } finally { el.remove(); }
 }
@@ -76,10 +76,10 @@ ${JSON.stringify(contextoItem(p, b), null, 2)}`)));
   const validos = new Set(S.config.mocs.map(m => m.codigo));
   const mocs = (res.mocs || []).filter(m => validos.has(m));
   const fd = await modal({
-    title: '✨ Propuesta del copiloto', ok: 'Usar esta propuesta', wide: true,
+    title: 'Propuesta del copiloto', ok: 'Usar esta propuesta', wide: true,
     body: `<label class="lbl">Justificación (puedes editarla antes de aceptar)<textarea class="inp" name="j" rows="7">${esc(res.justificacion || '')}</textarea></label>
       <div><div class="lbl mb-1">Métodos de cumplimiento propuestos</div>${mocs.length ? mocs.map(m => `<label class="mr-3"><input type="checkbox" name="m" value="${esc(m)}" checked> ${esc(m)}</label>`).join('') : '<span class="text-slate-400">Ninguno</span>'}</div>
-      ${res.comentario ? `<div class="bg-amber-50 text-amber-800 rounded-lg p-2">💬 ${esc(res.comentario)}</div>` : ''}
+      ${res.comentario ? `<div class="bg-amber-50 text-amber-800 rounded-lg p-2">${esc(res.comentario)}</div>` : ''}
       <p class="text-xs text-slate-400">Borrador generado por IA: revísalo antes de usarlo en un documento oficial.</p>`,
   });
   if (!fd) return;
@@ -104,6 +104,6 @@ Nodo: ${rutaNodo(p.nodos, n.id)} (${n.tipo})
 Atributos: ${JSON.stringify(contexto(p, n))}
 Requisitos asignados: ${JSON.stringify(items, null, 1)}`, { maxTokens: 1800 }));
   } catch (e) { return toast(e.message, 'err'); }
-  await modal({ title: `✨ Revisión de «${n.nombre}»`, wide: true, cancel: null, ok: 'Cerrar',
+  await modal({ title: `Revisión de «${n.nombre}»`, wide: true, cancel: null, ok: 'Cerrar',
     body: `<div class="whitespace-pre-wrap leading-relaxed">${esc(txt)}</div><p class="text-xs text-slate-400 mt-3">Sugerencias generadas por IA: contrástalas con la normativa vigente.</p>` });
 }

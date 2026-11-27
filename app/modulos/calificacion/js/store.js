@@ -138,7 +138,7 @@ const MotorStore = window.VERTICE_CALIFICACION && {
     this.roles = this.R ? this.PR.rolesEn(this.R, this.ident.cuenta, 'calificacion') : [];
   },
   hasFolder() { return !!this.dir; },
-  label() { return this.dir ? '📁 Proyecto: ' + ((this.ficha && (this.ficha.nombre || this.ficha.codigo)) || this.P) : 'Sin proyecto abierto'; },
+  label() { return this.dir ? 'Proyecto: ' + ((this.ficha && (this.ficha.nombre || this.ficha.codigo)) || this.P) : 'Sin proyecto abierto'; },
   nombreUsuario() { return (this.R && this.PR.nombreDe(this.R, this.ident.cuenta, '')) || this.ident?.nombre || this.ident?.usuario || this.ident?.cuenta || ''; },
   /* Sin registro (proyecto antiguo) no hay control de roles. */
   puedeEscribir() { return !!this.dir && (!this.R || this.roles.some(r => ['resp', 'tec'].includes(r))); },

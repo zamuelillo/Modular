@@ -8,7 +8,7 @@ const fmtFecha = iso => iso ? new Date(iso).toLocaleString('es-ES', { dateStyle:
 
 function toast(msg, tipo = 'ok') {
   const el = document.createElement('div');
-  el.className = `fixed bottom-4 right-4 z-50 px-4 py-2 rounded-lg shadow-lg text-sm text-white ${tipo === 'err' ? 'bg-red-600' : tipo === 'warn' ? 'bg-amber-600' : 'bg-slate-800'}`;
+  el.className = 'vx-toast' + (tipo === 'err' ? ' err' : tipo === 'warn' ? ' warn' : '');
   el.textContent = msg;
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 2600);
@@ -18,7 +18,7 @@ function toast(msg, tipo = 'ok') {
 function modal({ title, body, ok = 'Aceptar', cancel = 'Cancelar', danger = false, wide = false, onMount }) {
   return new Promise(resolve => {
     const wrap = document.createElement('div');
-    wrap.className = 'fixed inset-0 z-40 bg-slate-900/40 flex items-start justify-center pt-16 px-4';
+    wrap.className = 'fixed inset-0 z-40 bg-black/40 flex items-start justify-center pt-16 px-4';
     wrap.innerHTML = `<form class="bg-white rounded-xl shadow-2xl w-full ${wide ? 'max-w-3xl' : 'max-w-md'} max-h-[80vh] flex flex-col">
       <div class="px-5 pt-4 pb-2 text-lg font-semibold">${esc(title)}</div>
       <div class="px-5 py-2 overflow-y-auto text-sm space-y-3">${body}</div>

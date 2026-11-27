@@ -206,7 +206,9 @@
             top.innerHTML = `<h1>Vértice <span class="vx-sub">Planificación</span></h1>
                 <div class="vx-centro"><button type="button" class="vx-proj" id="vx-proj" onclick="openDashSwitcher()" title="Dashboards de la PBS"></button>
                 <button type="button" class="vx-chip" id="vx-chip" onclick="vxEstadoModal()"><span class="vx-dot"></span><span id="vx-chip-t">Iniciando…</span></button>
-                <button type="button" class="vx-btn" onclick="openManual()" title="Manual (F1)">Manual</button></div>
+                <span class="vx-chip vx-who" id="vx-who" data-st="user" title="Mismo usuario en todos los módulos. Los roles se asignan en la pantalla inicial."><span class="vx-dot"></span><span id="vx-who-t"></span></span>
+                <button type="button" class="vx-btn vx-sm" onclick="openManual()" title="Manual (F1)">Manual</button>
+                <a class="vx-btn vx-sm" href="../../inicio.html" id="vx-proyecto" title="El proyecto activo se cambia en la pantalla inicial.">Proyecto…</a></div>
                 <span class="vx-acc" id="vx-acc"></span>`;
             old.parentNode.insertBefore(top, old);
             old.classList.add('vx-tabs');
@@ -219,12 +221,44 @@
             ['theme-btn', 'man-btn', 'back-btn'].forEach(id => { const e = document.getElementById(id); if (e) e.classList.add('vx-hide'); });
             const t = document.getElementById('app-title'); if (t) t.closest('div.min-w-0') && t.closest('div.min-w-0').classList.add('vx-hide');
         }
+        /* Botones con el estilo de Vértice: texto en minúsculas (con siglas) y sin emojis. La PBS original escribe sus botones
+           en mayúsculas («VISTA DIRECCIÓN»); dentro de Vértice se muestran como en Requisitos y V&V («Vista dirección»). */
+        const VX_SIGLAS = new Set(['PBS', 'TRL', 'CSV', 'PDF', 'XLSX', 'XLS', 'JSON', 'HTML', 'PNG', 'SVG', 'RDI', 'KPI', 'KPIS', 'EVM', 'CPI', 'SPI', 'EAC', 'ETC', 'BAC', 'TCPI', 'EV', 'PV', 'AC', 'VG', 'WBS', 'IA', 'UAV', 'ID', 'RRHH', 'PERT', 'CPM', 'I+D+I', 'I+D', 'OK', 'PMO', 'IVA', 'ISO', 'URL', 'API', 'QA', 'TFM', 'TFG', 'CV', 'CVS', 'FTE', 'NDA', 'RFQ', 'RFP', 'PO', 'SOW', 'GANTT']);
+        function vxFrase(t) {
+            if (!/\p{Lu}{2}/u.test(t)) return t;
+            const sin = t.replace(/\p{Extended_Pictographic}\uFE0F?\s*/gu, '');
+            if (/\p{Ll}/u.test(sin) || !/\p{L}/u.test(sin)) return sin === t ? t : (/\p{L}/u.test(sin) ? sin : t);
+            let primera = true;
+            return sin.split(/(\s+)/).map(p => {
+                if (!/\p{L}/u.test(p)) return p;
+                const nucleo = p.replace(/^[^\p{L}\d+]+|[^\p{L}\d+]+$/gu, '');
+                let r = VX_SIGLAS.has(nucleo) || /\d/.test(nucleo) ? p : p.toLowerCase();
+                if (primera) { r = r.replace(/\p{L}/u, c => c.toUpperCase()); primera = false; }
+                return r;
+            }).join('');
+        }
+        function vxCasoEn(n) {
+            if (n.nodeType === 3) { const b = n.parentElement; if (b && b.closest('button, .vx-btnlike') && !b.closest('#vx-top')) { const v = vxFrase(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; } return; }
+            if (n.nodeType !== 1 || n.closest && n.closest('#vx-top')) return;
+            const bs = n.matches && n.matches('button') ? [n] : n.querySelectorAll ? n.querySelectorAll('button') : [];
+            for (const b of bs) for (const t of b.childNodes) if (t.nodeType === 3) { const v = vxFrase(t.nodeValue); if (v !== t.nodeValue) t.nodeValue = v; }
+        }
+        function vxCaso() {
+            if (!VX.on || VX.caso) return;
+            vxCasoEn(document.body);
+            VX.caso = new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) vxCasoEn(n); });
+            VX.caso.observe(document.body, { childList: true, subtree: true });
+        }
         function vxTabs() {
             if (!VX.on) return;
             const act = planMode ? 'openPlan()' : hireMode ? 'openHires()' : subMode ? 'openSub()' : repMode ? '' : 'home';
             document.querySelectorAll('[data-vx-tab]').forEach(b => b.classList.toggle('vx-on', b.dataset.vxTab === act));
             const p = document.getElementById('vx-proj'), d = cur();
-            if (p && d) p.innerHTML = `${VX.proyecto && VX.proyecto.codigo ? `<b>${esc(VX.proyecto.codigo)}</b> · ` : ''}${esc(d.title || '')}${d.vertice ? '' : ' <span class="vx-local">solo en este equipo</span>'} ▾`;
+            // Como en Requisitos y V&V: código y nombre del proyecto (ficha del motor); la PBS concreta, en el título
+            if (p && d) { const pr = VX.proyecto || {}; p.innerHTML = `${pr.codigo ? `<b>${esc(pr.codigo)}</b> · ` : ''}${esc(pr.nombre || d.title || '')}${d.vertice ? '' : ' <span class="vx-local">solo en este equipo</span>'} ▾`; p.title = `PBS: ${d.title || ''} · pulsa para cambiar de PBS`; }
+            const w = document.getElementById('vx-who-t');
+            if (w) { const su = VX.R && VX.ident && VX.PR.esSuper(VX.R, VX.ident.cuenta), rs = su ? ['Superusuario'] : (VX.roles || []).map(r => VX.PR.nombreRol(VX.R, VX_MOD, r));
+                w.textContent = `${(VX.R && VX.ident && VX.PR.nombreDe(VX.R, VX.ident.cuenta, '')) || (VX.ident && (VX.ident.nombre || VX.ident.cuenta)) || ''} · ${rs.length ? rs.join(', ') : 'sin rol en Planificación'}`; }
             vxGuard();
         }
         // Edición según el rol: sin rol, solo lectura; responsable de producto, solo sus productos
@@ -284,7 +318,7 @@
 
         if (VX.on) {
             document.documentElement.classList.add('en-vertice', 'vx');
-            vxHeader();
+            vxHeader(); vxCaso();
             // Las vistas y el equipo se envuelven para el aspecto de Vértice y los roles
             const _applyView = applyView; applyView = function () { const r = _applyView.apply(this, arguments); vxTabs(); return r; };
             const _toggleMode = toggleMode; toggleMode = function () { if (!editMode && !vxCanEditHere()) { toast(!vxCanWrite() ? 'Solo lectura: no tienes rol en la PBS.' : 'Solo editas los productos de los que eres responsable.'); return; } return _toggleMode.apply(this, arguments); };

@@ -17,11 +17,11 @@ const normaPorCodigo = c => S.catalogo.normas.find(n => n.codigo.trim().toLowerC
 const findReq = (n, id) => n?.requisitos.find(r => r.id === id);
 
 const RAMAS = ['Segmento aire', 'Segmento tierra', 'Enlaces', 'Carga / armamento'];
-const ICONO_RAMA = { 'Segmento aire': '✈️', 'Segmento tierra': '🖥️', 'Enlaces': '📡', 'Carga / armamento': '📦' };
-const ICONO_TIPO = { sistema: '🛩️', subsistema: '🔹', equipo: '▪️' };
+const ICONO_RAMA = {}; // Vértice: sin iconos de emoji; la jerarquía la da la sangría
+const ICONO_TIPO = {};
 const APLIC = [['aplica', 'Aplica'], ['tailoring', 'Tailoring'], ['no_aplica', 'No aplica']];
 const APLIC_CHIP = { aplica: 'bg-emerald-100 text-emerald-800', tailoring: 'bg-amber-100 text-amber-800', no_aplica: 'bg-slate-200 text-slate-600' };
-const ESTADO_COL = ['#cbd5e1', '#38bdf8', '#fbbf24', '#a78bfa', '#10b981', '#f472b6', '#64748b'];
+const ESTADO_COL = ['#97a3a2', '#3a62c8', '#c27300', '#7a4fc2', '#1d8749', '#cc2d27', '#566766']; // colores de estado de Vértice
 const estadoColor = e => ESTADO_COL[Math.max(0, S.config.estados.indexOf(e)) % ESTADO_COL.length];
 const HEREDABLES = ['ambito', 'mtow', 'configuracion', 'dal', 'entorno'];
 const BOOLEANOS = [['sw', 'Software'], ['hw', 'Hardware complejo'], ['energeticos', 'Energéticos'], ['cots', 'COTS / reutilizado']];
@@ -100,7 +100,7 @@ function ancestros(nodos, id) { const out = []; let n = nodos.find(x => x.id ===
 const rutaNodo = (nodos, id) => ancestros(nodos, id).map(n => n.nombre).join(' › ') || '(nodo eliminado)';
 const descendientes = (p, id) => [id, ...hijos(p, id).flatMap(h => descendientes(p, h.id))];
 const ramaDe = (p, n) => ancestros(p.nodos, n.id).find(a => a.tipo === 'rama')?.nombre ?? '';
-const iconoNodo = n => n.tipo === 'rama' ? (ICONO_RAMA[n.nombre] ?? '📁') : ICONO_TIPO[n.tipo] ?? '•';
+const iconoNodo = n => n.tipo === 'rama' ? (ICONO_RAMA[n.nombre] ?? '') : ICONO_TIPO[n.tipo] ?? '';
 
 /* Atributos efectivos: los campos vacíos se heredan del ancestro más cercano. */
 function efectivo(p, n, k) {
@@ -186,7 +186,7 @@ async function dialogoPropuesta(p, nodos) {
         ${pr.reqs.map(r => `<label class="flex gap-2 text-xs py-0.5"><input type="checkbox" name="pick" data-de="${nid}_${pr.norma.id}" value="${nid}|${pr.norma.id}|${r.id}" checked> ${esc(r.ref)} · ${esc(r.titulo)}</label>`).join('')}</details>`}
     </div>`).join('')}</div>`).join('');
   const fd = await modal({
-    title: '✨ Propuesta de base de calificación', body, ok: 'Incorporar seleccionados', wide: true,
+    title: 'Propuesta de base de calificación', body, ok: 'Incorporar seleccionados', wide: true,
     onMount: f => f.addEventListener('change', e => {
       const g = e.target.dataset.grupo;
       if (g) f.querySelectorAll(`[data-de="${g}"]`).forEach(c => c.checked = e.target.checked);
@@ -232,27 +232,18 @@ function barraEstados(items) {
 const leyendaEstados = () => `<div class="flex flex-wrap gap-3 text-xs text-slate-500">${S.config.estados.map(e => `<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${estadoColor(e)}"></span>${esc(e)}</span>`).join('')}</div>`;
 
 // ======================= render =======================
-const VISTAS = [['resumen', '📊', 'Resumen'], ['producto', '🧩', 'Producto y base'], ['matriz', '📋', 'Matriz'], ['baselines', '📌', 'Baselines'], ['catalogo', '📚', 'Catálogo'], ['reglas', '⚙️', 'Reglas'], ['ajustes', '🔧', 'Ajustes']];
+const VISTAS = [['resumen', 'Resumen'], ['producto', 'Producto y base'], ['matriz', 'Matriz'], ['baselines', 'Baselines'], ['catalogo', 'Catálogo'], ['reglas', 'Reglas'], ['ajustes', 'Ajustes']];
 const VISTAS_PROG = ['resumen', 'producto', 'matriz', 'baselines'];
 
 function render() {
   const p = prog();
-  $('#sidebar').innerHTML = `
-    <div class="px-4 pt-3 md:py-4"><div class="text-xl font-bold tracking-tight">${Store.motor ? 'Calificación' : 'Qualify'}</div><div class="text-xs text-slate-400 hidden md:block">Bases de calificación</div></div>
-    <div class="px-3 mb-2 md:mb-3">
-      <div class="text-[11px] uppercase text-slate-400 mb-1 px-1 hidden md:block">Programa</div>
-      ${S.programas.length ? `<select id="selProg" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-sm">${S.programas.map(x => `<option value="${x.id}" ${x.id === S.progId ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}
-      <button data-act="nuevoProg" class="mt-2 w-full text-sm text-indigo-300 hover:text-white text-left px-1">+ Nuevo programa</button>
-    </div>
-    <nav class="nav px-3 pb-2 md:pb-0 flex md:block gap-1 md:space-y-0.5 overflow-x-auto md:flex-1">${VISTAS.map(([v, i, l]) => `<a data-view="${v}" class="shrink-0 whitespace-nowrap ${S.view === v ? 'on' : ''} ${!p && VISTAS_PROG.includes(v) ? 'opacity-40' : ''}"><span>${i}</span>${l}</a>`).join('')}</nav>
-    <div class="px-4 py-3 text-xs text-slate-400 border-t border-slate-800 hidden md:block">
-      <div>${esc(Store.label())}</div>
-      <div>👤 ${esc(usuario() || 'sin nombre')}</div>
-      ${Store.motor ? `<div>${soloLecturaRol() ? 'Solo lectura' : esc((Store.roles || []).map(r => Store.PR.nombreRol(Store.R, 'calificacion', r)).join(', ') || 'sin registro de usuarios')}</div>` : ''}
-      <button data-act="abrirCarpeta" class="text-indigo-300 hover:text-white mt-1">${Store.motor ? 'Cambiar de proyecto' : Store.hasFolder() ? 'Cambiar carpeta' : 'Abrir carpeta de datos'}</button>
-    </div>`;
-  $('#banner').innerHTML = Store.motor && !Store.hasFolder() ? `<div class="ro-banner px-6 py-2 text-sm">No hay ningún proyecto abierto: ábrelo o créalo en la <a href="../../inicio.html?elegir" class="underline">pantalla inicial</a>.</div>`
-    : soloLecturaRol() ? `<div class="ro-banner px-6 py-2 text-sm">🔒 Solo lectura: ${(Store.roles || []).length ? `como ${esc(Store.roles.map(r => Store.PR.nombreRol(Store.R, 'calificacion', r)).join(', '))} revisas, pero editan el Técnico y el Responsable` : 'no tienes rol en Calificación'}. Los roles los asigna su administrador en la pantalla inicial.</div>` : S.readonly ? `<div class="ro-banner px-6 py-2 text-sm flex items-center gap-3">🔒 Solo lectura: <b>${esc(S.lockBy.usuario)}</b> está editando este programa desde ${fmtFecha(S.lockBy.desde)}.<button data-act="forzarBloqueo" class="btn-link ml-auto">Tomar el control</button></div>` : '';
+  // Pestañas de Vértice (como Requisitos y V&V) y, a la derecha, el programa activo
+  $('#tabs').innerHTML = VISTAS.map(([v, l]) => `<button role="tab" type="button" data-view="${v}" aria-selected="${S.view === v}"${!p && VISTAS_PROG.includes(v) ? ' class="off" title="Crea o elige antes un programa"' : ''}>${l}</button>`).join('')
+    + `<span class="sp"></span><span class="prog">${S.programas.length ? `<label for="selProg">Programa</label><select id="selProg" class="inp-s">${S.programas.map(x => `<option value="${x.id}" ${x.id === S.progId ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : ''}`
+    + `<button type="button" class="btn-sec sm" data-act="nuevoProg"${Store.puedeEscribir && !Store.puedeEscribir() ? ' disabled title="Solo lectura"' : ''}>Nuevo programa</button></span>`;
+  if (window.verticeCentro) window.verticeCentro();
+  $('#banner').innerHTML = Store.motor && !Store.hasFolder() ? `<div class="ro-banner">No hay ningún proyecto abierto: ábrelo o créalo en la <a href="../../inicio.html?elegir" class="underline">pantalla inicial</a>.</div>`
+    : soloLecturaRol() ? `<div class="ro-banner">Solo lectura: ${(Store.roles || []).length ? `como ${esc(Store.roles.map(r => Store.PR.nombreRol(Store.R, 'calificacion', r)).join(', '))} revisas, pero editan el Técnico y el Responsable` : 'no tienes rol en Calificación'}. Los roles los asigna su administrador en la pantalla inicial.</div>` : S.readonly ? `<div class="ro-banner flex items-center gap-3">Solo lectura: <b>${esc(S.lockBy.usuario)}</b> está editando este programa desde ${fmtFecha(S.lockBy.desde)}.<button data-act="forzarBloqueo" class="btn-link ml-auto">Tomar el control</button></div>` : '';
   if (!p && VISTAS_PROG.includes(S.view)) return viewInicio();
   ({ resumen: viewResumen, producto: viewProducto, matriz: viewMatriz, baselines: viewBaselines, catalogo: viewCatalogo, reglas: viewReglas, ajustes: viewAjustes })[S.view]();
 }
@@ -284,7 +275,7 @@ function viewResumen() {
   <div class="flex flex-wrap items-start gap-4 mb-5">
     <div><h1 class="text-2xl font-bold">${esc(p.nombre)}</h1>
     <div class="text-sm text-slate-500">${AMBITOS.find(a => a[0] === sys.attrs.ambito)?.[1] ?? '—'} · MTOW ${esc(sys.attrs.mtow || '—')} kg · ${esc(sys.attrs.configuracion || '—')} · modificado ${fmtFecha(p.modificado)} ${p.modificadoPor ? 'por ' + esc(p.modificadoPor) : ''}</div></div>
-    <div class="ml-auto flex flex-wrap gap-2"><button class="btn-sec" data-act="documento">📄 Documento</button><button class="btn-sec" data-act="congelarBl">📌 Congelar baseline</button><button class="btn" data-act="proponerTodo">✨ Proponer base completa</button></div>
+    <div class="ml-auto flex flex-wrap gap-2"><button class="btn-sec" data-act="documento">Documento</button><button class="btn-sec" data-act="congelarBl">Congelar baseline</button><button class="btn" data-act="proponerTodo">Proponer base completa</button></div>
   </div>
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-5">
     ${kpi(p.base.length, 'Requisitos en la base')}
@@ -298,12 +289,12 @@ function viewResumen() {
       ${ramas.map(r => { const ids = new Set(descendientes(p, r.id)); const it = p.base.filter(b => ids.has(b.nodoId));
         return `<div class="py-2 cursor-pointer hover:bg-slate-50 rounded px-1" data-goto="${r.id}">
           <div class="flex text-sm mb-1"><span>${iconoNodo(r)} ${esc(r.nombre)}</span><span class="ml-auto text-slate-500">${it.length} req.</span></div>${barraEstados(it)}</div>`; }).join('')}
-      ${(() => { const it = p.base.filter(b => b.nodoId === sys.id); return `<div class="py-2 cursor-pointer hover:bg-slate-50 rounded px-1" data-goto="${sys.id}"><div class="flex text-sm mb-1"><span>🛩️ Nivel sistema</span><span class="ml-auto text-slate-500">${it.length} req.</span></div>${barraEstados(it)}</div>`; })()}
+      ${(() => { const it = p.base.filter(b => b.nodoId === sys.id); return `<div class="py-2 cursor-pointer hover:bg-slate-50 rounded px-1" data-goto="${sys.id}"><div class="flex text-sm mb-1"><span>Nivel sistema</span><span class="ml-auto text-slate-500">${it.length} req.</span></div>${barraEstados(it)}</div>`; })()}
     </div>
     <div class="card p-4 lg:col-span-2">
       <h2 class="font-semibold mb-2">Pendiente de completar</h2>
       ${alertas.length ? `<div class="space-y-1 max-h-80 overflow-y-auto">${alertas.slice(0, 50).map(a => `<div class="text-sm p-2 rounded hover:bg-amber-50 cursor-pointer" data-goto="${a.b.nodoId}" data-item="${a.b.id}">⚠ ${esc(a.txt)}<div class="text-xs text-slate-400">${esc(rutaNodo(p.nodos, a.b.nodoId))}</div></div>`).join('')}</div>`
-        : `<p class="text-sm text-slate-500">${p.base.length ? 'Todo justificado y con método de cumplimiento. 👌' : 'Aún no hay requisitos. Pulsa «Proponer base completa» para empezar.'}</p>`}
+        : `<p class="text-sm text-slate-500">${p.base.length ? 'Todo justificado y con método de cumplimiento.' : 'Aún no hay requisitos. Pulsa «Proponer base completa» para empezar.'}</p>`}
     </div>
   </div>`;
 }
@@ -340,8 +331,8 @@ function panelNodo(p, n) {
       <h2 class="text-xl font-bold truncate">${esc(n.nombre)} <span class="chip bg-slate-100 text-slate-600 align-middle">${tipoTxt}</span></h2></div>
     <div class="flex flex-wrap gap-2">
       ${n.tipo !== 'equipo' ? `<button class="btn-sec" data-act="addHijo" data-tipo="subsistema">+ Subsistema</button><button class="btn-sec" data-act="addHijo" data-tipo="equipo">+ Equipo</button>` : ''}
-      ${editable || n.tipo === 'sistema' ? `<button class="btn-sec" data-act="renNodo" title="Renombrar">✏️</button>` : ''}
-      ${editable ? `<button class="btn-sec" data-act="delNodo" title="Eliminar">🗑️</button>` : ''}
+      ${editable || n.tipo === 'sistema' ? `<button class="btn-sec" data-act="renNodo" title="Renombrar el elemento">Renombrar</button>` : ''}
+      ${editable ? `<button class="btn-sec" data-act="delNodo" title="Eliminar el elemento">Eliminar</button>` : ''}
     </div>
   </div>
   <div class="flex gap-5 border-b mt-4 mb-4 text-sm">
@@ -367,14 +358,14 @@ function panelAtributos(p, n) {
   <div class="mt-5"><div class="lbl mb-2">Características de este nodo</div><div class="flex flex-wrap gap-2">
     ${BOOLEANOS.map(([k, l]) => `<label class="flex items-center gap-2 border rounded-lg px-3 py-2 text-sm cursor-pointer ${n.attrs[k] ? 'border-indigo-500 bg-indigo-50' : ''}"><input type="checkbox" data-attr="${k}" ${n.attrs[k] ? 'checked' : ''}>${l}</label>`).join('')}
   </div></div>
-  <div class="mt-6"><button class="btn" data-act="proponerNodo">✨ Proponer requisitos con estos atributos</button></div>`;
+  <div class="mt-6"><button class="btn" data-act="proponerNodo">Proponer requisitos con estos atributos</button></div>`;
 }
 function panelBase(p, n, items) {
-  const bar = `<div class="flex flex-wrap gap-2 mb-3"><button class="btn" data-act="proponerNodo">✨ Proponer</button><button class="btn-sec" data-act="addManual">+ Añadir del catálogo</button>
-    ${n.tipo !== 'equipo' ? `<button class="btn-sec" data-act="proponerRama" title="Incluye todos los nodos por debajo">✨ Proponer para todo lo que cuelga</button>` : ''}
-    ${items.length ? `<button class="btn-sec ml-auto" data-act="copRevisar" title="El copiloto busca huecos e incoherencias">🔍 Revisar con el copiloto</button>` : ''}</div>`;
+  const bar = `<div class="flex flex-wrap gap-2 mb-3"><button class="btn" data-act="proponerNodo">Proponer</button><button class="btn-sec" data-act="addManual">+ Añadir del catálogo</button>
+    ${n.tipo !== 'equipo' ? `<button class="btn-sec" data-act="proponerRama" title="Incluye todos los nodos por debajo">Proponer para todo lo que cuelga</button>` : ''}
+    ${items.length ? `<button class="btn-sec ml-auto" data-act="copRevisar" title="El copiloto busca huecos e incoherencias">Revisar con el copiloto</button>` : ''}</div>`;
   if (!items.length) return bar + `<div class="text-center py-10 text-slate-500 text-sm border-2 border-dashed rounded-xl">
-    <div class="text-3xl mb-2">🗂️</div>Este nodo aún no tiene requisitos.<br>Usa <b>✨ Proponer</b> para que las reglas sugieran normas según sus atributos.</div>`;
+    Este nodo aún no tiene requisitos.<br>Usa <b>Proponer</b> para que las reglas sugieran normas según sus atributos.</div>`;
   return bar + `<div class="divide-y border rounded-lg">${items.map(b => filaItem(b)).join('')}</div>`;
 }
 function filaItem(b) {
@@ -388,7 +379,7 @@ function filaItem(b) {
         <div class="text-xs text-slate-500 truncate">${esc(r ? r.titulo : 'Norma completa')}</div></div>
       ${b.mocs.length ? `<span class="text-xs text-slate-500">${esc(b.mocs.join(' '))}</span>` : ''}
       <span class="chip ${APLIC_CHIP[b.aplicabilidad]}">${APLIC.find(a => a[0] === b.aplicabilidad)[1]}</span>
-      ${falta ? '<span title="Falta justificación o método de cumplimiento">⚠️</span>' : ''}
+      ${falta ? '<span title="Falta justificación o método de cumplimiento" style="color:var(--warn)">⚠</span>' : ''}
       <span class="text-slate-400 text-xs">${abierto ? '▲' : '▼'}</span>
     </div>
     ${abierto ? `<div class="bg-slate-50 px-4 py-3 space-y-3 text-sm">
@@ -397,7 +388,7 @@ function filaItem(b) {
         <div><div class="lbl mb-1">Estado</div><select class="inp-s" data-if="estado">${S.config.estados.map(e => `<option ${b.estado === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></div>
       </div>
       <div><div class="lbl mb-1">Métodos de cumplimiento</div><div class="flex flex-wrap gap-1">${S.config.mocs.map(m => `<button class="moc ${b.mocs.includes(m.codigo) ? 'on' : ''}" data-act="toggleMoc" data-moc="${esc(m.codigo)}" title="${esc(m.nombre)}${m.nota ? ' — ' + esc(m.nota) : ''}">${esc(m.codigo)}</button>`).join('')}</div></div>
-      <div class="flex items-end"><span class="lbl">Justificación ${b.aplicabilidad !== 'aplica' ? '<span class="text-amber-600">(obligatoria)</span>' : ''}</span><button class="btn-link ml-auto" data-act="copJust">✨ Redactar con el copiloto</button></div>
+      <div class="flex items-end"><span class="lbl">Justificación ${b.aplicabilidad !== 'aplica' ? '<span class="text-amber-600">(obligatoria)</span>' : ''}</span><button class="btn-link ml-auto" data-act="copJust">Redactar con el copiloto</button></div>
       <label class="lbl -mt-2"><textarea class="inp" rows="3" data-if="justificacion" placeholder="Por qué aplica, qué se recorta y por qué…">${esc(b.justificacion)}</textarea></label>
       <div class="grid grid-cols-2 gap-3">
         <label class="lbl">Evidencia<input class="inp" data-if="evidencia" value="${esc(b.evidencia)}" placeholder="Código de informe, plan de ensayo…"></label>
@@ -409,7 +400,7 @@ function filaItem(b) {
 }
 async function dialogoManual(p, n) {
   const ya = new Set(p.base.filter(b => b.nodoId === n.id).map(b => b.normaId + '|' + (b.reqId ?? '')));
-  const body = `<input class="inp" placeholder="🔍 Buscar norma o requisito…" data-buscar>
+  const body = `<input class="inp" placeholder="Buscar norma o requisito…" data-buscar>
   <div class="space-y-1" data-lista>${S.catalogo.normas.map(nm => `<details class="border rounded-lg p-2" data-txt="${esc((nm.codigo + ' ' + nm.titulo + ' ' + nm.requisitos.map(r => r.ref + ' ' + r.titulo).join(' ')).toLowerCase())}">
     <summary class="cursor-pointer"><label><input type="checkbox" name="pick" value="${nm.id}|" ${ya.has(nm.id + '|') ? 'disabled checked' : ''}> <b>${esc(nm.codigo)}</b> <span class="text-slate-500">${esc(nm.titulo)}</span> <span class="text-xs text-slate-400">· norma completa</span></label></summary>
     <div class="pl-6 mt-1">${nm.requisitos.map(r => `<label class="flex gap-2 text-xs py-0.5"><input type="checkbox" name="pick" value="${nm.id}|${r.id}" ${ya.has(nm.id + '|' + r.id) ? 'disabled checked' : ''}> ${esc(r.ref)} · ${esc(r.titulo)}</label>`).join('') || '<span class="text-xs text-slate-400">Sin requisitos detallados</span>'}</div></details>`).join('')}</div>`;
@@ -446,7 +437,7 @@ function viewMatriz() {
   const p = prog(), f = S.filtro, it = itemsFiltrados(p);
   const sel = (k, l, opts) => `<label class="lbl">${l}<select class="inp" data-filtro="${k}"><option value="">Todos</option>${opts.map(([v, t]) => `<option value="${esc(v)}" ${f[k] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
   $('#view').innerHTML = `
-  <div class="flex flex-wrap gap-2 items-center mb-4"><h1 class="text-2xl font-bold">Matriz de cumplimiento</h1><button class="btn ml-auto" data-act="exportMatriz">⬇ Exportar a Excel (CSV)</button></div>
+  <div class="flex flex-wrap gap-2 items-center mb-4"><h1 class="text-2xl font-bold">Matriz de cumplimiento</h1><button class="btn ml-auto" data-act="exportMatriz">Exportar a Excel (CSV)</button></div>
   <div class="card p-4 mb-4 grid grid-cols-2 lg:grid-cols-5 gap-3">
     <label class="lbl">Buscar<input class="inp" data-filtro="q" value="${esc(f.q ?? '')}" placeholder="Texto, evidencia…"></label>
     ${sel('rama', 'Rama', p.nodos.filter(n => n.tipo === 'rama').map(r => [r.id, r.nombre]))}
@@ -499,10 +490,10 @@ function viewBaselines() {
         <td class="py-2 text-xs text-slate-600">${(x.cambios ?? []).map(esc).join('<br>')}</td></tr>`; }).join('')}</tbody></table>` : '<p class="text-sm text-slate-500">Sin cambios.</p>'}</div>`;
   }
   $('#view').innerHTML = `
-  <div class="flex items-center mb-2"><h1 class="text-2xl font-bold">Baselines</h1><button class="btn ml-auto" data-act="congelarBl">📌 Congelar baseline</button></div>
+  <div class="flex items-center mb-2"><h1 class="text-2xl font-bold">Baselines</h1><button class="btn ml-auto" data-act="congelarBl">Congelar baseline</button></div>
   <p class="text-sm text-slate-500 mb-4">Una baseline es una foto fija de la base de calificación (p. ej. la versión enviada a la autoridad). Luego puedes ver qué ha cambiado desde entonces.</p>
   ${p.baselines.length ? `<div class="grid grid-cols-1 md:grid-cols-3 gap-4">${p.baselines.slice().reverse().map(b => `<div class="card p-4 ${b.id === S.blCmp ? 'ring-2 ring-indigo-500' : ''}">
-    <div class="font-semibold">📌 ${esc(b.nombre)}</div><div class="text-xs text-slate-500">${fmtFecha(b.fecha)} · ${esc(b.autor || '—')} · ${b.base.length} req.</div>
+    <div class="font-semibold">${esc(b.nombre)}</div><div class="text-xs text-slate-500">${fmtFecha(b.fecha)} · ${esc(b.autor || '—')} · ${b.base.length} req.</div>
     ${b.desc ? `<div class="text-sm mt-2">${esc(b.desc)}</div>` : ''}
     <div class="flex gap-3 mt-3"><button class="btn-link" data-act="cmpBl" data-id="${b.id}">Comparar con hoy</button><button class="btn-link" data-act="expBl" data-id="${b.id}">CSV</button><button class="btn-link" data-act="documento" data-id="${b.id}">Documento</button><button class="btn-del ml-auto" data-act="delBl" data-id="${b.id}">Eliminar</button></div></div>`).join('')}</div>`
     : '<div class="card p-8 text-center text-slate-500 text-sm">Aún no hay baselines.</div>'}
@@ -514,9 +505,9 @@ function viewCatalogo() {
   if (!findNorma(S.catSel)) S.catSel = S.catalogo.normas[0]?.id ?? null;
   $('#view').innerHTML = `
   <div class="flex flex-wrap items-center mb-4 gap-2"><h1 class="text-2xl font-bold">Catálogo normativo</h1>
-    <div class="ml-auto flex gap-2"><label class="btn-sec cursor-pointer">⬆ Importar CSV<input type="file" accept=".csv,.txt" id="csvIn" class="hidden"></label><button class="btn" data-act="addNorma">+ Norma</button></div></div>
+    <div class="ml-auto flex gap-2"><label class="btn-sec cursor-pointer">Importar CSV<input type="file" accept=".csv,.txt" id="csvIn" class="hidden"></label><button class="btn" data-act="addNorma">+ Norma</button></div></div>
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-    <div class="lg:col-span-4 card p-3 max-h-72 lg:max-h-none overflow-y-auto"><input class="inp mb-2" id="catQ" placeholder="🔍 Buscar…" value="${esc(S.catQ)}"><div id="catLista"></div></div>
+    <div class="lg:col-span-4 card p-3 max-h-72 lg:max-h-none overflow-y-auto"><input class="inp mb-2" id="catQ" placeholder="Buscar…" value="${esc(S.catQ)}"><div id="catLista"></div></div>
     <div class="lg:col-span-8 card p-4 md:p-5 overflow-x-auto">${detalleNorma(findNorma(S.catSel))}</div>
   </div>
   <p class="text-xs text-slate-400 mt-3">CSV: norma_codigo;norma_titulo;ref;titulo;resumen — crea la norma si no existe. El catálogo guarda referencias y resúmenes propios, no el texto de las normas.</p>`;
@@ -528,7 +519,7 @@ function listaCatalogo() {
   const dominios = [...new Set(normas.map(n => n.dominio || 'Sin dominio'))].sort();
   $('#catLista').innerHTML = dominios.map(d => `<div class="text-[11px] uppercase text-slate-400 mt-3 mb-1 px-1">${esc(d)}</div>
     ${normas.filter(n => (n.dominio || 'Sin dominio') === d).map(n => `<div class="tree-row px-2 py-1.5 text-sm ${n.id === S.catSel ? 'sel' : ''}" data-catsel="${n.id}">
-      <div class="font-medium">${esc(n.codigo)} ${n.verificar ? '<span title="Edición por verificar">🟡</span>' : ''}</div><div class="text-xs text-slate-500 truncate">${esc(n.titulo)}</div></div>`).join('')}`).join('')
+      <div class="font-medium">${esc(n.codigo)} ${n.verificar ? '<span title="Edición por verificar" style="color:var(--warn)">●</span>' : ''}</div><div class="text-xs text-slate-500 truncate">${esc(n.titulo)}</div></div>`).join('')}`).join('')
     || '<p class="text-sm text-slate-400 p-2">Sin resultados</p>';
 }
 function detalleNorma(n) {
@@ -588,7 +579,7 @@ function viewAjustes() {
       <div class="card p-5"><h2 class="font-semibold mb-2">Estados del requisito</h2><p class="text-xs text-slate-500 mb-2">Uno por línea, en orden de avance. El último se considera «cerrado».</p>
         <textarea class="inp" rows="6" id="estadosTxt">${esc(S.config.estados.join('\n'))}</textarea><button class="btn mt-2" data-act="saveEstados">Guardar estados</button></div>
       <div class="card p-5"><h2 class="font-semibold mb-2">Copias de seguridad</h2>
-        <div class="flex gap-2"><button class="btn-sec" data-act="exportAll">⬇ Exportar todo (JSON)</button><label class="btn-sec cursor-pointer">⬆ Restaurar copia<input type="file" accept=".json" id="restoreIn" class="hidden"></label></div>
+        <div class="flex gap-2"><button class="btn-sec" data-act="exportAll">Exportar todo (JSON)</button><label class="btn-sec cursor-pointer">Restaurar copia<input type="file" accept=".json" id="restoreIn" class="hidden"></label></div>
         ${p ? `<div class="border-t mt-4 pt-4"><button class="btn-danger" data-act="delProg">Eliminar programa «${esc(p.nombre)}»</button></div>` : ''}</div>
     </div>
     <div class="card p-5"><h2 class="font-semibold mb-2">Métodos de cumplimiento</h2><p class="text-xs text-slate-500 mb-3">Numeración EASA editable; usa «Matiz» para vuestro uso interno.</p>
@@ -709,7 +700,7 @@ const ACCIONES = {
   exportMatriz() { const p = prog(); download(`matriz_${p.nombre}.csv`, toCsv(CAB_MATRIZ, filasMatriz(p.nodos, itemsFiltrados(p))), 'text/csv;charset=utf-8'); },
   async congelarBl() {
     const p = prog();
-    const fd = await modal({ title: '📌 Congelar baseline', ok: 'Congelar', body: `<label class="lbl">Nombre<input class="inp" name="nombre" required value="BL-${String((p.baselines?.length ?? 0) + 1).padStart(2, '0')}"></label><label class="lbl">Descripción<textarea class="inp" name="desc" rows="2" placeholder="p. ej. Enviada a la autoridad para acuerdo"></textarea></label>` });
+    const fd = await modal({ title: 'Congelar baseline', ok: 'Congelar', body: `<label class="lbl">Nombre<input class="inp" name="nombre" required value="BL-${String((p.baselines?.length ?? 0) + 1).padStart(2, '0')}"></label><label class="lbl">Descripción<textarea class="inp" name="desc" rows="2" placeholder="p. ej. Enviada a la autoridad para acuerdo"></textarea></label>` });
     if (!fd) return;
     (p.baselines ??= []).push({ id: uid(), nombre: fd.get('nombre'), desc: fd.get('desc'), fecha: new Date().toISOString(), autor: usuario(), nodos: clone(p.nodos), base: clone(p.base) });
     if (await saveProg()) toast('Baseline congelada'); S.view = 'baselines'; render();

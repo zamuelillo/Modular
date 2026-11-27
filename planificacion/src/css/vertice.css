@@ -40,17 +40,17 @@
         .vx-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--vx-line); background: var(--vx-surface2); color: var(--vx-ink); border-radius: 999px; padding: 2px 10px; font-size: 12.5px; cursor: pointer; max-width: 46ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .vx-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--vx-muted); flex: none; }
         .vx-chip[data-st="ok"] .vx-dot { background: var(--vx-ok); } .vx-chip[data-st="pendiente"] .vx-dot, .vx-chip[data-st="guardando"] .vx-dot { background: var(--vx-pend); }
-        .vx-chip[data-st="error"] .vx-dot { background: var(--vx-fail); } .vx-chip[data-st="solo-lectura"] .vx-dot { background: var(--vx-warn); }
+        .vx-chip[data-st="error"] .vx-dot { background: var(--vx-fail); } .vx-chip[data-st="user"] .vx-dot { background: var(--vx-pend); } .vx-who { cursor: default; } .vx-chip[data-st="solo-lectura"] .vx-dot { background: var(--vx-warn); }
         .vx-sp { flex: 1; }
         .vx-btn { border: 1px solid var(--vx-line); background: var(--vx-surface); color: var(--vx-ink); border-radius: 7px; padding: 5px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 13.5px; font-family: var(--vx-body); }
-        .vx-btn:hover { border-color: var(--vx-accent); } .vx-btn.vx-primary { background: var(--vx-accent); border-color: var(--vx-accent); color: #fff; font-weight: 600; }
+        .vx-btn.vx-sm { padding: 3px 9px; font-size: 12.5px; text-decoration: none; } .vx-btn:hover { border-color: var(--vx-accent); } .vx-btn.vx-primary { background: var(--vx-accent); border-color: var(--vx-accent); color: #fff; font-weight: 600; }
         /* Pestañas de la PBS (la cabecera antigua, con el aspecto de las pestañas de Vértice) */
         html.vx header.vx-tabs { background: var(--vx-surface) !important; border-bottom: 1px solid var(--vx-line) !important; box-shadow: none !important; padding: 0 clamp(16px,3vw,28px) !important; }
         html.vx header.vx-tabs > div { width: 100%; justify-content: flex-start !important; gap: 2px !important; flex-wrap: wrap; }
-        html.vx header.vx-tabs [data-vx-tab] { background: none !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; color: var(--vx-ink) !important;
-            font-family: var(--vx-body); font-size: 15px !important; font-weight: 500 !important; letter-spacing: 0; text-transform: none; padding: 10px 12px !important; display: inline-flex; align-items: center; gap: 6px; }
-        html.vx header.vx-tabs [data-vx-tab]:hover { color: var(--vx-accent) !important; }
-        html.vx header.vx-tabs [data-vx-tab].vx-on { border-bottom-color: var(--vx-accent) !important; font-weight: 600 !important; }
+        html.vx header.vx-tabs [data-vx-tab] { background: none !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; color: var(--vx-muted) !important;
+            font-family: var(--vx-body); font-size: 14px !important; font-weight: 500 !important; letter-spacing: 0; text-transform: none; padding: 10px 12px !important; display: inline-flex; align-items: center; gap: 6px; }
+        html.vx header.vx-tabs [data-vx-tab]:hover { color: var(--vx-ink) !important; }
+        html.vx header.vx-tabs [data-vx-tab].vx-on { border-bottom-color: var(--vx-accent) !important; color: var(--vx-ink) !important; }
         html.vx header.vx-tabs [data-vx-tab] span { display: inline !important; }
         html.vx header.vx-tabs #mode-btn { margin-left: auto; background: var(--vx-surface) !important; border: 1px solid var(--vx-line) !important; color: var(--vx-ink) !important; border-radius: 7px !important; font-family: var(--vx-body); font-size: 13px !important; font-weight: 500 !important; padding: 4px 12px !important; }
         html.vx header.vx-tabs #mode-btn[disabled] { cursor: not-allowed; }
@@ -59,3 +59,8 @@
         .vx-note { margin: 0 0 8px; font-size: 12.5px; }
         .vx-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
         @media (max-width: 640px) { .vx-top h1 { font-size: 19px; } .vx-sub { display: none; } html.vx header.vx-tabs [data-vx-tab] { padding: 8px 8px !important; font-size: 14px !important; } }
+        /* Botones del contenido como los de Vértice: sin mayúsculas forzadas ni negrita (el texto lo normaliza vxCaso) */
+        html.vx main button, html.vx #list-modal button, html.vx .modal button { letter-spacing: 0; }
+        /* En la cabecera, como en Requisitos y V&V: encogen el proyecto y los chips, nunca las acciones */
+        .vx-centro > .vx-proj { flex-shrink: 6; min-width: 0; } .vx-centro > .vx-chip { flex-shrink: 1; min-width: 4ch; } .vx-centro > .vx-who { flex-shrink: 3; }
+        html.vx main button.font-bold, html.vx #list-modal button.font-bold { font-weight: 500; }

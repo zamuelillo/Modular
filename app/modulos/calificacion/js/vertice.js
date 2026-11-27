@@ -20,12 +20,25 @@ window.verticeMontar = async function (st) {
   const ITIN = [{ id: 'basico', titulo: 'Primeros pasos', desc: 'Programa, producto y base, matriz y documento.', pasos: [
     { t: 'Calificación', x: 'Propón y controla la base de calificación del sistema: normas y requisitos aplicables a cada elemento del producto, con su método de cumplimiento, justificación y evidencia.' },
     { t: 'Programa', x: 'Cada programa es una base de calificación (p. ej. una configuración del sistema). Elígelo o crea uno aquí.', sel: '#selProg, [data-act="nuevoProg"]' },
-    { t: 'Vistas', x: 'Resumen, producto y base, matriz, baselines, catálogo de normas, reglas de propuesta y ajustes.', sel: '#sidebar nav' },
+    { t: 'Vistas', x: 'Resumen, producto y base, matriz, baselines, catálogo de normas, reglas de propuesta y ajustes.', sel: '#tabs' },
     { t: 'Buscar', x: 'Pulsa «Buscar» o Ctrl K para ir a un programa, un elemento o un requisito normativo.', sel: '#vx-buscar' }] }];
   const cab = CAB.montarCabecera(document.getElementById('cab'), { modulo: 'Calificación', perfil: INICIO,
-    centro: `<span class="vx-proj">${st.ficha ? `${st.ficha.codigo || ''} · ${st.ficha.nombre || ''}` : st.P}</span>`,
     buscar: () => BUS.abrirBuscador({ placeholder: 'Buscar programas, elementos y requisitos normativos…', buscar, irA: [{ titulo: 'Pantalla inicial', sub: 'Proyecto, usuarios y módulos', href: INICIO }] }),
     tutorial: () => (tut = tut || TUT.crearTutorial({ modulo: 'Calificación', intro: 'Visitas guiadas por el módulo Calificación: te señalan cada parte y no cambian nada.', itinerarios: ITIN, clave: 'cal-tutorial' })).abrirLista() });
+  /* Zona central, igual que en Requisitos y V&V: proyecto · estado de la carpeta · usuario y roles · Proyecto… */
+  const e = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  window.verticeCentro = () => {
+    const f = st.ficha, proj = f ? [f.codigo, f.nombre].filter(Boolean).join(' · ') : (st.P || '');
+    const [estado, txt] = !st.hasFolder() ? ['error', 'Sin proyecto abierto'] : S.readonly ? ['solo-lectura', `Solo lectura · edita ${S.lockBy?.usuario || 'otra persona'}`]
+      : st.soloLectura() ? ['solo-lectura', 'Carpeta del proyecto · solo lectura'] : ['ok', 'Carpeta del proyecto · conectado'];
+    const su = st.R && st.PR.esSuper(st.R, st.ident.cuenta), roles = su ? ['Superusuario'] : (st.roles || []).map(r => st.PR.nombreRol(st.R, 'calificacion', r));
+    const quien = `${st.nombreUsuario() || 'sin nombre'} · ${roles.length ? roles.join(', ') : 'sin rol en Calificación'}`;
+    cab.ponerCentro(`<span class="proj" title="${e(st.P)}">${e(proj)}</span>`
+      + `<span class="chip" data-st="${estado}" title="Datos en ${e((st.dir || '').split('/').slice(-2).join('/'))}"><i></i>${e(txt)}</span>`
+      + `<span class="chip who" data-st="user" title="Mismo usuario en todos los módulos. Los roles se asignan en la pantalla inicial."><i></i>${e(quien)}</span>`
+      + `<a class="btn-sec sm" href="../../inicio.html" title="Proyecto activo: ${e(st.P)}. Se cambia en la pantalla inicial.">Proyecto…</a>`);
+  };
+  window.verticeCentro();
   const X = { mensajes: [], enlaces: [] };
   const buzon = BZ.crearBuzon({ perfil: 'calificacion', io: () => st.io, P: () => st.P, ident: () => st.ident, nombre: () => st.nombreUsuario(),
     mensajes: () => X.mensajes, enlaces: () => X.enlaces, conRol: () => st.roles.length > 0, claseBoton: 'btn sm', toast: m => toast(m),

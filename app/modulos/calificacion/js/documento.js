@@ -87,7 +87,7 @@ function generarDocumento(p, opt) {
 
 async function dialogoDocumento(p, blId = '') {
   const fd = await modal({
-    title: '📄 Generar documento de base de calificación', ok: 'Generar',
+    title: 'Generar documento de base de calificación', ok: 'Generar',
     body: `<label class="lbl">Título<input class="inp" name="titulo" value="Base de calificación"></label>
     <div class="grid grid-cols-2 gap-3"><label class="lbl">Referencia<input class="inp" name="ref" placeholder="p. ej. QB-001"></label><label class="lbl">Edición<input class="inp" name="rev" value="A"></label></div>
     <label class="lbl">Autor<input class="inp" name="autor" value="${esc(usuario())}"></label>
