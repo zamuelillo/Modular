@@ -72,8 +72,15 @@ jobs:
           else
             cuerpo=$(jq -n --arg a "$CM_APP" --arg w "$CM_WORKFLOW" --arg b "$GITHUB_REF_NAME" '{appId:$a, workflowId:$w, branch:$b}')
           fi
-          respuesta=$(curl -sS --fail-with-body -X POST https://api.codemagic.io/builds \
+          # Sin --fail: así se ve la respuesta de Codemagic cuando rechaza la petición (app, workflow o rama)
+          codigo=$(curl -sS -o respuesta.json -w '%{http_code}' -X POST https://api.codemagic.io/builds \
             -H "Content-Type: application/json" -H "x-auth-token: $CM_TOKEN" -d "$cuerpo")
+          respuesta=$(cat respuesta.json)
+          if [ "$codigo" != "200" ] && [ "$codigo" != "201" ]; then
+            echo "::error::Codemagic rechazó la compilación (HTTP $codigo): $respuesta"
+            echo "Petición: $(echo "$cuerpo" | jq -c '.appId="…"')"
+            exit 1
+          fi
           id=$(echo "$respuesta" | jq -r '.buildId')
           url="https://codemagic.io/app/$CM_APP/build/$id"
           echo "Compilación de macOS: $url"
