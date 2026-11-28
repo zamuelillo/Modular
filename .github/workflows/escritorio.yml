@@ -1,6 +1,6 @@
 # Compila Vértice de escritorio sin firmar:
 #   - Windows en GitHub Actions (junto con el programa de la prueba técnica de concurrencia del almacén).
-#   - macOS en Codemagic (codemagic.yaml), lanzado desde aquí por su API para no gastar minutos de macOS en GitHub.
+#   - macOS en GitHub (gratis con el repositorio público) o, si se elige, en Codemagic (codemagic.yaml) por su API.
 # Solo se lanza cuando se pide: a mano (Actions › Escritorio › Run workflow) o al subir una etiqueta v*.
 #
 # Para la parte de macOS hacen falta dos secretos del repositorio (Settings › Secrets and variables › Actions):
@@ -11,9 +11,13 @@ on:
   workflow_dispatch:
     inputs:
       macos:
-        description: "Lanzar también la compilación de macOS en Codemagic"
+        description: "Compilar también macOS en GitHub (gratis con el repositorio público)"
         type: boolean
         default: true
+      codemagic:
+        description: "Compilar macOS en Codemagic en vez de en GitHub"
+        type: boolean
+        default: false
   push:
     tags: ["v*"]
 jobs:
@@ -50,9 +54,40 @@ jobs:
             motor/almacen/target/release/prueba-concurrencia.exe
           if-no-files-found: error
 
+  macos:
+    # macOS universal (Apple Silicon e Intel), sin firmar, en un Mac de GitHub
+    if: github.event_name == 'push' || (inputs.macos && !inputs.codemagic)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            escritorio/src-tauri
+            motor/almacen
+      - name: Pruebas del almacén (bloqueo, publicación, varios procesos)
+        working-directory: motor/almacen
+        run: cargo test --release
+      - name: App de escritorio
+        working-directory: escritorio
+        run: |
+          npm ci --no-audit --no-fund
+          npx tauri build --target universal-apple-darwin --bundles dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vertice-macOS
+          path: escritorio/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
   macos-codemagic:
     # Máquina Linux barata: solo pide la compilación a Codemagic y espera el resultado.
-    if: github.event_name == 'push' || inputs.macos
+    if: github.event_name != 'push' && inputs.macos && inputs.codemagic
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:

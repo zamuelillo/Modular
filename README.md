@@ -123,7 +123,7 @@ Windows se compila en GitHub Actions y macOS en Codemagic (`codemagic.yaml`), pa
 4. En el repositorio: **Actions › Escritorio › Run workflow** (solo se compila cuando se lanza a mano o con una etiqueta `v*`). Compila Windows y lanza a la vez la compilación de macOS en Codemagic, esperando su resultado. Tarda unos 15 minutos.
 5. Al terminar, descarga el artefacto **Vertice-Windows** (`.msi` y `.exe`) en GitHub; el resumen de la ejecución enlaza a la compilación de Codemagic, donde está el `.dmg` (para Intel y Apple Silicon).
 
-**Si GitHub se queda sin minutos**, macOS se compila en Codemagic lanzándolo desde su web o con `CM_TOKEN=… CM_APP=… node herramientas/codemagic.mjs tauri-macos-build`, y Windows se puede compilar a mano siguiendo [escritorio/COMPILAR-WINDOWS.md](escritorio/COMPILAR-WINDOWS.md).
+**macOS también se compila en GitHub** (trabajo `macos` de «Escritorio», gratis con el repositorio público; artefacto **Vertice-macOS**). **Si GitHub se queda sin minutos**, macOS se compila en Codemagic lanzándolo desde su web o con `CM_TOKEN=… CM_APP=… node herramientas/codemagic.mjs tauri-macos-build`, y Windows se puede compilar a mano siguiendo [escritorio/COMPILAR-WINDOWS.md](escritorio/COMPILAR-WINDOWS.md).
 
 Para compilar en local: Node 20, Rust y, en Windows, las herramientas de compilación de Visual Studio (guía paso a paso en [escritorio/COMPILAR-WINDOWS.md](escritorio/COMPILAR-WINDOWS.md)); en macOS, Xcode Command Line Tools. Después `cd escritorio && npm install && npx tauri build`.
 
