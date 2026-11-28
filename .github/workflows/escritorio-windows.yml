@@ -1,0 +1,41 @@
+# Compila Vértice de escritorio para Windows (sin firmar) en GitHub Actions, con el programa de la prueba técnica
+# de concurrencia del almacén. Se lanza a mano (Actions › Escritorio · Windows › Run workflow) o al subir una etiqueta v*.
+# Artefacto: Vertice-Windows (.msi, .exe y prueba-concurrencia.exe).
+name: Escritorio · Windows
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            escritorio/src-tauri
+            motor/almacen
+      - name: Pruebas del almacén (bloqueo, publicación, varios procesos)
+        working-directory: motor/almacen
+        run: cargo test --release
+      - name: Programa de la prueba técnica
+        working-directory: motor/almacen
+        run: cargo build --release --bin prueba-concurrencia
+      - name: App de escritorio
+        working-directory: escritorio
+        run: |
+          npm install --no-audit --no-fund
+          npx tauri build --bundles msi,nsis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vertice-Windows
+          path: |
+            escritorio/src-tauri/target/release/bundle/msi/*.msi
+            escritorio/src-tauri/target/release/bundle/nsis/*.exe
+            motor/almacen/target/release/prueba-concurrencia.exe
+          if-no-files-found: error

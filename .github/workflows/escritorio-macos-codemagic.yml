@@ -1,0 +1,77 @@
+# Lanza un workflow de codemagic.yaml en Codemagic por su API y espera el resultado (máquina Linux barata en GitHub):
+#   tauri-macos-build  compila macOS (universal, sin firmar); el .dmg se descarga desde la compilación en Codemagic
+#   pruebas            batería completa de pruebas (seguridad, lógica, navegador y Planificación)
+# Solo a mano: Actions › Escritorio · macOS (Codemagic) › Run workflow. Gasta minutos de Codemagic.
+#
+# Hacen falta dos secretos del repositorio (Settings › Secrets and variables › Actions):
+#   CODEMAGIC_API_TOKEN  Codemagic › Teams › Personal Account › Integrations › Codemagic API › Show
+#   CODEMAGIC_APP_ID     el identificador de la app en Codemagic (la parte de la URL codemagic.io/app/<id>)
+name: Escritorio · macOS (Codemagic)
+on:
+  workflow_dispatch:
+    inputs:
+      workflow:
+        description: "Workflow de codemagic.yaml"
+        type: choice
+        options: [tauri-macos-build, pruebas]
+        default: tauri-macos-build
+jobs:
+  codemagic:
+    # Máquina Linux barata: solo pide la compilación a Codemagic y espera el resultado.
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      CM_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
+      CM_APP: ${{ secrets.CODEMAGIC_APP_ID || secrets.CODEMAGIC_API_ID }}
+      CM_WORKFLOW: ${{ inputs.workflow }}
+    steps:
+      - name: Lanzar y seguir el workflow en Codemagic
+        run: |
+          set -euo pipefail
+          if [ -z "$CM_TOKEN" ] || [ -z "$CM_APP" ]; then
+            echo "::error::Faltan los secretos CODEMAGIC_API_TOKEN y/o CODEMAGIC_APP_ID (ver la cabecera de escritorio-macos-codemagic.yml)."
+            exit 1
+          fi
+          # El identificador de la app es el de la URL codemagic.io/app/<id>: se admite la URL entera y se quitan espacios
+          CM_APP=$(printf '%s' "$CM_APP" | tr -d '[:space:]' | sed -E 's#^.*/app/([^/?#]+).*$#\1#')
+          if ! printf '%s' "$CM_APP" | grep -Eq '^[0-9a-f]{24}$'; then
+            echo "::error::CODEMAGIC_APP_ID no parece el identificador de la app (${#CM_APP} caracteres; se esperan 24 hexadecimales). Cópialo de la URL codemagic.io/app/<id> al abrir la app en Codemagic."
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            cuerpo=$(jq -n --arg a "$CM_APP" --arg w "$CM_WORKFLOW" --arg t "$GITHUB_REF_NAME" '{appId:$a, workflowId:$w, tag:$t}')
+          else
+            cuerpo=$(jq -n --arg a "$CM_APP" --arg w "$CM_WORKFLOW" --arg b "$GITHUB_REF_NAME" '{appId:$a, workflowId:$w, branch:$b}')
+          fi
+          # Sin --fail: así se ve la respuesta de Codemagic cuando rechaza la petición (app, workflow o rama)
+          codigo=$(curl -sS -o respuesta.json -w '%{http_code}' -X POST https://api.codemagic.io/builds \
+            -H "Content-Type: application/json" -H "x-auth-token: $CM_TOKEN" -d "$cuerpo")
+          respuesta=$(cat respuesta.json)
+          if [ "$codigo" != "200" ] && [ "$codigo" != "201" ]; then
+            echo "::error::Codemagic rechazó la compilación (HTTP $codigo): $respuesta"
+            echo "Petición: $(echo "$cuerpo" | jq -c '.appId="…"')"
+            exit 1
+          fi
+          id=$(echo "$respuesta" | jq -r '.buildId')
+          url="https://codemagic.io/app/$CM_APP/build/$id"
+          echo "Codemagic ($CM_WORKFLOW): $url"
+          echo "### Codemagic: $CM_WORKFLOW" >> "$GITHUB_STEP_SUMMARY"
+          echo "[Ver en Codemagic (el .dmg, si es una compilación)]($url)" >> "$GITHUB_STEP_SUMMARY"
+
+          # Espera al resultado (máx. ~70 min, por encima de max_build_duration de codemagic.yaml)
+          for _ in $(seq 1 140); do
+            sleep 30
+            estado=$(curl -sS -H "x-auth-token: $CM_TOKEN" "https://api.codemagic.io/builds/$id" | jq -r '.build.status')
+            echo "Estado: $estado"
+            case "$estado" in
+              finished)
+                echo "Estado final: correcta ✅" >> "$GITHUB_STEP_SUMMARY"
+                exit 0 ;;
+              failed|canceled|timeout|skipped)
+                echo "Estado final: $estado ❌" >> "$GITHUB_STEP_SUMMARY"
+                echo "::error::Codemagic ($CM_WORKFLOW) terminó en estado '$estado': $url"
+                exit 1 ;;
+            esac
+          done
+          echo "::error::Se agotó la espera de Codemagic: $url"
+          exit 1

@@ -1,6 +1,6 @@
 # Compilar Vértice para Windows a mano
 
-Normalmente los instaladores de Windows se compilan en GitHub Actions (**Actions › Escritorio › Run workflow**). Esta guía es para cuando no se puede, por ejemplo porque la cuenta se ha quedado sin minutos de Actions: el resultado es el mismo `.msi` y `-setup.exe` sin firmar.
+Normalmente los instaladores de Windows se compilan en GitHub Actions (**Actions › Escritorio · Windows › Run workflow**). Esta guía es para cuando no se puede, por ejemplo porque la cuenta se ha quedado sin minutos de Actions: el resultado es el mismo `.msi` y `-setup.exe` sin firmar.
 
 macOS no se ve afectado: Codemagic lo compila por su cuenta en cada push a `main` (`codemagic.yaml`).
 

@@ -2,7 +2,7 @@
 # para no gastar minutos de GitHub Actions en el runner de macOS.
 # También ejecuta la batería de pruebas completa (workflow «pruebas»), para no depender de los minutos de GitHub Actions.
 # Ningún workflow se lanza solo con un push o un PR: se piden desde la web de Codemagic (Start new build › workflow),
-# por su API con herramientas/codemagic.mjs, o (macOS) desde el workflow «Escritorio» de GitHub (.github/workflows/escritorio.yml).
+# por su API con herramientas/codemagic.mjs, o desde el workflow «Escritorio · macOS (Codemagic)» de GitHub (.github/workflows/escritorio-macos-codemagic.yml).
 workflows:
   pruebas:
     name: Pruebas (lógica, navegador, Planificación y seguridad)
