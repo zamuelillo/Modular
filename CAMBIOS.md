@@ -6,6 +6,7 @@
 | --- | --- |
 | V&V: proyecto de ejemplo | Corregido: la primera vez que se abría V&V en el navegador, el ejemplo podía quedarse sin las últimas actividades o ejecuciones, que se borraban también de la carpeta. V&V abría una copia parcial del proyecto mientras aún lo estaba guardando, y el siguiente guardado daba por borrado lo que faltaba |
 | Pruebas | Los 16 recorridos de V&V en Python (de V&V 1.x suelto, sin comprobaciones) pasan a pruebas en navegador (`tests/e2e/vv-flujos.test.mjs`). Cubren el ejemplo completo, las no conformidades, las firmas y la reapertura, el paquete verificable, las exportaciones (PDF, Word, Excel y ZIP con manifiesto), las campañas, las tendencias, los parámetros, las actividades y los criterios. Los recorridos de base de datos, persistencia, copias, gestión de proyectos, escritorio, escala, importación y tutorial ya los cubren las pruebas del motor. 21 pruebas en navegador |
+| Pruebas en Codemagic | Workflow `pruebas` en `codemagic.yaml` (seguridad, lógica, navegador y Planificación en el Mac M2 del plan gratuito), lanzado desde la web de Codemagic o con `herramientas/codemagic.mjs`, para no depender de los minutos de GitHub Actions |
 
 ## 2.0 · 27 de noviembre de 2026
 

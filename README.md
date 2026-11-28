@@ -42,7 +42,7 @@ herramientas/                  Redactor de requisitos, demo, índice de módulos
 tests/motor, tests/requisitos, tests/vv   pruebas automatizadas
 ```
 
-Pruebas: `node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs` (lógica); `npm ci && npm run e2e` (en navegador: pantalla inicial, los cuatro módulos, roles, trazas, paquete, inyección y los flujos de V&V); Planificación tiene las suyas en `planificacion/` (`./run-tests.sh`).
+Pruebas: `node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs` (lógica); `npm ci && npm run e2e` (en navegador: pantalla inicial, los cuatro módulos, roles, trazas, paquete, inyección y los flujos de V&V); Planificación tiene las suyas en `planificacion/` (`./run-tests.sh`). Todas juntas se ejecutan también en Codemagic, en el workflow `pruebas` de `codemagic.yaml` (web de Codemagic › Start new build, o `CM_TOKEN=… CM_APP=… node herramientas/codemagic.mjs pruebas`), sin gastar minutos de GitHub Actions.
 
 ### Seguridad
 
@@ -103,12 +103,12 @@ Cada persona instala la app en su equipo. Todos trabajan sobre la **misma biblio
 Windows se compila en GitHub Actions y macOS en Codemagic (`codemagic.yaml`), para no gastar minutos de macOS en GitHub. Necesitas una cuenta de GitHub y otra de Codemagic (ambas gratuitas).
 
 1. Crea un repositorio privado y sube el contenido de esta carpeta (`app/`, `escritorio/`, `.github/`, `codemagic.yaml`).
-2. En Codemagic, añade la aplicación desde GitHub con `codemagic.yaml` como configuración. Codemagic no compila solo con cada push o pull request: las compilaciones se piden por su API (paso 4 o `herramientas/compilar-escritorio.mjs`).
+2. En Codemagic, añade la aplicación desde GitHub con `codemagic.yaml` como configuración. Codemagic no compila solo con cada push o pull request: las compilaciones se piden desde su web (**Start new build** y el workflow), desde el paso 4 o con `herramientas/codemagic.mjs`.
 3. En GitHub, **Settings › Secrets and variables › Actions**, crea `CODEMAGIC_API_TOKEN` (Codemagic › Teams › Personal Account › Integrations › Codemagic API) y `CODEMAGIC_APP_ID` (el identificador de la URL `codemagic.io/app/<id>`).
 4. En el repositorio: **Actions › Escritorio › Run workflow** (solo se compila cuando se lanza a mano o con una etiqueta `v*`). Compila Windows y lanza a la vez la compilación de macOS en Codemagic, esperando su resultado. Tarda unos 15 minutos.
 5. Al terminar, descarga el artefacto **Vertice-Windows** (`.msi` y `.exe`) en GitHub; el resumen de la ejecución enlaza a la compilación de Codemagic, donde está el `.dmg` (para Intel y Apple Silicon).
 
-**Si GitHub se queda sin minutos**, macOS sigue compilándose en Codemagic con cada push a `main`, y Windows se puede compilar a mano siguiendo [escritorio/COMPILAR-WINDOWS.md](escritorio/COMPILAR-WINDOWS.md).
+**Si GitHub se queda sin minutos**, macOS se compila en Codemagic lanzándolo desde su web o con `CM_TOKEN=… CM_APP=… node herramientas/codemagic.mjs tauri-macos-build`, y Windows se puede compilar a mano siguiendo [escritorio/COMPILAR-WINDOWS.md](escritorio/COMPILAR-WINDOWS.md).
 
 Para compilar en local: Node 20, Rust y, en Windows, las herramientas de compilación de Visual Studio (guía paso a paso en [escritorio/COMPILAR-WINDOWS.md](escritorio/COMPILAR-WINDOWS.md)); en macOS, Xcode Command Line Tools. Después `cd escritorio && npm install && npx tauri build`.
 
