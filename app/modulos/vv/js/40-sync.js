@@ -76,9 +76,12 @@ export function listenProject(P){
   COLLS.forEach(k=>{
     const u=SYNC.db.collection(base+"/"+k).onSnapshot(snap=>{ if(!P[k]) P[k]=[];
       if(SYNC.pid!==P.id) return; if(SYNC.down.delete(k)) setSt(); let changed=false; const ord=SYNC.ord[k]=SYNC.ord[k]||{};
-      snap.docChanges().forEach(ch=>{const p=base+"/"+k+"/"+ch.doc.id; if(SYNC.q.has(p)) return;
-        if(ch.type==="removed"){ if(p in SYNC.sent){delete SYNC.sent[p]; const n=P[k].length; P[k]=P[k].filter(x=>encId(x.id)!==ch.doc.id); if(P[k].length!==n) changed=true;} return; }
+      snap.docChanges().forEach(ch=>{const p=base+"/"+k+"/"+ch.doc.id; const q=SYNC.q.get(p);
+        if(ch.type==="removed"){ if(q) return; if(p in SYNC.sent){delete SYNC.sent[p]; const n=P[k].length; P[k]=P[k].filter(x=>encId(x.id)!==ch.doc.id); if(P[k].length!==n) changed=true;} return; }
         const d=ch.doc.data(); if(!d) return; const j=stable(d); const i=P[k].findIndex(x=>encId(x.id)===ch.doc.id);
+        /* Pendiente de guardar: se ignora, salvo que sea nuestra propia escritura llegando a un proyecto que aún no la tiene
+           (al sembrar o copiar un proyecto, el aviso puede llegar antes de que la cola lo dé por guardado y no se repite). */
+        if(q&&(q.del||q.j!==j||i>=0)) return;
         if(SYNC.sent[p]===j&&i>=0) return; SYNC.sent[p]=j;
         const obj=JSON.parse(JSON.stringify(d)); ord[obj.id]=typeof obj.orden==="number"?obj.orden:1e9; delete obj.orden;
         if(i>=0) P[k][i]=obj; else P[k].push(obj); changed=true;});

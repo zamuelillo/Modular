@@ -42,7 +42,7 @@ herramientas/                  Redactor de requisitos, demo, índice de módulos
 tests/motor, tests/requisitos, tests/vv   pruebas automatizadas
 ```
 
-Pruebas: `node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs` (lógica); `npm ci && npm run e2e` (en navegador: pantalla inicial, los cuatro módulos, roles, trazas, paquete e inyección); Planificación tiene las suyas en `planificacion/` (`./run-tests.sh`).
+Pruebas: `node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs` (lógica); `npm ci && npm run e2e` (en navegador: pantalla inicial, los cuatro módulos, roles, trazas, paquete, inyección y los flujos de V&V); Planificación tiene las suyas en `planificacion/` (`./run-tests.sh`).
 
 ### Seguridad
 

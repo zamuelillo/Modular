@@ -79,7 +79,9 @@ export async function conectarCarpeta(){
 export async function deskMigrarSiVacia(io,P){
   for(let i=0;i<80&&!SYNC.primeraLista;i++) await new Promise(r=>setTimeout(r,125));
   if(!SYNC.empty) return;
-  const subir=(Ps,origen)=>{Ps.forEach(p=>{if(!p.id) p.id=newPid(); migrateP(p,{fresh:!p.schema}); syncProject(p);}); SYNC.empty=false; DESK.migrado=origen; if(origen) toast(`Datos de V&V copiados a la carpeta del proyecto desde ${origen}.`);};
+  /* El proyecto subido queda en DB.proyectos tal cual: la lista de la carpeta lo reutiliza en vez de abrir una copia parcial
+     sin los documentos que aún se están guardando (el siguiente guardado los daría por borrados). */
+  const subir=(Ps,origen)=>{Ps.forEach(p=>{if(!p.id) p.id=newPid(); migrateP(p,{fresh:!p.schema}); syncProject(p); if(!DB.proyectos.some(x=>x.id===p.id)) DB.proyectos.push(p);}); SYNC.empty=false; DESK.migrado=origen; if(origen) toast(`Datos de V&V copiados a la carpeta del proyecto desde ${origen}.`);};
   let snap=null; try{const l=await io.leer(sepJoin(P,"vv")+"/proyecto.json"); snap=l?JSON.parse(l.texto):null;}catch(e){}
   if(snap&&snap.S){const N=clone(snap.S); N.vinculo=Object.assign({},N.vinculo||{},{carpeta:P,importado:snap.importado||null}); subir([N],"la copia vv/proyecto.json"); return;}
   const V=vincV();
