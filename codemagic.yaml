@@ -1,0 +1,55 @@
+# Compila Vértice de escritorio para macOS (universal, sin firmar) en Codemagic,
+# para no gastar minutos de GitHub Actions en el runner de macOS.
+workflows:
+  tauri-macos-build:
+    name: Build Tauri macOS
+    max_build_duration: 60
+    instance_type: mac_mini_m2 # Máquina Apple Silicon incluida en el plan gratuito
+    environment:
+      node: 20
+    triggering:
+      events:
+        - push
+        - pull_request
+      branch_patterns:
+        - pattern: 'main'
+          include: true
+    cache:
+      cache_paths:
+        - ~/.cargo
+        - ~/.rustup
+        - $CM_BUILD_DIR/escritorio/src-tauri/target
+        - $CM_BUILD_DIR/escritorio/node_modules
+        - $CM_BUILD_DIR/motor/almacen/target
+    scripts:
+      - name: Instalar Rust
+        script: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+          fi
+          source "$HOME/.cargo/env"
+          rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Pruebas del almacén (bloqueo, publicación, varios procesos)
+        working_directory: motor/almacen
+        script: |
+          source "$HOME/.cargo/env"
+          cargo test --release
+      - name: Programa de la prueba técnica
+        working_directory: motor/almacen
+        script: |
+          source "$HOME/.cargo/env"
+          cargo build --release --bin prueba-concurrencia
+      - name: Instalar dependencias frontend
+        working_directory: escritorio
+        script: |
+          npm ci --no-audit --no-fund
+      - name: Compilar Tauri para macOS
+        working_directory: escritorio
+        script: |
+          source "$HOME/.cargo/env"
+          npx tauri build --target universal-apple-darwin --bundles dmg
+    artifacts:
+      - escritorio/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+      - escritorio/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app
+      - motor/almacen/target/release/prueba-concurrencia
