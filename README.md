@@ -103,7 +103,7 @@ Cada persona instala la app en su equipo. Todos trabajan sobre la **misma biblio
 Windows se compila en GitHub Actions y macOS en Codemagic (`codemagic.yaml`), para no gastar minutos de macOS en GitHub. Necesitas una cuenta de GitHub y otra de Codemagic (ambas gratuitas).
 
 1. Crea un repositorio privado y sube el contenido de esta carpeta (`app/`, `escritorio/`, `.github/`, `codemagic.yaml`).
-2. En Codemagic, añade la aplicación desde GitHub con `codemagic.yaml` como configuración. Codemagic compila macOS por su cuenta en cada push o pull request a `main`.
+2. En Codemagic, añade la aplicación desde GitHub con `codemagic.yaml` como configuración. Codemagic no compila solo con cada push o pull request: las compilaciones se piden por su API (paso 4 o `herramientas/compilar-escritorio.mjs`).
 3. En GitHub, **Settings › Secrets and variables › Actions**, crea `CODEMAGIC_API_TOKEN` (Codemagic › Teams › Personal Account › Integrations › Codemagic API) y `CODEMAGIC_APP_ID` (el identificador de la URL `codemagic.io/app/<id>`).
 4. En el repositorio: **Actions › Escritorio › Run workflow** (solo se compila cuando se lanza a mano o con una etiqueta `v*`). Compila Windows y lanza a la vez la compilación de macOS en Codemagic, esperando su resultado. Tarda unos 15 minutos.
 5. Al terminar, descarga el artefacto **Vertice-Windows** (`.msi` y `.exe`) en GitHub; el resumen de la ejecución enlaza a la compilación de Codemagic, donde está el `.dmg` (para Intel y Apple Silicon).

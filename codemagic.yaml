@@ -1,5 +1,7 @@
 # Compila Vértice de escritorio para macOS (universal, sin firmar) en Codemagic,
 # para no gastar minutos de GitHub Actions en el runner de macOS.
+# Ningún workflow se lanza solo con un push o un PR: se piden por la API de Codemagic, desde el workflow
+# «Escritorio» de GitHub (.github/workflows/escritorio.yml) o con herramientas/compilar-escritorio.mjs.
 workflows:
   tauri-macos-build:
     name: Build Tauri macOS
@@ -7,13 +9,6 @@ workflows:
     instance_type: mac_mini_m2 # Máquina Apple Silicon incluida en el plan gratuito
     environment:
       node: 20
-    triggering:
-      events:
-        - push
-        - pull_request
-      branch_patterns:
-        - pattern: 'main'
-          include: true
     cache:
       cache_paths:
         - ~/.cargo
