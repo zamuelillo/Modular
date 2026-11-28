@@ -100,11 +100,15 @@ Cada persona instala la app en su equipo. Todos trabajan sobre la **misma biblio
 
 ### 2. Compilar los instaladores
 
-Necesitas una cuenta de GitHub (gratuita).
+Windows se compila en GitHub Actions y macOS en Codemagic (`codemagic.yaml`), para no gastar minutos de macOS en GitHub. Necesitas una cuenta de GitHub y otra de Codemagic (ambas gratuitas).
 
-1. Crea un repositorio privado y sube el contenido de esta carpeta (`app/`, `escritorio/`, `.github/`).
-2. En el repositorio: **Actions › Escritorio › Run workflow** (solo se compila cuando se lanza a mano o con una etiqueta `v*`). Tarda unos 15 minutos.
-3. Al terminar, descarga los artefactos **Vertice-Windows** (`.msi` y `.exe`) y **Vertice-macOS** (`.dmg`, para Intel y Apple Silicon).
+1. Crea un repositorio privado y sube el contenido de esta carpeta (`app/`, `escritorio/`, `.github/`, `codemagic.yaml`).
+2. En Codemagic, añade la aplicación desde GitHub con `codemagic.yaml` como configuración. Codemagic compila macOS por su cuenta en cada push o pull request a `main`.
+3. En GitHub, **Settings › Secrets and variables › Actions**, crea `CODEMAGIC_API_TOKEN` (Codemagic › Teams › Personal Account › Integrations › Codemagic API) y `CODEMAGIC_APP_ID` (el identificador de la URL `codemagic.io/app/<id>`).
+4. En el repositorio: **Actions › Escritorio › Run workflow** (solo se compila cuando se lanza a mano o con una etiqueta `v*`). Compila Windows y lanza a la vez la compilación de macOS en Codemagic, esperando su resultado. Tarda unos 15 minutos.
+5. Al terminar, descarga el artefacto **Vertice-Windows** (`.msi` y `.exe`) en GitHub; el resumen de la ejecución enlaza a la compilación de Codemagic, donde está el `.dmg` (para Intel y Apple Silicon).
+
+**Si GitHub se queda sin minutos**, sus máquinas no arrancan y el workflow no puede pasarse a otro sitio. En su lugar, lanza la compilación con `node herramientas/compilar-escritorio.mjs` (necesita `gh` con sesión iniciada y la variable de entorno `CODEMAGIC_API_TOKEN`). El script lanza el workflow de GitHub y, si sus jobs no arrancan, compila todo en Codemagic: macOS como siempre y Windows de forma cruzada en el Mac gratuito (workflow `tauri-windows-cross`, solo el instalador `-setup.exe`, sin `.msi`). Con `--codemagic` va directamente a Codemagic.
 
 Para compilar en local: Node 20, Rust y, en Windows, las herramientas de compilación de Visual Studio; en macOS, Xcode Command Line Tools. Después `cd escritorio && npm install && npx tauri build`.
 

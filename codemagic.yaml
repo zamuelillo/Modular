@@ -1,0 +1,109 @@
+# Compila Vértice de escritorio para macOS (universal, sin firmar) en Codemagic,
+# para no gastar minutos de GitHub Actions en el runner de macOS.
+workflows:
+  tauri-macos-build:
+    name: Build Tauri macOS
+    max_build_duration: 60
+    instance_type: mac_mini_m2 # Máquina Apple Silicon incluida en el plan gratuito
+    environment:
+      node: 20
+    triggering:
+      events:
+        - push
+        - pull_request
+      branch_patterns:
+        - pattern: 'main'
+          include: true
+    cache:
+      cache_paths:
+        - ~/.cargo
+        - ~/.rustup
+        - $CM_BUILD_DIR/escritorio/src-tauri/target
+        - $CM_BUILD_DIR/escritorio/node_modules
+        - $CM_BUILD_DIR/motor/almacen/target
+    scripts:
+      - name: Instalar Rust
+        script: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+          fi
+          source "$HOME/.cargo/env"
+          rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Pruebas del almacén (bloqueo, publicación, varios procesos)
+        working_directory: motor/almacen
+        script: |
+          source "$HOME/.cargo/env"
+          cargo test --release
+      - name: Programa de la prueba técnica
+        working_directory: motor/almacen
+        script: |
+          source "$HOME/.cargo/env"
+          cargo build --release --bin prueba-concurrencia
+      - name: Instalar dependencias frontend
+        working_directory: escritorio
+        script: |
+          npm ci --no-audit --no-fund
+      - name: Compilar Tauri para macOS
+        working_directory: escritorio
+        script: |
+          source "$HOME/.cargo/env"
+          npx tauri build --target universal-apple-darwin --bundles dmg
+    artifacts:
+      - escritorio/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+      - escritorio/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app
+      - motor/almacen/target/release/prueba-concurrencia
+
+  # Respaldo para cuando GitHub Actions no tiene minutos: compila Windows desde el Mac gratuito
+  # (compilación cruzada con cargo-xwin). Solo sale el instalador NSIS (-setup.exe): el .msi necesita WiX en Windows.
+  # Sin disparadores automáticos: lo lanza herramientas/compilar-escritorio.mjs por la API de Codemagic.
+  tauri-windows-cross:
+    name: Build Tauri Windows (cruzada, respaldo)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      node: 20
+    cache:
+      cache_paths:
+        - ~/.cargo
+        - ~/.rustup
+        - ~/.cache/cargo-xwin
+        - ~/Library/Caches/cargo-xwin
+        - $CM_BUILD_DIR/escritorio/src-tauri/target
+        - $CM_BUILD_DIR/escritorio/node_modules
+        - $CM_BUILD_DIR/motor/almacen/target
+    scripts:
+      - name: Instalar Rust, cargo-xwin, LLVM y NSIS
+        script: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+          fi
+          source "$HOME/.cargo/env"
+          rustup default stable
+          rustup target add x86_64-pc-windows-msvc
+          brew install llvm nsis
+          command -v cargo-xwin >/dev/null 2>&1 || cargo install --locked cargo-xwin
+      - name: Pruebas del almacén (en macOS)
+        working_directory: motor/almacen
+        script: |
+          source "$HOME/.cargo/env"
+          cargo test --release
+      - name: Programa de la prueba técnica (Windows)
+        working_directory: motor/almacen
+        script: |
+          source "$HOME/.cargo/env"
+          export PATH="$(brew --prefix llvm)/bin:$PATH"
+          cargo xwin build --release --target x86_64-pc-windows-msvc --bin prueba-concurrencia
+      - name: Instalar dependencias frontend
+        working_directory: escritorio
+        script: |
+          npm ci --no-audit --no-fund
+      - name: Compilar Tauri para Windows (NSIS)
+        working_directory: escritorio
+        script: |
+          source "$HOME/.cargo/env"
+          export PATH="$(brew --prefix llvm)/bin:$PATH"
+          npx tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
+    artifacts:
+      - escritorio/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+      - motor/almacen/target/x86_64-pc-windows-msvc/release/prueba-concurrencia.exe
