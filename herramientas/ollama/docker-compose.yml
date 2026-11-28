@@ -1,0 +1,27 @@
+# Ollama en Docker para probar el copiloto de Calificación (IA local: los datos no salen del equipo).
+#   docker compose up -d                              arranca Ollama en http://localhost:11434
+#   docker compose exec ollama ollama pull qwen3:8b   descarga un modelo (≈5 GB; gemma3:4b ≈3 GB si va justo de memoria)
+#   docker compose down                               lo para (los modelos se quedan en el volumen)
+# Con GPU NVIDIA (opcional): descomenta «deploy» y ten instalado NVIDIA Container Toolkit (en Windows, Docker Desktop con WSL 2).
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "127.0.0.1:11434:11434"   # solo desde este equipo
+    environment:
+      # Orígenes que pueden llamar a Ollama: la app de escritorio (Windows y macOS) y la demo en el navegador
+      OLLAMA_ORIGINS: "http://tauri.localhost,https://tauri.localhost,tauri://localhost,http://localhost:*,http://127.0.0.1:*"
+      OLLAMA_KEEP_ALIVE: "30m"
+    volumes:
+      - modelos:/root/.ollama
+    restart: unless-stopped
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+volumes:
+  modelos:
