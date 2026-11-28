@@ -57,7 +57,7 @@ jobs:
     timeout-minutes: 75
     env:
       CM_TOKEN: ${{ secrets.CODEMAGIC_API_TOKEN }}
-      CM_APP: ${{ secrets.CODEMAGIC_APP_ID }}
+      CM_APP: ${{ secrets.CODEMAGIC_APP_ID || secrets.CODEMAGIC_API_ID }}
       CM_WORKFLOW: tauri-macos-build
     steps:
       - name: Lanzar y seguir la compilación de macOS en Codemagic
