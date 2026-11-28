@@ -67,6 +67,12 @@ jobs:
             echo "::error::Faltan los secretos CODEMAGIC_API_TOKEN y/o CODEMAGIC_APP_ID (ver la cabecera de escritorio.yml)."
             exit 1
           fi
+          # El identificador de la app es el de la URL codemagic.io/app/<id>: se admite la URL entera y se quitan espacios
+          CM_APP=$(printf '%s' "$CM_APP" | tr -d '[:space:]' | sed -E 's#^.*/app/([^/?#]+).*$#\1#')
+          if ! printf '%s' "$CM_APP" | grep -Eq '^[0-9a-f]{24}$'; then
+            echo "::error::CODEMAGIC_APP_ID no parece el identificador de la app (${#CM_APP} caracteres; se esperan 24 hexadecimales). Cópialo de la URL codemagic.io/app/<id> al abrir la app en Codemagic."
+            exit 1
+          fi
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             cuerpo=$(jq -n --arg a "$CM_APP" --arg w "$CM_WORKFLOW" --arg t "$GITHUB_REF_NAME" '{appId:$a, workflowId:$w, tag:$t}')
           else
