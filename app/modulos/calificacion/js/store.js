@@ -126,6 +126,7 @@ const MotorStore = window.VERTICE_CALIFICACION && {
   motor: true, dir: null, mtimes: {}, PR: null, io: null, ident: null, P: '', R: null, ficha: null, roles: [],
   async init() {
     const PR = this.PR = await import('../../../motor/proyecto.js'), MOD = await import('../../../motor/modulos.js');
+    this.DOC = await import('../../../motor/almacen/documento.js');
     this.io = await PR.abrirIo(PR.ESCRITORIO ? null : PR.identidadDemo()); this.ident = await PR.identidad(this.io); this.P = await PR.carpetaProyecto(this.io);
     if (!this.P) { this.dir = null; return; }
     if (!PR.ESCRITORIO && PR.mismaCarpeta(this.P, PR.CARPETA_DEMO)) await PR.asegurarDemo(this.io, this.P);
@@ -146,11 +147,17 @@ const MotorStore = window.VERTICE_CALIFICACION && {
   async pickFolder() { location.href = '../../inicio.html?elegir'; const e = new Error('cancelado'); e.name = 'AbortError'; throw e; },
   ruta(path) { return this.dir + '/' + path; },
   async read(path) { if (!this.dir) return null; const l = await this.io.leer(this.ruta(path)); if (!l) return null; this.mtimes[path] = l.m; try { return JSON.parse(l.texto); } catch { return null; } },
+  /* Escritura con el bloqueo del motor (<fichero>.lock): comprobar que nadie lo cambió desde la última lectura y
+     escribir es una sola operación; sin bloqueo, dos usuarios que guardan a la vez pasaban los dos la comprobación
+     y el segundo pisaba al primero sin aviso. */
   async write(path, obj, { force = false } = {}) {
     if (!this.dir) throw new Error('No hay proyecto abierto');
-    if (!force && this.mtimes[path] != null) { const cur = await this.io.leer(this.ruta(path)); if (cur && cur.m > this.mtimes[path]) throw new ConflictError(path); }
-    await this.io.escribir(this.ruta(path), JSON.stringify(obj, null, 2));
-    const l = await this.io.leer(this.ruta(path)); this.mtimes[path] = l ? l.m : Date.now();
+    const ruta = this.ruta(path), i = ruta.lastIndexOf('/');
+    await this.DOC.conBloqueo(this.io, ruta.slice(0, i), ruta.slice(i + 1) + '.lock', this.ident, async () => {
+      if (!force && this.mtimes[path] != null) { const cur = await this.io.leer(ruta); if (cur && cur.m !== this.mtimes[path]) throw new ConflictError(path); }
+      await this.io.escribir(ruta, JSON.stringify(obj, null, 2));
+      const l = await this.io.leer(ruta); this.mtimes[path] = l ? l.m : Date.now();
+    }, { mensaje: t => `Otro usuario (${t?.cuenta || 'otro equipo'}) está guardando ${path}; vuelve a intentarlo` });
   },
   async remove(path) { if (!this.dir) return; try { await this.io.borrar(this.ruta(path)); } catch { } delete this.mtimes[path]; },
   async list(folder) {

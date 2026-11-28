@@ -79,7 +79,9 @@ export async function conectarCarpeta(){
 export async function deskMigrarSiVacia(io,P){
   for(let i=0;i<80&&!SYNC.primeraLista;i++) await new Promise(r=>setTimeout(r,125));
   if(!SYNC.empty) return;
-  const subir=(Ps,origen)=>{Ps.forEach(p=>{if(!p.id) p.id=newPid(); migrateP(p,{fresh:!p.schema}); syncProject(p);}); SYNC.empty=false; DESK.migrado=origen; if(origen) toast(`Datos de V&V copiados a la carpeta del proyecto desde ${origen}.`);};
+  /* El proyecto subido queda en DB.proyectos tal cual: la lista de la carpeta lo reutiliza en vez de abrir una copia parcial
+     sin los documentos que aún se están guardando (el siguiente guardado los daría por borrados). */
+  const subir=(Ps,origen)=>{Ps.forEach(p=>{if(!p.id) p.id=newPid(); migrateP(p,{fresh:!p.schema}); syncProject(p); if(!DB.proyectos.some(x=>x.id===p.id)) DB.proyectos.push(p);}); SYNC.empty=false; DESK.migrado=origen; if(origen) toast(`Datos de V&V copiados a la carpeta del proyecto desde ${origen}.`);};
   let snap=null; try{const l=await io.leer(sepJoin(P,"vv")+"/proyecto.json"); snap=l?JSON.parse(l.texto):null;}catch(e){}
   if(snap&&snap.S){const N=clone(snap.S); N.vinculo=Object.assign({},N.vinculo||{},{carpeta:P,importado:snap.importado||null}); subir([N],"la copia vv/proyecto.json"); return;}
   const V=vincV();
@@ -110,9 +112,9 @@ export async function deskConnect(){
 export function deskDialog(){const c=deskCfg(), root=UI.deskRoot||c.root||"";
   return `<p class="muted" style="margin:0 0 10px;font-size:13px">Vértice guarda los proyectos en una biblioteca de SharePoint sincronizada en este equipo. En SharePoint, abre la biblioteca y pulsa <b>Sincronizar</b> (o «Agregar acceso directo a Mis archivos»); después elige aquí esa carpeta. Todos los usuarios deben elegir la misma biblioteca. Si el proyecto ya tiene carpeta en el perfil Requisitos, usa su subcarpeta <span class="mono">vv</span> (se propone abajo): así Requisitos, usuarios, V&amp;V y mensajes comparten la carpeta del proyecto.</p>
   ${DESK.err?`<div class="note h-ambar">${esc(DESK.err)}</div>`:""}
-  <div class="stack"><label class="f">Carpeta compartida<div class="toolbar"><input class="inp mono" id="dk-root" value="${esc(root)}" readonly style="flex:1;min-width:0"><button class="btn" onclick="deskPickFolder()">Elegir…</button></div></label>
+  <div class="stack"><label class="f">Carpeta compartida<div class="toolbar"><input class="inp mono" id="dk-root" value="${esc(root)}" readonly style="flex:1;min-width:0"><button class="btn" data-accion="deskPickFolder()">Elegir…</button></div></label>
   <label class="f" for="dk-who">Tu usuario (la cuenta de tu sesión de Windows; aparece en el historial de cambios)<input class="inp mono" id="dk-who" value="${esc(c.who||UI.deskWho||"")}" readonly></label></div>
-  <div class="toolbar" style="margin-top:12px"><button class="btn primary" onclick="deskConnect()">Conectar</button>${c.root&&c.who?'<button class="btn" onclick="closeModal()">Cancelar</button>':""}</div>`;}
+  <div class="toolbar" style="margin-top:12px"><button class="btn primary" data-accion="deskConnect()">Conectar</button>${c.root&&c.who?'<button class="btn" data-accion="closeModal()">Cancelar</button>':""}</div>`;}
 
 /* ---- Conflictos ---- */
 export function deskConflictToast(r){toast(`Otro usuario${r.suyaPor?" ("+r.suyaPor+")":""} cambió ${deskLabel(r.k)} antes que tú. Se conserva su versión; la tuya está en Conflictos.`); setSt();}
@@ -127,7 +129,7 @@ export async function deskApplyMine(id){const r=DESK.conflicts.find(x=>x.id===id
 export async function deskDismiss(id,quiet){const i=DESK.conflicts.findIndex(x=>x.id===id); if(i<0) return; try{await VINC.io.borrar(DESK.db.base+"/conflictos/"+fname(id));}catch(e){} DESK.conflicts.splice(i,1); if(!quiet){renderModal(); setSt();}}
 export function deskPanel(){ if(!DESK.carpeta) return ""; DESK.lastScan=DESK.db&&DESK.db.estado.ultimaLectura;
   const cf=DESK.conflicts.map(r=>`<div class="row" style="cursor:default;display:block"><b>${esc(deskLabel(r.k))}</b> <span class="muted" style="font-size:12px">· ${esc(r.accion==="borrar"?"intentaste borrarlo":"tu cambio")} ${esc(fmtFecha(r.ts))}${r.suyaPor?` · versión vigente de ${esc(r.suyaPor)}`:""}</span>
-    <div class="toolbar" style="margin-top:6px"><button class="btn sm" onclick="deskApplyMine('${esc(r.id)}')">${r.mia?"Aplicar mi versión":"Borrarlo igualmente"}</button><button class="btn sm" onclick="deskDismiss('${esc(r.id)}')">Descartar la mía</button></div></div>`).join("");
+    <div class="toolbar" style="margin-top:6px"><button class="btn sm" data-accion="deskApplyMine('${esc(r.id)}')">${r.mia?"Aplicar mi versión":"Borrarlo igualmente"}</button><button class="btn sm" data-accion="deskDismiss('${esc(r.id)}')">Descartar la mía</button></div></div>`).join("");
   const cp=DESK.copies.map(x=>`<div class="row" style="cursor:default"><span class="mono" style="font-size:12px">${esc(x.file.split(/[\\/]/).slice(-3).join("/"))}</span><span class="muted" style="font-size:12px">copia de OneDrive de ${esc(deskLabel(x.k))}</span></div>`).join("");
   return `<div class="panel p stack" id="desk-panel"><h2 style="font-size:17px">Carpeta del proyecto${DESK.on?" (SharePoint)":" (simulada en este navegador)"}</h2>
     <dl class="meta"><dt>Carpeta</dt><dd class="mono" style="word-break:break-all">${esc(DESK.root||"—")}</dd><dt>Datos en</dt><dd class="mono" style="word-break:break-all">${esc(DESK.db?DESK.db.base:"—")}</dd><dt>Proyectos</dt><dd>${DB.proyectos.length}</dd><dt>Usuario</dt><dd>${esc(DESK.who||"—")}</dd>
@@ -135,8 +137,8 @@ export function deskPanel(){ if(!DESK.carpeta) return ""; DESK.lastScan=DESK.db&
     ${DESK.err?`<div class="note h-ambar">${esc(DESK.err)}</div>`:""}
     <h3 style="font-size:15px;margin:4px 0 0">Conflictos (${DESK.conflicts.length})</h3>${cf?`<div class="panel list">${cf}</div>`:'<p class="muted" style="margin:0;font-size:13px">Ninguno. Si dos personas cambian lo mismo a la vez, la segunda verá aquí su versión para aplicarla o descartarla.</p>'}
     ${cp?`<h3 style="font-size:15px;margin:4px 0 0">Copias en conflicto de OneDrive</h3><p class="muted" style="margin:0;font-size:12px">OneDrive creó estos ficheros al sincronizar cambios simultáneos. Vértice no los usa; revísalos y bórralos desde el Explorador o el Finder.</p><div class="panel list">${cp}</div>`:""}
-    ${UI.deskDiag?`<label class="f" for="dk-diag">Diagnóstico (cópialo y envíalo a soporte)<textarea class="inp mono" id="dk-diag" rows="8" readonly>${esc(UI.deskDiag)}</textarea></label><div class="toolbar"><button class="btn sm" onclick="deskDiagCopy()">Copiar diagnóstico</button></div>`:""}
-    <div class="toolbar"><button class="btn sm" onclick="DESK.db&&DESK.db.pollNow().then(()=>renderModal())">Comprobar ahora</button><button class="btn sm" onclick="deskDiag()">Diagnóstico</button><a class="btn sm" href="../../inicio.html?elegir">Cambiar de proyecto…</a></div>${DESK.migrado?`<p class="muted" style="margin:0;font-size:12px">Datos copiados a la carpeta desde ${esc(DESK.migrado)} al abrirla por primera vez.</p>`:""}</div>`;}
+    ${UI.deskDiag?`<label class="f" for="dk-diag">Diagnóstico (cópialo y envíalo a soporte)<textarea class="inp mono" id="dk-diag" rows="8" readonly>${esc(UI.deskDiag)}</textarea></label><div class="toolbar"><button class="btn sm" data-accion="deskDiagCopy()">Copiar diagnóstico</button></div>`:""}
+    <div class="toolbar"><button class="btn sm" data-accion="deskSondearAhora()">Comprobar ahora</button><button class="btn sm" data-accion="deskDiag()">Diagnóstico</button><a class="btn sm" href="../../inicio.html?elegir">Cambiar de proyecto…</a></div>${DESK.migrado?`<p class="muted" style="margin:0;font-size:12px">Datos copiados a la carpeta desde ${esc(DESK.migrado)} al abrirla por primera vez.</p>`:""}</div>`;}
 
 /* ---- Descargas en escritorio: diálogo Guardar como ---- */
 export async function deskSave(name,data){

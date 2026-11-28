@@ -28,13 +28,13 @@ export function viewDatos(){
   <div class="panel p stack">
     <h2 style="font-size:17px">Exportar</h2>
     <p class="muted" style="margin:0;font-size:13px">El informe de cada ejecución (PDF con portada, índice y hoja de firmas, o Word editable) se descarga desde su ficha. Aquí tienes las exportaciones de conjunto.</p>
-    <div class="toolbar" style="flex-wrap:wrap"><button class="btn" onclick="exportResultsXLSX()">Excel de resultados completo</button><button class="btn" onclick="openZip()">Paquete de evidencias (ZIP)…</button></div>
+    <div class="toolbar" style="flex-wrap:wrap"><button class="btn" data-accion="exportResultsXLSX()">Excel de resultados completo</button><button class="btn" data-accion="openZip()">Paquete de evidencias (ZIP)…</button></div>
   </div>
   <div class="panel p stack">
     <h2 style="font-size:17px">Importar resultados de HIL o de vuelo (CSV)</h2>
     <p class="muted" style="margin:0;font-size:13px">Columnas: <span class="mono">ensayo; fecha; sw; criterio; valor</span> (opcional <span class="mono">hw</span>). El criterio puede ser su código (c1, c2…) o su nombre. Cada grupo ensayo + fecha + versión crea una ejecución. Las medidas importadas solo cuentan cuando se confirman después de cerrar la preparación.</p>
     <label class="f" for="csv-in">Resultados<textarea id="csv-in" class="inp" rows="7">${esc(CSV_SAMPLE)}</textarea></label>
-    <div class="toolbar"><button class="btn primary" onclick="importCSV()">Importar resultados</button><span id="csv-msg" class="muted" style="font-size:13px"></span></div>
+    <div class="toolbar"><button class="btn primary" data-accion="importCSV()">Importar resultados</button><span id="csv-msg" class="muted" style="font-size:13px"></span></div>
   </div>
   ${persPanel()}${docsPanel()}
   ${importPanel()}
@@ -43,26 +43,26 @@ export function viewDatos(){
     <h2 style="font-size:17px">Actividades (CSV)</h2>
     <p class="muted" style="margin:0;font-size:13px">Una fila por criterio. Al aplicar se validan contra los niveles de la V, los subsistemas, los entornos y los requisitos del proyecto, y sustituyen a las actividades actuales. Las ejecuciones de actividades que sigan existiendo se conservan.</p>
     <label class="f" for="dq-tst">Actividades<textarea id="dq-tst" class="inp" rows="6">${esc(testToCsv(S))}</textarea></label>
-    <div class="toolbar"><button class="btn primary" onclick="applyRT()">Validar y aplicar</button></div><div id="rt-msg"></div>
+    <div class="toolbar"><button class="btn primary" data-accion="applyRT()">Validar y aplicar</button></div><div id="rt-msg"></div>
   </div>
   <div class="panel p stack">
     <h2 style="font-size:17px">Verificar un paquete de firmas</h2>
     <p class="muted" style="margin:0;font-size:13px">Comprueba un paquete exportado desde una ejecución sin usar la base de datos ni ninguna cuenta: recalcula la huella del contenido y verifica cada firma con la clave pública incluida.</p>
-    <div class="toolbar"><label class="btn" for="vp-in">Elegir paquete (.json)</label><input type="file" id="vp-in" accept=".json,application/json" hidden onchange="verifyPackage(this)"></div><div id="vp-msg"></div>
+    <div class="toolbar"><label class="btn" for="vp-in">Elegir paquete (.json)</label><input type="file" id="vp-in" accept=".json,application/json" hidden data-cambio="verifyPackage(this)"></div><div id="vp-msg"></div>
   </div>
   ${backupsPanel()}
   <div class="panel p stack">
     <h2 style="font-size:17px">Prueba de escala</h2>
     <p class="muted" style="margin:0;font-size:13px">Crea un proyecto aparte con 1.000 requisitos, unas 800 actividades y sus ejecuciones, para comprobar el rendimiento. ${SYNC.mode==="db"?"Se guardará en la carpeta del proyecto (unos 2.500 ficheros, tarda varios minutos). Puedes eliminarlo después desde Proyecto y aeronaves.":"Se guarda solo en este navegador."}</p>
-    <div class="toolbar">${SYNC.mode==="db"?'<span class="muted" style="font-size:13px">En la carpeta del proyecto hay un solo proyecto de V&amp;V: el proyecto sintético se crea fuera de un proyecto (en local).</span>':'<button class="btn" onclick="createSynthetic()">Crear proyecto sintético</button>'}</div>
+    <div class="toolbar">${SYNC.mode==="db"?'<span class="muted" style="font-size:13px">En la carpeta del proyecto hay un solo proyecto de V&amp;V: el proyecto sintético se crea fuera de un proyecto (en local).</span>':'<button class="btn" data-accion="createSynthetic()">Crear proyecto sintético</button>'}</div>
   </div>
   <div class="panel p stack">
     <h2 style="font-size:17px">Copia de seguridad</h2>
     <div class="toolbar">
-      <button class="btn" onclick="copyJSON(this)">Copiar todo como JSON</button>
+      <button class="btn" data-accion="copyJSON(this)">Copiar todo como JSON</button>
       <label class="btn" for="jsonfile" style="display:inline-block">Cargar JSON…</label>
-      <input type="file" id="jsonfile" accept=".json,application/json" style="display:none" onchange="loadJSON(this)">
-      <button class="btn" onclick="resetDemo(this)">Restaurar datos de ejemplo</button>
+      <input type="file" id="jsonfile" accept=".json,application/json" style="display:none" data-cambio="loadJSON(this)">
+      <button class="btn" data-accion="resetDemo(this)">Restaurar datos de ejemplo</button>
       <span id="json-msg" class="muted" style="font-size:13px"></span>
     </div>
   </div></div>`;
@@ -134,5 +134,5 @@ export function docsPanel(){const local=!!window.VERTICE_VENDOR;
   return `<div class="panel p stack"><h2 style="font-size:17px">Documentación</h2>
     <p class="muted" style="margin:0;font-size:13px">${local?"Documentos incluidos en el paquete (carpeta documentacion/).":"Documentos en línea; también se pueden descargar desde cada documento en Word o PDF."}</p>
     <div class="toolbar" style="flex-wrap:wrap">${DOCS_VV.map(([f,t,u])=>`<a class="btn sm" href="${local?`../documentacion/${f}.pdf`:`https://claude.ai/artifact/${u}`}" target="_blank" rel="noopener"${local?` download="${f}.pdf"`:""}>${t}</a>`).join("")}</div>
-    <div class="toolbar" style="flex-wrap:wrap"><span class="muted" style="font-size:13px">Plantillas:</span><button class="btn sm" onclick="templateReqCSV()">Requisitos (CSV)</button><button class="btn sm" onclick="templateChkCSV()">Checklists (CSV)</button><button class="btn sm" onclick="templateResultsCSV()">Resultados HIL o vuelo (CSV)</button><button class="btn sm" onclick="exportConfigJSON()">Configuración del proyecto (JSON)</button></div></div>`;}
+    <div class="toolbar" style="flex-wrap:wrap"><span class="muted" style="font-size:13px">Plantillas:</span><button class="btn sm" data-accion="templateReqCSV()">Requisitos (CSV)</button><button class="btn sm" data-accion="templateChkCSV()">Checklists (CSV)</button><button class="btn sm" data-accion="templateResultsCSV()">Resultados HIL o vuelo (CSV)</button><button class="btn sm" data-accion="exportConfigJSON()">Configuración del proyecto (JSON)</button></div></div>`;}
 export function templateResultsCSV(){saveFile("Plantilla-resultados.csv","﻿"+String(CSV_SAMPLE).replace(/\r?\n/g,"\r\n"));}

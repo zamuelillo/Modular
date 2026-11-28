@@ -53,8 +53,8 @@ const visible = C => r => {
 
 function herramientas(C) {
   const d = C.d, f = C.filtros;
-  return `<div class="tools"><div class="row"><input class="inp grow" id="fq" placeholder="Buscar id, título o texto…" value="${esc(f.q)}">${C.puede('autor') ? '<button class="btn primary sm" id="nuevo">+ Nuevo</button>' : ''}</div>
-    <div class="row"><select class="inp" id="fe" style="flex:1">${opciones(M.ESTADOS, f.estado, 'Todos los estados')}</select><select class="inp" id="ft" style="flex:1">${opciones(d.config.tipos.map(t => [t.codigo, t.nombre]), f.tipo, 'Todos los tipos')}</select><select class="inp" id="fn" style="flex:0 0 92px" aria-label="Nivel">${opciones(M.NIVELES, f.nivel || '', 'Nivel')}</select></div>
+  return `<div class="tools"><div class="row"><input class="inp grow" id="fq" aria-label="Buscar requisitos" placeholder="Buscar id, título o texto…" value="${esc(f.q)}">${C.puede('autor') ? '<button class="btn primary sm" id="nuevo">+ Nuevo</button>' : ''}</div>
+    <div class="row"><select class="inp" id="fe" aria-label="Filtrar por estado" style="flex:1">${opciones(M.ESTADOS, f.estado, 'Todos los estados')}</select><select class="inp" id="ft" aria-label="Filtrar por tipo" style="flex:1">${opciones(d.config.tipos.map(t => [t.codigo, t.nombre]), f.tipo, 'Todos los tipos')}</select><select class="inp" id="fn" style="flex:0 0 92px" aria-label="Nivel">${opciones(M.NIVELES, f.nivel || '', 'Nivel')}</select></div>
     <div class="row"><label class="tog grow"><input type="checkbox" id="fel" ${f.eliminados ? 'checked' : ''}> Mostrar eliminados</label>
       <button class="btn sm ghost" id="expTodo" title="Expandir todo">⊞</button><button class="btn sm ghost" id="plgTodo" title="Plegar todo">⊟</button><button class="btn sm ghost" id="ocArbol" title="Ocultar el árbol">«</button></div></div>`;
 }
@@ -66,7 +66,7 @@ function arbol(C) {
   const filtrando = !!(C.filtros.q || C.filtros.estado || C.filtros.tipo || C.filtros.nivel), P = filtrando ? new Set() : plegados();
   const car = (k, tiene) => tiene ? `<button class="car" data-tog="${k}" aria-expanded="${!P.has(k)}" title="${P.has(k) ? 'Expandir' : 'Plegar'}">${P.has(k) ? '▸' : '▾'}</button>` : '<span class="car"></span>';
   const nodo = (r, n, nk) => { const sw = E.dimsActivas(r).map(k => E.DIMS[k].lbl[0]).join('');
-    return `<div class="node" data-sel="${r.uid}" aria-selected="${r.uid === C.sel}" style="--d:${n}">
+    return `<div class="node" data-clic role="option" data-sel="${r.uid}" aria-selected="${r.uid === C.sel}" style="--d:${n}">
       ${car(r.uid, nk)}<span class="id">${esc(r.id)}</span><span class="t">${esc(r.titulo || '(sin título)')} ${puntoVV(r)}</span>
       <span>${conf.has(r.uid) ? '<i class="warnd" style="background:var(--fail)" title="Conflicto"></i>' : pend.has(r.uid) || borradores.has(r.uid) ? '<i class="pend" title="Cambios sin publicar"></i>' : problemas.has(r.uid) ? '<i class="warnd" title="Datos incompletos"></i>' : ''}</span>
       <span class="meta"><span class="lv">${r.nivel}</span><span style="color:${COLOR_ESTADO[r.estado]}">${esc(r.estado)}</span>${r.tipo ? `<span>${esc(r.tipo)}</span>` : ''}${r.fuenteExterna ? `<span class="mono ext" title="Origen externo">↑ ${esc(r.fuenteExterna)}*</span>` : r.padre && d.requisitos[r.padre] && d.requisitos[r.padre].sistema !== r.sistema ? `<span class="mono">↑ ${esc(d.requisitos[r.padre].id)}</span>` : ''}${sw ? `<span class="swp" title="Márgenes SWaP">${sw}</span>` : ''}</span></div>`; };
@@ -164,7 +164,7 @@ function bloqueEars(C, x, ro) {
     <div class="grid2"><label class="f"><span>While · state (optional)</span>${inp(x, 'ears.while', 'in autonomous flight', ro)}</label><label class="f"><span>When · trigger (optional)</span>${inp(x, 'ears.when', 'the C2 link is lost', ro)}</label></div>
     <details ${e.where || e.if ? 'open' : ''} style="margin-top:6px"><summary class="muted small">Where / If … then</summary><div class="grid2" style="margin-top:6px"><label class="f"><span>Where · optional feature</span>${inp(x, 'ears.where', 'the payload bay is fitted', ro)}</label><label class="f"><span>If · unwanted behaviour (… then)</span>${inp(x, 'ears.if', 'GNSS is unavailable', ro)}</label></div></details>
     <div class="shallrow"><label class="f"><span>The · subject</span>${inp(x, 'ears.the', M.sujetoDe(C.d, x), ro)}</label><div class="shall">shall</div><label class="f"><span>Action</span>${inp(x, 'ears.accion', 'detect the loss', ro)}</label></div>
-    <label class="f" style="margin-top:8px"><span>Constraint · conector · operador · valor · unidad</span><div class="cons">${inp(x, 'ears.conector', 'within', ro)}<select class="inp" data-c="ears.op" ${ro}>${opt('', '—', e.op)}${opt('≤', '≤', e.op)}${opt('≥', '≥', e.op)}</select>${inp(x, 'ears.valor', '1', ro)}${inp(x, 'ears.unidad', 's', ro)}</div></label>`
+    <label class="f" style="margin-top:8px"><span>Constraint · conector · operador · valor · unidad</span><div class="cons">${inp(x, 'ears.conector', 'within', ro, 'aria-label="Conector"')}<select class="inp" data-c="ears.op" aria-label="Operador" ${ro}>${opt('', '—', e.op)}${opt('≤', '≤', e.op)}${opt('≥', '≥', e.op)}</select>${inp(x, 'ears.valor', '1', ro, 'aria-label="Valor"')}${inp(x, 'ears.unidad', 's', ro, 'aria-label="Unidad"')}</div></label>`
     : `<textarea class="inp" rows="3" data-c="texto" placeholder="The <subject> shall …" ${ro}>${esc(x.texto)}</textarea>${ro ? '' : '<div style="margin-top:6px"><button type="button" class="btn sm" id="aEars">Convertir a EARS</button></div>'}`}
     <div class="preview" id="preview"></div><div id="msgs"></div></div>`;
 }
@@ -237,11 +237,11 @@ function esDescendiente(d, uid, de) { let x = d.requisitos[uid], n = 0; while (x
 function filaPlan(C, p) {
   const d = C.d, ed = (C.puede('autor') || C.puede('validador')) && p.estadoVV !== 'Eliminado', ro = ed ? '' : 'disabled';
   return `<tr data-plan="${p.uid}" style="${p.estadoVV === 'Eliminado' ? 'opacity:.5' : ''}">
-    <td><select class="inp" data-p="fase" ${ro}>${opciones(d.config.fases, p.fase)}</select></td>
-    <td><select class="inp" data-p="metodo" ${ro}>${opciones(Object.entries(M.METODOS).map(([k, v]) => [k, `${k} · ${v}`]), p.metodo, '—')}</select></td>
-    <td><select class="inp" data-p="moc" ${ro}>${opciones(M.MOC.map(m => [m.n, `${m.codigo} · ${m.nombre}`]), p.moc ?? '', '—')}</select></td>
-    <td><textarea class="inp" rows="1" data-p="estrategia" ${ro}>${esc(p.estrategia)}</textarea></td>
-    <td><select class="inp" data-p="estadoVV" ${ro}>${opciones(M.ESTADOS_VV, p.estadoVV)}</select></td>
+    <td><select class="inp" data-p="fase" aria-label="Fase" ${ro}>${opciones(d.config.fases, p.fase)}</select></td>
+    <td><select class="inp" data-p="metodo" aria-label="Método de verificación" ${ro}>${opciones(Object.entries(M.METODOS).map(([k, v]) => [k, `${k} · ${v}`]), p.metodo, '—')}</select></td>
+    <td><select class="inp" data-p="moc" aria-label="Medio de cumplimiento (MOC)" ${ro}>${opciones(M.MOC.map(m => [m.n, `${m.codigo} · ${m.nombre}`]), p.moc ?? '', '—')}</select></td>
+    <td><textarea class="inp" rows="1" data-p="estrategia" aria-label="Estrategia" ${ro}>${esc(p.estrategia)}</textarea></td>
+    <td><select class="inp" data-p="estadoVV" aria-label="Estado de V&amp;V" ${ro}>${opciones(M.ESTADOS_VV, p.estadoVV)}</select></td>
     <td>${ed ? `<button class="btn sm" data-gplan="${p.uid}" disabled>Guardar</button>` : ''}</td></tr>`;
 }
 

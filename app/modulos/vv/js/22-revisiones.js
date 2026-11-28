@@ -31,7 +31,7 @@ export function suspectBlock(t,ct){
   return `<div class="note h-ambar"><b>${hidden?(ct.st==="FALLO"?"Fallo":"Resultado degradado")+" con cambios posteriores":"Pendiente de re-verificación"}.</b> La evidencia vigente (${esc(e.id)}, ${fdate(e.fecha)}) se obtuvo antes de estos cambios:<ul style="margin:4px 0 0;padding-left:18px">${ct.sus.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
     <p style="margin:6px 0 0;font-size:12.5px">${hidden?"El resultado se mantiene visible: un cambio nunca oculta un fallo ni una degradación. ":""}Registra una nueva ejecución o, si el análisis de impacto muestra que el resultado sigue siendo válido, acéptalo sin re-verificar.</p>
     <label class="f" for="acc-${e.id}" style="margin-top:6px">Análisis de impacto (obligatorio para aceptar)<textarea class="inp" id="acc-${e.id}" rows="2" placeholder="Por qué el resultado sigue siendo válido con los cambios"></textarea></label>
-    <div class="toolbar" style="margin-top:6px"><button class="btn sm" onclick="acceptChange('${t.id}','${e.id}')">Aceptar sin re-verificar</button><button class="btn sm primary" onclick="UI.newExec='${t.id}';UI.flash='';renderAll()">Registrar nueva ejecución</button></div></div>`;
+    <div class="toolbar" style="margin-top:6px"><button class="btn sm" data-accion="acceptChange('${t.id}','${e.id}')">Aceptar sin re-verificar</button><button class="btn sm primary" data-accion="nuevaEjec('${t.id}')">Registrar nueva ejecución</button></div></div>`;
 }
 export function acceptChange(tid,eid){if(lockGuard(eid)) return;
   const t=S.ensayos.find(x=>x.id===tid), e=exById(eid), el=document.getElementById("acc-"+eid); const txt=el?el.value.trim():"";
@@ -46,7 +46,7 @@ export function linkTest(rid){const sel=document.getElementById("lk-"+rid); if(!
 export function linkBlock(rid){
   const opts=S.ensayos.filter(t=>!t.verifica.includes(rid));
   if(!opts.length) return "";
-  return `<div class="toolbar" style="margin-top:8px"><label class="f" for="lk-${rid}" style="flex:1;min-width:200px">Vincular una actividad existente<select class="inp" id="lk-${rid}"><option value="">Elige una actividad…</option>${opts.map(t=>`<option value="${esc(t.id)}">${esc(t.id)} · ${esc(t.nombre)}</option>`).join("")}</select></label><button class="btn sm" style="align-self:end" onclick="linkTest('${rid}')">Vincular</button></div><p class="muted" style="font-size:12px;margin:4px 0 0">Si la actividad ya tiene evidencias, pasarán a pendientes de re-verificación: no se evaluaron contra este requisito.</p>`;
+  return `<div class="toolbar" style="margin-top:8px"><label class="f" for="lk-${rid}" style="flex:1;min-width:200px">Vincular una actividad existente<select class="inp" id="lk-${rid}"><option value="">Elige una actividad…</option>${opts.map(t=>`<option value="${esc(t.id)}">${esc(t.id)} · ${esc(t.nombre)}</option>`).join("")}</select></label><button class="btn sm" style="align-self:end" data-accion="linkTest('${rid}')">Vincular</button></div><p class="muted" style="font-size:12px;margin:4px 0 0">Si la actividad ya tiene evidencias, pasarán a pendientes de re-verificación: no se evaluaron contra este requisito.</p>`;
 }
 export function histBlock(h){
   if(!h||!h.length) return "";

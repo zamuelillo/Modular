@@ -42,11 +42,26 @@ herramientas/                  Redactor de requisitos, demo, índice de módulos
 tests/motor, tests/requisitos, tests/vv   pruebas automatizadas
 ```
 
-Pruebas: `node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs` (lógica); `npm ci && npm run e2e` (en navegador: pantalla inicial, los cuatro módulos, roles, trazas, paquete e inyección); Planificación tiene las suyas en `planificacion/` (`./run-tests.sh`).
+Pruebas: `node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs` (lógica); `npm ci && npm run e2e` (en navegador: pantalla inicial, los cuatro módulos, roles, trazas, paquete, inyección y los flujos de V&V); Planificación tiene las suyas en `planificacion/` (`./run-tests.sh`). Todas juntas se ejecutan también en Codemagic, en el workflow `pruebas` de `codemagic.yaml` (web de Codemagic › Start new build, o `CM_TOKEN=… CM_APP=… node herramientas/codemagic.mjs pruebas`), sin gastar minutos de GitHub Actions.
 
 ### Seguridad
 
 Todas las páginas y la app de escritorio llevan la misma **política de seguridad de contenido** (`app/motor/politica-seguridad.txt`, aplicada con `herramientas/aplicar-csp.py`): solo scripts y estilos de la propia app, ninguna librería ni conexión externa (salvo servidores locales, para la IA local del copiloto), sin objetos incrustados ni marcos. Las librerías de exportación van en `app/vendor/`. Una prueba en navegador escribe cargas de inyección en todos los campos que llegan de la carpeta compartida y comprueba que ninguna se interpreta como HTML. Demo web: `python3 herramientas/empaquetar-demo.py` (genera `dist/demo`).
+
+### Escrituras simultáneas
+
+Varios usuarios trabajan a la vez sobre la misma carpeta del proyecto (SharePoint sincronizado o carpeta de red). Todos los módulos guardan con las primitivas del motor (`app/motor/almacen/`), aunque con tres formas de usarlas:
+
+| Módulo | Qué se guarda | Cómo se evita pisar a otro | Si hay conflicto |
+| --- | --- | --- | --- |
+| Requisitos, usuarios y ficha del proyecto | Un documento oficial (`requisitos.json`, `usuarios.json`, `proyecto.json`) | `SincronizadorDocumento` (Requisitos) o `conBloqueo` (usuarios y ficha): bloqueo con caducidad, lectura de la versión oficial, fusión a tres bandas y publicación condicionada a la revisión. Cada cambio es una operación con id: reintentar no duplica | El cambio en conflicto queda pendiente con las dos versiones para resolverlo; el resto se publica |
+| Planificación | La PBS del proyecto (`pbs/pbs.json`) | La misma idea con código propio (`planificacion/src/js/22-vertice.js`): bloqueo `pbs.json.lock`, revisión y fusión por elemento | Se mantiene la versión publicada y el conflicto se lista en el estado de la PBS |
+| V&V | Un sobre por elemento (`vv/vertice/…`: actividades, ejecuciones, NC, firmantes…) | Colección del motor (`abrirColeccion`): cada sobre lleva su versión; antes de escribir se compara con la leída. Encima, la cola de guardado de V&V (heredada de 1.x) | La versión propia va a `vertice/conflictos/` y se avisa; la otra se conserva |
+| Calificación | Un fichero por objeto (`calificacion/programas/<id>.json`, catálogo, reglas…) | `conBloqueo` por fichero (`<fichero>.lock`): comprobar que nadie lo cambió desde la última lectura y escribir es una sola operación | Se avisa, se recarga la última versión y el último cambio propio no se guarda |
+
+`tests/e2e/concurrencia.test.mjs` comprueba que dos guardados simultáneos en Calificación acaban en un guardado y un conflicto. Las pruebas del almacén en Rust (`motor/almacen`) comprueban el bloqueo entre procesos. Pendiente, cuando compense:
+- **Planificación** podría usar `SincronizadorDocumento` en vez de su copia del mecanismo. Su código es compartido con la PBS independiente (`zamuelillo/PBS`), así que es un cambio en los dos sitios.
+- **V&V** podría apoyarse solo en la colección del motor (su opción `pendiente`) y quitar su cola propia.
 
 ### Contrato de un módulo
 
@@ -103,12 +118,12 @@ Cada persona instala la app en su equipo. Todos trabajan sobre la **misma biblio
 Windows se compila en GitHub Actions y macOS en Codemagic (`codemagic.yaml`), para no gastar minutos de macOS en GitHub. Necesitas una cuenta de GitHub y otra de Codemagic (ambas gratuitas).
 
 1. Crea un repositorio privado y sube el contenido de esta carpeta (`app/`, `escritorio/`, `.github/`, `codemagic.yaml`).
-2. En Codemagic, añade la aplicación desde GitHub con `codemagic.yaml` como configuración. Codemagic no compila solo con cada push o pull request: las compilaciones se piden por su API (paso 4 o `herramientas/compilar-escritorio.mjs`).
+2. En Codemagic, añade la aplicación desde GitHub con `codemagic.yaml` como configuración. Codemagic no compila solo con cada push o pull request: las compilaciones se piden desde su web (**Start new build** y el workflow), desde el paso 4 o con `herramientas/codemagic.mjs`.
 3. En GitHub, **Settings › Secrets and variables › Actions**, crea `CODEMAGIC_API_TOKEN` (Codemagic › Teams › Personal Account › Integrations › Codemagic API) y `CODEMAGIC_APP_ID` (el identificador de la URL `codemagic.io/app/<id>`).
 4. En el repositorio: **Actions › Escritorio › Run workflow** (solo se compila cuando se lanza a mano o con una etiqueta `v*`). Compila Windows y lanza a la vez la compilación de macOS en Codemagic, esperando su resultado. Tarda unos 15 minutos.
 5. Al terminar, descarga el artefacto **Vertice-Windows** (`.msi` y `.exe`) en GitHub; el resumen de la ejecución enlaza a la compilación de Codemagic, donde está el `.dmg` (para Intel y Apple Silicon).
 
-**Si GitHub se queda sin minutos**, macOS sigue compilándose en Codemagic con cada push a `main`, y Windows se puede compilar a mano siguiendo [escritorio/COMPILAR-WINDOWS.md](escritorio/COMPILAR-WINDOWS.md).
+**macOS también se compila en GitHub** (trabajo `macos` de «Escritorio», gratis con el repositorio público; artefacto **Vertice-macOS**). **Si GitHub se queda sin minutos**, macOS se compila en Codemagic lanzándolo desde su web o con `CM_TOKEN=… CM_APP=… node herramientas/codemagic.mjs tauri-macos-build`, y Windows se puede compilar a mano siguiendo [escritorio/COMPILAR-WINDOWS.md](escritorio/COMPILAR-WINDOWS.md).
 
 Para compilar en local: Node 20, Rust y, en Windows, las herramientas de compilación de Visual Studio (guía paso a paso en [escritorio/COMPILAR-WINDOWS.md](escritorio/COMPILAR-WINDOWS.md)); en macOS, Xcode Command Line Tools. Después `cd escritorio && npm install && npx tauri build`.
 

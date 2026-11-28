@@ -62,8 +62,8 @@ export function renderKpis(){
     ["cob",cobL.length,"Requisitos sin cobertura",cobL.length?"sincob":"verde"],
     ["nc",ncC.total,ncC.total?`NC abiertas · ${ncC.bloqueante} bloq. · ${ncC.degradante} degr.`:"No conformidades abiertas",ncC.bloqueante?"rojo":ncC.degradante?"ambar":ncC.total?"gris":"verde"]];
   if(UI.kpi&&!K.some(k=>k[0]===UI.kpi)) UI.kpi=null;
-  const tiles=K.map(([k,v,l,h])=>`<button class="kpi h-${h}" aria-expanded="${UI.kpi===k}" aria-controls="kpipanel" onclick="UI.kpi=UI.kpi==='${k}'?null:'${k}';renderAll()"><b>${v}</b><span>${l}</span><i class="kpicue" aria-hidden="true">${UI.kpi===k?"▴":"▾"}</i></button>`).join("");
-  const reqRow=r=>`<div class="row" onclick="select('req','${r.id}')"><span class="rowname"><span class="mono" style="font-weight:600">${r.id}</span><span>${esc(r.texto)}<br><span class="muted" style="font-size:12px">${esc(LVL_REQ[r.nivel])} · ${esc(C.SS[r.ss]?C.SS[r.ss].nombre:r.ss)}</span></span></span>${hchip(C.reqEff[r.id])}</div>`;
+  const tiles=K.map(([k,v,l,h])=>`<button class="kpi h-${h}" aria-expanded="${UI.kpi===k}" aria-controls="kpipanel" data-accion="kpiAlternar('${k}')"><b>${v}</b><span>${l}</span><i class="kpicue" aria-hidden="true">${UI.kpi===k?"▴":"▾"}</i></button>`).join("");
+  const reqRow=r=>`<div class="row" data-accion="select('req','${r.id}')"><span class="rowname"><span class="mono" style="font-weight:600">${r.id}</span><span>${esc(r.texto)}<br><span class="muted" style="font-size:12px">${esc(LVL_REQ[r.nivel])} · ${esc(C.SS[r.ss]?C.SS[r.ss].nombre:r.ss)}</span></span></span>${hchip(C.reqEff[r.id])}</div>`;
   let panel="";
   if(UI.kpi==="ver"){
     const groups=["rojo","ambar","azul","gris","sincob","verde"].map(h=>[h,RQ.filter(r=>C.reqEff[r.id]===h)]).filter(g=>g[1].length);
@@ -72,28 +72,28 @@ export function renderKpis(){
       ${groups.filter(g=>g[0]!=="verde").map(([h,l])=>`<div class="grouphd">${HEALTH[h].lbl} · ${l.length}</div>${l.map(reqRow).join("")}`).join("")}
       ${verL.length?`<details><summary class="grouphd" style="cursor:pointer">Verificados · ${verL.length}</summary>${verL.map(reqRow).join("")}</details>`:""}`;
   } else if(UI.kpi==="ss"){
-    panel=`<div class="kpihd"><b>${ssL.length?`${pl(ssL.length,"subsistema","subsistemas")} en rojo por fallos en requisitos de criticidad alta`:"Ningún subsistema en rojo"}</b></div>${ssL.map(x=>`<div class="row" onclick="select('ss','${x.id}')"><span class="rowname"><span class="mono muted" style="font-size:12px">${x.id}</span><span>${esc(x.nombre)}${x.padre?`<br><span class="muted" style="font-size:12px">dentro de ${esc(x.padre)}</span>`:""}</span></span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${causeChips(C.ssCause[x.id])}${hchip("rojo")}</span></div>`).join("")}`;
+    panel=`<div class="kpihd"><b>${ssL.length?`${pl(ssL.length,"subsistema","subsistemas")} en rojo por fallos en requisitos de criticidad alta`:"Ningún subsistema en rojo"}</b></div>${ssL.map(x=>`<div class="row" data-accion="select('ss','${x.id}')"><span class="rowname"><span class="mono muted" style="font-size:12px">${x.id}</span><span>${esc(x.nombre)}${x.padre?`<br><span class="muted" style="font-size:12px">dentro de ${esc(x.padre)}</span>`:""}</span></span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${causeChips(C.ssCause[x.id])}${hchip("rojo")}</span></div>`).join("")}`;
   } else if(UI.kpi==="val"){
     panel=`<div class="kpihd"><b>${valL.length?`${pl(valL.length,"actividad","actividades")} con resultado que aún no cuenta como evidencia`:"Todas las actividades ejecutadas tienen su checklist cerrado"}</b></div>${valL.map(t=>{const ct=C.test[t.id], e=ct.exec, why=e?validityInfo(e)[1]:"";
-      return `<div class="row" onclick="select('test','${t.id}')"><span class="rowname"><span class="mono" style="font-weight:600">${t.id}</span><span>${esc(t.nombre)}<br><span class="muted" style="font-size:12px">${esc(why)}</span></span></span><span style="display:flex;gap:8px;align-items:center"><span class="muted num" style="font-size:12px">${e?Math.round(progress(e)*100):0} %</span>${tchip(ct.st)}</span></div>`;}).join("")}`;
+      return `<div class="row" data-accion="select('test','${t.id}')"><span class="rowname"><span class="mono" style="font-weight:600">${t.id}</span><span>${esc(t.nombre)}<br><span class="muted" style="font-size:12px">${esc(why)}</span></span></span><span style="display:flex;gap:8px;align-items:center"><span class="muted num" style="font-size:12px">${e?Math.round(progress(e)*100):0} %</span>${tchip(ct.st)}</span></div>`;}).join("")}`;
   } else if(UI.kpi==="re"){
     panel=`<div class="kpihd"><b>${reL.length?`${pl(reL.length,"actividad","actividades")} con evidencia anterior a un cambio`:"Ninguna evidencia afectada por cambios"}</b><p class="muted" style="margin:4px 0 0;font-size:12.5px">Cambios en requisitos, en criterios de la actividad o en la configuración de la aeronave posteriores a la medida.</p></div>${reL.map(t=>{const ct=C.test[t.id];
-      return `<div class="row" onclick="select('test','${t.id}')"><span class="rowname"><span class="mono" style="font-weight:600">${t.id}</span><span>${esc(t.nombre)}<br><span class="muted" style="font-size:12px">${esc(ct.sus.join(" · "))}</span></span></span>${tchip(ct.st)}</div>`;}).join("")}`;
+      return `<div class="row" data-accion="select('test','${t.id}')"><span class="rowname"><span class="mono" style="font-weight:600">${t.id}</span><span>${esc(t.nombre)}<br><span class="muted" style="font-size:12px">${esc(ct.sus.join(" · "))}</span></span></span>${tchip(ct.st)}</div>`;}).join("")}`;
   } else if(UI.kpi==="cob"){
     panel=`<div class="kpihd"><b>${cobL.length?`${pl(cobL.length,"requisito","requisitos")} sin ninguna actividad que los verifique`:"Todos los requisitos tienen al menos una actividad"}</b></div>${cobL.map(reqRow).join("")}`;
   }
   else if(UI.kpi==="nc"){
-    panel=`<div class="kpihd"><b>${ncL.length?`${ncL.length} ${ncL.length===1?"no conformidad abierta":"no conformidades abiertas"}: ${ncC.bloqueante} bloqueantes, ${ncC.degradante} degradantes y ${ncC.sin_impacto} sin impacto técnico`:"Ninguna no conformidad abierta"}</b><div class="toolbar" style="margin-top:6px"><button class="btn sm" onclick="UI.kpi=null;go('nc')">Ir a No conformidades</button></div></div>${ncL.map(ncRow).join("")}`;
+    panel=`<div class="kpihd"><b>${ncL.length?`${ncL.length} ${ncL.length===1?"no conformidad abierta":"no conformidades abiertas"}: ${ncC.bloqueante} bloqueantes, ${ncC.degradante} degradantes y ${ncC.sin_impacto} sin impacto técnico`:"Ninguna no conformidad abierta"}</b><div class="toolbar" style="margin-top:6px"><button class="btn sm" data-accion="kpiIr('nc')">Ir a No conformidades</button></div></div>${ncL.map(ncRow).join("")}`;
   }
   document.getElementById("kpis").innerHTML=tiles;
   const pn=document.getElementById("kpipanel");
   pn.hidden=!UI.kpi;
-  pn.innerHTML=UI.kpi?`<div class="kpip">${panel}<div class="p" style="padding-top:8px"><button class="btn sm" onclick="UI.kpi=null;renderAll()">Cerrar resumen</button></div></div>`:"";
+  pn.innerHTML=UI.kpi?`<div class="kpip">${panel}<div class="p" style="padding-top:8px"><button class="btn sm" data-accion="uiPon('kpi',null)">Cerrar resumen</button></div></div>`:"";
 }
 export function renderTabs(){
   const g=groupOf(UI.tab);
-  document.getElementById("tabs").innerHTML=`<div class="tgroups" role="tablist" aria-label="Secciones">${TAB_GROUPS.map(x=>`<button role="tab" aria-selected="${x===g}" onclick="goGroup('${x[0]}')">${x[1]}${x[0]==="cal"&&ncCounts().bloqueante?' <span class="dot h-rojo" aria-label="hay NC bloqueantes"></span>':""}</button>`).join("")}</div>
-    <div class="tsub" role="tablist" aria-label="${esc(g[1])}">${g[2].map(([k,l])=>`<button role="tab" aria-selected="${UI.tab===k}" onclick="go('${k}')">${l}</button>`).join("")}</div>`;
+  document.getElementById("tabs").innerHTML=`<div class="tgroups" role="tablist" aria-label="Secciones">${TAB_GROUPS.map(x=>`<button role="tab" aria-selected="${x===g}" data-accion="goGroup('${x[0]}')">${x[1]}${x[0]==="cal"&&ncCounts().bloqueante?' <span class="dot h-rojo" aria-label="hay NC bloqueantes"></span>':""}</button>`).join("")}</div>
+    <div class="tsub" role="tablist" aria-label="${esc(g[1])}">${g[2].map(([k,l])=>`<button role="tab" aria-selected="${UI.tab===k}" data-accion="go('${k}')">${l}</button>`).join("")}</div>`;
 }
 UI.lastTab=UI.lastTab||{};
 export function goGroup(gid){const g=TAB_GROUPS.find(x=>x[0]===gid); if(!g) return; go(UI.lastTab[gid]&&g[2].some(t=>t[0]===UI.lastTab[gid])?UI.lastTab[gid]:g[2][0][0]);}

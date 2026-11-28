@@ -1,8 +1,43 @@
 # Compila Vértice de escritorio para macOS (universal, sin firmar) en Codemagic,
 # para no gastar minutos de GitHub Actions en el runner de macOS.
-# Ningún workflow se lanza solo con un push o un PR: se piden por la API de Codemagic, desde el workflow
-# «Escritorio» de GitHub (.github/workflows/escritorio.yml) o con herramientas/compilar-escritorio.mjs.
+# También ejecuta la batería de pruebas completa (workflow «pruebas»), para no depender de los minutos de GitHub Actions.
+# Ningún workflow se lanza solo con un push o un PR: se piden desde la web de Codemagic (Start new build › workflow),
+# por su API con herramientas/codemagic.mjs, o (macOS) desde el workflow «Escritorio» de GitHub (.github/workflows/escritorio.yml).
 workflows:
+  pruebas:
+    name: Pruebas (lógica, navegador, Planificación y seguridad)
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    environment:
+      node: 22
+    cache:
+      cache_paths:
+        - ~/Library/Caches/ms-playwright
+        - $CM_BUILD_DIR/node_modules
+        - $CM_BUILD_DIR/planificacion/node_modules
+    scripts:
+      - name: Seguridad (política CSP) y globales de V&V al día
+        script: |
+          python3 herramientas/aplicar-csp.py --comprobar
+          python3 herramientas/globales-vv.py --comprobar
+      - name: Lógica (motor, Requisitos y V&V)
+        script: |
+          node --test tests/motor/*.test.mjs tests/requisitos/*.test.mjs tests/vv/*.test.mjs
+      - name: Navegador (pantalla inicial, cuatro módulos, roles, trazas, paquete, inyección y flujos de V&V)
+        script: |
+          npm ci --no-audit --no-fund
+          npx playwright install chromium
+          npm run e2e
+      - name: Planificación (y su página dentro de Vértice al día)
+        working_directory: planificacion
+        script: |
+          npm ci --no-audit --no-fund
+          npx playwright install chromium
+          ./run-tests.sh
+          git diff --exit-code -- ../app/modulos/planificacion/index.html || { echo "app/modulos/planificacion/index.html no está al día: npm run build en planificacion/ y súbelo"; exit 1; }
+    artifacts:
+      - planificacion/tests/.build/last-run.tap
+
   tauri-macos-build:
     name: Build Tauri macOS
     max_build_duration: 60

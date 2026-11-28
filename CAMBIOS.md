@@ -1,5 +1,17 @@
 # Historial de cambios
 
+## Sin publicar
+
+| Tema | Cambio |
+| --- | --- |
+| V&V: proyecto de ejemplo | Corregido: la primera vez que se abría V&V en el navegador, el ejemplo podía quedarse sin las últimas actividades o ejecuciones, que se borraban también de la carpeta. V&V abría una copia parcial del proyecto mientras aún lo estaba guardando, y el siguiente guardado daba por borrado lo que faltaba |
+| Pruebas | Los 16 recorridos de V&V en Python (de V&V 1.x suelto, sin comprobaciones) pasan a pruebas en navegador (`tests/e2e/vv-flujos.test.mjs`). Cubren el ejemplo completo, las no conformidades, las firmas y la reapertura, el paquete verificable, las exportaciones (PDF, Word, Excel y ZIP con manifiesto), las campañas, las tendencias, los parámetros, las actividades y los criterios. Los recorridos de base de datos, persistencia, copias, gestión de proyectos, escritorio, escala, importación y tutorial ya los cubren las pruebas del motor. 21 pruebas en navegador |
+| Copiloto: Ollama en Docker | `herramientas/ollama/docker-compose.yml` arranca Ollama en `localhost:11434` con los orígenes de la app de escritorio ya permitidos, para probar el copiloto de Calificación sin instalar nada más |
+| Accesibilidad | En los cuatro módulos, todo lo que se activa con un clic se alcanza con Tab y se activa con Intro o Espacio: tarjetas e indicadores de Planificación, segmentos y avisos de Calificación, árbol de Requisitos. Todo campo tiene nombre para los lectores de pantalla: etiquetas explícitas en Requisitos, la pantalla inicial y Tendencias de V&V; en las tablas, el encabezado de la columna. Lo hace el motor una sola vez (`app/motor/interfaz/accesibilidad.js`, instalado por la cabecera común). Una prueba en navegador recorre la pantalla inicial, los cuatro módulos y todas las pestañas de V&V |
+| V&V sin manejadores en línea | Los 440 `onclick`/`onchange`/`ontoggle`/`onkeydown` del HTML de V&V pasan a acciones delegadas (`data-accion`, `data-cambio`, `data-plegar`, `data-intro`, `data-tecla`). Las ejecuta el motor (`app/motor/interfaz/acciones.js`) con un lenguaje mínimo y sin `eval`: llamadas con argumentos literales, `this.value`, `event`… Lo que no cabe en ese lenguaje es una función con nombre (`44-acciones.js`). V&V ya no publica sus funciones en `window` (de 258 nombres a los 11 que leen las pruebas). `herramientas/globales-vv.py` falla si vuelve a aparecer un manejador en línea, y una prueba en navegador recorre todas las vistas, fichas y diálogos comprobando cada acción |
+| Calificación: guardados simultáneos | Corregido: si dos usuarios guardaban a la vez el mismo fichero, los dos pasaban la comprobación de cambios y el segundo pisaba al primero sin aviso. Ahora cada fichero se guarda con el bloqueo del motor (`conBloqueo`): uno guarda y el otro recibe el aviso de conflicto. Los modelos de escritura simultánea de cada módulo están documentados en el README |
+| Pruebas en Codemagic | Workflow `pruebas` en `codemagic.yaml` (seguridad, lógica, navegador y Planificación en el Mac M2 del plan gratuito), lanzado desde la web de Codemagic o con `herramientas/codemagic.mjs`, para no depender de los minutos de GitHub Actions |
+
 ## 2.0 · 27 de noviembre de 2026
 
 Vértice pasa a ser un **motor común con cuatro módulos** (Requisitos, V&V, Planificación y Calificación), todos siempre activos y en un solo instalador. Los datos de 1.6 se siguen leyendo y su registro de usuarios se verifica íntegro.

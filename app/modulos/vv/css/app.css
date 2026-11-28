@@ -273,7 +273,7 @@ svg.v .vn.act .bg{stroke-dasharray:4 3}
 .fbar .ftog{display:none}
 @media (max-width:640px){.fbar .ftog{display:inline-flex}.fbar:not(.fopen)>select{display:none}}
 /* Tutorial (motor común): en modo práctica no se cambia de proyecto */
-body.tutmode #projsel,body.tutmode header .btn[onclick="openModal('proyectos')"]{display:none}
+body.tutmode #projsel,body.tutmode header .btn[data-accion="openModal('proyectos')"]{display:none}
 .cfback{position:fixed;inset:0;z-index:80;background:rgba(10,20,20,.45);display:flex;align-items:center;justify-content:center;padding:16px}
 .cfbox{background:var(--surface);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.3);padding:20px;width:min(460px,100%);display:grid;gap:12px}
 a.btn{text-decoration:none;color:inherit;display:inline-block}

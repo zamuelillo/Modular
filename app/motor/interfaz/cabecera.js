@@ -7,12 +7,15 @@
    comunes con los mismos ids en todos los módulos (#vx-tut, #vx-buscar, #vx-perfil) y el atajo Ctrl K.
    ===================================================================== */
 
+import { activarAccesibilidad } from './accesibilidad.js';
+
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* Acciones comunes. tutorial() y buscar() las aporta el módulo; perfil es el enlace a la pantalla inicial.
    antesDeSalir(): opcional; si devuelve false no se sale (p. ej. hay cambios sin guardar).
    Devuelve { el, ponerBuzon(boton) }: el buzón (✉) se coloca cuando el módulo lo tiene. */
 export function crearAcciones({ tutorial, buscar, perfil = 'inicio.html?elegir', textoPerfil = 'Cambiar perfil', antesDeSalir } = {}) {
+  activarAccesibilidad();
   const el = document.createElement('span'); el.className = 'vx-acc';
   el.innerHTML = `<span class="vx-buzon"></span>`
     + (tutorial ? `<button class="btn sm" id="vx-tut" type="button">Tutorial</button>` : '')

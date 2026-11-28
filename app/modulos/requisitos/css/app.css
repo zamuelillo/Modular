@@ -194,3 +194,4 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-r
 .rd .stage.coninfo .zoom,.rd .stage.coninfo .legend{right:calc(min(360px,45%) + 12px)}
 @media (max-width:1200px){.rd .tb>b{display:none}}
 .rd #sis{max-width:230px}
+span.car{cursor:default}
