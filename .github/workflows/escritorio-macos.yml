@@ -1,0 +1,38 @@
+# Compila Vértice de escritorio para macOS (universal: Apple Silicon e Intel; sin firmar) en un Mac de GitHub
+# (gratis con el repositorio público). Se lanza a mano (Actions › Escritorio · macOS › Run workflow) o al subir una
+# etiqueta v*. Artefacto: Vertice-macOS (.dmg).
+name: Escritorio · macOS
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+jobs:
+  macos:
+    # macOS universal (Apple Silicon e Intel), sin firmar, en un Mac de GitHub
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            escritorio/src-tauri
+            motor/almacen
+      - name: Pruebas del almacén (bloqueo, publicación, varios procesos)
+        working-directory: motor/almacen
+        run: cargo test --release
+      - name: App de escritorio
+        working-directory: escritorio
+        run: |
+          npm ci --no-audit --no-fund
+          npx tauri build --target universal-apple-darwin --bundles dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vertice-macOS
+          path: escritorio/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
