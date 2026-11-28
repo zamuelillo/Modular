@@ -19,11 +19,10 @@ function pintarModulos() {
   const caja = $('#perfiles'), ultimo = ls.get(K_ID) || ls.get(K_ULT), rec = $('#recordar');
   if (ls.get(K_ID) && !ls.get(K_URL) && MOD.modulo(ls.get(K_ID))) ls.set(K_URL, MOD.entrada(ls.get(K_ID)));   // preferencia guardada por versiones anteriores
   rec.checked = !!ls.get(K_URL);
-  caja.innerHTML = MOD.modulos().map(m => `<button class="perfil${m.id === ultimo ? ' ultimo' : ''}" data-p="${esc(m.id)}" aria-describedby="d-${esc(m.id)}">
-      ${m.tecla ? `<kbd>${esc(m.tecla)}</kbd>` : ''}<span class="ico" aria-hidden="true">${icono(m.icono)}</span>
-      <h2>${esc(m.nombre)}${m.id === ultimo ? '<span class="tag">último usado</span>' : ''}</h2><p id="d-${esc(m.id)}">${esc(m.descripcion)}</p>
-      <ul>${(m.tarjeta?.puntos || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-      <div class="mis" data-mis="${esc(m.id)}"></div><span class="ir">Entrar <span aria-hidden="true">→</span></span></button>`).join('');
+  // Botón compacto por módulo: icono, nombre, tecla, tu rol y sus mensajes; la descripción, al pasar el ratón
+  caja.innerHTML = MOD.modulos().map(m => `<button class="perfil${m.id === ultimo ? ' ultimo' : ''}" data-p="${esc(m.id)}" title="${esc(m.descripcion + (m.tarjeta?.puntos?.length ? ' · ' + m.tarjeta.puntos.join(' · ') : ''))}${m.id === ultimo ? ' (último usado)' : ''}">
+      <span class="cab"><span class="ico" aria-hidden="true">${icono(m.icono)}</span>${m.tecla ? `<kbd>${esc(m.tecla)}</kbd>` : ''}</span>
+      <h2>${esc(m.nombre)}</h2><span class="mis" data-mis="${esc(m.id)}"></span></button>`).join('');
   caja.querySelectorAll('.perfil').forEach(b => b.onclick = () => entrar(b.dataset.p));
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || document.querySelector('.mdl')) return;
@@ -59,7 +58,7 @@ async function pintarUsuarios() {
   box.hidden = false;
   const cuenta = () => { const n = X.R ? Object.values(X.R.usuarios).filter(u => u.activo).length : 0; $('#usu-n').textContent = X.R ? `${n} personas · los aplican ${MOD.modulos().map(m => m.nombre).join(', ')}` : 'el proyecto todavía no tiene registro de usuarios'; };
   cuenta();
-  if (!X.R || PR.esSuper(X.R, X.ident.cuenta) || MOD.modulos().some(m => PR.puedeGestionar(X.R, X.ident.cuenta, m.id))) box.open = true;
+  box.open = false;   // siempre plegado al entrar: se despliega al pulsarlo
   const { montarUsuarios } = await import('./v-usuarios.js');
   await montarUsuarios($('#usu-c'), { compacto: true, alCambiar: async R => { X.R = R; cuenta(); await pintarSesion(); } });
 }
@@ -84,10 +83,14 @@ async function pintarSesion() {
   const ms = X.P ? await V.leerMensajes(X.io, X.P).catch(() => []) : [];
   const pinta = (perfil, roles, nombres) => {
     const el = document.querySelector(`[data-mis="${perfil}"]`); if (!el) return;
-    if (!X.P) { el.innerHTML = '<span class="ro">Abre o crea un proyecto arriba</span>'; return; }
+    if (!X.P) { el.innerHTML = '<span class="ro">Sin proyecto</span>'; return; }
     const c = contar(ms, perfil), sup = PR.esSuper(R, ident.cuenta);
-    const chips = !R ? '<span class="ro">Proyecto sin registro de usuarios</span>' : sup ? '<span class="r su">Superusuario</span>' : roles.length ? roles.map(r => `<span class="r">${esc(nombres(r))}</span>`).join('') : '<span class="ro">Solo lectura · puedes comentar</span>';
-    const bz = c.novedades || c.pendientes ? `<span class="bz${c.novedades ? ' pend' : ''}" title="Mensajes para ${esc(MOD.nombre(perfil))}">✉ ${[c.novedades ? c.novedades + ' nuevo' + (c.novedades > 1 ? 's' : '') : '', c.pendientes ? c.pendientes + ' por responder' : ''].filter(Boolean).join(' · ')}</span>` : '';
+    // Tu rol principal en el módulo (Responsable > Técnico > Revisor > Administrador) y, si hay más, cuántos
+    const orden = ['resp', 'tec', 'rev', 'admin'].map(e => MOD.idRol(perfil, e)), rs = roles.slice().sort((a, b) => orden.indexOf(a) - orden.indexOf(b));
+    const chips = !R ? '<span class="ro">Sin registro</span>' : sup ? '<span class="r su">Superusuario</span>'
+      : rs.length ? `<span class="r" title="${esc(rs.map(nombres).join(', '))}">${esc(nombres(rs[0]))}${rs.length > 1 ? ` +${rs.length - 1}` : ''}</span>` : '<span class="ro">Solo lectura</span>';
+    const n = (c.novedades || 0) + (c.pendientes || 0);
+    const bz = n ? `<span class="bz${c.novedades ? ' pend' : ''}" title="${esc([c.novedades ? c.novedades + ' mensaje' + (c.novedades > 1 ? 's' : '') + ' nuevo' + (c.novedades > 1 ? 's' : '') : '', c.pendientes ? c.pendientes + ' por responder' : ''].filter(Boolean).join(' · '))}">✉ ${n}</span>` : '';
     el.innerHTML = chips + bz;
   };
   for (const m of MOD.modulos()) pinta(m.id, PR.rolesEn(R, ident.cuenta, m.id), r => PR.nombreRol(R, m.id, r));

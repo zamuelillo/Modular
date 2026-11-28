@@ -286,7 +286,7 @@ export const MODULOS = [
   "tarjeta": {
    "puntos": [
     "Árbol PBS con tareas, hitos y responsables de producto",
-    "Avance técnico y económico, Gantt y recursos",
+    "Avance técnico, Gantt y recursos",
     "Contrataciones y subcontratación"
    ]
   },

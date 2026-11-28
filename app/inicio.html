@@ -38,19 +38,17 @@ main{width:min(880px,100%);margin:auto;display:block;padding:0;max-width:none}
 .usu-c>.card+.card{border-radius:12px}
 h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spacing:.01em}
 .lead{color:var(--muted);margin:6px 0 28px;font-size:16px}
-.perfiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
-.perfil{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px 22px 20px;position:relative;transition:border-color .15s,box-shadow .15s,transform .15s}
+.perfiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 8px}
+.perfil{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 14px 12px;position:relative;transition:border-color .15s,box-shadow .15s,transform .15s;min-width:0}
 .perfil:hover{border-color:var(--accent);box-shadow:0 8px 28px rgba(13,104,112,.14);transform:translateY(-2px)}
 .perfil:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .perfil.ultimo{border-color:var(--accent)}
-.ico{width:44px;height:44px;border-radius:11px;display:grid;place-items:center;background:var(--accent2);color:var(--accent)}
-.perfil h2{font-family:var(--display);font-size:24px;margin:2px 0 0}
-.perfil p{margin:0;color:var(--muted)}
-.perfil ul{margin:4px 0 0;padding-left:18px;color:var(--ink);font-size:14px;display:grid;gap:3px}
-.perfil .ir{margin-top:auto;padding-top:8px;font-weight:600;color:var(--accent);display:flex;align-items:center;gap:6px}
-.perfil kbd{position:absolute;top:16px;right:16px;font-family:var(--mono);font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 6px}
+.ico{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--accent2);color:var(--accent)}
+.perfil h2{font-family:var(--display);font-size:19px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.perfil .cab{display:flex;justify-content:space-between;align-items:center}
+.perfil kbd{font-family:var(--mono);font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 6px}
 .tag{font-size:12px;font-weight:600;color:var(--accent);margin-left:6px;font-family:var(--body)}
-.pie{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;margin-top:20px;color:var(--muted);font-size:13.5px}
+.pie{margin:6px 0 22px;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;color:var(--muted);font-size:13.5px}
 .pie label{display:inline-flex;gap:8px;align-items:center;cursor:pointer;color:var(--ink)}
 .pie input{width:16px;height:16px;accent-color:var(--accent)}
 .demo{margin-top:22px;font-size:13.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
@@ -87,6 +85,7 @@ h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spa
 .mdl .lista button:hover{border-color:var(--accent)}
 .mdl .err{color:#cc2d27;font-size:13px} .mdl .ok{color:#1d8749;font-size:13px}
 .demo button{font:inherit;font-size:13px;color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:3px 9px;cursor:pointer;margin-left:6px}
+@media (max-width:760px){.perfiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -95,12 +94,12 @@ h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spa
   <p class="lead">¿Con qué perfil vas a trabajar?</p>
   <div class="proy" id="proy" hidden></div>
   <div class="sesion" id="sesion" hidden></div>
-  <details class="usu" id="usu" hidden><summary><b>Usuarios y roles</b><span class="muted small" id="usu-n"></span></summary><div class="usu-c" id="usu-c"></div></details>
   <div class="perfiles" id="perfiles"></div>
   <div class="pie">
     <label><input type="checkbox" id="recordar"> Entrar siempre con este perfil en este equipo</label>
     <span>Puedes cambiar de perfil en cualquier momento desde la cabecera.</span>
   </div>
+  <details class="usu" id="usu" hidden><summary><b>Usuarios y roles</b><span class="muted small" id="usu-n"></span></summary><div class="usu-c" id="usu-c"></div></details>
   <p class="demo" id="demo" hidden>Demostración en el navegador: todos los módulos comparten una carpeta de proyecto simulada en este navegador. Los usuarios y sus roles son los mismos en todos; cambia de usuario arriba para probar permisos (Marta no tiene roles: ve todo en solo lectura). Ese selector solo existe en la demostración: en la aplicación de escritorio el usuario es tu cuenta de Windows y no se puede cambiar. El proyecto se abre, crea, importa o exporta arriba y vale para todos los módulos. <button type="button" id="reiniciar">Reiniciar los datos de demostración</button></p>
 </main>
 <script type="module" src="motor/inicio.js"></script>

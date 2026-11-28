@@ -12,6 +12,12 @@ test('pantalla inicial: cuatro módulos con su tecla, y cada uno con la cabecera
   await page.ir('inicio.html?elegir', 2500);
   const tarjetas = await page.$$eval('.perfil h2', e => e.map(x => x.textContent.trim()));
   assert.equal(tarjetas.length, 4, JSON.stringify(tarjetas));
+  // Compacta: los cuatro módulos en una fila, visibles sin desplazarse (1400×900), y «Usuarios y roles» plegado
+  const caja = await page.evaluate(() => ({ tops: [...new Set([...document.querySelectorAll('.perfil')].map(b => Math.round(b.getBoundingClientRect().top)))],
+    fondo: Math.max(...[...document.querySelectorAll('.perfil')].map(b => b.getBoundingClientRect().bottom)), usu: document.getElementById('usu').open,
+    texto: [...document.querySelectorAll('.perfil')].map(b => b.innerText.replace(/\s+/g, ' ')) }));
+  assert.equal(caja.tops.length, 1, 'una sola fila'); assert.ok(caja.fondo < 900, 'visibles sin desplazarse'); assert.equal(caja.usu, false, 'usuarios plegado');
+  for (const t of caja.texto) assert.ok(t.length < 40, 'botón compacto: ' + t);
   for (const [tecla, id, nombre] of MODULOS) {
     await page.modulo(tecla);
     assert.match(page.url(), new RegExp(`modulos/${id}/index\\.html`));
