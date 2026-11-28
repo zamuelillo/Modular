@@ -16,8 +16,8 @@
 <header class="top">
   <div class="titlerow vx-cab" id="cab">
     <h1>Vértice <span class="vx-sub">Trazabilidad V&amp;V</span></h1>
-    <div class="vx-centro"><select id="projsel" class="inp" aria-label="Proyecto activo" onchange="switchProject(this.value)"></select><button class="btn sm" id="btnproy" onclick="vvProyectos()">Proyectos</button><span class="proj" id="proj"></span>
-    <button id="syncst" class="chip syncbtn h-gris" onclick="openModal('sync')">Guardado solo en este navegador</button></div>
+    <div class="vx-centro"><select id="projsel" class="inp" aria-label="Proyecto activo" data-cambio="switchProject(this.value)"></select><button class="btn sm" id="btnproy" data-accion="vvProyectos()">Proyectos</button><span class="proj" id="proj"></span>
+    <button id="syncst" class="chip syncbtn h-gris" data-accion="openModal('sync')">Guardado solo en este navegador</button></div>
     <span class="vx-acc" id="cab-acc"></span>
   </div>
   <div class="kpis" id="kpis"></div>

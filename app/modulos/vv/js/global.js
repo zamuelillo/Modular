@@ -1,4 +1,5 @@
-/* V&V como módulos ES: el HTML que generan las vistas usa manejadores en línea (onclick="go('matriz')") y las pruebas leen
+/* V&V como módulos ES: el HTML que generan las vistas usa acciones delegadas (data-accion="go('matriz')", motor/interfaz/acciones.js)
+   y no necesita window; solo las pruebas leen
    el estado por su nombre (S, UI…). Cada módulo publica en window solo esas exportaciones (lista generada en globales.js),
    como accesos vivos: leen siempre el valor actual y, si el módulo ofrece set_<nombre>, admiten asignación. */
 import { GLOBALES } from './globales.js';

@@ -139,7 +139,7 @@ test('firmas: roles firmados, ejecución firmada y bloqueada, paquete verificabl
   // Revocación de la clave de C. Navarro por el Gestor de claves (N. Ferrer)
   await vv(page, `V.go('firmantes')`); await page.waitForTimeout(300);
   const [navarro, ferrer] = [await id('C. Navarro'), await id('N. Ferrer')];
-  const k = await page.evaluate(n => { const b = [...document.querySelectorAll('button')].find(x => (x.getAttribute('onclick') || '').startsWith(`revokeSigner('${n}'`)); return b ? b.getAttribute('onclick').match(/,(\d+)\)/)[1] : null; }, navarro);
+  const k = await page.evaluate(n => { const b = [...document.querySelectorAll('button')].find(x => (x.getAttribute('data-accion') || '').startsWith(`revokeSigner('${n}'`)); return b ? b.getAttribute('data-accion').match(/,(\d+)\)/)[1] : null; }, navarro);
   assert.ok(k !== null, 'botón de revocar');
   await page.evaluate(() => document.querySelectorAll('details').forEach(d => d.open = true));
   await page.selectOption(`#rv-f-${k}`, ferrer); await page.fill(`#rv-p-${k}`, frase('N. Ferrer')); await page.fill(`#rv-m-${k}`, 'Portátil extraviado');
@@ -216,7 +216,7 @@ test('campañas: crear, asignar por periodo, cambiar la de una ejecución sin to
   await page.click('#cf-cancel'); await page.waitForTimeout(200);
   assert.ok(await vv(page, `return !!V.campById(a)`, id), 'cancelado: sigue');
   await vv(page, `void V.delCamp(a)`, id); await page.waitForSelector('.cfbox');
-  await page.evaluate(() => confirmOk()); await page.waitForTimeout(400);
+  await page.click('.cfbox [data-accion="confirmOk()"]'); await page.waitForTimeout(400);
   assert.equal(await vv(page, `return !!V.campById(a)`, id), false);
   assert.equal(await vv(page, `return V.S.ejecuciones.filter(e => e.campana === a).length`, id), 0);
   assert.deepEqual(erroresReales(page), []);

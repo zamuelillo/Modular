@@ -107,16 +107,16 @@ export function persPanel(){
   if(SYNC.mode==="db") return `<div class="panel p stack" id="pers-panel"><h2 style="font-size:17px">Dónde están los datos</h2>
     <p class="muted" style="margin:0;font-size:13px">Los datos de V&amp;V están en la carpeta del proyecto, en <span class="mono">${esc((typeof DESK!=="undefined"&&DESK.root)||"vv/")}</span>, un fichero por elemento, con control de versiones y conflictos. Los ven todos los usuarios del proyecto. Antes de cada cambio de formato o restauración se guarda una copia del proyecto (Configuración › Copias).</p>
     <p class="muted" style="margin:0;font-size:13px">Para una copia completa o para llevar el proyecto a otro sitio (todos los módulos, usuarios y mensajes), usa <b>Exportar proyecto completo</b> en la pantalla inicial.</p>
-    <div class="toolbar"><a class="btn" href="../../inicio.html?elegir">Ir a la pantalla inicial</a><button class="btn" onclick="projDownload(S.id)">Descargar solo V&amp;V (JSON)</button></div></div>`;
+    <div class="toolbar"><a class="btn" href="../../inicio.html?elegir">Ir a la pantalla inicial</a><button class="btn" data-accion="projDownloadActivo()">Descargar solo V&amp;V (JSON)</button></div></div>`;
   const linked=PERS.dir&&PERS.dirPerm==="granted";
   const dirRow=!PERS.fsApi?`<dd>No disponible en este navegador (solo Chrome y Edge). Usa «Guardar en disco».</dd>`
-    :!PERS.dir?`<dd>Sin vincular. <button class="btn sm" onclick="dirLink()">Vincular carpeta…</button></dd>`
-    :linked?`<dd><b>${esc(PERS.dirName)}</b> · último guardado ${fmtHora(PERS.dirAt)} · copia diaria en <span class="mono">copias/</span> <button class="btn sm" onclick="dirSave()">Guardar ahora</button><button class="btn sm" onclick="dirUnlink()">Desvincular</button></dd>`
-    :`<dd><b>${esc(PERS.dirName)}</b> · pendiente de permiso <button class="btn sm primary" onclick="dirResume()">Reanudar guardado</button><button class="btn sm" onclick="dirUnlink()">Desvincular</button></dd>`;
+    :!PERS.dir?`<dd>Sin vincular. <button class="btn sm" data-accion="dirLink()">Vincular carpeta…</button></dd>`
+    :linked?`<dd><b>${esc(PERS.dirName)}</b> · último guardado ${fmtHora(PERS.dirAt)} · copia diaria en <span class="mono">copias/</span> <button class="btn sm" data-accion="dirSave()">Guardar ahora</button><button class="btn sm" data-accion="dirUnlink()">Desvincular</button></dd>`
+    :`<dd><b>${esc(PERS.dirName)}</b> · pendiente de permiso <button class="btn sm primary" data-accion="dirResume()">Reanudar guardado</button><button class="btn sm" data-accion="dirUnlink()">Desvincular</button></dd>`;
   return `<div class="panel p stack" id="pers-panel"><h2 style="font-size:17px">Guardado en este equipo</h2>
     <dl class="meta"><dt>Navegador (IndexedDB)</dt><dd>${PERS.idbOk?`${SYNC.mode==="db"?"Copia de trabajo":"Almacén principal"} · último guardado ${fmtHora(PERS.idbAt)}`:esc(PERS.idbErr||"No disponible")}</dd>
       <dt>Carpeta en disco</dt>${dirRow}
       <dt>Fichero manual</dt><dd>${PERS.diskAt?`Último guardado ${fmtHora(PERS.diskAt)}${PERS.dirtyDisk?' · <span class="txt-rojo">hay cambios sin guardar en disco</span>':""}`:"Nunca en esta sesión"}</dd></dl>
     ${PERS.dirErr?`<div class="note h-ambar">${esc(PERS.dirErr)}</div>`:""}
-    <div class="toolbar" style="flex-wrap:wrap"><button class="btn" onclick="diskSave()">Guardar en disco (JSON)</button><label class="btn" for="disk-in">Cargar desde disco…</label><input type="file" id="disk-in" accept=".json,application/json" hidden onchange="diskLoad(this)"></div>
+    <div class="toolbar" style="flex-wrap:wrap"><button class="btn" data-accion="diskSave()">Guardar en disco (JSON)</button><label class="btn" for="disk-in">Cargar desde disco…</label><input type="file" id="disk-in" accept=".json,application/json" hidden data-cambio="diskLoad(this)"></div>
     <p class="muted" style="margin:0;font-size:12px">El fichero incluye todos los proyectos de este navegador. Al vincular una carpeta, cada cambio se guarda en <span class="mono">vertice-datos.json</span> y una vez al día en <span class="mono">copias/vertice-AAAA-MM-DD.json</span>; al abrir la app se ofrece cargar la carpeta si es más reciente.</p></div>`;}

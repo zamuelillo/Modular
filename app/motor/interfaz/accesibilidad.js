@@ -2,7 +2,7 @@
    Interfaz común del motor · accesibilidad
    ---------------------------------------------------------------------
    1. Teclado. Lo que se activa con un clic y no es un control nativo (un <div> con onclick, una tarjeta con la clase
-   cursor-pointer, un elemento marcado con data-clic) se puede alcanzar con Tab y activar con Intro o Espacio,
+   cursor-pointer, una acción delegada data-accion o un elemento marcado con data-clic) se puede alcanzar con Tab y activar con Intro o Espacio,
    y se anuncia como botón.
    2. Nombre de los campos. Un campo sin etiqueta, aria-label ni title toma el encabezado de su columna (en tablas,
    con la clave de la fila) o, si no, su texto de ejemplo (placeholder).
@@ -10,7 +10,7 @@
    Lo instala la cabecera común (crearAcciones); activarAccesibilidad() es idempotente.
    ===================================================================== */
 
-export const CLICABLES = '[onclick],.cursor-pointer,[data-clic]';
+export const CLICABLES = '[onclick],[data-accion],.cursor-pointer,[data-clic]';
 const NATIVOS = 'button,a[href],input,select,textarea,summary,label,option,[contenteditable="true"]';
 
 /* Da foco y papel de botón a un elemento clicable que no es un control nativo. */
@@ -61,7 +61,7 @@ export function activarAccesibilidad(raiz = document.body) {
         m.addedNodes.forEach(n => { if (n.nodeType === 1) pend.add(n); });
       }
       if (pend.size && !prog) { prog = true; requestAnimationFrame(vaciar); }
-    }).observe(base, { childList: true, subtree: true, attributes: true, attributeFilter: ['onclick', 'class', 'data-clic'] });
+    }).observe(base, { childList: true, subtree: true, attributes: true, attributeFilter: ['onclick', 'data-accion', 'class', 'data-clic'] });
   };
   if (document.body) empezar(); else document.addEventListener('DOMContentLoaded', empezar, { once: true });
   // Intro o Espacio sobre un clicable no nativo equivale a un clic (Espacio no desplaza la página)

@@ -239,24 +239,24 @@ export function zipExecs(){const z=UI.zip; let E=(S.ejecuciones||[]).filter(e=>{
   return E.sort((a,b)=>String(a.ensayo).localeCompare(String(b.ensayo))||String(a.fecha).localeCompare(String(b.fecha)));}
 export function setZip(k,v){UI.zip[k]=v; renderModal();}
 export function zipDialog(){const z=UI.zip, E=zipExecs(), ents=[...new Set(S.ensayos.map(t=>t.entorno).filter(Boolean))].sort(), tipos=[...new Set(S.ensayos.map(tipoOf))];
-  const sel=(k,opts)=>`<select class="inp" onchange="setZip('${k}',this.value)">${opts.map(([v,l])=>`<option value="${esc(v)}" ${z[k]===v?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
-  const chk=(k,l)=>`<label class="zchk"><input type="checkbox" ${z[k]?"checked":""} onchange="setZip('${k}',this.checked)"> ${esc(l)}</label>`;
+  const sel=(k,opts)=>`<select class="inp" data-cambio="setZip('${k}',this.value)">${opts.map(([v,l])=>`<option value="${esc(v)}" ${z[k]===v?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
+  const chk=(k,l)=>`<label class="zchk"><input type="checkbox" ${z[k]?"checked":""} data-cambio="setZip('${k}',this.checked)"> ${esc(l)}</label>`;
   const nPdf=E.length*((z.pdf?1:0)+(z.docx?1:0)), busy=UI.zipBusy;
   return `<p class="muted" style="margin:0 0 8px;font-size:13px">Agrupa las evidencias de una campaña o de un número de serie en un único ZIP con un manifiesto SHA-256 de cada fichero.</p>
   <div class="grid2">
-    <label class="f">Nombre del paquete (opcional)<input class="inp" value="${esc(z.nombre)}" placeholder="Se usa en el nombre del ZIP" onchange="setZip('nombre',this.value)"></label>
-    <label class="f">Campaña<select class="inp" onchange="setZip('camp',this.value);const c=campById(this.value);if(c&&!UI.zip.nombre){UI.zip.nombre=c.nombre;renderModal();}"><option value="">Todas</option><option value="__ninguna" ${z.camp==="__ninguna"?"selected":""}>Sin campaña</option>${(S.campanas||[]).map(c=>`<option value="${esc(c.id)}" ${z.camp===c.id?"selected":""}>${esc(c.id)} · ${esc(c.nombre)}</option>`).join("")}</select></label>
+    <label class="f">Nombre del paquete (opcional)<input class="inp" value="${esc(z.nombre)}" placeholder="Se usa en el nombre del ZIP" data-cambio="setZip('nombre',this.value)"></label>
+    <label class="f">Campaña<select class="inp" data-cambio="zipCampana(this.value)"><option value="">Todas</option><option value="__ninguna" ${z.camp==="__ninguna"?"selected":""}>Sin campaña</option>${(S.campanas||[]).map(c=>`<option value="${esc(c.id)}" ${z.camp===c.id?"selected":""}>${esc(c.id)} · ${esc(c.nombre)}</option>`).join("")}</select></label>
     <label class="f">Aeronave (número de serie)${sel("sn",[["","Todas"],["__ninguna","Sin aeronave (banco)"],...(S.aeronaves||[]).map(a=>[a.sn,`${a.sn} · ${a.modelo||""}`])])}</label>
     <label class="f">Entorno${sel("ent",[["","Todos"],...ents.map(x=>[x,x])])}</label>
     <label class="f">Tipo de actividad${sel("tipo",[["","Todos"],...tipos.map(x=>[x,TIPO_ACT[x]])])}</label>
-    <label class="f">Desde<input type="date" class="inp" value="${esc(z.desde)}" onchange="setZip('desde',this.value)"></label>
-    <label class="f">Hasta<input type="date" class="inp" value="${esc(z.hasta)}" onchange="setZip('hasta',this.value)"></label>
+    <label class="f">Desde<input type="date" class="inp" value="${esc(z.desde)}" data-cambio="setZip('desde',this.value)"></label>
+    <label class="f">Hasta<input type="date" class="inp" value="${esc(z.hasta)}" data-cambio="setZip('hasta',this.value)"></label>
   </div>
   <div class="toolbar" style="flex-wrap:wrap">${chk("ultima","Solo la última ejecución de cada actividad")}</div>
   <div class="toolbar" style="flex-wrap:wrap"><b style="font-size:13px">Incluir:</b>${chk("pdf","Informes PDF")}${chk("docx","Informes Word")}${chk("xlsx","Excel de resultados")}${chk("json","Paquetes de verificación")}</div>
   <div class="note h-${E.length?"azul":"gris"}"><b>${pl(E.length,"ejecución","ejecuciones")}</b> de ${new Set(E.map(e=>e.ensayo)).size} actividades${nPdf>300?` · ${nPdf} documentos: puede tardar unos minutos`:""}.</div>
   ${E.length?`<div class="panel list" style="max-height:220px;overflow:auto">${E.slice(0,60).map(e=>{const t=C.TT[e.ensayo]; return `<div class="row" style="cursor:default"><span class="rowname"><span class="mono" style="font-weight:600">${esc(e.id)}</span><span>${esc(t.id)} · ${esc(e.fecha||"")}${e.aeronave?" · "+esc(e.aeronave):""}</span></span>${tchip(execState(t,e))}</div>`;}).join("")}${E.length>60?`<div class="p muted">…y ${E.length-60} más</div>`:""}</div>`:""}
-  <div class="toolbar" style="margin-top:10px"><button class="btn primary" ${!E.length||busy?"disabled":""} onclick="buildZip()">${busy?esc(busy):"Generar ZIP"}</button></div>`;}
+  <div class="toolbar" style="margin-top:10px"><button class="btn primary" ${!E.length||busy?"disabled":""} data-accion="buildZip()">${busy?esc(busy):"Generar ZIP"}</button></div>`;}
 export async function buildZip(){
   const z=UI.zip, E=zipExecs(); if(!E.length||UI.zipBusy) return;
   const prog=m=>{UI.zipBusy=m; renderModal();};

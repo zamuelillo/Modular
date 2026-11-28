@@ -23,7 +23,7 @@ function revisar() {
     // Un hijo que hereda el cursor de un contenedor sin manejador no es un clicable por sí mismo
     const padre = el.parentElement;
     if (!el.hasAttribute('onclick') && !el.matches('.cursor-pointer,[data-clic]') && padre && getComputedStyle(padre).cursor === 'pointer') continue;
-    if (el.closest('svg') && !el.closest('[onclick],[data-clic]')) continue; // gráficos sin acción
+    if (el.closest('svg') && !el.closest('[onclick],[data-accion],[data-clic]')) continue; // gráficos sin acción
     clic.push(desc(el));
   }
   const campos = [...document.querySelectorAll('input:not([type=hidden]):not([type=button]):not([type=submit]),select,textarea')]

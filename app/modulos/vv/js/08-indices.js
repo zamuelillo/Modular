@@ -66,22 +66,22 @@ export function filterBar(count){
   const conPlanes=S.requisitos.some(r=>(r.planes||[]).length), mocs=[...new Set(S.requisitos.flatMap(r=>(r.planes||[]).map(p=>p.moc)).filter(x=>x!=null&&x!==""))].sort((a,b)=>a-b);
   const na=["ss","nivel","estado","crit","entorno","tipo","mov","moc"].filter(k=>f[k]!==""&&f[k]!==undefined&&f[k]!==null).length;
   return `<div class="fbar ${UI.fOpen?"fopen":""}" role="search">
-    <input class="inp" id="f-q" type="search" placeholder="Filtrar por texto o código" value="${esc(f.q)}" onchange="setF('q',this.value)" aria-label="Filtrar por texto"><button class="btn sm ftog" onclick="UI.fOpen=!UI.fOpen;renderAll()" aria-expanded="${!!UI.fOpen}">Filtros${na?` (${na})`:""}</button>
-    <select class="inp" id="f-ss" aria-label="Subsistema" onchange="setF('ss',this.value)">${o("","Todos los subsistemas",f.ss)}${S.subsistemas.map(x=>o(x.id,"  ".repeat(depth(x.id))+x.id+" · "+x.nombre,f.ss)).join("")}</select>
-    <select class="inp" id="f-niv" aria-label="Nivel de la V" onchange="setF('nivel',this.value)">${o("","Todos los niveles",f.nivel)}${lv.map((n,i)=>o(i,n.reqNombre+" ↔ "+n.testNombre,f.nivel)).join("")}</select>
-    <select class="inp" id="f-est" aria-label="Estado" onchange="setF('estado',this.value)">${o("","Todos los estados",f.estado)}${Object.keys(HEALTH).map(h=>o(h,HEALTH[h].lbl,f.estado)).join("")}</select>
-    <select class="inp" id="f-cr" aria-label="Criticidad" onchange="setF('crit',this.value)">${o("","Todas las criticidades",f.crit)}${(S.params||DEF_PARAMS).criticidades.map(c=>o(c,c,f.crit)).join("")}</select>
-    <select class="inp" id="f-env" aria-label="Entorno" onchange="setF('entorno',this.value)">${o("","Todos los entornos",f.entorno)}${Object.keys(S.plantillas||{}).map(k=>o(k,k,f.entorno)).join("")}</select>
-    <select class="inp" id="f-tipo" aria-label="Tipo de actividad" onchange="setF('tipo',this.value)">${o("","Todos los tipos",f.tipo)}${Object.entries(TIPO_ACT).map(([k,v])=>o(k,v,f.tipo)).join("")}</select>
-    <select class="inp" id="f-mov" aria-label="Método de verificación (MoV)" onchange="setF('mov',this.value)">${o("","Todos los MoV",f.mov)}${Object.entries(METODO).map(([k,v])=>o(k,k+" · "+v,f.mov)).join("")}</select>
-    ${conPlanes?`<select class="inp" id="f-moc" aria-label="Medio de cumplimiento (MOC)" onchange="setF('moc',this.value)">${o("","Todos los MOC",f.moc)}${mocs.map(m=>o(m,"MOC "+m+(MOC_NOMBRE[m]?" · "+MOC_NOMBRE[m]:""),f.moc)).join("")}</select>`:""}
-    ${fActive()?`<button class="btn sm" onclick="clearF()">Quitar filtros</button>`:""}${count?`<span class="muted fcount">${count}</span>`:""}
+    <input class="inp" id="f-q" type="search" placeholder="Filtrar por texto o código" value="${esc(f.q)}" data-cambio="setF('q',this.value)" aria-label="Filtrar por texto"><button class="btn sm ftog" data-accion="uiAlternar('fOpen')" aria-expanded="${!!UI.fOpen}">Filtros${na?` (${na})`:""}</button>
+    <select class="inp" id="f-ss" aria-label="Subsistema" data-cambio="setF('ss',this.value)">${o("","Todos los subsistemas",f.ss)}${S.subsistemas.map(x=>o(x.id,"  ".repeat(depth(x.id))+x.id+" · "+x.nombre,f.ss)).join("")}</select>
+    <select class="inp" id="f-niv" aria-label="Nivel de la V" data-cambio="setF('nivel',this.value)">${o("","Todos los niveles",f.nivel)}${lv.map((n,i)=>o(i,n.reqNombre+" ↔ "+n.testNombre,f.nivel)).join("")}</select>
+    <select class="inp" id="f-est" aria-label="Estado" data-cambio="setF('estado',this.value)">${o("","Todos los estados",f.estado)}${Object.keys(HEALTH).map(h=>o(h,HEALTH[h].lbl,f.estado)).join("")}</select>
+    <select class="inp" id="f-cr" aria-label="Criticidad" data-cambio="setF('crit',this.value)">${o("","Todas las criticidades",f.crit)}${(S.params||DEF_PARAMS).criticidades.map(c=>o(c,c,f.crit)).join("")}</select>
+    <select class="inp" id="f-env" aria-label="Entorno" data-cambio="setF('entorno',this.value)">${o("","Todos los entornos",f.entorno)}${Object.keys(S.plantillas||{}).map(k=>o(k,k,f.entorno)).join("")}</select>
+    <select class="inp" id="f-tipo" aria-label="Tipo de actividad" data-cambio="setF('tipo',this.value)">${o("","Todos los tipos",f.tipo)}${Object.entries(TIPO_ACT).map(([k,v])=>o(k,v,f.tipo)).join("")}</select>
+    <select class="inp" id="f-mov" aria-label="Método de verificación (MoV)" data-cambio="setF('mov',this.value)">${o("","Todos los MoV",f.mov)}${Object.entries(METODO).map(([k,v])=>o(k,k+" · "+v,f.mov)).join("")}</select>
+    ${conPlanes?`<select class="inp" id="f-moc" aria-label="Medio de cumplimiento (MOC)" data-cambio="setF('moc',this.value)">${o("","Todos los MOC",f.moc)}${mocs.map(m=>o(m,"MOC "+m+(MOC_NOMBRE[m]?" · "+MOC_NOMBRE[m]:""),f.moc)).join("")}</select>`:""}
+    ${fActive()?`<button class="btn sm" data-accion="clearF()">Quitar filtros</button>`:""}${count?`<span class="muted fcount">${count}</span>`:""}
   </div>`;
 }
 /* Listas largas: se dibujan por tramos y se amplían al llegar al final. */
 export function listChunk(key,items,renderItem,step=150){
   const lim=(UI.listLimit&&UI.listLimit[key])||step, shown=items.slice(0,lim);
-  return shown.map(renderItem).join("")+(items.length>lim?`<div class="p more" data-more="${key}"><button class="btn sm" onclick="moreRows('${key}',${step})">Mostrar ${Math.min(step,items.length-lim)} más (quedan ${items.length-lim})</button></div>`:"");
+  return shown.map(renderItem).join("")+(items.length>lim?`<div class="p more" data-more="${key}"><button class="btn sm" data-accion="moreRows('${key}',${step})">Mostrar ${Math.min(step,items.length-lim)} más (quedan ${items.length-lim})</button></div>`:"");
 }
 export function moreRows(key,step){UI.listLimit=UI.listLimit||{}; UI.listLimit[key]=((UI.listLimit[key])||step)+step; const y=window.scrollY; renderMain(); window.scrollTo(0,y);}
 export function observeMore(){

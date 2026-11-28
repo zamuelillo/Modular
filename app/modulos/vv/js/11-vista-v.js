@@ -79,10 +79,10 @@ export function viewV(){
   const hasGroups=Object.keys(groups).length>0;
   return `${filterBar(fActive()||focus?`${nVis} de ${nTot} elementos`:"")}
   <div class="toolbar">
-    <button class="btn" aria-pressed="${UI.fit}" onclick="UI.fit=!UI.fit;renderAll()">${UI.fit?"Ver a tamaño real":"Ajustar al ancho"}</button>
-    ${hasGroups||UI.vAll?`<button class="btn" onclick="vAll(true)">Desplegar todo</button><button class="btn" onclick="vAll(false)">Plegar todo</button>`:""}
-    ${UI.sel?`<button class="btn" aria-pressed="${!!UI.focus}" onclick="UI.focus=!UI.focus;renderAll()">${UI.focus?"Ver todo":"Modo foco"}</button><button class="btn" onclick="UI.focus=false;closeDrawer()">Quitar resaltado</button>`:""}
-    <button class="btn" onclick="openReqEditor(null)">Nuevo requisito</button><button class="btn" onclick="openTestEditor(null)">Nueva actividad</button>
+    <button class="btn" aria-pressed="${UI.fit}" data-accion="uiAlternar('fit')">${UI.fit?"Ver a tamaño real":"Ajustar al ancho"}</button>
+    ${hasGroups||UI.vAll?`<button class="btn" data-accion="vAll(true)">Desplegar todo</button><button class="btn" data-accion="vAll(false)">Plegar todo</button>`:""}
+    ${UI.sel?`<button class="btn" aria-pressed="${!!UI.focus}" data-accion="uiAlternar('focus')">${UI.focus?"Ver todo":"Modo foco"}</button><button class="btn" data-accion="vistaVFocoFuera()">Quitar resaltado</button>`:""}
+    <button class="btn" data-accion="openReqEditor(null)">Nuevo requisito</button><button class="btn" data-accion="openTestEditor(null)">Nueva actividad</button>
   </div>
   <p class="muted" style="margin:0;font-size:13px">${hasGroups?"Los niveles con muchos elementos se agrupan por subsistema: pulsa un grupo para desplegarlo. ":""}Pulsa un requisito o una actividad para ver su cadena y el impacto de un fallo${UI.sel?"; el modo foco muestra solo esa cadena":""}.</p>
   ${legend()}

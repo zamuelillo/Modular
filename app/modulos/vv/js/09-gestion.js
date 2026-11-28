@@ -25,7 +25,7 @@ export function renderModal(){
   const M={sync:[syncDialog,"Estado de los datos de V&V"],proyectos:[projectsDialog,"Gestión de proyectos"],paquete:[zipDialog,"Paquete de evidencias (ZIP)"],escritorio:[deskDialog,"Carpeta del proyecto"],checklists:[chkDialog,"Importar checklists (CSV)"],importar:[importDialog,"Importar requisitos: diferencias"],criterios:[critDialog,"Importar criterios de requisitos"],vinculo:[vinculoDialog,"Vínculo con el perfil Requisitos"],bandeja:[bandejaDialog,"Bandeja: peticiones de Requisitos"],pedircambio:[pedirCambioDialog,"Pedir un cambio al perfil Requisitos"],identidad:[identidadDialog,"Tu usuario en el proyecto"]}[UI.modal]||[projectsDialog,"Gestión de proyectos"];
   const body=M[0](), title=M[1];
   const sc=r.querySelector(".mbody")?r.querySelector(".mbody").scrollTop:0;
-  r.innerHTML=`<div class="docscrim" onclick="closeModal()"></div><div class="wiz modal" role="dialog" aria-label="${title}"><div class="dvbar"><b>${title}</b><button class="btn sm" onclick="closeModal()">Cerrar</button></div><div class="wbody mbody">${body}</div></div>`;
+  r.innerHTML=`<div class="docscrim" data-accion="closeModal()"></div><div class="wiz modal" role="dialog" aria-label="${title}"><div class="dvbar"><b>${title}</b><button class="btn sm" data-accion="closeModal()">Cerrar</button></div><div class="wbody mbody">${body}</div></div>`;
   const nb=r.querySelector(".mbody"); if(nb) nb.scrollTop=sc;
 }
 export const ago=t=>{if(!t) return "—"; const s=Math.round((Date.now()-new Date(t).getTime())/1000); return s<60?`hace ${s} s`:s<3600?`hace ${Math.round(s/60)} min`:fdt(t);};
@@ -53,7 +53,7 @@ export function syncDialog(){
       <dt>Firmante en esta sesión</dt><dd>${SYNC.sessKey?esc(SYNC.sessKey.nombre):"Ninguno (cambios sin identificar en la auditoría)"}</dd>
       <dt>Descargas y adjuntos</dt><dd>${SYNC.downloads?"Descargas disponibles":"Descargas no disponibles"} · ${SYNC.assets?"adjuntos disponibles":"adjuntos no disponibles (requiere permiso de colaborador o editor)"}</dd>
       ${SYNC.deleting&&SYNC.deleting.size?`<dt>Eliminando</dt><dd>${[...SYNC.deleting].map(esc).join(", ")}</dd>`:""}</dl>
-    <div class="toolbar"><button class="btn sm" onclick="SYNC.err='';syncProject(S);drain();renderModal()">Reintentar guardado</button><button class="btn sm" onclick="listenProject(S);renderModal()">Volver a cargar desde la base de datos</button></div>
+    <div class="toolbar"><button class="btn sm" data-accion="syncReintentar()">Reintentar guardado</button><button class="btn sm" data-accion="syncRecargar()">Volver a cargar desde la base de datos</button></div>
     <div class="sec"><h3>Últimas operaciones</h3>${log.length?`<div class="panel list">${log.map(x=>`<div class="row" style="cursor:default"><span class="rowname"><span class="mono muted" style="font-size:11.5px">${fdt(x.t)}</span><span class="mono" style="font-size:12px">${esc(x.op)} ${esc(x.p)}</span></span>${x.ok?chip("verde","Correcto"):chip("rojo",x.code||"Error")}</div>`).join("")}</div>`:'<p class="muted" style="margin:0">Sin operaciones en esta sesión.</p>'}</div>${typeof deskPanel==="function"?deskPanel():""}${persPanel()}`;
 }
 export function syncLog(op,p,ok,code){SYNC.log=SYNC.log||[]; SYNC.log.push({t:new Date().toISOString(),op,p:p.replace(/^proyectos\/[^/]+\/?/,"")||"datos generales",ok,code}); if(SYNC.log.length>60) SYNC.log.shift(); if(ok) SYNC.lastOk=new Date().toISOString();}
@@ -105,17 +105,17 @@ export function projectsDialog(){
   const showArch=!!UI.pmArch, list=DB.proyectos.filter(P=>showArch||!P.archivado), nArch=DB.proyectos.filter(P=>P.archivado).length;
   const rows=list.map(P=>{const c=projCounts(P), busy=UI.pmBusy===P.id, act=P===S, del=UI.pmDel===P.id;
     return `<div class="panel p stack" style="gap:6px;${act?"border-color:var(--accent)":""}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline"><span><b style="font-size:15px">${esc(P.proyecto.nombre)}</b> <span class="muted" style="font-size:12.5px">${esc(P.proyecto.fase||"")}</span></span><span class="toolbar">${act?chip("verde","Abierto"):""}${P.archivado?chip("gris","Archivado"):""}</span></div>
-      <span class="muted" style="font-size:12.5px">${c?`${c.r} requisitos · ${c.a} actividades · ${c.e} ejecuciones`:`Tamaño sin cargar · <button class="btn sm" ${busy?"disabled":""} onclick="projSize('${esc(P.id)}')">Ver tamaño</button>`} · esquema ${P.schema||0}${P.archivado?` · archivado el ${fdt(P.archivado.fecha)}`:""} · <span class="mono">${esc(P.id)}</span></span>
-      <div class="toolbar">${act||P.archivado?"":`<button class="btn sm primary" onclick="projOpen('${esc(P.id)}')">Abrir</button>`}
-        <button class="btn sm" onclick="closeModal();wizOpen('dup');UI.wiz.src=DB.proyectos.findIndex(x=>x.id==='${esc(P.id)}');UI.wiz.nombre=DB.proyectos[UI.wiz.src].proyecto.nombre+' (copia)';renderAll()">Duplicar</button>
-        <button class="btn sm" ${busy?"disabled":""} onclick="projBackup('${esc(P.id)}')">Copia de seguridad</button>
-        <button class="btn sm" ${busy?"disabled":""} onclick="projDownload('${esc(P.id)}')">Descargar JSON</button>
-        <button class="btn sm" onclick="projArchive('${esc(P.id)}',${P.archivado?"false":"true"})">${P.archivado?"Desarchivar":"Archivar"}</button>
-        <button class="btn sm" onclick="projDelete('${esc(P.id)}')">${del?"Confirmar eliminación":"Eliminar"}</button></div>
-      ${del?`<div class="note h-rojo">Se borrará el proyecto completo${SYNC.mode==="db"?" de la carpeta del proyecto, para todos los usuarios, incluidas sus copias automáticas. Si quieres conservarlo, descarga antes el JSON":""}. Escribe <b>${esc(P.proyecto.nombre)}</b> y pulsa «Confirmar eliminación».<input class="inp" id="pm-confirm-${esc(P.id)}" style="width:100%;margin-top:6px" autocomplete="off" aria-label="Nombre del proyecto para confirmar"><button class="btn sm" style="margin-top:6px" onclick="UI.pmDel=null;renderModal()">Cancelar</button></div>`:""}
+      <span class="muted" style="font-size:12.5px">${c?`${c.r} requisitos · ${c.a} actividades · ${c.e} ejecuciones`:`Tamaño sin cargar · <button class="btn sm" ${busy?"disabled":""} data-accion="projSize('${esc(P.id)}')">Ver tamaño</button>`} · esquema ${P.schema||0}${P.archivado?` · archivado el ${fdt(P.archivado.fecha)}`:""} · <span class="mono">${esc(P.id)}</span></span>
+      <div class="toolbar">${act||P.archivado?"":`<button class="btn sm primary" data-accion="projOpen('${esc(P.id)}')">Abrir</button>`}
+        <button class="btn sm" data-accion="duplicarProyecto('${esc(P.id)}')">Duplicar</button>
+        <button class="btn sm" ${busy?"disabled":""} data-accion="projBackup('${esc(P.id)}')">Copia de seguridad</button>
+        <button class="btn sm" ${busy?"disabled":""} data-accion="projDownload('${esc(P.id)}')">Descargar JSON</button>
+        <button class="btn sm" data-accion="projArchive('${esc(P.id)}',${P.archivado?"false":"true"})">${P.archivado?"Desarchivar":"Archivar"}</button>
+        <button class="btn sm" data-accion="projDelete('${esc(P.id)}')">${del?"Confirmar eliminación":"Eliminar"}</button></div>
+      ${del?`<div class="note h-rojo">Se borrará el proyecto completo${SYNC.mode==="db"?" de la carpeta del proyecto, para todos los usuarios, incluidas sus copias automáticas. Si quieres conservarlo, descarga antes el JSON":""}. Escribe <b>${esc(P.proyecto.nombre)}</b> y pulsa «Confirmar eliminación».<input class="inp" id="pm-confirm-${esc(P.id)}" style="width:100%;margin-top:6px" autocomplete="off" aria-label="Nombre del proyecto para confirmar"><button class="btn sm" style="margin-top:6px" data-accion="uiPon('pmDel',null,'modal')">Cancelar</button></div>`:""}
     </div>`;}).join("");
   return `${UI.pmProg?`<div class="note h-azul">Eliminando «${esc(UI.pmProg.nombre)}»: ${UI.pmProg.done} de ${UI.pmProg.total||"…"} documentos borrados. Puedes seguir trabajando.</div>`:""}
-    <div class="toolbar"><button class="btn sm primary" onclick="closeModal();wizOpen('nuevo')">Nuevo proyecto</button>${nArch?`<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" ${showArch?"checked":""} onchange="UI.pmArch=this.checked;renderModal()"> Mostrar archivados (${nArch})</label>`:""}</div>
+    <div class="toolbar"><button class="btn sm primary" data-accion="closeModal();wizOpen('nuevo')">Nuevo proyecto</button>${nArch?`<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" ${showArch?"checked":""} data-cambio="uiPon('pmArch',this.checked,'modal')"> Mostrar archivados (${nArch})</label>`:""}</div>
     <p class="muted" style="margin:0;font-size:12.5px">Los proyectos archivados no aparecen en el selector y no se pueden abrir hasta desarchivarlos. Sus datos se conservan.</p>
     ${rows||'<p class="muted">No hay proyectos.</p>'}`;
 }
@@ -137,9 +137,9 @@ export function closeConfirm(ok){if(!CONF) return; const r=CONF.res; CONF=null; 
 export function confirmOk(){if(!CONF) return; if(CONF.escribir){const v=(document.getElementById("cf-in")||{}).value||""; if(v.trim()!==String(CONF.escribir).trim()){const e=document.getElementById("cf-err"); if(e) e.textContent="El texto no coincide."; return;}} closeConfirm(true);}
 export function paintConfirm(){let root=document.getElementById("confirmRoot"); if(!root){root=document.createElement("div"); root.id="confirmRoot"; document.body.appendChild(root);}
   if(!CONF){root.innerHTML=""; return;}
-  root.innerHTML=`<div class="cfback" onclick="if(event.target===this)closeConfirm(false)"><div class="cfbox" role="alertdialog" aria-modal="true" aria-labelledby="cf-t" aria-describedby="cf-x">
+  root.innerHTML=`<div class="cfback" data-accion="confirmFondo(event,this)"><div class="cfbox" role="alertdialog" aria-modal="true" aria-labelledby="cf-t" aria-describedby="cf-x">
     <h2 id="cf-t" style="font-size:17px;margin:0">${esc(CONF.titulo||"¿Confirmas?")}</h2>
     <div id="cf-x" style="font-size:14px;line-height:1.5">${CONF.html||esc(CONF.texto||"")}</div>
-    ${CONF.escribir?`<label class="f" for="cf-in">Escribe «${esc(CONF.escribir)}» para confirmar<input class="inp" id="cf-in" autocomplete="off" onkeydown="if(event.key==='Enter')confirmOk()"></label><div id="cf-err" class="txt-rojo" style="font-size:13px"></div>`:""}
-    <div class="toolbar" style="justify-content:flex-end"><button class="btn" id="cf-cancel" onclick="closeConfirm(false)">Cancelar</button><button class="btn ${CONF.peligro?"danger":"primary"}" onclick="confirmOk()">${esc(CONF.accion)}</button></div></div></div>`;}
+    ${CONF.escribir?`<label class="f" for="cf-in">Escribe «${esc(CONF.escribir)}» para confirmar<input class="inp" id="cf-in" autocomplete="off" data-intro="confirmOk()"></label><div id="cf-err" class="txt-rojo" style="font-size:13px"></div>`:""}
+    <div class="toolbar" style="justify-content:flex-end"><button class="btn" id="cf-cancel" data-accion="closeConfirm(false)">Cancelar</button><button class="btn ${CONF.peligro?"danger":"primary"}" data-accion="confirmOk()">${esc(CONF.accion)}</button></div></div></div>`;}
 document.addEventListener("keydown",e=>{if(CONF&&e.key==="Escape"){e.stopImmediatePropagation(); closeConfirm(false);}},true);
