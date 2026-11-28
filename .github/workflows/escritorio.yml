@@ -57,7 +57,7 @@ jobs:
   macos:
     # macOS universal (Apple Silicon e Intel), sin firmar, en un Mac de GitHub
     if: github.event_name == 'push' || (inputs.macos && !inputs.codemagic)
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
