@@ -76,7 +76,8 @@ export function trCritChart(t,c){
 export function trSet(k,v){UI.tr[k]=v; if(k==="act") UI.tr.crit=""; renderAll();}
 export function viewTendencias(){
   const f=UI.tr, H=trHistory(), P=H.pts;
-  const sel=(k,opts)=>`<select class="inp" onchange="trSet('${k}',this.value)">${opts.map(([v,l])=>`<option value="${esc(v)}" ${f[k]===v?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
+  const NOMBRE={camp:"Campaña",sn:"Aeronave",act:"Actividad",tipo:"Tipo"};
+  const sel=(k,opts)=>`<select class="inp" aria-label="${NOMBRE[k]||k}" onchange="trSet('${k}',this.value)">${opts.map(([v,l])=>`<option value="${esc(v)}" ${f[k]===v?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
   const filt=`<div class="fbar" role="search">${sel("camp",[["","Todas las campañas"],["__ninguna","Sin campaña"],...(S.campanas||[]).map(c=>[c.id,`${c.id} · ${c.nombre}`])])}${sel("sn",[["","Todas las aeronaves"],...(S.aeronaves||[]).map(a=>[a.sn,a.sn])])}<span class="fcount">${pl(trExecs().length,"ejecución","ejecuciones")}</span></div>
     <p class="muted" style="margin:0;font-size:12.5px">Histórico calculado: el estado de cada fecha se reconstruye con las ejecuciones hasta ese día y las no conformidades tal como estaban. Se usan los requisitos actuales.${(f.camp||f.sn)?" Con filtros, solo cuenta la evidencia de las ejecuciones filtradas.":""}</p>`;
   if(!P.length) return filt+'<div class="panel p muted">Todavía no hay ejecuciones con estos filtros.</div>';

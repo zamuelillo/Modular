@@ -149,7 +149,7 @@ function cabecera() {
   const txt = !s ? '' : est.publicando ? 'Publicando…' : `${FASES[est.fase] || est.fase}${s.oficial ? ' · r' + s.oficial.revision : ''}${s.pendientes.length ? ' · ' + s.pendientes.length + ' pendiente' + (s.pendientes.length > 1 ? 's' : '') : ''}`;
   const roles = C.esSuper() ? 'Superusuario' : C.roles().map(r => M.ROLES[r]).join(', ') || 'solo lectura';
   return `${d ? `<span class="proj">${esc(C.codigoProyecto())} · ${esc(C.nombreProyecto())}</span>` : ''}
-    ${s ? `<span class="chip sync" data-f="${fase}" id="chipSync" title="Estado de sincronización (independiente del estado de los requisitos)"><i></i>${esc(txt)}</span>` : ''}
+    ${s ? `<span class="chip sync" data-clic data-f="${fase}" id="chipSync" title="Estado de sincronización (independiente del estado de los requisitos)"><i></i>${esc(txt)}</span>` : ''}
     ${!ESCRITORIO ? `<label class="who" title="Mismo usuario en los dos módulos. Roles en Requisitos: ${esc(roles)}">Usuario <select class="inp" id="demoUser" style="width:auto;display:inline-block;padding:3px 6px">${opciones(PR.DEMO_USUARIOS.map(u => [u.cuenta, u.nombre]), C.ident.cuenta)}</select> <span class="muted small">${esc(roles)}</span></label>`
       : `<span class="who" title="Identidad de la sesión de ${esc(C.ident.fuente)}: ${esc(C.ident.cuenta)}"><b>${esc(C.nombre())}</b> · ${esc(roles)}</span>`}
     ${s && d ? `<button class="btn sm" id="btnPub" ${s.pendientes.length && !est.publicando ? '' : 'disabled'}>Publicar ahora</button>` : ''}
