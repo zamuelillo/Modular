@@ -48,6 +48,21 @@ Pruebas: `node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs` (
 
 Todas las páginas y la app de escritorio llevan la misma **política de seguridad de contenido** (`app/motor/politica-seguridad.txt`, aplicada con `herramientas/aplicar-csp.py`): solo scripts y estilos de la propia app, ninguna librería ni conexión externa (salvo servidores locales, para la IA local del copiloto), sin objetos incrustados ni marcos. Las librerías de exportación van en `app/vendor/`. Una prueba en navegador escribe cargas de inyección en todos los campos que llegan de la carpeta compartida y comprueba que ninguna se interpreta como HTML. Demo web: `python3 herramientas/empaquetar-demo.py` (genera `dist/demo`).
 
+### Escrituras simultáneas
+
+Varios usuarios trabajan a la vez sobre la misma carpeta del proyecto (SharePoint sincronizado o carpeta de red). Todos los módulos guardan con las primitivas del motor (`app/motor/almacen/`), aunque con tres formas de usarlas:
+
+| Módulo | Qué se guarda | Cómo se evita pisar a otro | Si hay conflicto |
+| --- | --- | --- | --- |
+| Requisitos, usuarios y ficha del proyecto | Un documento oficial (`requisitos.json`, `usuarios.json`, `proyecto.json`) | `SincronizadorDocumento` (Requisitos) o `conBloqueo` (usuarios y ficha): bloqueo con caducidad, lectura de la versión oficial, fusión a tres bandas y publicación condicionada a la revisión. Cada cambio es una operación con id: reintentar no duplica | El cambio en conflicto queda pendiente con las dos versiones para resolverlo; el resto se publica |
+| Planificación | La PBS del proyecto (`pbs/pbs.json`) | La misma idea con código propio (`planificacion/src/js/22-vertice.js`): bloqueo `pbs.json.lock`, revisión y fusión por elemento | Se mantiene la versión publicada y el conflicto se lista en el estado de la PBS |
+| V&V | Un sobre por elemento (`vv/vertice/…`: actividades, ejecuciones, NC, firmantes…) | Colección del motor (`abrirColeccion`): cada sobre lleva su versión; antes de escribir se compara con la leída. Encima, la cola de guardado de V&V (heredada de 1.x) | La versión propia va a `vertice/conflictos/` y se avisa; la otra se conserva |
+| Calificación | Un fichero por objeto (`calificacion/programas/<id>.json`, catálogo, reglas…) | `conBloqueo` por fichero (`<fichero>.lock`): comprobar que nadie lo cambió desde la última lectura y escribir es una sola operación | Se avisa, se recarga la última versión y el último cambio propio no se guarda |
+
+`tests/e2e/concurrencia.test.mjs` comprueba que dos guardados simultáneos en Calificación acaban en un guardado y un conflicto. Las pruebas del almacén en Rust (`motor/almacen`) comprueban el bloqueo entre procesos. Pendiente, cuando compense:
+- **Planificación** podría usar `SincronizadorDocumento` en vez de su copia del mecanismo. Su código es compartido con la PBS independiente (`zamuelillo/PBS`), así que es un cambio en los dos sitios.
+- **V&V** podría apoyarse solo en la colección del motor (su opción `pendiente`) y quitar su cola propia.
+
 ### Contrato de un módulo
 
 El motor no tiene nada escrito sobre ningún módulo: lo saca de su `modulo.json` (versión 3):
