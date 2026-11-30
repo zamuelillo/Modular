@@ -110,6 +110,7 @@ export async function abrirCarpeta(carpeta, { silencioso } = {}) {
 export async function cargarRegistro() {
   let R; try { R = await PR.leerRegistro(C.io, C.proyecto); C.regError = ''; } catch (e) { C.regError = e.message; return false; }
   const cambio = (R?.revision || 0) !== (C.registro?.revision || 0) || !!R !== !!C.registro;
+  if (C.ident && !PR.exigirAcceso(R, C.ident.cuenta, 'requisitos')) return false;
   C.registro = R; M.fijarRoles(R ? c => PR.rolesReq(R, c) : null);
   /* Código y nombre del proyecto: los gobierna el motor (ficha del proyecto); Requisitos solo los lee. */
   let fichaCambia = false; try { const f = await PR.leerFicha(C.io, C.proyecto); if (f && (f.revision !== C.ficha?.revision || f.nombre !== C.ficha?.nombre || f.codigo !== C.ficha?.codigo)) { C.ficha = f; fichaCambia = true; } } catch { }

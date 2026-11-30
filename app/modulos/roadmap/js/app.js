@@ -1,0 +1,64 @@
+/* Roadmap (SinerMap simplificado, sin costes) dentro de Vértice: proyecto activo, identidad, roles del registro común,
+   cabecera, buscador, tutorial y buzón comunes. El escenario de SinerMap (js/sinermap.js) se guarda en
+   <proyecto>/roadmap/roadmap.json (documento con bloqueo y revisión del motor) a través de window.ROADMAP. */
+import * as PR from '../../../motor/proyecto.js';
+import { montarCabecera } from '../../../motor/interfaz/cabecera.js';
+import { abrirBuscador } from '../../../motor/interfaz/buscador.js';
+import { crearTutorial } from '../../../motor/interfaz/tutorial.js';
+import { crearBuzon } from '../../../motor/buzon.js';
+import * as MEN from '../../../motor/mensajes.js';
+import { leer, guardar } from './publico.js';
+
+const ID = 'roadmap', NOMBRE = 'Roadmap', INICIO = '../../inicio.html?elegir';
+const $ = s => document.querySelector(s);
+const X = { io: null, ident: null, P: '', R: null, rev: 0, mensajes: [] };
+const roles = () => PR.rolesEn(X.R, X.ident.cuenta, ID);
+const puedeEditar = () => roles().some(r => ['admin', 'resp', 'tec'].includes(r));
+const IR_A = [{ titulo: 'Pantalla inicial', sub: 'Proyecto, usuario y módulos', href: INICIO }, { titulo: 'Usuarios y roles', sub: 'Registro de usuarios del proyecto', href: '../../usuarios.html?volver=modulos/' + ID + '/index.html' }];
+const VISTAS = [['cartera', 'Cartera'], ['sinergias', 'Sinergias'], ['calendario', 'Infraestructura'], ['decisiones', 'Decisiones'], ['capacidades', 'Capacidades'], ['roadmap', 'Roadmap'], ['grafos', 'Grafos'], ['datos', 'Datos']];
+/* Buscador: familias, nodos y decisiones del escenario, y las vistas. */
+function buscar(q) {
+  const d = window.SINERMAP?.S?.data || {}, t = String(q || '').toLowerCase(), ok = s => !t || String(s).toLowerCase().includes(t), ir = v => () => { location.hash = '#' + v; };
+  return [...(d.familias || []).filter(f => ok(f.id + ' ' + f.alias + ' ' + f.nombre)).map(f => ({ id: 'f' + f.id, titulo: f.alias + ' · ' + f.nombre, sub: 'Familia', abrir: ir('cartera') })),
+    ...(d.nodos || []).filter(n => ok(n.id + ' ' + (n.codigo || '') + ' ' + n.nombre)).map(n => ({ id: 'n' + n.id, titulo: (n.codigo || n.id) + ' · ' + n.nombre, sub: 'Nodo tecnológico', abrir: ir('sinergias') })),
+    ...(d.decisiones || []).filter(x => ok(x.id + ' ' + x.nombre)).map(x => ({ id: 'd' + x.id, titulo: x.id + ' · ' + x.nombre, sub: 'Decisión (PNR ' + x.pnr + ')', abrir: ir('decisiones') })),
+    ...VISTAS.filter(([, n]) => ok(n)).map(([v, n]) => ({ id: 'v' + v, titulo: n, sub: 'Vista', abrir: ir(v) }))];
+}
+let tutorial = null;
+const ITINERARIOS = [{ id: 'basico', titulo: 'Primeros pasos', desc: 'Las vistas de Roadmap y dónde se guardan los datos.', pasos: [
+  { t: 'Roadmap', x: 'Estrategia convergente de la cartera: familias de producto que comparten nodos tecnológicos, decisiones con punto de no retorno (PNR), capacidades e IOC.' },
+  { t: 'Indicadores', x: 'Estado de las familias, decisiones, retraso de IOC acumulado, dependencias en COTS y nodos en fallo. Pulsa uno para ver el detalle.', sel: '#kpis' },
+  { t: 'Vistas', x: 'Cartera, Sinergias, Infraestructura, Decisiones, Capacidades, Roadmap, Grafos y Datos.', sel: '#tabs' },
+  { t: 'Fecha de situación', x: 'El «hoy» de la simulación: las decisiones con PNR anterior quedan comprometidas.', sel: '#fecha' },
+  { t: 'Registro de impacto', x: 'Cada acción y todo lo que provoca en cadena, del más reciente al más antiguo.', sel: '#log' }] }];
+
+async function iniciar() {
+  X.io = await PR.abrirIo(PR.ESCRITORIO ? null : PR.identidadDemo()); X.ident = await PR.identidad(X.io); X.P = await PR.carpetaProyecto(X.io);
+  if (!PR.ESCRITORIO) await PR.asegurarDemo(X.io, X.P);
+  X.R = await PR.leerRegistro(X.io, X.P).catch(() => null);
+  if (!PR.exigirAcceso(X.R, X.ident.cuenta, ID)) return;
+  const cab = montarCabecera($('#cab'), { modulo: NOMBRE, perfil: INICIO,
+    centro: `<span class="mono small">${(X.P || '').replace(/[<>&]/g, '')}</span> <span id="vx-who" class="small"></span>`,
+    buscar: () => abrirBuscador({ placeholder: 'Buscar familias, nodos, decisiones…', buscar, irA: IR_A }),
+    tutorial: () => (tutorial ||= crearTutorial({ modulo: NOMBRE, intro: 'Visitas guiadas por Roadmap.', itinerarios: ITINERARIOS, clave: 'tutorial-' + ID })).abrirLista() });
+  X.mensajes = await MEN.leerMensajes(X.io, X.P).catch(() => []);
+  const buzon = crearBuzon({ perfil: ID, io: () => X.io, P: () => X.P, ident: () => X.ident, nombre: () => PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), mensajes: () => X.mensajes, enlaces: () => [],
+    conRol: () => roles().length > 0, recargar: async () => { X.mensajes = await MEN.leerMensajes(X.io, X.P).catch(() => []); buzon.actualizar(); }, toast: m => window.toast?.(m), claseBoton: 'btn sm' });
+  cab.ponerBuzon(buzon.boton); buzon.actualizar();
+  const rs = roles();
+  $('#vx-who').textContent = `· ${PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario)}${rs.length ? ' · ' + rs.map(r => PR.nombreRol(X.R, ID, r)).join(', ') : ' · solo lectura'}`;
+  if (!puedeEditar()) { const ro = $('#ro'); ro.hidden = false; ro.textContent = rs.length ? 'Solo lectura: como Revisor revisas el escenario; lo editan el Técnico, el Responsable y el Administrador de Roadmap. Puedes simular, pero no se guarda.' : 'Solo lectura: no tienes rol en Roadmap. Puedes simular, pero no se guarda.'; }
+  window.ROADMAP = {
+    puedeEditar,
+    /* El escenario guardado en la carpeta del proyecto, en el formato de registro de SinerMap (null: aún no hay). */
+    async leer() { const d = await leer(X.io, X.P); X.rev = d?.revision || 0; return d?.escenario ? { v: 1, data: d.escenario, log: d.registro || [], guardado: d.guardado || null } : null; },
+    async guardar(rec) {
+      const d = await guardar(X.io, X.P, X.ident, d => { d.escenario = rec.data; d.registro = (rec.log || []).slice(0, 60); d.guardado = rec.guardado; d.por = PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario); });
+      X.rev = d.revision;
+    },
+  };
+  await window.arrancarSinerMap();
+  // Cambios de otros: se recarga el escenario si cambia la revisión (sin cambios propios pendientes)
+  setInterval(async () => { if (document.hidden || window.SINERMAP?.Persist?.writing) return; const d = await leer(X.io, X.P).catch(() => null); if (d && d.revision !== X.rev) location.reload(); }, 8000);
+}
+iniciar().catch(e => { console.error(e); const ro = $('#ro'); ro.hidden = false; ro.textContent = 'No se pudo iniciar Roadmap: ' + e.message; });

@@ -256,6 +256,75 @@
         }
         document.addEventListener('pointerup', endDrag);
         document.addEventListener('pointercancel', () => { if (planDrag) { planDrag.moved = true; planDrag.delta = 0; endDrag(); } });
+        // ----- Arrastrar hitos (modo edición). En horizontal cambian de fecha (día hábil). En vertical se sueltan en otra
+        // fila: sobre un nodo, el hito pasa a ese nodo; sobre una actividad, pasa al nodo de la actividad y queda ANCLADO a su
+        // fin (predecesora fin-inicio). Un hito anclado que se mueve en horizontal conserva el ancla con un desfase en días
+        // hábiles; si se lleva antes del fin de la actividad, se desancla (con aviso). «Desanclar» en la ficha del hito.
+        const ancla = i => i && i.type === 'ms' && (i.pred || []).length === 1 ? i.pred[0] : null;
+        const anclaTxt = i => { const a = ancla(i), q = a && planItems().find(x => x.id === a.id); return q ? `${q.name}${+a.lag ? ` + ${a.lag} d háb.` : ''}` : ''; };
+        const idxDia = (days, d) => { let lo = 0, hi = days.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (days[m] >= d) hi = m; else lo = m + 1; } return lo; };
+        let msDrag = null;
+        document.addEventListener('pointerdown', e => {
+            const h = e.target.closest && e.target.closest('[data-msdrag]'); if (!h || e.button) return;
+            const wrap = h.parentElement, w = wrap.getBoundingClientRect().width, tn = +wrap.dataset.tn; if (!w || !tn) return;
+            msDrag = { h, kind: h.dataset.msdrag, id: h.dataset.id, nodo: h.dataset.nodo, k: +h.dataset.k, d: +h.dataset.d, x0: e.clientX, y0: e.clientY, ppd: w / tn, l0: h.style.left, fila0: h.closest('[data-fila]'), destino: null, delta: 0, moved: false };
+            e.preventDefault(); e.stopPropagation();
+        }, true);
+        document.addEventListener('pointermove', e => {
+            const d = msDrag; if (!d) return;
+            const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+            if (!d.moved && Math.hypot(dx, dy) < 4) return;
+            d.moved = true; window.__pdrag = true;
+            d.delta = Math.round(dx / d.ppd);
+            d.h.style.transform = `translate(${dx}px,${dy}px) rotate(45deg)`; d.h.style.zIndex = 30; d.h.style.pointerEvents = 'none';
+            document.querySelectorAll('[data-fila].ring-1').forEach(x => x.classList.remove('ring-1', 'ring-cyan-400'));
+            const f = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-fila]');
+            d.destino = f && f !== d.fila0 ? f.dataset.fila : null;
+            if (d.destino) f.classList.add('ring-1', 'ring-cyan-400');
+            const nd = nextWork(d.d + d.delta), dest = d.destino ? (d.destino[0] === 'n' ? 'a ' + (globalNodes[d.destino.slice(2)] || {}).name : 'anclar a ' + ((planItems().find(x => x.id === d.destino.slice(2)) || {}).name || '')) : '';
+            let tip = document.getElementById('drag-tip');
+            if (!tip) { tip = document.createElement('div'); tip.id = 'drag-tip'; tip.className = 'fixed z-[120] bg-slate-800 border border-cyan-500 text-slate-100 text-[11px] px-2 py-1 rounded pointer-events-none'; document.body.appendChild(tip); }
+            tip.textContent = dest ? dest : fromDay(nd) + (d.kind === 'plan' && ancla(planItems().find(x => x.id === d.id)) ? ' · anclado' : '');
+            tip.style.left = Math.min(e.clientX + 12, innerWidth - 220) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+        });
+        document.addEventListener('pointerup', () => {
+            const d = msDrag; msDrag = null; if (!d) return;
+            document.getElementById('drag-tip')?.remove(); document.querySelectorAll('[data-fila].ring-1').forEach(x => x.classList.remove('ring-1', 'ring-cyan-400'));
+            if (!d.moved) return;
+            setTimeout(() => { window.__pdrag = false; }, 80);
+            moverHito(d);
+        });
+        function moverHito(d) {
+            const dia = nextWork(d.d + d.delta), destino = d.destino, plans = nodePlans();
+            if (d.kind === 'pbs') {
+                const n = globalNodes[d.nodo], m = n && n.milestones[d.k]; if (!m) return refreshPlanView();
+                if (destino && destino[0] === 'n') { const t = globalNodes[destino.slice(2)]; if (t && t !== n) { n.milestones.splice(d.k, 1); t.milestones.push({ ...m, date: fromDay(dia) }); toast(`Hito «${m.title}» movido a ${t.name}.`); } }
+                else if (destino && destino[0] === 'a') {
+                    const act = planItems().find(x => x.id === destino.slice(2)); if (!act || act.type === 'ms') return refreshPlanView();
+                    n.milestones.splice(d.k, 1);
+                    (plans[act.nodeId] = plans[act.nodeId] || []).push({ id: nextItemId('ms'), name: m.title, type: 'ms', start: '', dur: 0, pred: [{ id: act.id, lag: 0 }], res: [], pr: 0 });
+                    toast(`Hito «${m.title}» anclado al fin de «${act.name}».`);
+                } else m.date = fromDay(dia);
+                persist(); return refreshPlanView();
+            }
+            const it = planItems().find(x => x.id === d.id); if (!it) return refreshPlanView();
+            const sacar = () => { const l = plans[it.nodeId] || []; const k = l.indexOf(it); if (k >= 0) l.splice(k, 1); };
+            if (destino && destino[0] === 'n') { const t = destino.slice(2); if (t !== it.nodeId && globalNodes[t]) { sacar(); it.pred = []; it.start = fromDay(dia); (plans[t] = plans[t] || []).push(it); toast(`Hito «${it.name}» movido a ${globalNodes[t].name}.`); } }
+            else if (destino && destino[0] === 'a') {
+                const act = planItems().find(x => x.id === destino.slice(2)); if (!act || act === it || act.type === 'ms') return refreshPlanView();
+                if (act.nodeId !== it.nodeId) { sacar(); (plans[act.nodeId] = plans[act.nodeId] || []).push(it); }
+                it.pred = [{ id: act.id, lag: 0 }]; it.start = ''; toast(`Hito «${it.name}» anclado al fin de «${act.name}».`);
+            } else if (d.delta) {
+                const a = ancla(it), sch = schedule(gplan()), q = a && sch.res[a.id];
+                if (q) {
+                    const lag = idxDia(sch.days, dia) - (q.ef - 1);
+                    if (lag < 0) { it.pred = []; it.start = fromDay(dia); toast(`Hito «${it.name}» desanclado: queda antes del fin de la actividad.`); }
+                    else { a.lag = lag; it.start = ''; }
+                } else it.start = fromDay(dia);
+            }
+            dbSave(); refreshPlanView();
+        }
+        function desanclarHito(id) { const it = planItems().find(x => x.id === id); if (!ancla(it)) return; const r = schedule(gplan()).res[id]; it.pred = []; it.start = fromDay(r.s); dbSave(); refreshPlanView(); toast(`Hito «${it.name}» desanclado: queda con fecha fija.`); }
         function setPlanStart(v) { cur().planStart = toDay(v) !== null ? v : ''; dbSave(); refreshPlanView(); }
         let ganttOf = null, hireMode = false, subMode = false;
         const planCollapsed = new Set();

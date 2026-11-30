@@ -43,6 +43,7 @@
                 }
                 else if (['family', 'owner'].includes(field)) n[field] = clean(value);
                 else if (field === 'desc') n.desc = descClean(value).slice(0, DESC_MAX);
+                else if (field === 'inactive') n.inactive = !!value;
                 else if (field === 'weight') { const v = parseFloat(String(value).replace(',', '.')); n.weight = String(value).trim() === '' || isNaN(v) || v < 0 ? null : v; }
                 else if (field === 'type') { if (!typesFor(globalNodes[n.parentId]).includes(clean(value))) return; n.type = clean(value) || n.type; }
                 else n[field] = (field === 'name' ? cleanText(value) : clean(value)) || n[field];

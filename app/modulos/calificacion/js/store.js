@@ -136,6 +136,7 @@ const MotorStore = window.VERTICE_CALIFICACION && {
   },
   async refrescarUsuario() {
     this.R = await this.PR.leerRegistro(this.io, this.P).catch(() => null); this.ficha = await this.PR.leerFicha(this.io, this.P).catch(() => null);
+    if (!this.PR.exigirAcceso(this.R, this.ident.cuenta, 'calificacion')) return;
     this.roles = this.R ? this.PR.rolesEn(this.R, this.ident.cuenta, 'calificacion') : [];
   },
   hasFolder() { return !!this.dir; },

@@ -1,6 +1,6 @@
 # Vértice 2.0
 
-Plataforma de ingeniería para prototipos de sistemas aéreos no tripulados: un **motor común** y **cuatro módulos** que trabajan sobre la misma carpeta de proyecto (en red o en este navegador, en la demostración). Al abrirla se elige el módulo:
+Plataforma de ingeniería para prototipos de sistemas aéreos no tripulados: un **motor común** y **cinco módulos** que trabajan sobre la misma carpeta de proyecto (en red o en este navegador, en la demostración). Al abrirla se elige el módulo:
 
 | Tecla | Módulo | Qué hace |
 | --- | --- | --- |
@@ -8,6 +8,7 @@ Plataforma de ingeniería para prototipos de sistemas aéreos no tripulados: un 
 | 2 | **V&V** | Trazabilidad de la verificación y la validación: actividades, ejecuciones, firmas, no conformidades, campañas |
 | 3 | **Planificación** | Árbol de producto (PBS) con tareas e hitos, avance técnico, Gantt, recursos, contrataciones y subcontratación ([README](planificacion/README.md)) |
 | 4 | **Calificación** | Bases de calificación: normas aplicables a cada elemento, métodos de cumplimiento, matriz, baselines, copiloto con IA local ([README](calificacion/README.md)) |
+| 5 | **Roadmap** | Estrategia convergente (SinerMap simplificado, sin costes): familias de producto, nodos tecnológicos compartidos, decisiones con punto de no retorno y rutas, capacidades e IOC, roadmap de incrementos e impacto de fallos y retrasos ([README](app/modulos/roadmap/README.md)) |
 
 Lo común lo pone el motor: **el proyecto gobierna** (ficha, usuarios y roles de todos los módulos desde la pantalla inicial, con roles estándar Administrador, Responsable, Técnico y Revisor), la **misma cabecera** en todos (✉ buzón de mensajes entre módulos, Tutorial, Buscar con Ctrl K, Cambiar perfil), las **trazas** entre objetos de módulos distintos (requisito ↔ nodo de la PBS ↔ requisito normativo ↔ actividad de V&V, con enlaces directos y avisos si algo cambia), el paquete **`.vertice`** con el proyecto entero y la **política de seguridad**. Con «Entrar siempre con este perfil en este equipo» se salta la pantalla inicial.
 

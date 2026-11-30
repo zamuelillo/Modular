@@ -19,10 +19,10 @@ function pintarModulos() {
   const caja = $('#perfiles'), ultimo = ls.get(K_ID) || ls.get(K_ULT), rec = $('#recordar');
   if (ls.get(K_ID) && !ls.get(K_URL) && MOD.modulo(ls.get(K_ID))) ls.set(K_URL, MOD.entrada(ls.get(K_ID)));   // preferencia guardada por versiones anteriores
   rec.checked = !!ls.get(K_URL);
-  // Botón compacto por módulo: icono, nombre, tecla, tu rol y sus mensajes; la descripción, al pasar el ratón
+  // Un módulo por línea: icono, tecla, nombre, descripción, tu rol y sus mensajes (vale para cualquier número de módulos visibles)
   caja.innerHTML = MOD.modulos().map(m => `<button class="perfil${m.id === ultimo ? ' ultimo' : ''}" data-p="${esc(m.id)}" title="${esc(m.descripcion + (m.tarjeta?.puntos?.length ? ' · ' + m.tarjeta.puntos.join(' · ') : ''))}${m.id === ultimo ? ' (último usado)' : ''}">
       <span class="cab"><span class="ico" aria-hidden="true">${icono(m.icono)}</span>${m.tecla ? `<kbd>${esc(m.tecla)}</kbd>` : ''}</span>
-      <h2>${esc(m.nombre)}</h2><span class="mis" data-mis="${esc(m.id)}"></span></button>`).join('');
+      <h2>${esc(m.nombre)}</h2><span class="desc">${esc(m.descripcion || '')}</span><span class="mis" data-mis="${esc(m.id)}"></span></button>`).join('');
   caja.querySelectorAll('.perfil').forEach(b => b.onclick = () => entrar(b.dataset.p));
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || document.querySelector('.mdl')) return;
@@ -39,7 +39,10 @@ function pintarModulos() {
     };
   }
 }
+/* Módulos que este usuario no ve (sin rol ni solo lectura en el proyecto activo). */
+const OCULTOS = new Set();
 function entrar(id) {
+  if (OCULTOS.has(id)) return;
   ls.set(K_ULT, id);
   if ($('#recordar').checked) { ls.set(K_ID, id); ls.set(K_URL, MOD.entrada(id)); } else { ls.set(K_ID, null); ls.set(K_URL, null); }
   location.href = MOD.entrada(id);
@@ -88,12 +91,22 @@ async function pintarSesion() {
     // Tu rol principal en el módulo (Responsable > Técnico > Revisor > Administrador) y, si hay más, cuántos
     const orden = ['resp', 'tec', 'rev', 'admin'].map(e => MOD.idRol(perfil, e)), rs = roles.slice().sort((a, b) => orden.indexOf(a) - orden.indexOf(b));
     const chips = !R ? '<span class="ro">Sin registro</span>' : sup ? '<span class="r su">Superusuario</span>'
-      : rs.length ? `<span class="r" title="${esc(rs.map(nombres).join(', '))}">${esc(nombres(rs[0]))}${rs.length > 1 ? ` +${rs.length - 1}` : ''}</span>` : '<span class="ro">Solo lectura</span>';
+      : rs.length ? `<span class="r" title="${esc(rs.map(nombres).join(', '))}">${esc(nombres(rs[0]))}${rs.length > 1 ? ` +${rs.length - 1}` : ''}</span>` : '<span class="ro">' + (PR.accesoModulo(R, ident.cuenta, perfil) === 'no' ? 'Sin acceso' : 'Solo lectura') + '</span>';
     const n = (c.novedades || 0) + (c.pendientes || 0);
     const bz = n ? `<span class="bz${c.novedades ? ' pend' : ''}" title="${esc([c.novedades ? c.novedades + ' mensaje' + (c.novedades > 1 ? 's' : '') + ' nuevo' + (c.novedades > 1 ? 's' : '') : '', c.pendientes ? c.pendientes + ' por responder' : ''].filter(Boolean).join(' · '))}">✉ ${n}</span>` : '';
     el.innerHTML = chips + bz;
   };
   for (const m of MOD.modulos()) pinta(m.id, PR.rolesEn(R, ident.cuenta, m.id), r => PR.nombreRol(R, m.id, r));
+  // Cada usuario ve solo los módulos en los que tiene rol o solo lectura (con proyecto abierto)
+  OCULTOS.clear();
+  if (X.P) for (const m of MOD.modulos()) if (PR.accesoModulo(R, ident.cuenta, m.id) === 'no') OCULTOS.add(m.id);
+  document.querySelectorAll('#perfiles .perfil').forEach(b => { b.hidden = OCULTOS.has(b.dataset.p); });
+  let av = $('#sin-modulos'); if (!av) { av = document.createElement('p'); av.id = 'sin-modulos'; av.className = 'nota'; $('#perfiles').after(av); }
+  const pedido = new URLSearchParams(location.search).get('sinacceso'), mp = pedido && MOD.modulo(pedido);
+  av.hidden = !X.P || (OCULTOS.size < MOD.modulos().length && !(mp && OCULTOS.has(pedido)));
+  av.textContent = mp && OCULTOS.has(pedido) ? `No tienes acceso a ${mp.nombre} en este proyecto. Pide acceso al superusuario o a ${MOD.textoGestor(pedido)}.`
+    : 'No tienes acceso a ningún módulo de este proyecto. Pide acceso al superusuario o al administrador del módulo.';
+  const vis = [...document.querySelectorAll('#perfiles .perfil:not([hidden])')]; if (vis.length && !vis.includes(document.activeElement)) (vis.find(b => b.classList.contains('ultimo')) || vis[0]).focus();
 }
 
 // ---------------------------------------------------------------- diálogos

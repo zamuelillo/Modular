@@ -12,7 +12,7 @@ test('descripción: se lee de la columna Description, se exporta y vuelve igual;
     .replace('P1;;Product;Producto Mini;5;0;On Track;0;;Hito final:2027-06-30;Familia A;Ana;Ana|Luis;;;;;', 'P1;;Product;Producto Mini;5;0;On Track;0;;Hito final:2027-06-30;Familia A;Ana;Ana|Luis;;;;;;Misil de prueba, versión mini');
   assert.equal(await loadCsv(page, csv), true);
   const r = await page.evaluate(() => { const out = document.getElementById('csv-input').value; return [globalNodes.P1.desc, out.split('\n')[0], parsePbs(out).nodes.P1.desc, globalNodes.C1.desc]; });
-  assert.deepEqual(r, ['Misil de prueba, versión mini', HEAD20, 'Misil de prueba, versión mini', '']);
+  assert.deepEqual(r, ['Misil de prueba, versión mini', HEAD20 + ';Active', 'Misil de prueba, versión mini', '']);
   assert.equal(await loadCsv(page, fx('ejemplo-formato-antiguo.csv')), true);
   await close();
 });

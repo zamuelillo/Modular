@@ -38,14 +38,16 @@ main{width:min(880px,100%);margin:auto;display:block;padding:0;max-width:none}
 .usu-c>.card+.card{border-radius:12px}
 h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spacing:.01em}
 .lead{color:var(--muted);margin:6px 0 28px;font-size:16px}
-.perfiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 8px}
-.perfil{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 14px 12px;position:relative;transition:border-color .15s,box-shadow .15s,transform .15s;min-width:0}
-.perfil:hover{border-color:var(--accent);box-shadow:0 8px 28px rgba(13,104,112,.14);transform:translateY(-2px)}
+.perfiles{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0 0 8px}   /* un módulo por línea: vale para cualquier número de módulos visibles */
+.perfil{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:row;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;position:relative;transition:border-color .15s,box-shadow .15s,transform .15s;min-width:0}
+.perfil:hover{border-color:var(--accent);box-shadow:0 6px 20px rgba(13,104,112,.12)}
 .perfil:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .perfil.ultimo{border-color:var(--accent)}
 .ico{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--accent2);color:var(--accent)}
-.perfil h2{font-family:var(--display);font-size:19px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.perfil .cab{display:flex;justify-content:space-between;align-items:center}
+.perfil h2{font-family:var(--display);font-size:18px;margin:0;white-space:nowrap;flex:0 0 auto;min-width:150px}
+.perfil .desc{flex:1;min-width:0;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.perfil .mis{flex:0 0 auto;min-height:0}
+.perfil .cab{display:flex;align-items:center;gap:8px;flex:0 0 auto}
 .perfil kbd{font-family:var(--mono);font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 6px}
 .tag{font-size:12px;font-weight:600;color:var(--accent);margin-left:6px;font-family:var(--body)}
 .pie{margin:6px 0 22px;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;color:var(--muted);font-size:13.5px}
@@ -85,7 +87,7 @@ h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spa
 .mdl .lista button:hover{border-color:var(--accent)}
 .mdl .err{color:#cc2d27;font-size:13px} .mdl .ok{color:#1d8749;font-size:13px}
 .demo button{font:inherit;font-size:13px;color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:3px 9px;cursor:pointer;margin-left:6px}
-@media (max-width:760px){.perfiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.perfil .desc{display:none}.perfil h2{min-width:0}}
 </style>
 </head>
 <body>

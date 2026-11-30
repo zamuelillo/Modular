@@ -61,10 +61,10 @@ function render() {
   /* Adoptar solo tiene sentido si el módulo tenía personas propias (proyectos anteriores al registro común). */
   const adop = MODS().filter(m => m.registro?.adoptado && !X.R[m.registro.adoptado] && (X.resumenes[m.id]?.roles || []).some(r => (r.personas || []).length)).map(m => tarjetaAdopcion(p, m)).join('');
   const celda = (u, m) => { const xs = PR.rolesEn(X.R, u.cuenta, m.id).length && !u.super ? PR.rolesEn(X.R, u.cuenta, m.id) : (u.super ? [] : (u[clave(m)] || [])), fs = PR.funcionesDe(X.R, u, m.id);
-    return xs.map(r => `<span class="rol m-${esc(m.id)}">${esc(PR.nombreRol(X.R, m.id, r))}</span>`).join('') + fs.map(f => `<span class="rol fun" title="Función en los ensayos">${esc(PR.nombreFuncion(X.R, m.id, f))}</span>`).join('') || (u.super ? '<span class="muted small">todos (superusuario)</span>' : u.acceso ? '<span class="muted small">solo lectura</span>' : '<span class="muted small">—</span>'); };
+    return xs.map(r => `<span class="rol m-${esc(m.id)}">${esc(PR.nombreRol(X.R, m.id, r))}</span>`).join('') + fs.map(f => `<span class="rol fun" title="Función en los ensayos">${esc(PR.nombreFuncion(X.R, m.id, f))}</span>`).join('') || (u.super ? '<span class="muted small">todos (superusuario)</span>' : u.acceso && (u.lectura || []).includes(m.id) ? '<span class="muted small">solo lectura</span>' : '<span class="muted small">sin acceso</span>'); };
   RAIZ.innerHTML = `
-    <div class="card"><div class="row"><h2 style="flex:1">Usuarios y roles del proyecto</h2>${COMPACTO ? `<span class="muted small">Los ven y aplican todos los módulos del proyecto</span>` : ''}${p.alta ? '<button class="btn primary" id="nuevo">Añadir persona</button>' : ''}</div>
-      <p class="small muted" style="margin:0">Una sola lista para toda la aplicación: cada persona tiene sus roles en cada módulo. Quien no tiene rol en un módulo lo ve en <b>solo lectura</b> y puede comentar en el buzón. Las personas «sin acceso» no entran en la aplicación; solo figuran en los roles de los módulos que lo admiten (${esc(MODS().filter(m => m.registro?.sinAcceso).map(m => m.nombre).join(', ') || 'ninguno')}: firmas, briefings, informes).</p>
+    <div class="card"><div class="row"><h2 style="flex:1">Usuarios y roles del proyecto</h2>${COMPACTO ? `<span class="muted small">Los ven y aplican todos los módulos del proyecto</span>` : ''}<button class="btn" id="csv-exp" title="Lista de usuarios con sus roles, en el formato que se carga">Exportar CSV</button>${p.alta ? '<button class="btn" id="csv-imp">Cargar CSV…</button><button class="btn primary" id="nuevo">Añadir persona</button>' : ''}</div>
+      <p class="small muted" style="margin:0">Una sola lista para toda la aplicación: cada persona tiene sus roles en cada módulo. Quien no tiene rol en un módulo <b>no lo ve</b>, salvo que se le conceda <b>solo lectura</b> (puede consultar y comentar en el buzón). Las personas «sin acceso» no entran en la aplicación; solo figuran en los roles de los módulos que lo admiten (${esc(MODS().filter(m => m.registro?.sinAcceso).map(m => m.nombre).join(', ') || 'ninguno')}: firmas, briefings, informes).</p>
       <div class="note">${quePuedo}</div>
       ${X.ver && !X.ver.ok ? `<div class="note err"><b>El registro no cuadra:</b> ${X.ver.problemas.map(esc).join(' · ')}. Puede haberse editado fuera de la aplicación; revisa el historial en <span class="mono">usuarios/historial</span>.</div>` : X.ver ? `<div class="note ok">Registro íntegro: ${X.R.registro.length} cambios encadenados.</div>` : ''}
       <div class="row"><input class="inp" id="q" aria-label="Buscar usuarios" placeholder="Buscar por nombre o cuenta" value="${esc(X.q)}" style="max-width:320px"><label class="small"><input type="checkbox" id="bajas" ${X.bajas ? 'checked' : ''}> Mostrar bajas</label><span class="sp"></span><span class="muted small">${us.length} personas</span></div>
@@ -87,6 +87,8 @@ function render() {
   $m('#q').oninput = e => { X.q = e.target.value.toLowerCase(); const pos = e.target.selectionStart; render(); const i = $m('#q'); i.focus(); i.setSelectionRange(pos, pos); };
   $m('#bajas').onchange = e => { X.bajas = e.target.checked; render(); };
   const nv = $m('#nuevo'); if (nv) nv.onclick = () => editor(null);
+  $m('#csv-exp').onclick = () => guardarTexto(`usuarios-${(X.ficha?.codigo || X.R.proyecto.codigo || 'proyecto').replace(/[^\w-]+/g, '_')}.csv`, '\uFEFF' + PR.usuariosACsv(X.R));
+  const ci = $m('#csv-imp'); if (ci) ci.onclick = () => cargarCsv(p);
   RAIZ.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editor(X.R.usuarios[b.dataset.ed]));
   RAIZ.querySelectorAll('[data-adoptar]').forEach(b => b.onclick = () => adoptar(b.dataset.adoptar));
   const nz = $m('#normalizar'); if (nz) nz.onclick = async () => { nz.disabled = true; try { await PR.modificarRegistro(X.io, X.P, X.ident, R => PR.normalizarRoles(R, yo())); toast('Roles normalizados'); await recargar(); } catch (e) { nz.disabled = false; toast(e.message, 'err'); } };
@@ -118,6 +120,47 @@ async function adoptar(id) {
   catch (e) { b.disabled = false; toast(e.message, 'err'); }
 }
 
+async function guardarTexto(nombre, txt) {
+  if (PR.ESCRITORIO && window.__TAURI__?.dialog?.save) { const ruta = await window.__TAURI__.dialog.save({ defaultPath: nombre }); if (ruta) await X.io.escribir(ruta, txt); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv' })); a.download = nombre; document.body.append(a); a.click(); a.remove();
+}
+/* Cargar usuarios desde un CSV: vista previa por línea (alta, cambio, sin cambios o error) y, sin errores, aplicar. */
+function cargarCsv(p) {
+  const cols = PR.columnasCsvUsuarios().join(';');
+  const raiz = document.createElement('div'); raiz.className = 'scrim';
+  raiz.innerHTML = `<div class="modal" role="dialog" aria-label="Cargar usuarios desde CSV" style="max-width:760px"><h2>Cargar usuarios desde CSV</h2>
+    <p class="small" style="margin:0">Columnas: <span class="mono">${esc(cols)}</span>. En cada módulo, sus roles (Administrador, Responsable, Técnico, Revisor) y/o <span class="mono">lectura</span>, separados por <span class="mono">|</span>; vacío = sin acceso. Sin cuenta: persona sin acceso (solo funciones). ${p.sup ? '' : 'Solo se cargan los roles de los módulos que administras.'}</p>
+    <div class="row"><input type="file" id="c-f" accept=".csv,text/csv,text/plain" aria-label="Fichero CSV"><button class="btn sm" id="c-tpl">Plantilla con los usuarios actuales</button></div>
+    <textarea class="inp mono" id="c-t" rows="7" aria-label="Contenido del CSV" placeholder="${esc(cols)}"></textarea>
+    <div class="row"><label class="small">Modo <select class="inp" id="c-m"><option value="añadir">Añadir y actualizar</option>${p.sup ? '<option value="sustituir">Sustituir (da de baja a quien no está)</option>' : ''}</select></label><span class="sp"></span><button class="btn" id="c-rev">Revisar</button></div>
+    <div id="c-res"></div>
+    <div class="row" style="justify-content:flex-end"><button class="btn" id="c-x">Cancelar</button><button class="btn primary" id="c-ok" disabled>Aplicar</button></div></div>`;
+  document.body.appendChild(raiz);
+  const q = s => raiz.querySelector(s), cerrar = () => raiz.remove();
+  q('#c-x').onclick = cerrar; raiz.onclick = e => { if (e.target === raiz) cerrar(); };
+  q('#c-tpl').onclick = () => { q('#c-t').value = PR.usuariosACsv(X.R); q('#c-ok').disabled = true; };
+  q('#c-f').onchange = async e => { const f = e.target.files[0]; if (f) { q('#c-t').value = await f.text(); revisar(); } };
+  q('#c-t').oninput = () => { q('#c-ok').disabled = true; };
+  q('#c-m').onchange = () => { q('#c-ok').disabled = true; };
+  const ETQ = { alta: 'Alta', cambio: 'Cambio', igual: 'Sin cambios', error: 'Error' };
+  function revisar() {
+    const a = PR.analizarCsvUsuarios(X.R, yo(), q('#c-t').value, { modo: q('#c-m').value }), malas = a.filas.filter(f => f.accion === 'error');
+    const n = k => a.filas.filter(f => f.accion === k).length;
+    q('#c-res').innerHTML = a.errores.length ? `<div class="note err">${a.errores.map(esc).join('<br>')}</div>`
+      : `<div class="note ${malas.length ? 'err' : 'ok'}">${n('alta')} altas · ${n('cambio')} cambios · ${n('igual')} sin cambios${a.bajas.length ? ` · ${a.bajas.length} bajas` : ''}${malas.length ? ` · <b>${malas.length} con errores</b>: corrígelos para aplicar` : ''}</div>
+        <div class="tablewrap" style="max-height:260px"><table class="t"><thead><tr><th>Línea</th><th>Nombre</th><th>Cuenta</th><th>Qué hará</th></tr></thead><tbody>
+        ${a.filas.map(f => `<tr><td class="small">${f.linea}</td><td>${esc(f.nombre)}</td><td class="mono small">${esc(f.cuenta || '—')}</td><td class="small">${ETQ[f.accion]}${f.errores.length ? ': ' + f.errores.map(esc).join('; ') : ''}</td></tr>`).join('')}
+        ${a.bajas.map(k => `<tr><td></td><td>${esc(X.R.usuarios[k].nombre)}</td><td class="mono small">${esc(X.R.usuarios[k].cuenta || '—')}</td><td class="small">Baja</td></tr>`).join('')}</tbody></table></div>`;
+    q('#c-ok').disabled = !!(a.errores.length || malas.length || !a.filas.length);
+  }
+  q('#c-rev').onclick = revisar;
+  q('#c-ok').onclick = async () => {
+    q('#c-ok').disabled = true;
+    try { await PR.modificarRegistro(X.io, X.P, X.ident, R => PR.aplicarCsvUsuarios(R, yo(), q('#c-t').value, { modo: q('#c-m').value })); cerrar(); toast('Usuarios cargados'); await recargar(); }
+    catch (e) { toast(e.message, 'err'); revisar(); }
+  };
+  q('#c-t').focus();
+}
 function editor(u) {
   const p = permisos(), nuevo = !u, g = nuevo ? p.alta : p.sup, sup = p.sup, puedeAlgo = g || Object.values(p.g).some(Boolean);
   const x = u || { nombre: '', cuenta: '', acceso: true, activo: true, super: false };
@@ -131,6 +174,7 @@ function editor(u) {
       ${nuevo ? '' : `<label><input type="checkbox" id="e-v" ${x.activo ? 'checked' : ''} ${dis(sup)}><span>Activo (sin marcar: baja)</span></label>`}</div>
     ${MODS().map(m => `<fieldset><legend>${esc(m.nombre)}</legend><div class="checks">${MOD.catalogo(X.R, m.id).map(r => `<label title="${esc(r.desc)}"><input type="checkbox" data-m="${esc(m.id)}" data-rol="${esc(r.id)}" ${(x[clave(m)] || []).includes(r.id) ? 'checked' : ''} ${dis(p.g[m.id])}><span>${esc(r.nombre)}</span></label>`).join('')}</div>
       ${m.funciones ? `<div class="small muted" style="margin-top:6px">Funciones en los ensayos (no dan permisos; también para personas sin acceso)</div><div class="checks">${MOD.funciones(X.R, m.id).map(f => `<label><input type="checkbox" data-mf="${esc(m.id)}" data-fun="${esc(f.id)}" ${(x[claveF(m)] || []).includes(f.id) ? 'checked' : ''} ${dis(p.g[m.id])}><span>${esc(f.nombre)}</span></label>`).join('')}</div>` : ''}
+      <div class="checks" style="margin-top:6px"><label title="Sin rol en ${esc(m.nombre)}: puede consultarlo y comentar en el buzón. Sin esta casilla ni roles, no lo ve."><input type="checkbox" data-lec="${esc(m.id)}" ${(x.lectura || []).includes(m.id) ? 'checked' : ''} ${dis(p.g[m.id])}><span>Solo lectura (sin rol)</span></label></div>
       ${p.g[m.id] ? '' : `<span class="muted small">Los asigna ${esc(MOD.textoGestor(m.id))} o un superusuario.</span>`}</fieldset>`).join('')}
     <p class="muted small" style="margin:0">Sin acceso: no entra en la aplicación (no necesita cuenta), no tiene roles y solo puede figurar en las funciones de ${esc(MODS().filter(m => m.registro?.sinAcceso).map(m => m.nombre).join(', ') || 'ningún módulo')}. El superusuario tiene todos los roles de todos los módulos aunque no estén marcados.</p>
     <div class="row" style="justify-content:flex-end"><button class="btn" id="e-x">${puedeAlgo ? 'Cancelar' : 'Cerrar'}</button>${puedeAlgo ? '<button class="btn primary" id="e-ok">Guardar</button>' : ''}</div></div>`;
@@ -138,13 +182,14 @@ function editor(u) {
   const cerrar = () => raiz.remove();
   raiz.querySelector('#e-x').onclick = cerrar; raiz.onclick = e => { if (e.target === raiz) cerrar(); };
   const ac = raiz.querySelector('#e-a'), cu = raiz.querySelector('#e-c');
-  const sincr = () => { if (g) cu.disabled = !ac.checked; for (const m of MODS()) if (p.g[m.id]) { raiz.querySelectorAll(`[data-m="${m.id}"]`).forEach(i => { i.disabled = !ac.checked; }); if (!m.registro?.sinAcceso) raiz.querySelectorAll(`[data-mf="${m.id}"]`).forEach(i => { i.disabled = !ac.checked; }); } };
+  const sincr = () => { if (g) cu.disabled = !ac.checked; for (const m of MODS()) if (p.g[m.id]) { raiz.querySelectorAll(`[data-m="${m.id}"], [data-lec="${m.id}"]`).forEach(i => { i.disabled = !ac.checked; }); if (!m.registro?.sinAcceso) raiz.querySelectorAll(`[data-mf="${m.id}"]`).forEach(i => { i.disabled = !ac.checked; }); } };
   ac.onchange = sincr; sincr();
   raiz.querySelector('#e-n').focus();
   const ok = raiz.querySelector('#e-ok'); if (ok) ok.onclick = async () => {
     const datos = { clave: u?.clave };
     if (g) { datos.nombre = raiz.querySelector('#e-n').value.trim(); datos.acceso = ac.checked; datos.cuenta = ac.checked ? cu.value.trim() : (u?.cuenta || null); }
     if (sup) { datos.super = raiz.querySelector('#e-s').checked; const v = raiz.querySelector('#e-v'); if (v) datos.activo = v.checked; }
+    if (MODS().some(m => p.g[m.id])) datos.lectura = MODS().filter(m => p.g[m.id] ? ac.checked && raiz.querySelector(`[data-lec="${m.id}"]`)?.checked : (x.lectura || []).includes(m.id)).map(m => m.id);
     for (const m of MODS()) if (p.g[m.id]) {
       datos[clave(m)] = ac.checked ? [...raiz.querySelectorAll(`[data-m="${m.id}"]:checked`)].map(i => i.dataset.rol) : [];
       if (claveF(m)) datos[claveF(m)] = ac.checked || m.registro?.sinAcceso ? [...raiz.querySelectorAll(`[data-mf="${m.id}"]:checked`)].map(i => i.dataset.fun) : [];

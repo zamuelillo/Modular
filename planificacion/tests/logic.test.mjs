@@ -61,7 +61,7 @@ test('exporta con ; y cabecera completa; ida y vuelta sin pérdidas', async () =
     const csv = document.getElementById('csv-input').value, snap = nodes => Object.values(nodes).map(n => n.id + ':' + n.tasks.map(t => [t.text, t.pr, t.b, t.o, t.s, t.e, t.ac, Math.round(t.w * 1000)].join('/')).join('|')).sort().join('\n');
     return { head: csv.split('\n')[0], a: snap(globalNodes), b: snap(parsePbs(csv).nodes), taskRows: csv.split('\n').filter(l => l.split(';')[2] === 'Task').length };
   });
-  assert.equal(r.head, 'ID;Parent_ID;Type;Name;TRL;Budget;Status;Progress;Tasks;Milestones;Family;Owner;Team;Start;Due;RDI;Spent;Weight;Description;Predecessors');
+  assert.equal(r.head, 'ID;Parent_ID;Type;Name;TRL;Budget;Status;Progress;Tasks;Milestones;Family;Owner;Team;Start;Due;RDI;Spent;Weight;Description;Predecessors;Active');
   assert.equal(r.taskRows, 3);
   assert.equal(r.a, r.b);
 });

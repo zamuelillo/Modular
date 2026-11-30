@@ -39,3 +39,36 @@ test('Planificación: el Revisor no puede editar ni añadir trazas; Requisitos r
   assert.deepEqual(await page.evaluate(() => window.__C.roles()), ['autor']);
   await page.cerrar();
 });
+
+test('Acceso por módulo: sin rol ni solo lectura, el módulo no aparece ni se abre por enlace; usuarios por CSV', { timeout: 180000 }, async () => {
+  const page = await pagina(E);
+  await page.ir('inicio.html?elegir&usuario=' + encodeURIComponent('DEMO\\marta'), 2500);
+  const visibles = () => page.$$eval('#perfiles .perfil:not([hidden])', bs => bs.map(b => b.dataset.p));
+  assert.deepEqual(await visibles(), ['requisitos', 'vv', 'planificacion', 'calificacion', 'roadmap'], 'en la demo, Marta tiene solo lectura en todo');
+  // Le quitan la solo lectura de Calificación
+  await page.evaluate(async () => { const PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), P = PR.CARPETA_DEMO, [ana] = PR.DEMO_USUARIOS;
+    await PR.modificarRegistro(io, P, ana, R => PR.guardarUsuario(R, ana.cuenta, { clave: PR.usuarioDe(R, 'DEMO\\marta').clave, lectura: ['requisitos', 'vv', 'planificacion', 'roadmap'] })); });
+  await page.ir('inicio.html?elegir&usuario=' + encodeURIComponent('DEMO\\marta'), 2500);
+  assert.deepEqual(await visibles(), ['requisitos', 'vv', 'planificacion', 'roadmap']);
+  await page.keyboard.press('4'); await page.waitForTimeout(800);
+  assert.match(page.url(), /inicio\.html/, 'la tecla 4 no entra');
+  // Por enlace directo: vuelve a la pantalla inicial con el aviso
+  await page.goto(E.base + 'modulos/calificacion/index.html?usuario=' + encodeURIComponent('DEMO\\marta'));
+  await page.waitForURL(/sinacceso=calificacion/, { timeout: 15000 }); await page.waitForTimeout(1500);
+  assert.match(await page.locator('#sin-modulos').innerText(), /No tienes acceso a Calificación/);
+  // Ana (superusuaria) carga un usuario por CSV desde «Usuarios y roles»
+  await page.ir('inicio.html?elegir&usuario=' + encodeURIComponent('DEMO\\ana'), 2500);
+  await page.evaluate(() => { const d = [...document.querySelectorAll('details')].find(x => /Usuarios y roles/.test(x.innerText)); if (d) d.open = true; });
+  await page.click('#csv-imp');
+  const cab = await page.evaluate(async () => (await import('/motor/proyecto.js')).columnasCsvUsuarios().join(';'));
+  await page.fill('#c-t', `${cab}\nDEMO\\pablo;Pablo Ortiz;;Técnico;lectura;;;`);
+  await page.click('#c-rev');
+  assert.match(await page.locator('#c-res').innerText(), /1 altas/);
+  await page.click('#c-ok'); await page.waitForTimeout(1500);
+  assert.ok((await page.locator('table.t').first().innerText()).includes('Pablo Ortiz'));
+  // (en la demostración solo se entra con los usuarios de ejemplo: se comprueba en el registro)
+  const vis = await page.evaluate(async () => { const PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo());
+    return PR.modulosVisibles(await PR.leerRegistro(io, PR.CARPETA_DEMO), 'DEMO\\pablo').map(m => m.id); });
+  assert.deepEqual(vis, ['requisitos', 'vv']);
+  await page.cerrar();
+});

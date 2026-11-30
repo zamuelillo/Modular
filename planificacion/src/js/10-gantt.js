@@ -6,10 +6,30 @@
             const m = String(i.id).match(/^(.+)-A$/), n = m && globalNodes[m[1]];
             return n ? n.owner || '' : '';
         }
+        // Escala de tiempos del Gantt: píxeles por día (null = todo el plan ajustado al ancho). Se recuerda en el equipo.
+        const ESCALAS = { dias: { n: 'Días', ppd: 30 }, semanas: { n: 'Semanas', ppd: 9 }, meses: { n: 'Meses', ppd: 2.6 }, trimestres: { n: 'Trimestres', ppd: 0.95 }, ajustar: { n: 'Ajustar', ppd: null } };
+        const planEscala = () => { const v = storeGet('pbs_plan_escala'); return ESCALAS[v] ? v : 'ajustar'; };
+        function setPlanEscala(v) { if (!ESCALAS[v]) return; storeSet('pbs_plan_escala', v); refreshPlanView(); if (v !== 'ajustar') setTimeout(planIrHoy, 30); }
+        function planIrHoy() {
+            const sc = document.getElementById('gantt-scroll'); if (!sc || sc.dataset.hoy === '') return;
+            const area = sc.firstElementChild, lwPx = area.firstElementChild.firstElementChild.getBoundingClientRect().width;
+            const x = lwPx + (area.getBoundingClientRect().width - lwPx) * +sc.dataset.hoy;
+            sc.scrollLeft = Math.max(0, x - lwPx - sc.clientWidth * 0.3);
+        }
+        const MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+        function escalaTicks(escala, t0, t1) {
+            const out = [], f = d => fromDay(d), from = Math.ceil(t0);
+            if (escala === 'dias') for (let d = from; d < t1; d++) { const s = f(d); out.push({ t: d, l: s.slice(8) === '01' || d === from ? `${+s.slice(8)} ${MES3[+s.slice(5, 7) - 1]}` : String(+s.slice(8)), fuerte: s.slice(8) === '01' }); }
+            else if (escala === 'semanas') for (let d = from; d < t1; d++) { if (((d + 3) % 7 + 7) % 7 === 0) { const s = f(d); out.push({ t: d, l: `${s.slice(8)}/${s.slice(5, 7)}`, fuerte: +s.slice(8) <= 7 }); } }
+            else if (escala === 'trimestres') for (let d = from; d < t1; d++) { const s = f(d); if (s.slice(8) === '01' && (+s.slice(5, 7) - 1) % 3 === 0) out.push({ t: d, l: `T${(+s.slice(5, 7) + 2) / 3} ${s.slice(0, 4)}`, fuerte: s.slice(5, 7) === '01' }); }
+            else for (let d = from; d < t1; d++) { const s = f(d); if (s.slice(8) === '01') out.push({ t: d, l: escala === 'meses' ? `${MES3[+s.slice(5, 7) - 1]} ${s.slice(2, 4)}` : s.slice(0, 7), fuerte: escala === 'meses' && s.slice(5, 7) === '01' }); }
+            return out;
+        }
         function planHTML(scopeId) {
             const cal = calSets(), gp = gplan(), items = gp.items, sch = schedule(gp), ri = resInfo(gp, sch), D = sch.days, E = editMode;
             const scope = scopeId && globalNodes[scopeId] ? globalNodes[scopeId] : null, sid = scope ? esc(scope.id) : '';
             const rows = [], allI = [], walk = (n, d, vis) => {
+                if (!scope && !visible(n)) return;   // productos desactivados: fuera del Gantt global en visualización
                 const its = nodePlans()[n.id] || [], hid = planCollapsed.has(n.id);
                 if (vis) rows.push({ n, d, has: !!(its.length || n.children.length) });
                 its.forEach(i => { allI.push(i); if (vis && !hid) rows.push({ i, d: d + 1 }); });
@@ -40,7 +60,11 @@
                 <button onclick="proposeAlloc()" class="${tb('border-cyan-600 text-cyan-300')}" title="Reparte el esfuerzo según el peso (mínimo 40 %) y propone contrataciones">PROPONER REPARTO POR PESO</button>
                 <button onclick="planCollapseAll(${sc},true)" class="${tb()}" title="Pliega el árbol de la planificación">▸ COLAPSAR</button>
                 <button onclick="planCollapseAll(${sc},false)" class="${tb()}" title="Despliega todo el árbol">▾ EXPANDIR</button>
+                <span class="flex items-center gap-1" role="group" aria-label="Escala de tiempos">${Object.entries(ESCALAS).map(([k, x]) => `<button onclick="setPlanEscala('${k}')" class="${tb(planEscala() === k ? 'border-cyan-400 text-cyan-300' : '')}" aria-pressed="${planEscala() === k}" title="Escala: ${x.n}">${x.n.toUpperCase()}</button>`).join('')}<button onclick="planIrHoy()" class="${tb()}" title="Desplazar hasta hoy">HOY</button></span>
                 <button onclick="exportPlanCsv(${sc})" class="${tb()}">EXPORTAR CSV</button>
+                <button onclick="exportPlanPdf(${sc})" class="${tb()}" title="Gantt en PDF (A3 apaisado)">EXPORTAR PDF</button>
+                <button onclick="exportPlanProject(${sc})" class="${tb()}" title="Fichero XML de Microsoft Project (Archivo › Abrir en Project): EDT, fechas, avance, dependencias, recursos y festivos">EXPORTAR A PROJECT</button>
+                ${E ? `<label class="${tb('border-cyan-600 text-cyan-300')} cursor-pointer" title="XML de Microsoft Project (en Project: Archivo › Guardar como › XML). Muestra los cambios antes de aplicarlos">IMPORTAR DE PROJECT<input type="file" accept=".xml" class="hidden" onchange="importPlanProject(this,${sc})"></label>` : ''}
                 ${E ? `<label class="flex items-center gap-1">Inicio <input type="date" value="${esc(gp.start || fromDay(sch.baseDay))}" onchange="setPlanStart(this.value)" class="${INP}"></label>
                 <button onclick="openAct('','task',${sc})" class="${ADD_BTN}">+ ACTIVIDAD</button>
                 <button onclick="openAct('','ms',${sc})" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-400 text-xs font-bold px-4 py-2 rounded">+ HITO</button>
@@ -56,16 +80,15 @@
             if (!pts.length) return tools + kpis + '<div class="border-2 border-dashed border-slate-800 rounded-lg p-8 text-center text-slate-500 text-sm">Sin planificación todavía. ' + (E ? 'Añade actividades e hitos, o genéralos a partir de las tareas del nodo.' : 'Pulsa ✎ EDITAR para planificar.') + '</div>';
 
             let t0 = Math.min(...pts), t1 = Math.max(...pts);
-            const pad = Math.max((t1 - t0) * 0.3, 14);
+            const esc_ = planEscala(), ppd = ESCALAS[esc_].ppd;   // píxeles por día (null: ajustar al ancho)
+            const pad = ppd ? 10 : Math.max((t1 - t0) * 0.3, 14);
             t0 -= 3; t1 += pad;
             const pos = d => ((d - t0) / (t1 - t0)) * 100;
-            const ticks = [], dd = new Date(t0 * DAY);
-            dd.setUTCDate(1); dd.setUTCMonth(dd.getUTCMonth() + 1);
-            for (; dd.getTime() / DAY < t1; dd.setUTCMonth(dd.getUTCMonth() + 1)) ticks.push({ t: dd.getTime() / DAY, l: dd.toISOString().slice(0, 7) });
-            const k = ticks.length > 14 ? 3 : ticks.length > 7 ? 2 : 1, now = todayDay(), RH = 32;
+            const ticks = escalaTicks(esc_, t0, t1);
+            const k = ppd ? 1 : ticks.length > 14 ? 3 : ticks.length > 7 ? 2 : 1, now = todayDay(), RH = 32;
             const lw = Math.ceil(Math.max(...rows.map(x => (x.n ? x.n.name.length + 3 : x.i.name.length + 2) + x.d * 1.7)) + 4);
             let shade = '';
-            if (t1 - t0 <= 110) for (let x = Math.floor(t0); x < t1; x++) if (!isWork(x)) shade += `<div class="absolute top-0 bottom-0 bg-slate-800/50" style="left:${pos(x)}%;width:${100 / (t1 - t0)}%"></div>`;
+            if (ppd ? ppd >= 4 : t1 - t0 <= 110) for (let x = Math.floor(t0); x < t1; x++) if (!isWork(x)) shade += `<div class="absolute top-0 bottom-0 bg-slate-800/50" style="left:${pos(x)}%;width:${100 / (t1 - t0)}%"></div>`;
             const grid = shade + ticks.map(x => `<div class="absolute top-0 bottom-0 w-px bg-slate-800" style="left:${pos(x.t)}%"></div>`).join('')
                 + (now > t0 && now < t1 ? `<div class="absolute top-0 bottom-0 w-px bg-red-500/70" style="left:${pos(now)}%" title="Hoy"></div>` : '');
             const rowOf = {};
@@ -89,11 +112,11 @@
                     let a = null, b = null, planned = !!s;
                     if (s) { a = s.a; b = s.b; } else { const u = toDay(n.start), v = toDay(n.due); if (u !== null && v !== null) { a = u; b = v + 1; } }
                     const bar = a === null ? '' : `<div class="absolute top-2 h-4 rounded border border-slate-600 ${planned ? 'bg-slate-500/40' : 'bg-slate-700/30'} overflow-hidden" style="left:${pos(a)}%;width:${Math.max(pos(b) - pos(a), 0.6)}%" title="${esc(n.name)} · ${esc(fromDay(a))} → ${esc(fromDay(b - 1))}${planned ? ' (planificado)' : ''} · ${pct}%"><div class="h-full ${bc}" style="width:${pct}%"></div></div>${pctLbl(pos(a), Math.max(pos(b) - pos(a), 0.6), pct)}`;
-                    const ms = n.milestones.map((m, kk) => { const t = toDay(m.date); return t === null ? '' : `<div onclick="showMsBubble(event,'${esc(n.id)}',${kk})" class="absolute top-2.5 w-3 h-3 rotate-45 bg-cyan-400 border border-slate-900 cursor-pointer hover:scale-125" style="left:calc(${pos(t)}% - 6px)" title="${esc(m.title)} · ${esc(m.date)}"></div>`; }).join('');
+                    const ms = n.milestones.map((m, kk) => { const t = toDay(m.date); return t === null ? '' : `<div onclick="if(!window.__pdrag)showMsBubble(event,'${esc(n.id)}',${kk})" ${E ? `data-msdrag="pbs" data-nodo="${esc(n.id)}" data-k="${kk}" data-d="${t}" style="touch-action:none" ` : ''}class="absolute top-2.5 w-3 h-3 rotate-45 bg-cyan-400 border border-slate-900 ${E ? 'cursor-grab' : 'cursor-pointer'} hover:scale-125" style="left:calc(${pos(t)}% - 6px)" title="${esc(m.title)} · ${esc(m.date)}"></div>`; }).join('');
                     const own = n.owner ? `<span class="absolute top-2.5 text-[9px] whitespace-nowrap ${isSub(n.owner) ? 'text-violet-300' : 'text-slate-400'}" style="${a !== null ? (pos(b) > 76 && pos(a) > 38 ? `right:calc(${100 - pos(a)}% + 5px)` : `left:calc(${pos(b)}% + 5px)`) : 'left:4px'}">👤 ${esc(n.owner)}</span>` : '';
-                    return `<div class="relative flex items-center border-b border-slate-800/60 h-8">
-                        <div class="shrink-0 whitespace-nowrap text-xs font-bold text-white" style="width:${lw}ch;padding-left:${x.d * 10}px">${x.has ? `<span onclick="togglePlan('${esc(n.id)}')" class="inline-block w-4 text-slate-400 hover:text-cyan-300 cursor-pointer select-none" title="${planCollapsed.has(n.id) ? 'Desplegar' : 'Plegar'}">${planCollapsed.has(n.id) ? '▸' : '▾'}</span>` : '<span class="inline-block w-4"></span>'}<span onclick="goNode('${esc(n.id)}')" class="cursor-pointer hover:underline" title="Ir al nodo">${esc(n.name)}</span>${E ? ` <span onclick="openAct('','task','${esc(n.id)}')" class="text-cyan-400 cursor-pointer hover:text-cyan-300" title="Añadir actividad a este nodo">＋</span>` : ''}</div>
-                        <div class="relative flex-1 h-full">${bar}${ms}${own}</div></div>`;
+                    return `<div class="relative flex items-center border-b border-slate-800/60 h-8" data-fila="n:${esc(n.id)}">
+                        <div class="shrink-0 whitespace-nowrap text-xs font-bold text-white sticky left-0 z-10 bg-slate-900" style="width:${lw}ch;padding-left:${x.d * 10 + 12}px">${x.has ? `<span onclick="togglePlan('${esc(n.id)}')" class="inline-block w-4 text-slate-400 hover:text-cyan-300 cursor-pointer select-none" title="${planCollapsed.has(n.id) ? 'Desplegar' : 'Plegar'}">${planCollapsed.has(n.id) ? '▸' : '▾'}</span>` : '<span class="inline-block w-4"></span>'}<span onclick="goNode('${esc(n.id)}')" class="cursor-pointer hover:underline" title="Ir al nodo">${esc(n.name)}</span>${E ? ` <span onclick="openAct('','task','${esc(n.id)}')" class="text-cyan-400 cursor-pointer hover:text-cyan-300" title="Añadir actividad a este nodo">＋</span>` : ''}</div>
+                        <div class="relative flex-1 h-full" data-t0="${t0}" data-tn="${t1 - t0}">${bar}${ms}${own}</div></div>`;
                 }
                 const i = x.i, r = sch.res[i.id], ms = i.type === 'ms';
                 const who = (i.res || []).map(n => {
@@ -103,19 +126,19 @@
                 const dateTxt = ms ? esc(fromDay(r.s)) + (r.late ? ` ⚠ +${r.lateDays} d háb.` : '') : '';
                 const label = dateTxt || who ? `<span class="absolute top-2.5 text-[9px] ${r.late ? 'text-red-400' : 'text-slate-400'} whitespace-nowrap" style="${pos(ms ? r.s + 1 : r.e) > 76 && pos(r.s) > 38 ? `right:calc(${100 - pos(r.s)}% + ${ms ? 12 : 5}px)` : `left:calc(${pos(ms ? r.s + 1 : r.e)}% + ${ms ? 12 : 5}px)`}">${dateTxt}${dateTxt && who ? ' · ' : ''}${who ? '👤 ' + who : ''}</span>` : '';
                 const bar = ms
-                    ? `<div class="absolute top-2.5 w-3 h-3 rotate-45 ${r.late ? 'bg-red-500' : r.crit ? 'bg-amber-400' : 'bg-cyan-400'} border border-slate-900" style="left:calc(${pos(r.s)}% - 6px)" title="${esc(i.name)} · ${esc(fromDay(r.s))}"></div>`
+                    ? `<div ${E ? `data-msdrag="plan" data-id="${esc(i.id)}" data-d="${r.s}" ` : ''}class="absolute top-2.5 w-3 h-3 rotate-45 ${r.late ? 'bg-red-500' : r.crit ? 'bg-amber-400' : 'bg-cyan-400'} border ${ancla(i) ? 'border-white ring-1 ring-cyan-300' : 'border-slate-900'} ${E ? 'cursor-grab' : ''}" style="left:calc(${pos(r.s)}% - 6px);touch-action:none" title="${esc(i.name)} · ${esc(fromDay(r.s))}${ancla(i) ? ` · anclado a ${esc(anclaTxt(i))}` : ''}"></div>`
                     : `<div class="absolute top-2 h-4 rounded border ${r.crit ? 'bg-red-500/30 border-red-400' : 'bg-cyan-500/30 border-slate-600'} overflow-hidden cursor-grab" data-drag="move" data-id="${esc(i.id)}" data-s="${r.s}" data-e="${r.e}" style="left:${pos(r.s)}%;width:${Math.max(pos(r.e) - pos(r.s), 0.6)}%;touch-action:none" title="${esc(i.name)} · ${esc(fromDay(r.s))} → ${esc(fromDay(r.e - 1))} · ${r.ef - r.es} d háb. · peso ${i.w ?? 1} · holgura ${r.slack} d · arrastra para mover; tira de los bordes para alargar o acortar"><div class="h-full ${r.crit ? 'bg-red-500' : 'bg-cyan-500'} pointer-events-none" style="width:${i.pr || 0}%"></div><div data-drag="l" class="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div><div data-drag="r" class="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div></div>${pctLbl(pos(r.s), Math.max(pos(r.e) - pos(r.s), 0.6), i.pr || 0)}`;
-                return `<div ${E ? `onclick="if(!window.__pdrag)openAct('${esc(i.id)}')"` : ''} class="relative flex items-center border-b border-slate-800/60 h-8 ${E ? 'cursor-pointer hover:bg-slate-800/40' : ''}">
-                    <div class="shrink-0 whitespace-nowrap text-xs ${ms ? 'text-cyan-300' : 'text-slate-300'}" style="width:${lw}ch;padding-left:${x.d * 10}px">${ms ? '◆ ' : ''}<span onclick="event.stopPropagation();goNode('${esc(i.nodeId)}')" class="cursor-pointer hover:underline" title="Ir al nodo: ${esc((globalNodes[i.nodeId] || {}).name || '')}">${esc(i.name)}</span></div>
+                return `<div ${E ? `onclick="if(!window.__pdrag)openAct('${esc(i.id)}')"` : ''} class="relative flex items-center border-b border-slate-800/60 h-8 ${E ? 'cursor-pointer hover:bg-slate-800/40' : ''}" data-fila="a:${esc(i.id)}">
+                    <div class="shrink-0 whitespace-nowrap text-xs ${ms ? 'text-cyan-300' : 'text-slate-300'} sticky left-0 z-10 bg-slate-900" style="width:${lw}ch;padding-left:${x.d * 10 + 12}px">${ms ? '◆ ' : ''}<span onclick="event.stopPropagation();goNode('${esc(i.nodeId)}')" class="cursor-pointer hover:underline" title="Ir al nodo: ${esc((globalNodes[i.nodeId] || {}).name || '')}">${esc(i.name)}</span></div>
                     <div class="relative flex-1 h-full" data-t0="${t0}" data-tn="${t1 - t0}">${bar}${label}</div></div>`;
             }).join('');
             const names = new Set(sItems.flatMap(i => i.res || [])), nOver = [...names].reduce((s, n) => s + (ri[n] ? ri[n].over : 0), 0);
             const resRows = Object.entries(ri).filter(([n]) => names.has(n)).sort((a, b) => b[1].effort - a[1].effort).map(([n, o]) => `<tr class="border-t border-slate-700"><td class="py-1 pr-2 ${o.over ? 'text-red-400 font-bold' : isHire(n) ? 'text-amber-300' : isSub(n) ? 'text-violet-300' : 'text-white'}">${esc(n)}</td><td class="text-right font-mono">${o.n}</td><td class="text-right font-mono">${+o.effort.toFixed(1)} d·p</td><td class="text-right font-mono ${o.peak > 100.001 ? 'text-red-400' : ''}">${o.peak}%</td><td class="pl-3 ${o.over ? 'text-red-400' : 'text-green-400'}">${o.over ? o.over + ' día(s) en sobrecarga' : 'sin sobrecarga'}</td></tr>`).join('');
             const nHires = new Set(items.flatMap(i => (i.res || []).filter(isHire))).size;
             return tools + kpis + `
-                <div class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-lg p-3">
-                    <div style="min-width:${Math.max(680, lw * 8 + 480)}px">
-                        <div class="relative flex h-6 text-[10px] text-slate-500"><div class="shrink-0" style="width:${lw}ch"></div><div class="relative flex-1">${ticks.map((t, n) => n % k ? '' : `<span class="absolute" style="left:${pos(t.t)}%">${t.l}</span>`).join('')}</div></div>
+                <div id="gantt-scroll" class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-lg py-3 pr-3" data-hoy="${now > t0 && now < t1 ? (now - t0) / (t1 - t0) : ''}" data-lw="${lw}">
+                    <div style="${ppd ? `width:calc(${lw}ch + ${Math.round((t1 - t0) * ppd)}px)` : `min-width:${Math.max(680, lw * 8 + 480)}px`}">
+                        <div class="relative flex h-6 text-[10px] text-slate-500"><div class="shrink-0 sticky left-0 z-10 bg-slate-900" style="width:${lw}ch"></div><div class="relative flex-1">${ticks.map((t, n) => n % k ? '' : `<span class="absolute whitespace-nowrap ${t.fuerte ? 'text-slate-300 font-bold' : ''}" style="left:${pos(t.t)}%;padding-left:2px">${t.l}</span>`).join('')}</div></div>
                         <div class="relative">
                             <div class="absolute inset-y-0 right-0 pointer-events-none" style="left:${lw}ch">${grid}</div>
                             <svg class="absolute pointer-events-none" style="left:${lw}ch;top:0;height:${rows.length * RH}px;width:calc(100% - ${lw}ch)">${lines}</svg>

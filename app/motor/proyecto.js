@@ -50,7 +50,7 @@ const du = (u, nombre, nota) => ({ cuenta: 'DEMO\\' + u, usuario: u, dominio: 'D
 export const DEMO_USUARIOS = [
   du('ana', 'Ana Ruiz', 'superusuario'), du('luis', 'Luis Gómez', 'técnico y revisor de Requisitos · técnico de V&V'), du('eva', 'Eva Martín', 'responsable de Requisitos'),
   du('mcastillo', 'M. Castillo', 'administrador y responsable de V&V (Chief Engineer)'), du('lprieto', 'L. Prieto', 'técnico de V&V (Responsable del ensayo)'), du('nferrer', 'N. Ferrer', 'revisor de V&V (Calidad, Gestor de claves)'),
-  du('marta', 'Marta Sanz', 'sin roles: solo lectura')];
+  du('marta', 'Marta Sanz', 'sin roles: solo lectura en todos los módulos')];
 const K_ID = 'vertice-identidad-demo';
 export function identidadDemo() {
   let c = null;
@@ -230,6 +230,25 @@ export function rolesEn(R, cuenta, id) {
   const u = usuarioDe(R, cuenta); if (!vigente(u)) return [];
   return u.super ? MOD.catalogo(R, id).map(r => r.id) : rolesDe(R, u, id);
 }
+/* Acceso de una persona a un módulo: 'rol' (tiene rol o es superusuario), 'lectura' (sin rol, con solo lectura concedida)
+   o 'no' (no lo ve: ni en la pantalla inicial ni por un enlace). Sin registro de usuarios (proyectos antiguos), 'lectura'. */
+export function accesoModulo(R, cuenta, id) {
+  if (!R) return 'lectura';
+  const u = usuarioDe(R, cuenta); if (!vigente(u)) return 'no';
+  if (u.super || rolesDe(R, u, id).length) return 'rol';
+  return (u.lectura || []).includes(id) ? 'lectura' : 'no';
+}
+/* Al arrancar un módulo (y al releer el registro): sin acceso, vuelve a la pantalla inicial, que explica por qué.
+   Devuelve true si puede seguir. */
+export function exigirAcceso(R, cuenta, id) {
+  if (accesoModulo(R, cuenta, id) !== 'no') return true;
+  if (typeof location === 'undefined' || typeof location.replace !== 'function') return false;
+  const ruta = location.pathname || '', raiz = ruta.includes('/modulos/') ? ruta.slice(0, ruta.indexOf('/modulos/') + 1) : './';
+  const u = new URLSearchParams(location.search || '').get('usuario');   // demostración: el mismo usuario
+  location.replace(raiz + 'inicio.html?elegir&sinacceso=' + encodeURIComponent(id) + (u ? '&usuario=' + encodeURIComponent(u) : ''));
+  return false;
+}
+export const modulosVisibles = (R, cuenta) => MOD.modulos().filter(m => accesoModulo(R, cuenta, m.id) !== 'no');
 export const funcionesDe = (R, u, id) => claveF(id) ? (u?.[claveF(id)] || []).slice() : [];
 export const nombreRol = (R, id, rol) => MOD.nombreRol(R, id, rol);
 /* ambito: el id (o la clave) de un módulo: gestiona sus roles y funciones (su Administrador); 'alta': dar de alta personas. */
@@ -262,11 +281,11 @@ export function registroVacio(proyecto = {}) {
   for (const x of extrasRegistro()) { if (x.adoptado) R[x.adoptado] = false; if (x.catalogo) R[x.catalogo] = []; }
   return R;
 }
-const usuarioVacio = o => { const u = { clave: '', cuenta: null, nombre: '', acceso: true, activo: true, super: false, ...o }; for (const k of claves()) u[k] = u[k] || []; return u; };
+const usuarioVacio = o => { const u = { clave: '', cuenta: null, nombre: '', acceso: true, activo: true, super: false, lectura: [], ...o }; u.lectura = u.lectura || []; for (const k of claves()) u[k] = u[k] || []; return u; };
 export function normalizar(d) {
   d.usuarios = d.usuarios || {}; d.registro = d.registro || [];
   for (const x of extrasRegistro()) if (x.catalogo) d[x.catalogo] = d[x.catalogo] || [];
-  for (const u of Object.values(d.usuarios)) { for (const k of claves()) u[k] = u[k] || []; u.acceso = u.acceso !== false; u.activo = u.activo !== false; u.super = !!u.super; }
+  for (const u of Object.values(d.usuarios)) { for (const k of claves()) u[k] = u[k] || []; u.lectura = u.lectura || []; u.acceso = u.acceso !== false; u.activo = u.activo !== false; u.super = !!u.super; }
   return d;
 }
 export async function leerRegistro(io, P) {
@@ -359,14 +378,96 @@ export function guardarUsuario(R, actor, datos) {
   const general = ['cuenta', 'nombre', 'acceso', 'activo', 'super'].filter(cambia);
   if (cur && general.length && !sup) throw new Error(`Solo un superusuario cambia ${general.join(', ')} de un usuario existente`);
   if (!cur && cambia('super') && !sup) throw new Error('Solo un superusuario nombra superusuarios');
+  const lecCambia = m => datos.lectura !== undefined && (datos.lectura || []).includes(m.id) !== (n.lectura || []).includes(m.id);
+  for (const m of mods) if (lecCambia(m) && !g[clave(m.id)]) throw new Error(`La solo lectura de ${m.nombre} la concede ${quienGestiona(m.id)} o un superusuario`);
   for (const m of mods) { const k = clave(m.id), kf = claveF(m.id); if ((cambia(k) || (kf && cambia(kf))) && !g[k]) throw new Error(`Los roles${kf ? ' y funciones' : ''} de ${m.nombre} los asigna ${quienGestiona(m.id)} o un superusuario`); }
+  const lecAntes = (n.lectura || []).slice();
   const campos = ['cuenta', 'nombre', 'acceso', 'activo', 'super', ...claves()];
   for (const k of campos) if (datos[k] !== undefined) n[k] = M.clone(datos[k]);
+  if (datos.lectura !== undefined) n.lectura = mods.map(m => m.id).filter(id => (datos.lectura || []).includes(id));
   n.nombre = String(n.nombre || '').trim(); n.cuenta = n.acceso ? String(n.cuenta || '').trim() : (n.cuenta ? String(n.cuenta).trim() : null);
   if (!cur) { n.clave = n.acceso && n.cuenta ? 'c:' + bajo(n.cuenta) : 'p:' + slug(n.nombre); let k = n.clave, i = 2; while (R.usuarios[k]) k = n.clave + '-' + i++; n.clave = k; }
   n.ver = (cur?.ver || 0) + 1; R.usuarios[n.clave] = n;
-  const det = cur ? [general.length ? 'cambia ' + general.join(', ') : '', ...mods.filter(m => !M.igual(cur[clave(m.id)] || [], n[clave(m.id)])).map(m => 'roles de ' + m.nombre), ...mods.filter(m => claveF(m.id) && !M.igual(cur[claveF(m.id)] || [], n[claveF(m.id)])).map(m => 'funciones de ' + m.nombre)].filter(Boolean).join('; ') : 'Alta' + (n.acceso ? '' : ' (sin acceso)');
+  const det = cur ? [general.length ? 'cambia ' + general.join(', ') : '', ...mods.filter(m => !M.igual(cur[clave(m.id)] || [], n[clave(m.id)])).map(m => 'roles de ' + m.nombre), ...mods.filter(m => claveF(m.id) && !M.igual(cur[claveF(m.id)] || [], n[claveF(m.id)])).map(m => 'funciones de ' + m.nombre), ...mods.filter(m => lecAntes.includes(m.id) !== n.lectura.includes(m.id)).map(m => (n.lectura.includes(m.id) ? 'solo lectura en ' : 'sin acceso a ') + m.nombre)].filter(Boolean).join('; ') : 'Alta' + (n.acceso ? '' : ' (sin acceso)');
   return [{ tipo: cur ? 'cambio' : 'alta', objetivo: n.clave, detalle: det || 'Sin cambios' }];
+}
+// ---------------------------------------------------------------- usuarios por CSV
+/* Columnas: cuenta;nombre;superusuario;<id de cada módulo>;funciones_<id> (módulos con funciones). En la columna de un
+   módulo: sus roles (admin, resp, tec, rev, su nombre o el id propio del módulo) y/o «lectura», separados por «|»; vacío =
+   sin acceso. Sin cuenta: persona sin acceso a la aplicación (solo para las funciones). Separador ; , o tabulador. */
+const sinTilde = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+const SI = new Set(['si', 'x', '1', 'true', 'yes']);
+export function columnasCsvUsuarios() {
+  return ['cuenta', 'nombre', 'superusuario', ...MOD.modulos().map(m => m.id), ...MOD.modulos().filter(m => claveF(m.id)).map(m => 'funciones_' + m.id)];
+}
+export function usuariosACsv(R) {
+  const cols = columnasCsvUsuarios(), q = v => /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  const fila = u => cols.map(c => {
+    if (c === 'cuenta') return u.cuenta || ''; if (c === 'nombre') return u.nombre; if (c === 'superusuario') return u.super ? 'sí' : '';
+    if (c.startsWith('funciones_')) return (u[claveF(c.slice(10))] || []).join('|');
+    return [...(u[clave(c)] || []), ...((u.lectura || []).includes(c) ? ['lectura'] : [])].join('|');
+  }).map(q).join(';');
+  return [cols.join(';'), ...Object.values(R.usuarios).filter(u => u.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(fila)].join('\n') + '\n';
+}
+function leerCsv(texto) {
+  const lineas = String(texto || '').replace(/^﻿/, '').split(/\r?\n/), cab = lineas[0] || '';
+  const sep = [';', '\t', ','].sort((a, b) => cab.split(b).length - cab.split(a).length)[0];
+  const celdas = l => { const out = []; let c = '', q = false; for (let i = 0; i < l.length; i++) { const ch = l[i]; if (q) { if (ch === '"' && l[i + 1] === '"') { c += '"'; i++; } else if (ch === '"') q = false; else c += ch; } else if (ch === '"') q = true; else if (ch === sep) { out.push(c); c = ''; } else c += ch; } out.push(c); return out.map(x => x.trim()); };
+  return { cab: celdas(cab).map(sinTilde), filas: lineas.slice(1).map((l, i) => ({ linea: i + 2, v: celdas(l) })).filter(f => f.v.some(Boolean)) };
+}
+/* Analiza el CSV sobre una copia del registro y devuelve qué haría cada fila: { filas: [{linea, nombre, cuenta, accion, errores}], bajas, errores }.
+   modo: 'añadir' (altas y cambios) o 'sustituir' (además, baja de quien no está en el CSV; solo superusuario). */
+function procesarCsv(C, actor, texto, modo) {
+  const R = C, ev = [], { cab, filas } = leerCsv(texto), errores = [], out = [];
+  const col = n => cab.indexOf(n), mods = MOD.modulos();
+  const colMod = m => { const i = col(m.id); return i >= 0 ? i : col(sinTilde(m.nombre)); };
+  if (col('nombre') < 0) errores.push('Falta la columna «nombre». Columnas: ' + columnasCsvUsuarios().join(';'));
+  if (modo === 'sustituir' && !esSuper(R, actor)) errores.push('Solo un superusuario sustituye la lista de usuarios');
+  if (errores.length) return { filas: [], bajas: [], errores, ev };
+  const vistos = new Set();
+  for (const f of filas) {
+    const v = i => (i >= 0 ? f.v[i] || '' : ''), errs = [];
+    const cuenta = v(col('cuenta')), nombre = v(col('nombre'));
+    if (!nombre) { out.push({ linea: f.linea, nombre, cuenta, accion: 'error', errores: ['Falta el nombre'] }); continue; }
+    const cur = cuenta ? usuarioDe(C, cuenta) : Object.values(C.usuarios).find(u => !u.acceso && bajo(u.nombre) === bajo(nombre));
+    const datos = { clave: cur?.clave, nombre, cuenta: cuenta || null, acceso: !!cuenta };
+    if (col('superusuario') >= 0) datos.super = SI.has(sinTilde(v(col('superusuario'))));
+    const lectura = [];
+    for (const m of mods) {
+      const i = colMod(m); if (i < 0) continue;
+      const roles = [];
+      for (const t of v(i).split('|').map(sinTilde).filter(Boolean)) {
+        if (t === 'lectura' || t === 'solo lectura') { lectura.push(m.id); continue; }
+        const est = Object.entries(MOD.ROLES_ESTANDAR).find(([k, r]) => k === t || sinTilde(r.nombre) === t);
+        const r = est ? MOD.idRol(m.id, est[0]) : MOD.catalogo(C, m.id).find(x => sinTilde(x.id) === t || sinTilde(x.nombre) === t)?.id;
+        if (r) roles.push(r); else errs.push(`${m.nombre}: rol desconocido «${t}»`);
+      }
+      datos[clave(m.id)] = cuenta ? [...new Set(roles)] : [];
+      const kf = claveF(m.id), jf = col('funciones_' + m.id);
+      if (kf && jf >= 0) datos[kf] = v(jf).split('|').map(sinTilde).filter(Boolean).map(t => MOD.funciones(C, m.id).find(x => sinTilde(x.id) === t || sinTilde(x.nombre) === t)?.id || (errs.push(`${m.nombre}: función desconocida «${t}»`), null)).filter(Boolean);
+    }
+    if (mods.some(m => colMod(m) >= 0)) datos.lectura = cuenta ? lectura : [];
+    if (!errs.length) {
+      const antes = cur ? JSON.stringify(cur) : '';
+      try { ev.push(...guardarUsuario(C, actor, datos)); } catch (e) { errs.push(e.message); }
+      const n = usuarioDe(C, cuenta) || (cur && C.usuarios[cur.clave]) || Object.values(C.usuarios).find(u => bajo(u.nombre) === bajo(nombre));
+      if (n) vistos.add(n.clave);
+      if (!errs.length) { out.push({ linea: f.linea, nombre, cuenta, accion: !cur ? 'alta' : M.igual({ ...C.usuarios[cur.clave], ver: cur.ver }, JSON.parse(antes)) ? 'igual' : 'cambio', errores: [] }); continue; }
+    }
+    out.push({ linea: f.linea, nombre, cuenta, accion: 'error', errores: errs });
+  }
+  const bajas = modo === 'sustituir' ? Object.values(C.usuarios).filter(u => u.activo && !vistos.has(u.clave) && !(u.cuenta && bajo(u.cuenta) === bajo(actor))).map(u => u.clave) : [];
+  return { filas: out, bajas, errores, ev };
+}
+export function analizarCsvUsuarios(R, actor, texto, { modo = 'añadir' } = {}) { const { ev, ...r } = procesarCsv(M.clone(R), actor, texto, modo); return r; }
+/* Aplica el CSV (dentro de modificarRegistro). Si alguna fila tiene errores, no aplica nada. */
+export function aplicarCsvUsuarios(R, actor, texto, { modo = 'añadir' } = {}) {
+  const a = analizarCsvUsuarios(R, actor, texto, { modo }), malas = a.filas.filter(f => f.accion === 'error');
+  if (a.errores.length || malas.length) throw new Error([...a.errores, ...malas.map(f => `línea ${f.linea}: ${f.errores.join('; ')}`)].join(' · '));
+  const r = procesarCsv(R, actor, texto, modo), ev = r.ev.filter(e => e.detalle !== 'Sin cambios');
+  for (const k of r.bajas) ev.push(...guardarUsuario(R, actor, { clave: k, activo: false }));
+  ev.forEach(e => { e.detalle = (e.detalle || '') + ' (CSV)'; });
+  return ev;
 }
 /* Crea el registro: el creador es el primer superusuario. semilla: { modulo, usuarios: [{cuenta, nombre, activo, roles, alta}] },
    los usuarios que ya tenía un módulo (el almacén de Requisitos anterior al registro común), que conservan sus roles. */
@@ -449,6 +550,7 @@ export function crearRegistroDemo(io, P) {
     for (const d of DEMO_USUARIOS) {
       const c = 'c:' + bajo(d.cuenta), u = usuarioVacio({ clave: c, cuenta: d.cuenta, nombre: d.nombre, super: d === ana, alta: M.ahora(), ver: 1 });
       for (const m of MOD.modulos()) u[clave(m.id)] = (m.demo?.porCuenta?.[d.cuenta] || []).map(e => MOD.idRol(m.id, e)).filter(Boolean);
+      u.lectura = MOD.modulos().map(m => m.id); // en la demostración todos recorren los cuatro módulos (sin rol: solo lectura)
       porNombre.set(d.nombre, R.usuarios[c] = u);
     }
     for (const m of MOD.modulos()) for (const [rol, ps] of Object.entries(m.demo?.porNombre || {})) for (const p of ps) {

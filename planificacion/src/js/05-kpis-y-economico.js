@@ -1,6 +1,9 @@
 
         // ---------- TRL ----------
-        const productsList = () => { const pr = Object.values(globalNodes).filter(x => /^product$/i.test(x.type)); return pr.length ? pr : treeRoots; };
+        // Productos desactivados (se activan y desactivan en modo edición): en visualización no aparecen en el inicio, los
+        // indicadores, el Gantt global ni los informes; sus datos, tareas y trazas se conservan.
+        const visible = n => editMode || !(prodOf(n) || {}).inactive;
+        const productsList = () => { const pr = Object.values(globalNodes).filter(x => /^product$/i.test(x.type)); return pr.length ? pr.filter(visible) : treeRoots; };
         const TRL_DESC = ['—', 'Principios básicos observados', 'Concepto tecnológico formulado', 'Prueba de concepto experimental', 'Validación en laboratorio', 'Validación en entorno relevante', 'Prototipo demostrado en entorno relevante', 'Prototipo demostrado en entorno operativo', 'Sistema completo y cualificado', 'Sistema probado en misión real'];
         const trlDesc = v => TRL_DESC[parseInt(v)] || '';
         function openTrl(id) {
@@ -14,7 +17,7 @@
         function prodOf(n) { let p = n; while (p) { if (/^product$/i.test(p.type)) return p; p = globalNodes[p.parentId]; } return null; }
         function scopeNodes() {
             const prods = Object.values(globalNodes).filter(x => /^product$/i.test(x.type));
-            return (prods.length ? prods : treeRoots).flatMap(allNodes);
+            return (prods.length ? prods.filter(visible) : treeRoots).flatMap(allNodes);
         }
         function showList(status) {
             const today = new Date().toISOString().slice(0, 10);
