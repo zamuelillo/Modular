@@ -19,7 +19,7 @@ async function proyecto() {
 }
 
 test('cuatro módulos con roles estándar: el registro de la demo asigna los de Planificación y Calificación', async () => {
-  assert.deepEqual(MOD.ids(), ['requisitos', 'vv', 'planificacion', 'calificacion']);
+  assert.deepEqual(MOD.ids(), ['requisitos', 'vv', 'planificacion', 'calificacion', 'roadmap']);
   const io = await proyecto(), R = await PR.leerRegistro(io, P);
   assert.deepEqual(PR.rolesEn(R, eva.cuenta, 'planificacion'), ['admin', 'resp']); assert.deepEqual(PR.rolesEn(R, luis.cuenta, 'planificacion'), ['tec']);
   assert.deepEqual(PR.rolesEn(R, castillo.cuenta, 'planificacion'), ['rev']); assert.deepEqual(PR.rolesEn(R, ferrer.cuenta, 'calificacion'), ['rev']);

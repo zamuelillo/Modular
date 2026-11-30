@@ -33,15 +33,15 @@ test('acceso: con rol, solo lectura concedida o sin acceso; el superusuario lo v
 test('CSV de usuarios: exportar, analizar con errores por línea, añadir, cambiar y sustituir', async () => {
   const io = await demo(); let R = await registro(io);
   const csv = PR.usuariosACsv(R), cab = csv.split('\n')[0];
-  assert.equal(cab, 'cuenta;nombre;superusuario;requisitos;vv;planificacion;calificacion;funciones_vv');
+  assert.equal(cab, 'cuenta;nombre;superusuario;requisitos;vv;planificacion;calificacion;roadmap;funciones_vv');
   // Volver a cargar lo exportado no cambia nada
   assert.ok(PR.analizarCsvUsuarios(R, ana.cuenta, csv).filas.every(f => f.accion === 'igual'), 'exportar e importar es estable');
   const nuevo = [cab,
-    'DEMO\\pablo;Pablo Ortiz;;Técnico;lectura;;rev|lectura;',
-    'DEMO\\luis;Luis Gómez;;admin|tec;tec;;;resp',
-    ';Piloto externo;;;;;;Piloto',
-    'DEMO\\mal;Mal;;jefe;;;;',
-    ';;;;;;;'].join('\n');
+    'DEMO\\pablo;Pablo Ortiz;;Técnico;lectura;;rev|lectura;;',
+    'DEMO\\luis;Luis Gómez;;admin|tec;tec;;;;resp',
+    ';Piloto externo;;;;;;;Piloto',
+    'DEMO\\mal;Mal;;jefe;;;;;',
+    ';;;;;;;;'].join('\n');
   const a = PR.analizarCsvUsuarios(R, ana.cuenta, nuevo);
   assert.deepEqual(a.filas.map(f => [f.linea, f.accion]), [[2, 'alta'], [3, 'cambio'], [4, 'alta'], [5, 'error']]);
   assert.match(a.filas[3].errores.join(), /rol desconocido «jefe»/);
@@ -58,14 +58,14 @@ test('CSV de usuarios: exportar, analizar con errores por línea, añadir, cambi
   assert.equal(piloto.acceso, false); assert.ok(piloto.vv.length === 1);
   assert.match(R.registro.at(-1).detalle, /\(CSV\)/);
   // Sustituir: solo el superusuario; da de baja a quien no está (nunca a sí mismo)
-  const solo = [cab, 'DEMO\\pablo;Pablo Ortiz;;tec;;;;'].join('\n');
+  const solo = [cab, 'DEMO\\pablo;Pablo Ortiz;;tec;;;;;'].join('\n');
   assert.deepEqual(PR.analizarCsvUsuarios(R, luis.cuenta, solo, { modo: 'sustituir' }).errores, ['Solo un superusuario sustituye la lista de usuarios']);
   const s = PR.analizarCsvUsuarios(R, ana.cuenta, solo, { modo: 'sustituir' });
   assert.ok(s.bajas.length >= 5 && !s.bajas.includes(PR.usuarioDe(R, ana.cuenta).clave));
   R = await PR.modificarRegistro(io, P, ana, R => PR.aplicarCsvUsuarios(R, ana.cuenta, solo, { modo: 'sustituir' }));
   assert.equal(PR.usuarioDe(R, luis.cuenta).activo, false); assert.equal(PR.usuarioDe(R, ana.cuenta).activo, true);
   // Un administrador de módulo solo carga los roles de su módulo
-  const ajeno = [cab, 'DEMO\\pablo;Pablo Ortiz;;tec;;;admin;'].join('\n');
+  const ajeno = [cab, 'DEMO\\pablo;Pablo Ortiz;;tec;;;admin;;'].join('\n');
   R = await PR.modificarRegistro(io, P, ana, R => PR.guardarUsuario(R, ana.cuenta, { clave: PR.usuarioDe(R, luis.cuenta).clave, activo: true }));
   assert.match(PR.analizarCsvUsuarios(R, luis.cuenta, ajeno).filas[0].errores.join(), /Calificación/);
 });

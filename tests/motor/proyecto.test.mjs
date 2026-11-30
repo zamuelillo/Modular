@@ -25,7 +25,7 @@ test('estructura: requisitos, usuarios, vv, mensajes y enlaces en subcarpetas de
   const doc = await V.leerOficial(io, P); assert.equal(doc.proyecto.codigo, 'UAV-X1');
   await V.escribirResumen(io, P, { ensayos: [] }); await V.enviarMensaje(io, P, { tipo: 'nota', texto: 'x' });
   const dirs = new Set((await kv.keys(P + '/')).map(k => k.slice(P.length + 1).split('/')[0]));
-  assert.deepEqual([...dirs].sort(), ['mensajes', 'proyecto.json', 'requisitos', 'usuarios', 'vv']);
+  assert.deepEqual([...dirs].sort(), ['mensajes', 'proyecto.json', 'requisitos', 'roadmap', 'usuarios', 'vv']);
 });
 
 test('almacén antiguo con requisitos.json en la raíz: se sigue abriendo donde está', async () => {

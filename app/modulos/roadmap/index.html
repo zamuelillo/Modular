@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost http://localhost:* http://127.0.0.1:*; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vértice · Roadmap</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/sinermap.css">
+<link rel="stylesheet" href="../../motor/interfaz/interfaz.css">
+<style>body{margin:0;font:14px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif} #cab{margin:0 0 8px} .sm-top .brand{min-width:0} #ro{margin:0 0 8px;padding:8px 12px;border-radius:8px;border:1px solid var(--warn,#c98a00);font-size:13px}</style>
+</head>
+<body>
+<header id="cab"></header>
+<div id="ro" hidden></div>
+
+<div class="wrap">
+  <div class="topbar">
+  <div class="top sm-top">
+    <div class="brand"><span class="mute small" id="scen"></span></div>
+    <div class="ctrl">
+      <label class="lbl" for="fecha">Fecha de situación</label>
+      <input type="date" id="fecha">
+      <button class="btn" data-act="reset" id="resetBtn">Reiniciar simulación</button>
+      <button class="btn" data-act="storage" id="stBtn" hidden>Almacenamiento</button>
+      <button class="btn" data-act="help">Instrucciones</button>
+      <button class="btn pri" data-act="exec">Vista ejecutiva</button>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <a href="#cartera" data-v="cartera">Cartera</a>
+    <a href="#sinergias" data-v="sinergias">Sinergias</a>
+    <a href="#calendario" data-v="calendario">Infraestructura</a>
+    <a href="#decisiones" data-v="decisiones">Decisiones</a>
+    <a href="#capacidades" data-v="capacidades">Capacidades</a>
+    <a href="#roadmap" data-v="roadmap">Roadmap</a>
+    <a href="#grafos" data-v="grafos">Grafos</a>
+    <a href="#datos" data-v="datos">Datos</a>
+  </nav>
+  </div>
+  <section class="kpis" id="kpis"></section>
+  <div class="main">
+    <div class="stack" id="view"></div>
+    <aside class="panel" style="align-content:start">
+      <div class="row between"><h2>Registro de impacto</h2><span class="lbl" id="logn"></span></div>
+      <div class="log" id="log"></div>
+    </aside>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+<div class="ov" id="ov" hidden></div>
+<script>window.ROADMAP_ESPERA = true;   // SinerMap arranca cuando Vértice ha preparado el puente (js/app.js)</script>
+<script src="js/sinermap.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

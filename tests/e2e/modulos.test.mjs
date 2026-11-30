@@ -5,18 +5,18 @@ import assert from 'node:assert/strict';
 import { arrancar, pagina, erroresReales } from './entorno.mjs';
 
 let E; before(async () => { E = await arrancar(); }); after(async () => { await E?.cerrar(); });
-const MODULOS = [[1, 'requisitos', 'Requisitos'], [2, 'vv', 'V&V'], [3, 'planificacion', 'Planificación'], [4, 'calificacion', 'Calificación']];
+const MODULOS = [[1, 'requisitos', 'Requisitos'], [2, 'vv', 'V&V'], [3, 'planificacion', 'Planificación'], [4, 'calificacion', 'Calificación'], [5, 'roadmap', 'Roadmap']];
 
-test('pantalla inicial: cuatro módulos con su tecla, y cada uno con la cabecera común sobre el proyecto activo', { timeout: 240000 }, async () => {
+test('pantalla inicial: los cinco módulos con su tecla, y cada uno con la cabecera común sobre el proyecto activo', { timeout: 240000 }, async () => {
   const page = await pagina(E);
   await page.ir('inicio.html?elegir', 2500);
   const tarjetas = await page.$$eval('.perfil h2', e => e.map(x => x.textContent.trim()));
-  assert.equal(tarjetas.length, 4, JSON.stringify(tarjetas));
+  assert.equal(tarjetas.length, MODULOS.length, JSON.stringify(tarjetas));
   // Un módulo por línea (independiente de cuántos vea cada usuario), todos visibles sin desplazarse (1400×900); «Usuarios y roles» plegado
   const caja = await page.evaluate(() => ({ tops: [...new Set([...document.querySelectorAll('.perfil')].map(b => Math.round(b.getBoundingClientRect().top)))],
     fondo: Math.max(...[...document.querySelectorAll('.perfil')].map(b => b.getBoundingClientRect().bottom)), usu: document.getElementById('usu').open,
     texto: [...document.querySelectorAll('.perfil')].map(b => b.innerText.replace(/\s+/g, ' ')) }));
-  assert.equal(caja.tops.length, 4, 'una línea por módulo'); assert.ok(caja.fondo < 900, 'visibles sin desplazarse'); assert.equal(caja.usu, false, 'usuarios plegado');
+  assert.equal(caja.tops.length, MODULOS.length, 'una línea por módulo'); assert.ok(caja.fondo < 900, 'visibles sin desplazarse'); assert.equal(caja.usu, false, 'usuarios plegado');
   assert.ok(await page.$$eval('.perfil', bs => bs.every(b => b.getBoundingClientRect().height < 64)), 'cada módulo en una sola línea');
   for (const [tecla, id, nombre] of MODULOS) {
     await page.modulo(tecla);
@@ -47,9 +47,9 @@ test('en un móvil (390 px) ningún módulo se sale de la pantalla', { timeout: 
   await page.cerrar();
 });
 
-test('modo oscuro: los cuatro módulos usan la paleta oscura de Vértice', { timeout: 240000 }, async () => {
+test('modo oscuro: los cuatro módulos usan la paleta oscura de Vértice (Roadmap, de SinerMap, aún solo en claro)', { timeout: 240000 }, async () => {
   const page = await pagina(E); await page.emulateMedia({ colorScheme: 'dark' });
-  for (const [tecla, id] of MODULOS) {
+  for (const [tecla, id] of MODULOS.filter(m => m[1] !== 'roadmap')) {
     await page.modulo(tecla, 4000);
     const fondo = await page.evaluate(() => getComputedStyle(document.querySelector('.vx-cab')).backgroundColor);
     const [r, g, b] = fondo.match(/\d+/g).map(Number);

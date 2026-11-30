@@ -1,0 +1,77 @@
+{
+  "formato": "vertice-modulo",
+  "version": 3,
+  "id": "roadmap",
+  "nombre": "Roadmap",
+  "descripcion": "Estrategia convergente: familias, nodos tecnológicos, decisiones con punto de no retorno, capacidades e IOC.",
+  "icono": "arbol",
+  "entrada": "index.html",
+  "tecla": "5",
+  "datos": "roadmap",
+  "tarjeta": {
+    "puntos": [
+      "Familias, nodos tecnológicos y sinergias",
+      "Decisiones con punto de no retorno y rutas",
+      "Capacidades, IOC y roadmap de incrementos"
+    ]
+  },
+  "roles": {
+    "admin": "admin",
+    "resp": "resp",
+    "tec": "tec",
+    "rev": "rev"
+  },
+  "ayudaRoles": {
+    "admin": "Configura Roadmap (parámetros del escenario) y asigna sus roles.",
+    "resp": "Aprueba el escenario y las decisiones de ruta; edita todo.",
+    "tec": "Carga y edita el escenario: familias, nodos, dependencias, decisiones, capacidades e incrementos.",
+    "rev": "Revisa el escenario; no edita."
+  },
+  "registro": {
+    "clave": "road",
+    "siempre": false
+  },
+  "exportaPaquete": false,
+  "mensajes": {},
+  "atienden": {},
+  "trazas": {
+    "prefijo": "road",
+    "objetos": {
+      "familia": "Familia de producto, p. ej. road:F-SQUALL",
+      "nodo": "Nodo tecnológico core, p. ej. road:N-INS",
+      "decision": "Decisión con punto de no retorno, p. ej. road:D-1"
+    }
+  },
+  "resumen": null,
+  "marcadores": [
+    "roadmap/roadmap.json"
+  ],
+  "paquete": {
+    "incluir": [
+      "roadmap/**"
+    ],
+    "excluir": [
+      "**/*.lock"
+    ],
+    "documentos": [
+      "roadmap/roadmap.json"
+    ]
+  },
+  "navegador": [],
+  "ganchos": "js/motor.js",
+  "publico": "js/publico.js",
+  "demo": {
+    "porCuenta": {
+      "DEMO\\eva": [
+        "admin",
+        "resp"
+      ],
+      "DEMO\\luis": [
+        "tec"
+      ],
+      "DEMO\\mcastillo": [
+        "rev"
+      ]
+    }
+  }
+}
