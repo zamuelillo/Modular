@@ -10,6 +10,7 @@
             const cal = calSets(), gp = gplan(), items = gp.items, sch = schedule(gp), ri = resInfo(gp, sch), D = sch.days, E = editMode;
             const scope = scopeId && globalNodes[scopeId] ? globalNodes[scopeId] : null, sid = scope ? esc(scope.id) : '';
             const rows = [], allI = [], walk = (n, d, vis) => {
+                if (!scope && !visible(n)) return;   // productos desactivados: fuera del Gantt global en visualización
                 const its = nodePlans()[n.id] || [], hid = planCollapsed.has(n.id);
                 if (vis) rows.push({ n, d, has: !!(its.length || n.children.length) });
                 its.forEach(i => { allI.push(i); if (vis && !hid) rows.push({ i, d: d + 1 }); });

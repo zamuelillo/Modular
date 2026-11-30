@@ -127,7 +127,7 @@
             const comps = [];
             let risk = 0, delayed = 0;
             const prods = Object.values(globalNodes).filter(x => /^product$/i.test(x.type)), subIds = subNodeIds();
-            const list = prods.length ? prods : treeRoots;
+            const ocultos = prods.filter(x => !visible(x)).length, list = prods.length ? prods.filter(visible) : treeRoots;
             const catOf = x => { let p = globalNodes[x.parentId]; while (p) { if (/^categor/i.test(p.type)) return p.name; p = globalNodes[p.parentId]; } return ''; };
             const items = list.map(r => {
                 const a = agg(r);
@@ -145,11 +145,11 @@
                     <div class="flex items-center justify-between gap-2"><div class="min-w-0 truncate text-sm font-bold text-white">${esc(r.name)}</div><div class="text-[10px] font-bold uppercase shrink-0 ${tc}">${esc(r.status)}</div></div>
                     <div class="flex items-center gap-2 mt-1"><div class="flex-1 bg-slate-950 h-1 rounded-full overflow-hidden"><div class="h-full ${bc}" style="width:${pct}%"></div></div><span class="text-[10px] font-mono text-slate-300">${pct}%</span>${nSub ? '<span class="text-[10px]" title="Parte subcontratada">🤝</span>' : ''}</div></div>`;
                 return { cat: r.family || catOf(r), mini, html: `
-                <div onclick="openProduct('${esc(r.id)}')" class="cursor-pointer bg-slate-900 border border-slate-800 border-l-4 ${brc} rounded-lg p-5 ${nSub ? 'pb-9' : ''} relative hover:bg-slate-800 transition-colors flex flex-col gap-3">
+                <div onclick="openProduct('${esc(r.id)}')" class="cursor-pointer bg-slate-900 border border-slate-800 border-l-4 ${brc} rounded-lg p-5 ${nSub ? 'pb-9' : ''} ${r.inactive ? 'opacity-60' : ''} relative hover:bg-slate-800 transition-colors flex flex-col gap-3">
                     <div class="flex justify-between items-start gap-2">
                         <div class="min-w-0">
                             <div class="text-cyan-500 text-[10px] font-bold tracking-widest uppercase truncate">${esc(r.type)} // ${esc(r.id)}</div>
-                            <div class="text-lg font-bold text-white truncate">${esc(r.name)}</div>
+                            <div class="text-lg font-bold text-white truncate">${esc(r.name)}${r.inactive ? ' <span class="text-[10px] font-bold text-amber-300 border border-amber-500 rounded px-1 align-middle">DESACTIVADO</span>' : ''}</div>
                             ${r.desc ? `<div class="text-xs text-slate-400 mt-1 line-clamp-2" title="${esc(r.desc)}">${esc(r.desc)}</div>` : ''}
                         </div>
                         <div class="text-right shrink-0">
@@ -169,6 +169,7 @@
                         <input value="${esc(r.name)}" onchange="setField('${esc(r.id)}','name',this.value)" title="Nombre" class="${INP} col-span-2">
                         <select onchange="setField('${esc(r.id)}','status',this.value)" class="${INP} col-span-2">${['On Track','Delayed','At Risk'].map(s => `<option value="${s}" ${r.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
                         <div class="col-span-2">${metaEdit(r)}</div>
+                        <label class="col-span-2 flex items-center gap-2 text-xs text-slate-300" title="Desactivado: no se ve en visualización (inicio, indicadores, Gantt global, informes); sus datos se conservan"><input type="checkbox" ${r.inactive ? '' : 'checked'} onchange="setField('${esc(r.id)}','inactive',!this.checked)"> Activo (visible en visualización)</label>
                     </div>` : `<div class="text-[10px] text-slate-400">${[r.owner ? 'Resp.: <span class="text-white">' + esc(r.owner) + '</span>' : '', r.start || r.due ? esc((r.start || '?') + ' → ' + (r.due || '?')) : ''].filter(Boolean).join(' · ')}</div>`}
                     ${next ? `<div onclick="event.stopPropagation();showMilestone('${esc(next.src)}',${next.i})" class="text-[10px] text-slate-400 cursor-pointer hover:text-white" title="Ver datos del hito">Próximo hito: <span class="text-cyan-400">${esc(next.title)}</span> · ${esc(next.date)} <span class="text-slate-600">(${esc(next.src)})</span></div>` : ''}
                     ${nSub ? `<div class="absolute bottom-2 right-3 text-[10px] font-bold text-violet-300 border border-violet-500 rounded px-2 py-0.5 bg-slate-950" title="${nSub} nodo(s) con parte subcontratada">🤝 SUBCONTRATADO${nSub > 1 ? ' · ' + nSub : ''}</div>` : ''}

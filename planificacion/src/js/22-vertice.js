@@ -185,6 +185,7 @@
         }
         async function vxRegistro() {
             const R = await VX.PR.leerRegistro(VX.io, VX.P);
+            if (!VX.PR.exigirAcceso(R, VX.ident.cuenta, VX_MOD)) return false;
             const changed = vxJ(R && R.revision) !== vxJ(VX.R && VX.R.revision);
             VX.R = R; VX.roles = R ? VX.PR.rolesEn(R, VX.ident.cuenta, VX_MOD) : [];
             // Código y nombre los gobierna el proyecto (ficha del motor)

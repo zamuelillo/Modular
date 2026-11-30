@@ -203,7 +203,7 @@
         // Columnas en el orden en que se exportan; al importar se reconocen por su nombre (en cualquier orden, en inglés o en español)
         const PBS_COLS = [['id', 'ID'], ['parent', 'Parent_ID'], ['type', 'Type'], ['name', 'Name'], ['trl', 'TRL'], ['budget', 'Budget'], ['status', 'Status'],
             ['progress', 'Progress'], ['tasks', 'Tasks'], ['milestones', 'Milestones'], ['family', 'Family'], ['owner', 'Owner'], ['team', 'Team'], ['start', 'Start'],
-            ['due', 'Due'], ['rdi', 'RDI'], ['spent', 'Spent'], ['weight', 'Weight'], ['desc', 'Description'], ['pred', 'Predecessors']];
+            ['due', 'Due'], ['rdi', 'RDI'], ['spent', 'Spent'], ['weight', 'Weight'], ['desc', 'Description'], ['pred', 'Predecessors'], ['active', 'Active']];
         const PBS_HEADER = PBS_COLS.map(c => c[1]).join(SEP);
         const COL_ALIAS = {
             id: ['id', 'codigo', 'code'], parent: ['parentid', 'parent', 'padre', 'idpadre', 'codigopadre', 'nodopadre', 'nodo'], type: ['type', 'tipo'],
@@ -212,7 +212,7 @@
             family: ['family', 'familia'], owner: ['owner', 'responsable', 'propietario', 'asignado', 'asignadoa'], team: ['team', 'equipo'],
             start: ['start', 'inicio', 'fechainicio', 'startdate', 'comienzo'], due: ['due', 'fin', 'fechafin', 'end', 'enddate', 'duedate', 'finalizacion', 'final'],
             rdi: ['rdi', 'idi', 'i+d+i', 'rd'], spent: ['spent', 'gastado', 'costereal', 'real', 'actual', 'gasto'], weight: ['weight', 'peso'],
-            desc: ['description', 'descripcion', 'desc'], pred: ['predecessors', 'predecesoras', 'predecesores', 'dependencias', 'dependede', 'dependson']
+            desc: ['description', 'descripcion', 'desc'], pred: ['predecessors', 'predecesoras', 'predecesores', 'dependencias', 'dependede', 'dependson'], active: ['active', 'activo']
         };
         const headKey = h => { const k = fold(h).replace(/[^a-z0-9+]/g, ''); return Object.keys(COL_ALIAS).find(c => COL_ALIAS[c].includes(k)) || null; };
         const nameKey = s => fold(s).replace(/\s+/g, ' ');
@@ -275,7 +275,7 @@
                     tasks: parseTasks(g('tasks')), milestones: parseMilestones(g('milestones')), family: g('family'), owner: person(g('owner'), ln),
                     team: listIn(g('team')).map(x => person(x, ln)), start: s, due: e,
                     rdi: /^(rdi|i\+d\+i|idi|s[ií]|yes|true|1)$/i.test(g('rdi')) && /^product$/i.test(type),
-                    spent: sp || '', weight: wv === null || isNaN(wv) ? null : Math.max(0, wv), desc, pRaw: g('progress'), children: [], inheritedRisk: false
+                    spent: sp || '', weight: wv === null || isNaN(wv) ? null : Math.max(0, wv), inactive: /^(no|n|false|0|inactivo|inactive|desactivado)$/i.test(String(g('active') || '').trim()), desc, pRaw: g('progress'), children: [], inheritedRisk: false
                 };
             });
             const all = Object.values(nodes);
@@ -369,7 +369,7 @@
                 n.id, n.parentId || '', n.type, n.name, n.trl, n.budget || '', n.status, String(pctOf(agg(n)) ?? n.progress),
                 '',
                 n.milestones.map(m => m.title + (m.date ? ':' + m.date : '')).join('|'),
-                n.family || '', n.owner || '', n.team.join('|'), n.start || '', n.due || '', n.rdi ? 'RDI' : '', n.spent || '', n.weight ?? '', n.desc || '', ''
+                n.family || '', n.owner || '', n.team.join('|'), n.start || '', n.due || '', n.rdi ? 'RDI' : '', n.spent || '', n.weight ?? '', n.desc || '', '', n.inactive ? 'no' : ''
             ].map(cellOut).join(SEP), ...n.tasks.map(t => [
                 t.id, n.id, 'Task', t.text, '', t.b ? String(t.b) : '', '', String(t.pr || 0), '', '', '', t.o || '', '', t.s || '', t.e || '', '', t.ac ? String(t.ac) : '', String(r4(t.w)), '',
                 predOut(((np[n.id] || []).find(i => i.id === t.id) || {}).pred)
