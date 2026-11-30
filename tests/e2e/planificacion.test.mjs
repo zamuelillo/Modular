@@ -85,3 +85,97 @@ test('Planificación: escala de tiempos (días, semanas, meses, trimestres, ajus
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Planificación: arrastrar hitos — de fecha, a otro nodo y anclados al fin de una actividad (con desfase o desanclados)', { timeout: 150000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 6000);
+  await page.evaluate(() => { openPlan(); }); await page.waitForTimeout(500);
+  await page.click('button[title="Escala: Semanas"]'); await page.waitForTimeout(400);
+  await page.click('#mode-btn'); await page.waitForTimeout(500);
+  const arrastrar = async (desde, a) => { if (typeof a === 'number') { await desde.evaluate(e => e.scrollIntoView({ block: 'center', inline: 'center' })); a = await centro(desde, a); } const b = await desde.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 + 10, b.y + b.height / 2, { steps: 3 }); await page.mouse.move(a.x, a.y, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(500); };
+  const centro = async (loc, dx = 0) => { const b = await loc.boundingBox(); return { x: b.x + b.width / 2 + dx, y: b.y + b.height / 2 }; };
+  // Un hito de la PBS y una actividad visibles
+  // Un rombo que se vea y quede encima en su sitio (centrado en el calendario)
+  const visible = async () => { const n = await page.locator('[data-msdrag="pbs"]').count();
+    for (let j = 0; j < n; j++) { const l = page.locator('[data-msdrag="pbs"]').nth(j); await l.evaluate(e => e.scrollIntoView({ block: 'center', inline: 'center' }));
+      if (await l.evaluate(e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e; })) return l; } };
+  const rombo = await visible();
+  const { nodo, k, titulo } = await rombo.evaluate(e => ({ nodo: e.dataset.nodo, k: +e.dataset.k, titulo: globalNodes[e.dataset.nodo].milestones[+e.dataset.k].title }));
+  // 1) En horizontal: cambia la fecha
+  const antes = await page.evaluate(([n, k]) => globalNodes[n].milestones[k].date, [nodo, k]);
+  await arrastrar(rombo, await centro(rombo, 9 * 14));
+  const despues = await page.evaluate(([n, t]) => globalNodes[n].milestones.find(m => m.title === t).date, [nodo, titulo]);
+  assert.ok(despues > antes, `fecha ${antes} → ${despues}`);
+  // 2) Sobre una actividad: pasa a hito de la planificación anclado a su fin (soltar en otra fila: moverHito con el destino)
+  const actId = await page.evaluate(() => planItems().find(x => x.type !== 'ms').id);
+  const hito = await page.evaluate(([n, k, a]) => { const antes = new Set(planItems().map(x => x.id)), m = globalNodes[n].milestones[k], t = toDay(m.date);
+    moverHito({ kind: 'pbs', nodo: n, k, d: t, delta: 0, destino: 'a:' + a });
+    const i = planItems().find(x => !antes.has(x.id)); return i && { id: i.id, pred: i.pred, nodo: i.nodeId, nodoAct: planItems().find(x => x.id === a).nodeId, quedan: globalNodes[n].milestones.includes(m) }; }, [nodo, k, actId]);
+  assert.ok(hito, 'el hito pasa a la planificación'); assert.deepEqual(hito.pred, [{ id: actId, lag: 0 }]); assert.equal(hito.nodo, hito.nodoAct); assert.equal(hito.quedan, false);
+  // 3) Anclado y movido a la derecha: conserva el ancla con desfase
+  const rp = page.locator(`[data-msdrag="plan"][data-id="${hito.id}"]`); await rp.evaluate(e => e.scrollIntoView({ block: 'center', inline: 'center' }));
+  await arrastrar(rp, 9 * 14);
+  const p3 = await page.evaluate(id => planItems().find(x => x.id === id).pred, hito.id);
+  assert.equal(p3.length, 1); assert.equal(p3[0].id, actId); assert.ok(p3[0].lag >= 5, 'desfase en días hábiles: ' + p3[0].lag);
+  assert.match(await rp.getAttribute('title'), /anclado a/);
+  // 4) Llevado antes del fin de la actividad: se desancla con fecha fija
+  await arrastrar(rp, -9 * 60);
+  const p4 = await page.evaluate(id => { const i = planItems().find(x => x.id === id); return { pred: i.pred, start: i.start }; }, hito.id);
+  assert.deepEqual(p4.pred, []); assert.match(p4.start, /^\d{4}-\d{2}-\d{2}$/);
+  // 5) Sobre otro nodo: el hito pasa a ese nodo
+  const otro = await page.evaluate(id => { const i = planItems().find(x => x.id === id), o = Object.keys(globalNodes).find(k => k !== i.nodeId);
+    moverHito({ kind: 'plan', id, d: toDay(i.start), delta: 0, destino: 'n:' + o }); return o; }, hito.id);
+  assert.equal(await page.evaluate(id => planItems().find(x => x.id === id).nodeId, hito.id), otro);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
+
+test('Planificación: importar de Project (XML) — vista previa, ida y vuelta por ID, nodos nuevos, dependencias convertidas y festivos', { timeout: 150000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 6000); await page.evaluate(() => openPlan()); await page.waitForTimeout(500);
+  await page.click('#mode-btn'); await page.waitForTimeout(400);
+  const fechas = () => page.evaluate(() => { const r = schedule(gplan()).res; return Object.fromEntries(planItems().map(i => [i.id, [r[i.id].s, r[i.id].e, i.pr, JSON.stringify(i.pred)]])); });
+  // 1) Lo exportado vuelve sin cambios: todo se reconoce por su ID y ninguna fecha se mueve
+  const antes = await fechas();
+  const ida = await page.evaluate(() => { const an = analizarProject(leerMspdi(planToMspdi('')), { modo: 'nodos', nodo: '' }); aplicarProject(an); return { act: an.actualizar, crear: an.crear, nodos: an.nodosNuevos.length, avisos: an.avisos }; });
+  assert.equal(ida.crear, 0); assert.equal(ida.nodos, 0); assert.deepEqual(ida.avisos, []); assert.equal(ida.act, Object.keys(antes).length);
+  assert.deepEqual(await fechas(), antes, 'reimportar lo exportado no cambia la planificación');
+  // 2) Fichero modificado en Project, cargado con el botón: vista previa y aplicar
+  const { xml, a } = await page.evaluate(() => {
+    const a = planItems().find(x => x.type !== 'ms'), xml = planToMspdi('')
+      .replace(new RegExp(`<Task>((?:(?!</Task>).)*?)Actividad ${a.id} ·`, 's'), (m) => m.replace(/<PercentComplete>\d+</, '<PercentComplete>40<').replace(/<Duration>PT(\d+)H/, (q, h) => `<Duration>PT${+h + 24}H`))
+      .replace(/<\/WeekDays>(<Exceptions>)?/, (m, e) => '</WeekDays><Exceptions><Exception><TimePeriod><FromDate>2027-08-16T00:00:00</FromDate><ToDate>2027-08-16T23:59:00</ToDate></TimePeriod><Occurrences>1</Occurrences><Name>Asunción</Name><Type>1</Type><DayWorking>0</DayWorking></Exception>' + (e ? '' : '</Exceptions>'))
+      .replace('</Tasks>', '<Task><UID>9001</UID><Name>Fase importada</Name><OutlineLevel>2</OutlineLevel><Summary>1</Summary></Task>'
+        + '<Task><UID>9002</UID><Name>Trabajo nuevo</Name><OutlineLevel>3</OutlineLevel><Start>2027-02-01T08:00:00</Start><Duration>PT40H0M0S</Duration><PercentComplete>0</PercentComplete></Task>'
+        + '<Task><UID>9003</UID><Name>Hito nuevo</Name><OutlineLevel>3</OutlineLevel><Milestone>1</Milestone><Duration>PT0H0M0S</Duration><PredecessorLink><PredecessorUID>9002</PredecessorUID><Type>3</Type><LinkLag>9600</LinkLag></PredecessorLink></Task>'
+        + '<Task><UID>9004</UID><Name>Otra</Name><OutlineLevel>3</OutlineLevel><Start>2027-02-01T08:00:00</Start><Duration>PT8H0M0S</Duration><PredecessorLink><PredecessorUID>9002</PredecessorUID><Type>2</Type></PredecessorLink></Task></Tasks>');
+    return { xml, a: { id: a.id, dur: a.dur } };
+  });
+  await page.locator('input[type=file][accept=".xml"]').setInputFiles({ name: 'plan.xml', mimeType: 'text/xml', buffer: Buffer.from(xml) });
+  await page.waitForSelector('#imp-modal:not(.hidden)');
+  const n = async t => +(await page.locator(`#imp-body [data-imp="${t}"]`).textContent());
+  assert.equal(await n('Actividades nuevas'), 3); assert.equal(await n('Nodos nuevos en la PBS'), 1); assert.equal(await n('Días nuevos del calendario laboral'), 1);
+  const avisos = await page.locator('#imp-avisos').textContent();
+  assert.match(avisos, /comienzo-comienzo/); assert.match(avisos, /comienzo-fin/); assert.match(avisos, /40 % redondeado a 50 %/);
+  // Todas al nodo elegido: no se crean nodos
+  await page.locator('#imp-body input[type=radio]').nth(1).check(); await page.waitForTimeout(200);
+  assert.equal(await n('Nodos nuevos en la PBS'), 0);
+  await page.locator('#imp-body input[type=radio]').nth(0).check(); await page.waitForTimeout(200);
+  await page.click('#imp-ok'); await page.waitForTimeout(600);
+  const r = await page.evaluate(id => {
+    const it = planItems().find(x => x.id === id), t = planItems().find(x => x.name === 'Trabajo nuevo'), h = planItems().find(x => x.name === 'Hito nuevo'), o = planItems().find(x => x.name === 'Otra');
+    return { dur: it.dur, pr: it.pr, nodo: globalNodes[t.nodeId]?.name, tipo: globalNodes[t.nodeId]?.type, start: t.start, dur2: t.dur, hPred: h.pred.map(p => [p.id === t.id, p.lag]), oPred: o.pred, mismo: h.nodeId === t.nodeId, fest: calSets().off.has(toDay('2027-08-16')) };
+  }, a.id);
+  assert.equal(r.dur, a.dur + 3); assert.equal(r.pr, 50);
+  assert.equal(r.nodo, 'Fase importada'); assert.ok(r.tipo); assert.equal(r.start, '2027-02-01'); assert.equal(r.dur2, 5);
+  assert.deepEqual(r.hPred, [[true, -3]], 'comienzo-comienzo +2 con una tarea de 5 días → fin-inicio −3'); assert.ok(r.mismo);
+  assert.deepEqual(r.oPred, [], 'comienzo-fin se omite');
+  assert.ok(r.fest, 'festivo importado al calendario laboral');
+  // Un fichero que no es de Project se rechaza con un aviso
+  await page.locator('input[type=file][accept=".xml"]').setInputFiles({ name: 'x.xml', mimeType: 'text/xml', buffer: Buffer.from('<a/>') });
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('#imp-modal').evaluate(e => e.classList.contains('hidden')), true);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

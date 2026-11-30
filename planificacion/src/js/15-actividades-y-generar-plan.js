@@ -40,6 +40,7 @@
                     <label class="${lab}">Peso (reparte el esfuerzo)<input id="ac-w" type="number" min="0" step="0.05" value="${it && it.w !== undefined ? it.w : 1}" class="${inp}"></label></div>`}
                 <div class="text-xs text-slate-400">${type === 'ms' ? 'Actividades de las que depende el hito' : 'Predecesoras (fin → inicio)'} · solo las de este nodo y del nodo superior · retardo en días hábiles</div>
                 <div id="ac-preds" class="max-h-40 overflow-y-auto space-y-1 bg-slate-900 border border-slate-700 rounded p-2">${predList(nid, it)}</div>
+                ${it && ancla(it) ? `<div class="flex items-center gap-2 text-xs text-cyan-300">⚓ Anclado al fin de «${esc(anclaTxt(it))}»<button onclick="closeAct();desanclarHito('${esc(it.id)}')" class="px-2 py-1 rounded border border-cyan-600 text-cyan-300 hover:bg-cyan-900/30">DESANCLAR</button></div>` : ''}
                 <div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs text-slate-400">Recursos${type === 'ms' ? '' : ' y % de dedicación diaria'}</div>${type === 'ms' ? '' : `<button onclick="closeAct();proposeAlloc()" class="px-3 py-1 rounded border border-cyan-600 text-cyan-300 hover:bg-slate-700 text-[11px] font-bold">PROPONER REPARTO</button>`}</div>
                 <div class="space-y-1">${team.map((m, k) => `<div class="flex items-center gap-2 text-xs text-slate-300"><label class="flex items-center gap-2 flex-1"><input type="checkbox" id="ar-${k}" ${it && (it.res || []).includes(m.name) ? 'checked' : ''} class="accent-cyan-500">${esc(m.name)}</label>${type === 'ms' ? '' : `<input id="aa-${k}" type="number" min="1" max="100" value="${it ? allocOf(it, m.name) : 100}" title="% de dedicación" class="${INP} w-16"><span class="text-slate-500">%</span>`}</div>`).join('') || '<span class="italic text-[10px] text-slate-500">Añade personas en ⚙ CONFIGURACIÓN → EQUIPO</span>'}
                 <label class="flex items-center gap-2 text-xs text-violet-300"><input type="checkbox" id="ar-sub" ${it && (it.res || []).includes(SUBC) ? 'checked' : ''} class="accent-violet-500">🤝 ${SUBC} (capacidad externa, sin límite)</label>
@@ -209,7 +210,7 @@
                 return `<Task><UID>${id}</UID><ID>${id}</ID><Name>${xmlEsc(sum ? r.n.name : r.i.name)}</Name><WBS>${r.num}</WBS><OutlineNumber>${r.num}</OutlineNumber><OutlineLevel>${r.lvl}</OutlineLevel>`
                     + `<Start>${dt(r.s, '08')}</Start><Finish>${dt(r.e, '17')}</Finish><Duration>${H(r.ms ? 0 : dur)}</Duration><DurationFormat>7</DurationFormat>`
                     + `<Milestone>${r.ms ? 1 : 0}</Milestone><Summary>${sum ? 1 : 0}</Summary><PercentComplete>${Math.round(r.pr)}</PercentComplete>`
-                    + `${sum ? '' : `<ConstraintType>4</ConstraintType><ConstraintDate>${dt(r.s, '08')}</ConstraintDate>`}${preds}<Notes>${xmlEsc(sum ? `PBS ${r.n.id} · ${r.n.type}` : `Actividad ${r.i.id} · nodo ${r.i.nodeId}`)}</Notes></Task>`;
+                    + `${sum || (preds && toDay(r.i.start) === null) ? '' : `<ConstraintType>4</ConstraintType><ConstraintDate>${dt(r.s, '08')}</ConstraintDate>`}${preds}<Notes>${xmlEsc(sum ? `PBS ${r.n.id} · ${r.n.type}` : `Actividad ${r.i.id} · nodo ${r.i.nodeId}`)}</Notes></Task>`;
             }).join('\n  ');
             const dias = [1, 2, 3, 4, 5, 6, 7].map(d => `<WeekDay><DayType>${d}</DayType><DayWorking>${d === 1 || d === 7 ? 0 : 1}</DayWorking>${d === 1 || d === 7 ? '' : '<WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>12:00:00</ToTime></WorkingTime><WorkingTime><FromTime>13:00:00</FromTime><ToTime>17:00:00</ToTime></WorkingTime></WorkingTimes>'}</WeekDay>`).join('');
             const exc = [...cal.off].sort((a, b) => a - b).map(d => `<Exception><TimePeriod><FromDate>${dt(d, '00')}</FromDate><ToDate>${fromDay(d)}T23:59:00</ToDate></TimePeriod><Occurrences>1</Occurrences><Name>No laborable</Name><Type>1</Type><DayWorking>0</DayWorking></Exception>`).join('');
@@ -299,3 +300,147 @@
             try { await guardarBinario(planFileBase(scopeId) + '.pdf', await planToPdf(scopeId), 'application/pdf'); }
             catch (e) { toast('No se pudo generar el PDF (' + e.message + '). Usa Imprimir › Guardar como PDF.'); window.print(); }
         }
+
+        // Importación desde Microsoft Project (XML MSPDI: en Project, Archivo › Guardar como › XML). Sin bibliotecas externas.
+        // Las tareas exportadas desde aquí llevan su ID en Notas («Actividad A3 · nodo X», «PBS X · tipo»): al volver se
+        // actualizan (fechas, duración, avance, predecesoras y recursos). Las demás se crean: en los nodos de la PBS que
+        // corresponden a sus tareas de resumen (creándolos si faltan) o todas en un nodo elegido.
+        function leerMspdi(texto) {
+            const doc = new DOMParser().parseFromString(texto, 'application/xml');
+            if (doc.getElementsByTagName('parsererror').length || doc.documentElement.localName !== 'Project') throw new Error('No es un XML de Microsoft Project (MSPDI).');
+            const hijos = (el, n) => [...el.children].filter(c => c.localName === n), uno = (el, n) => hijos(el, n)[0], txt = (el, n) => { const c = el && uno(el, n); return c ? c.textContent.trim() : ''; };
+            const dia = s => toDay(String(s || '').slice(0, 10)), raiz = doc.documentElement, lista = (n, m) => { const c = uno(raiz, n); return c ? hijos(c, m) : []; };
+            const horas = s => { const m = /PT(\d+(?:\.\d+)?)H(\d+(?:\.\d+)?)M/.exec(s || ''); return m ? +m[1] + m[2] / 60 : 0; };
+            const tareas = lista('Tasks', 'Task').filter(t => txt(t, 'UID') !== '0' && txt(t, 'IsNull') !== '1' && txt(t, 'Name')).map(t => ({
+                uid: txt(t, 'UID'), name: txt(t, 'Name'), lvl: +txt(t, 'OutlineLevel') || 1, s: dia(txt(t, 'Start')), f: dia(txt(t, 'Finish')),
+                dur: Math.round(horas(txt(t, 'Duration')) / 8), ms: txt(t, 'Milestone') === '1', sum: txt(t, 'Summary') === '1', pr: +txt(t, 'PercentComplete') || 0,
+                notas: txt(t, 'Notes'), ct: +txt(t, 'ConstraintType') || 0, cd: dia(txt(t, 'ConstraintDate')),
+                preds: hijos(t, 'PredecessorLink').map(p => ({ uid: txt(p, 'PredecessorUID'), tipo: txt(p, 'Type') === '' ? 1 : +txt(p, 'Type'), lag: Math.round((+txt(p, 'LinkLag') || 0) / 4800) }))
+            }));
+            const recursos = new Map(lista('Resources', 'Resource').filter(r => txt(r, 'Name')).map(r => [txt(r, 'UID'), txt(r, 'Name')]));
+            const asign = lista('Assignments', 'Assignment').map(a => ({ t: txt(a, 'TaskUID'), r: recursos.get(txt(a, 'ResourceUID')), u: txt(a, 'Units') === '' ? 1 : +txt(a, 'Units') })).filter(a => a.r);
+            const calUid = txt(raiz, 'CalendarUID'), cals = lista('Calendars', 'Calendar'), cal = cals.find(c => txt(c, 'UID') === calUid) || cals.find(c => txt(c, 'IsBaseCalendar') === '1') || cals[0];
+            const exc = []; let recurrentes = 0;
+            if (cal && uno(cal, 'Exceptions')) hijos(uno(cal, 'Exceptions'), 'Exception').forEach(e => {
+                const tp = uno(e, 'TimePeriod'), a = dia(txt(tp, 'FromDate')), b = dia(txt(tp, 'ToDate'));
+                if ((txt(e, 'Type') && txt(e, 'Type') !== '1') || (+txt(e, 'Occurrences') || 1) > 1 || a === null || b === null || b - a > 366) { recurrentes++; return; }
+                for (let d = a; d <= b; d++) exc.push({ d, lab: txt(e, 'DayWorking') === '1', name: txt(e, 'Name') || (txt(e, 'DayWorking') === '1' ? 'Laborable' : 'No laborable') });
+            });
+            // Festivos antiguos (Project 2003): días de la semana con DayType 0 y fecha
+            if (cal && uno(cal, 'WeekDays')) hijos(uno(cal, 'WeekDays'), 'WeekDay').filter(w => txt(w, 'DayType') === '0').forEach(w => {
+                const tp = uno(w, 'TimePeriod'), a = dia(txt(tp, 'FromDate')), b = dia(txt(tp, 'ToDate')); if (a === null || b === null || b - a > 366) return;
+                for (let d = a; d <= b; d++) exc.push({ d, lab: txt(w, 'DayWorking') === '1', name: txt(w, 'DayWorking') === '1' ? 'Laborable' : 'No laborable' });
+            });
+            return { titulo: txt(raiz, 'Title') || txt(raiz, 'Name'), tareas, asign, exc, recurrentes };
+        }
+        const tipoHijo = par => { if (!par) return 'Product'; const ok = typesFor(par), sig = NODE_TYPES[NODE_TYPES.indexOf(par.type) + 1]; return ok.includes(sig) ? sig : ok[0]; };
+        // Propuesta de cambios (sin tocar nada): opciones { modo: 'nodos' | 'nodo', nodo }
+        function analizarProject(px, op) {
+            const items = planItems(), porId = new Map(items.map(i => [i.id, i])), avisos = [], nodosNuevos = [], ops = [], refs = new Map();
+            const nodoDe = k => globalNodes[k] || nodosNuevos.find(n => n.key === k), padreDe = k => { const n = nodoDe(k); return n ? n.parentId : null; };
+            const destino = globalNodes[op.nodo] ? op.nodo : (treeRoots[0] && treeRoots[0].id);
+            const pila = [];   // nodo de cada nivel de resumen
+            px.tareas.forEach(t => {
+                pila.length = Math.min(pila.length, t.lvl - 1);
+                const padre = [...pila].reverse().find(Boolean) || null;
+                if (t.sum) {
+                    let k = (/^PBS\s+(\S+)/.exec(t.notas) || [])[1];
+                    if (!globalNodes[k]) {
+                        const efp = padre || (globalNodes[op.nodo] ? op.nodo : null), par = efp ? nodoDe(efp) : null, mismo = x => x.name.trim().toLowerCase() === t.name.trim().toLowerCase();
+                        const igual = (par && !padre && mismo(par) ? par : null) || Object.values(globalNodes).filter(n => (n.parentId || null) === efp).concat(nodosNuevos.filter(n => n.parentId === efp)).find(mismo);
+                        k = igual ? (igual.key || igual.id) : null;
+                        if (!k && op.modo === 'nodos') { k = '#n' + (nodosNuevos.length + 1); nodosNuevos.push({ key: k, name: t.name, parentId: efp, type: tipoHijo(par), s: t.s, f: t.f }); }
+                    }
+                    pila[t.lvl - 1] = op.modo === 'nodos' ? k : null;
+                    return;
+                }
+                const id = (/^Actividad\s+(\S+)/.exec(t.notas) || [])[1], it = porId.get(id);
+                const nodo = it ? it.nodeId : (op.modo === 'nodos' && padre) || destino;
+                if (!nodo) return avisos.push(`«${t.name}»: no hay ningún nodo donde ponerla.`);
+                const o = { t, it, nodo, ms: t.ms || (!t.sum && t.dur === 0), res: px.asign.filter(a => a.t === t.uid).map(a => ({ n: a.r, u: Math.round(a.u * 100) })) };
+                ops.push(o); refs.set(t.uid, o);
+            });
+            // Predecesoras: solo fin-inicio (las demás se convierten) y del mismo nodo o del nodo superior
+            const durDe = o => o.ms ? 0 : Math.max(1, o.t.dur || 1);
+            ops.forEach(o => {
+                o.pred = [];
+                o.t.preds.forEach(p => {
+                    const q = refs.get(p.uid); if (!q) return avisos.push(`«${o.t.name}»: su predecesora no es una actividad importada; se omite.`);
+                    let lag = p.lag;
+                    if (p.tipo === 3) { lag = p.lag - durDe(q); avisos.push(`«${o.t.name}»: comienzo-comienzo con «${q.t.name}» convertida a fin-inicio (desfase ${lag}).`); }
+                    else if (p.tipo === 0) { lag = p.lag - durDe(o); avisos.push(`«${o.t.name}»: fin-fin con «${q.t.name}» convertida a fin-inicio (desfase ${lag}).`); }
+                    else if (p.tipo === 2) return avisos.push(`«${o.t.name}»: comienzo-fin con «${q.t.name}» no se admite; se omite.`);
+                    if (q.nodo !== o.nodo && q.nodo !== padreDe(o.nodo)) return avisos.push(`«${o.t.name}»: «${q.t.name}» no está en su nodo ni en el superior; se omite la dependencia.`);
+                    o.pred.push({ q, lag });
+                });
+                const fija = [2, 4].includes(o.t.ct) && o.t.cd !== null ? o.t.cd : o.t.s;
+                o.start = o.pred.length && ![2, 4].includes(o.t.ct) ? '' : (fija === null ? '' : fromDay(fija));
+                const pr = snapPr(o.t.pr); if (!o.ms && pr !== Math.round(o.t.pr)) avisos.push(`«${o.t.name}»: avance ${Math.round(o.t.pr)} % redondeado a ${pr} %.`);
+                o.pr = o.ms ? 0 : pr;
+            });
+            const k = calSets(), fest = px.exc.filter(e => e.lab ? !k.on.has(e.d) : !k.off.has(e.d));
+            if (px.recurrentes) avisos.push(`${px.recurrentes} excepción(es) periódica(s) del calendario no se importan: añádelas en el calendario laboral.`);
+            return { ops, nodosNuevos, fest, avisos, actualizar: ops.filter(o => o.it).length, crear: ops.filter(o => !o.it).length };
+        }
+        function aplicarProject(an) {
+            const d = cur(), seeded = d.seeded = d.seeded || {}, clave = {};
+            if (an.nodosNuevos.length) {
+                an.nodosNuevos.forEach(x => {
+                    const parentId = x.parentId ? (clave[x.parentId] || x.parentId) : null, id = uniqueId(x.type, x.name); clave[x.key] = id; seeded[id + '-A'] = 1;
+                    globalNodes[id] = { id, parentId, type: x.type, name: x.name, trl: '1', budget: '', status: 'On Track', progress: '0', tasks: [], milestones: [], children: [], inheritedRisk: false,
+                        family: '', owner: '', team: [], start: x.s === null ? '' : fromDay(x.s), due: x.f === null ? '' : fromDay(x.f), rdi: false, spent: '', weight: null, desc: 'Importado de Microsoft Project' };
+                });
+                persist(); processData(false);
+            }
+            const ids = new Map(); let tareas = false;
+            an.ops.forEach(o => {
+                const nodo = clave[o.nodo] || o.nodo, res = o.res.map(r => r.n), alloc = {}; o.res.forEach(r => { if (r.u !== 100) alloc[r.n] = Math.min(100, Math.max(1, r.u)); });
+                const cambios = { name: o.t.name, start: o.start, dur: o.ms ? 0 : Math.max(1, o.t.dur || 1), pr: o.pr };
+                if (o.it) { Object.assign(o.it, cambios); if (res.length) { o.it.res = res; o.it.alloc = alloc; } ids.set(o, o.it); }
+                else { const it = { id: nextItemId(o.ms ? 'ms' : 'task'), type: o.ms ? 'ms' : 'task', ...cambios, pred: [], res, alloc, w: 1 }; nodeItems(nodo).push(it); planItems(); ids.set(o, it); }
+            });
+            an.ops.forEach(o => { const it = ids.get(o); it.pred = o.pred.map(p => ({ id: ids.get(p.q).id, lag: p.lag })); if (it.tk && itemToTask(it)) tareas = true; });
+            if (an.fest.length) {
+                const csv = ((d.calendar && d.calendar.csv) || '').trim();
+                d.calendar = { csv: (csv || 'Date;Name;Type') + '\n' + an.fest.map(e => `${fromDay(e.d)};${String(e.name).replace(/[;\n]/g, ' ')};${e.lab ? 'Workday' : 'Holiday'}`).join('\n') };
+            }
+            if (tareas) commitTaskEdits(); else dbSave();
+            refreshPlanView();
+            const cyc = schedule(gplan()).cyc;
+            toast(`Importado de Project: ${an.actualizar} actualizada(s), ${an.crear} nueva(s)${an.nodosNuevos.length ? `, ${an.nodosNuevos.length} nodo(s) nuevo(s)` : ''}${an.fest.length ? `, ${an.fest.length} día(s) de calendario` : ''}.${cyc ? ' Atención: hay dependencias circulares.' : ''}`);
+        }
+        let impCtx = null;
+        function importPlanProject(inp, scopeId) {
+            const f = inp.files && inp.files[0]; if (!f) return; inp.value = '';
+            const r = new FileReader();
+            r.onload = () => { try { abrirImportProject(decodeText(r.result), scopeId); } catch (e) { toast('No se puede importar: ' + e.message); } };
+            r.readAsArrayBuffer(f);
+        }
+        function abrirImportProject(texto, scopeId) {
+            const px = leerMspdi(texto);
+            if (!px.tareas.length) throw new Error('el fichero no tiene tareas.');
+            const ida = px.tareas.some(t => /^(Actividad|PBS)\s/.test(t.notas));
+            impCtx = { px, op: { modo: ida ? 'nodos' : (scopeId ? 'nodo' : 'nodos'), nodo: scopeId || (treeRoots[0] && treeRoots[0].id) || '' } };
+            pintarImportProject();
+            document.getElementById('imp-modal').classList.remove('hidden');
+        }
+        function setImportProject(k, v) { impCtx.op[k] = v; pintarImportProject(); }
+        function pintarImportProject() {
+            const { px, op } = impCtx, an = impCtx.an = analizarProject(px, op);
+            const nodos = treeRoots.flatMap(allNodes), lab = 'flex items-center gap-2 text-xs text-slate-300';
+            const fila = (n, t) => `<div class="flex justify-between"><span>${t}</span><span class="font-mono text-cyan-300" data-imp="${t}">${n}</span></div>`;
+            document.getElementById('imp-body').innerHTML = `
+                <div class="text-xs text-slate-400">${esc(px.titulo || 'Proyecto')} · ${px.tareas.length} tarea(s) en el fichero</div>
+                <fieldset class="flex flex-col gap-2 border border-slate-700 rounded p-3"><legend class="text-[11px] text-slate-500 px-1">Las tareas nuevas van</legend>
+                    <label class="${lab}"><input type="radio" name="imp-modo" ${op.modo === 'nodos' ? 'checked' : ''} onchange="setImportProject('modo','nodos')" class="accent-cyan-500"> a los nodos de sus tareas de resumen (se crean los que falten en la PBS)</label>
+                    <label class="${lab}"><input type="radio" name="imp-modo" ${op.modo === 'nodo' ? 'checked' : ''} onchange="setImportProject('modo','nodo')" class="accent-cyan-500"> todas al nodo
+                        <select onchange="setImportProject('nodo',this.value)" aria-label="Nodo de destino" class="${INP} text-xs">${nodos.map(n => `<option value="${esc(n.id)}" ${n.id === op.nodo ? 'selected' : ''}>${esc(n.name)}</option>`).join('')}</select></label>
+                    <div class="text-[11px] text-slate-500">${op.modo === 'nodos' ? 'Sin tarea de resumen van al nodo elegido.' : 'Las que ya existían (exportadas desde aquí) se quedan en su nodo.'}</div>
+                </fieldset>
+                <div class="flex flex-col gap-1 text-xs text-slate-300">${fila(an.actualizar, 'Actividades que se actualizan')}${fila(an.crear, 'Actividades nuevas')}${fila(an.nodosNuevos.length, 'Nodos nuevos en la PBS')}${fila(an.fest.length, 'Días nuevos del calendario laboral')}</div>
+                ${an.nodosNuevos.length ? `<div class="text-[11px] text-slate-400">Nodos: ${an.nodosNuevos.map(n => esc(n.name) + ` <span class="text-slate-500">(${n.type})</span>`).join(', ')}</div>` : ''}
+                ${an.avisos.length ? `<div class="text-[11px] text-amber-300 flex flex-col gap-0.5 max-h-40 overflow-y-auto" id="imp-avisos">${an.avisos.map(a => `<div>⚠ ${esc(a)}</div>`).join('')}</div>` : ''}`;
+            document.getElementById('imp-ok').disabled = !an.ops.length && !an.fest.length;
+        }
+        function closeImportProject() { document.getElementById('imp-modal').classList.add('hidden'); impCtx = null; }
+        function applyImportProject() { const an = impCtx && impCtx.an; closeImportProject(); if (an) aplicarProject(an); }
