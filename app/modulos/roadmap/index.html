@@ -11,6 +11,15 @@
 <style>/* Tipografía de Vértice (la de los demás módulos) en lugar de la de SinerMap */
 :root{--display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;--body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
   --f-disp:var(--display);--f-body:var(--body);--f-mono:var(--mono)}
+/* Paleta de Vértice (claro y oscuro, como los demás módulos) sobre las variables de SinerMap; :root repetido para
+   ganar a las reglas de tema de SinerMap. Sin la cuadrícula de fondo de SinerMap. */
+:root:root:root{color-scheme:light;--bg:#eef2f2;--surface:#ffffff;--surface2:#f5f8f8;--ink:#142120;--muted:#566766;--line:#d3dcdb;--accent:#0d6870;--accent2:#e3f0f1;
+  --ok:#1d8749;--warn:#c27300;--fail:#cc2d27;--pend:#3a62c8;--vio:#7a4fc2;
+  --panel:var(--surface);--panel2:var(--surface2);--fg:var(--ink);--mute:var(--muted);--crit:var(--fail);--cots:var(--vio);--grid:transparent}
+@media (prefers-color-scheme:dark){:root:root:root{color-scheme:dark;--bg:#0e1514;--surface:#162020;--surface2:#1b2727;--ink:#e2eae9;--muted:#93a4a2;--line:#2c3938;--accent:#4fb8c1;--accent2:#173033;
+  --ok:#3cc173;--warn:#f0a42a;--fail:#ff5d55;--pend:#7f9bff;--vio:#b49cff}}
+body{background-image:none}
+@media (prefers-color-scheme:dark){.btn.pri{color:#0e1514}}
 body{margin:0;font:14px/1.45 var(--body)} #cab{margin:0 0 8px} .sm-top .brand{min-width:0} #ro{margin:0 0 8px;padding:8px 12px;border-radius:8px;border:1px solid var(--warn,#c98a00);font-size:13px}</style>
 </head>
 <body>

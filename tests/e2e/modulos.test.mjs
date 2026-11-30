@@ -47,9 +47,9 @@ test('en un móvil (390 px) ningún módulo se sale de la pantalla', { timeout: 
   await page.cerrar();
 });
 
-test('modo oscuro: los cuatro módulos usan la paleta oscura de Vértice (Roadmap, de SinerMap, aún solo en claro)', { timeout: 240000 }, async () => {
+test('modo oscuro: los cinco módulos usan la paleta oscura de Vértice', { timeout: 240000 }, async () => {
   const page = await pagina(E); await page.emulateMedia({ colorScheme: 'dark' });
-  for (const [tecla, id] of MODULOS.filter(m => m[1] !== 'roadmap')) {
+  for (const [tecla, id] of MODULOS) {
     await page.modulo(tecla, 4000);
     const fondo = await page.evaluate(() => getComputedStyle(document.querySelector('.vx-cab')).backgroundColor);
     const [r, g, b] = fondo.match(/\d+/g).map(Number);

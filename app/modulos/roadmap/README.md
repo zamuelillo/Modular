@@ -12,4 +12,6 @@ Dentro de Vértice:
 - `js/app.js`: proyecto activo, identidad, roles del registro común, cabecera, buscador, tutorial y buzón; el escenario se guarda en `<proyecto>/roadmap/roadmap.json` (documento con bloqueo y revisión del motor). Editan el Técnico, el Responsable y el Administrador; el Revisor y quien solo tiene lectura pueden simular, pero no se guarda.
 - `js/publico.js` y `js/motor.js`: API pública, paquete `.vertice` y objetos trazables (`road:<familia|nodo|decisión>`).
 
-Pendiente: tema oscuro, y que un fallo de V&V o un retraso de la PBS marquen el nodo tecnológico enlazado.
+Usa la tipografía y la paleta de Vértice, en claro y en oscuro.
+
+Pendiente: que un fallo de V&V o un retraso de la PBS marquen el nodo tecnológico enlazado.
