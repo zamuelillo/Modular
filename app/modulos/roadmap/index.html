@@ -8,7 +8,10 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/sinermap.css">
 <link rel="stylesheet" href="../../motor/interfaz/interfaz.css">
-<style>body{margin:0;font:14px "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif} #cab{margin:0 0 8px} .sm-top .brand{min-width:0} #ro{margin:0 0 8px;padding:8px 12px;border-radius:8px;border:1px solid var(--warn,#c98a00);font-size:13px}</style>
+<style>/* Tipografía de Vértice (la de los demás módulos) en lugar de la de SinerMap */
+:root{--display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;--body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --f-disp:var(--display);--f-body:var(--body);--f-mono:var(--mono)}
+body{margin:0;font:14px/1.45 var(--body)} #cab{margin:0 0 8px} .sm-top .brand{min-width:0} #ro{margin:0 0 8px;padding:8px 12px;border-radius:8px;border:1px solid var(--warn,#c98a00);font-size:13px}</style>
 </head>
 <body>
 <header id="cab"></header>
