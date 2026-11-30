@@ -19,10 +19,10 @@ function pintarModulos() {
   const caja = $('#perfiles'), ultimo = ls.get(K_ID) || ls.get(K_ULT), rec = $('#recordar');
   if (ls.get(K_ID) && !ls.get(K_URL) && MOD.modulo(ls.get(K_ID))) ls.set(K_URL, MOD.entrada(ls.get(K_ID)));   // preferencia guardada por versiones anteriores
   rec.checked = !!ls.get(K_URL);
-  // Botón compacto por módulo: icono, nombre, tecla, tu rol y sus mensajes; la descripción, al pasar el ratón
+  // Un módulo por línea: icono, tecla, nombre, descripción, tu rol y sus mensajes (vale para cualquier número de módulos visibles)
   caja.innerHTML = MOD.modulos().map(m => `<button class="perfil${m.id === ultimo ? ' ultimo' : ''}" data-p="${esc(m.id)}" title="${esc(m.descripcion + (m.tarjeta?.puntos?.length ? ' · ' + m.tarjeta.puntos.join(' · ') : ''))}${m.id === ultimo ? ' (último usado)' : ''}">
       <span class="cab"><span class="ico" aria-hidden="true">${icono(m.icono)}</span>${m.tecla ? `<kbd>${esc(m.tecla)}</kbd>` : ''}</span>
-      <h2>${esc(m.nombre)}</h2><span class="mis" data-mis="${esc(m.id)}"></span></button>`).join('');
+      <h2>${esc(m.nombre)}</h2><span class="desc">${esc(m.descripcion || '')}</span><span class="mis" data-mis="${esc(m.id)}"></span></button>`).join('');
   caja.querySelectorAll('.perfil').forEach(b => b.onclick = () => entrar(b.dataset.p));
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || document.querySelector('.mdl')) return;
