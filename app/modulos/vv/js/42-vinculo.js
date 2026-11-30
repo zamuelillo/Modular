@@ -155,7 +155,7 @@ export async function vincSync(opts){
   opts=opts||{}; if(!vincOn()||VINC.ocupado||!vincV()) return; VINC.ocupado=true;
   try{
     const V=vincV(), io=await vincIo(), P=S.vinculo.carpeta; let cambio=false;
-    try{const R=await V.PR.leerRegistro(io,P); if((R&&R.revision)!==(VINC.reg&&VINC.reg.revision)){VINC.reg=R; opts.pintar=true;}}catch(e){}
+    try{const R=await V.PR.leerRegistro(io,P); if(!V.PR.exigirAcceso(R,vincCuenta(),'vv')) return; if((R&&R.revision)!==(VINC.reg&&VINC.reg.revision)){VINC.reg=R; opts.pintar=true;}}catch(e){}
     /* Código y nombre los gobierna el proyecto (ficha del motor): V&V los refleja para sus informes y exportaciones. */
     try{const F=await V.PR.leerFicha(io,P); if(F&&(F.nombre||F.codigo)&&(S.proyecto.nombre!==F.nombre||S.proyecto.codigo!==F.codigo||(S.vinculo.proyecto||{}).nombre!==F.nombre)){S.proyecto.nombre=F.nombre||S.proyecto.nombre; S.proyecto.codigo=F.codigo||""; S.vinculo.proyecto={codigo:F.codigo,nombre:F.nombre}; cambio=true;}}catch(e){}
     /* Sin personas propias en los roles de V&V no hay nada que adoptar: desde ya, los roles los gobierna el registro. */
