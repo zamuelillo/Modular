@@ -60,3 +60,28 @@ test('Planificación: la planificación se exporta en PDF (Gantt) y para Microso
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Planificación: escala de tiempos (días, semanas, meses, trimestres, ajustar), «Hoy» y la escala se recuerda', { timeout: 120000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 6000);
+  await page.evaluate(() => openPlan()); await page.waitForTimeout(600);
+  const medir = () => page.evaluate(() => { const s = document.getElementById('gantt-scroll'); return { ancho: s.scrollWidth, visible: s.clientWidth, x: s.scrollLeft,
+    marcas: [...s.querySelectorAll('.h-6 span.absolute')].slice(0, 3).map(e => e.textContent) }; });
+  const ajustar = await medir();
+  assert.ok(ajustar.ancho <= ajustar.visible + 2, 'ajustar: todo el plan cabe');
+  const anchos = {};
+  for (const [k, n] of [['trimestres', 'Trimestres'], ['meses', 'Meses'], ['semanas', 'Semanas'], ['dias', 'Días']]) {
+    await page.click(`button[title="Escala: ${n}"]`); await page.waitForTimeout(500); anchos[k] = await medir();
+  }
+  assert.ok(anchos.trimestres.ancho < anchos.meses.ancho && anchos.meses.ancho < anchos.semanas.ancho && anchos.semanas.ancho < anchos.dias.ancho, JSON.stringify(anchos));
+  assert.match(anchos.trimestres.marcas[0], /^T[1-4] \d{4}$/); assert.match(anchos.semanas.marcas[0], /^\d{2}\/\d{2}$/); assert.match(anchos.dias.marcas[0], /^\d{1,2}( [a-z]{3})?$/);
+  assert.ok(anchos.dias.x > 0, '«Hoy» desplaza el calendario');
+  // La columna de nombres no se va al desplazar
+  await page.evaluate(() => { document.getElementById('gantt-scroll').scrollLeft = 3000; });
+  assert.ok(await page.evaluate(() => { const c = document.querySelector('#gantt-scroll .sticky'); return c.getBoundingClientRect().left - document.getElementById('gantt-scroll').getBoundingClientRect().left < 2; }));
+  // Se recuerda
+  await page.evaluate(() => { goHome(); openPlan(); }); await page.waitForTimeout(500);
+  assert.equal(await page.getAttribute('button[title="Escala: Días"]', 'aria-pressed'), 'true');
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
