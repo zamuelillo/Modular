@@ -32,3 +32,31 @@ test('Planificación: desactivar un producto lo oculta en visualización sin bor
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Planificación: la planificación se exporta en PDF (Gantt) y para Microsoft Project (XML)', { timeout: 120000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 6000);
+  await page.evaluate(() => openPlan()); await page.waitForTimeout(800);
+  const bajar = async texto => { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click(`button:has-text("${texto}")`)]);
+    const fs = await import('node:fs'); return { nombre: dl.suggestedFilename(), bytes: fs.readFileSync(await dl.path()) }; };
+  // Una dependencia fin-inicio con 2 días de desfase entre dos actividades
+  await page.evaluate(() => { const its = planItems().filter(i => i.type !== 'ms'); its[1].pred = [{ id: its[0].id, lag: 2 }]; });
+  // Project: XML bien formado, con la jerarquía de la PBS, actividades, dependencias, recursos y calendario
+  const x = await bajar('EXPORTAR A PROJECT');
+  assert.match(x.nombre, /^planificacion-.*\.xml$/);
+  const r = await page.evaluate(t => { const d = new DOMParser().parseFromString(t, 'application/xml'), q = s => d.getElementsByTagName(s);
+    const tareas = [...q('Task')], acts = planExportRows(null).rows;
+    return { error: !!q('parsererror').length, ns: d.documentElement.namespaceURI, tareas: tareas.length, filas: acts.length, resumen: tareas.filter(t => t.querySelector('Summary').textContent === '1').length,
+      niveles: Math.max(...tareas.map(t => +t.querySelector('OutlineLevel').textContent)), preds: q('PredecessorLink').length, recursos: q('Resource').length, asignaciones: q('Assignment').length,
+      dias: q('WeekDay').length, predsDatos: acts.filter(a => a.kind === 'act').reduce((n, a) => n + (a.i.pred || []).filter(p => acts.some(b => b.kind === 'act' && b.i.id === p.id)).length, 0), hitos: tareas.filter(t => t.querySelector('Milestone').textContent === '1').length,
+      fechas: tareas.every(t => /^\d{4}-\d{2}-\d{2}T08:00:00$/.test(t.querySelector('Start').textContent) && t.querySelector('Start').textContent.slice(0, 10) <= t.querySelector('Finish').textContent.slice(0, 10)) }; }, x.bytes.toString('utf8'));
+  assert.equal(r.error, false); assert.equal(r.ns, 'http://schemas.microsoft.com/project');
+  assert.equal(r.tareas, r.filas); assert.ok(r.resumen > 0 && r.niveles >= 3, JSON.stringify(r));
+  assert.equal(r.preds, r.predsDatos, 'una dependencia por cada predecesora'); assert.ok(r.preds >= 1); assert.ok(x.bytes.toString('utf8').includes('<LinkLag>9600</LinkLag>'), 'desfase de 2 días en décimas de minuto'); assert.ok(r.recursos > 0 && r.asignaciones > 0 && r.dias === 7 && r.fechas, JSON.stringify(r));
+  // PDF: un fichero PDF real (jsPDF), con una página o más
+  const p = await bajar('EXPORTAR PDF');
+  assert.match(p.nombre, /^planificacion-.*\.pdf$/); assert.equal(p.bytes.subarray(0, 5).toString(), '%PDF-');
+  assert.ok((p.bytes.toString('latin1').match(/\/Type \/Page\b/g) || []).length >= 1);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

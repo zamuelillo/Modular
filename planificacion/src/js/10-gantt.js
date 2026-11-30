@@ -42,6 +42,8 @@
                 <button onclick="planCollapseAll(${sc},true)" class="${tb()}" title="Pliega el árbol de la planificación">▸ COLAPSAR</button>
                 <button onclick="planCollapseAll(${sc},false)" class="${tb()}" title="Despliega todo el árbol">▾ EXPANDIR</button>
                 <button onclick="exportPlanCsv(${sc})" class="${tb()}">EXPORTAR CSV</button>
+                <button onclick="exportPlanPdf(${sc})" class="${tb()}" title="Gantt en PDF (A3 apaisado)">EXPORTAR PDF</button>
+                <button onclick="exportPlanProject(${sc})" class="${tb()}" title="Fichero XML de Microsoft Project (Archivo › Abrir en Project): EDT, fechas, avance, dependencias, recursos y festivos">EXPORTAR A PROJECT</button>
                 ${E ? `<label class="flex items-center gap-1">Inicio <input type="date" value="${esc(gp.start || fromDay(sch.baseDay))}" onchange="setPlanStart(this.value)" class="${INP}"></label>
                 <button onclick="openAct('','task',${sc})" class="${ADD_BTN}">+ ACTIVIDAD</button>
                 <button onclick="openAct('','ms',${sc})" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-400 text-xs font-bold px-4 py-2 rounded">+ HITO</button>
