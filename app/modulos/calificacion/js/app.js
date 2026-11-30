@@ -100,6 +100,17 @@ const nodo = (p, id) => p.nodos.find(n => n.id === id);
 function ancestros(nodos, id) { const out = []; let n = nodos.find(x => x.id === id); while (n) { out.unshift(n); n = nodos.find(x => x.id === n.parentId); } return out; }
 const rutaNodo = (nodos, id) => ancestros(nodos, id).map(n => n.nombre).join(' › ') || '(nodo eliminado)';
 const descendientes = (p, id) => [id, ...hijos(p, id).flatMap(h => descendientes(p, h.id))];
+/* Árbol editable: los subsistemas y equipos se mueven a otra rama (segmento), al sistema o bajo otro subsistema.
+   Un equipo no tiene hijos; nada se mueve dentro de sí mismo. Las trazas no cambian (el id del elemento es el mismo). */
+const movible = n => n && (n.tipo === 'subsistema' || n.tipo === 'equipo');
+const destinoValido = (p, id, destId) => { const n = nodo(p, id), d = nodo(p, destId); return movible(n) && !!d && d.tipo !== 'equipo' && d.id !== n.parentId && !descendientes(p, id).includes(destId); };
+const puedeMover = () => !S.readonly && !soloLecturaRol();
+async function moverNodo(p, id, destId) {
+  if (!puedeMover() || !destinoValido(p, id, destId)) return false;
+  const n = nodo(p, id); n.parentId = destId;
+  p.nodos = [...p.nodos.filter(x => x.id !== id), n];   // al final de sus nuevos hermanos
+  await saveProg(p); S.nodoId = id; render(); toast(`«${n.nombre}» movido a ${rutaNodo(p.nodos, destId)}`); return true;
+}
 const ramaDe = (p, n) => ancestros(p.nodos, n.id).find(a => a.tipo === 'rama')?.nombre ?? '';
 const iconoNodo = n => n.tipo === 'rama' ? (ICONO_RAMA[n.nombre] ?? '') : ICONO_TIPO[n.tipo] ?? '';
 
@@ -317,7 +328,7 @@ function arbol(p, parentId, depth) {
   return hijos(p, parentId).map(n => {
     const ids = new Set(descendientes(p, n.id));
     const total = p.base.filter(b => ids.has(b.nodoId)).length;
-    return `<div class="tree-row flex items-center gap-1.5 py-1 pr-2 text-sm ${n.id === S.nodoId ? 'sel' : ''}" style="padding-left:${depth * 16 + 6}px" data-nodo="${n.id}">
+    return `<div class="tree-row flex items-center gap-1.5 py-1 pr-2 text-sm ${n.id === S.nodoId ? 'sel' : ''}" style="padding-left:${depth * 16 + 6}px" data-nodo="${n.id}"${movible(n) && puedeMover() ? ' draggable="true" title="Arrastra a otro segmento o elemento para moverlo"' : ''}>
       <span>${iconoNodo(n)}</span><span class="${n.tipo === 'rama' || n.tipo === 'sistema' ? 'font-semibold' : ''} truncate">${esc(n.nombre)}</span>
       ${total ? `<span class="ml-auto text-xs text-slate-400">${total}</span>` : ''}</div>` + arbol(p, n.id, depth + 1);
   }).join('');
@@ -334,6 +345,7 @@ function panelNodo(p, n) {
     <div class="flex flex-wrap gap-2">
       ${n.tipo !== 'equipo' ? `<button class="btn-sec" data-act="addHijo" data-tipo="subsistema">+ Subsistema</button><button class="btn-sec" data-act="addHijo" data-tipo="equipo">+ Equipo</button>` : ''}
       ${editable || n.tipo === 'sistema' ? `<button class="btn-sec" data-act="renNodo" title="Renombrar el elemento">Renombrar</button>` : ''}
+      ${editable && puedeMover() ? `<button class="btn-sec" data-act="moverNodo" title="Llevarlo a otro segmento o bajo otro elemento (también se puede arrastrar en el árbol)">Mover a…</button>` : ''}
       ${editable ? `<button class="btn-sec" data-act="delNodo" title="Eliminar el elemento">Eliminar</button>` : ''}
       ${Store.motor && n.tipo !== 'equipo' && Store.puedeEscribir() ? `<button class="btn-sec" data-act="desdePBS" title="Añade debajo un elemento de la PBS del proyecto (con sus hijos), enlazado con él">Añadir desde la PBS…</button>` : ''}
     </div>
@@ -697,12 +709,19 @@ const ACCIONES = {
     S.nodoId = n.id; S.nodoTab = 'attrs'; await saveProg(); render();
   },
   async renNodo() { const p = prog(), n = nodo(p, S.nodoId); const v = await pedirTexto('Renombrar', 'Nombre', n.nombre); if (!v) return; n.nombre = v; if (n.tipo === 'sistema') p.nombre = v; await saveProg(); render(); },
+  async moverNodo() {
+    const p = prog(), n = nodo(p, S.nodoId), ops = p.nodos.filter(d => destinoValido(p, n.id, d.id));
+    if (!ops.length) return toast('No hay otro sitio al que moverlo', 'warn');
+    const r = await modal({ title: `Mover «${n.nombre}»`, ok: 'Mover', body: `<label class="lbl">Nuevo sitio<select name="d" class="inp">${ops.map(d => `<option value="${d.id}">${esc(rutaNodo(p.nodos, d.id))}</option>`).join('')}</select></label><p class="text-xs text-slate-500">Se mueve con sus elementos y sus requisitos; las trazas con otros módulos se conservan.</p>` });
+    if (r) await moverNodo(p, n.id, r.get('d'));
+  },
   async delNodo() {
     const p = prog(), ids = new Set(descendientes(p, S.nodoId)), nb = p.base.filter(b => ids.has(b.nodoId)).length;
     if (!await confirmar('Eliminar nodo', `Se eliminarán el nodo, ${ids.size - 1} nodos hijos y ${nb} requisitos asignados.`)) return;
     const padre = nodo(p, S.nodoId).parentId;
+    const fuera = [...[...ids].map(id => `cal:${p.id}/el/${id}`), ...p.base.filter(b => ids.has(b.nodoId)).map(b => `cal:${p.id}/${b.id}`)];
     p.nodos = p.nodos.filter(n => !ids.has(n.id)); p.base = p.base.filter(b => !ids.has(b.nodoId)); S.nodoId = padre;
-    await saveProg(); render();
+    await saveProg(); if (window.verticeRetirarTrazas) await window.verticeRetirarTrazas(fuera, 'Elemento eliminado en Calificación'); render();
   },
   nodoTab(t) { S.nodoTab = t.dataset.t; render(); },
   desdePBS() { if (window.verticeDesdePBS) window.verticeDesdePBS(); },
@@ -713,7 +732,7 @@ const ACCIONES = {
   toggleItem(t) { const id = t.closest('[data-itemid]').dataset.itemid; S.openItem = S.openItem === id ? null : id; render(); },
   async setAplic(t) { const b = itemDe(t); b.aplicabilidad = t.dataset.v; await saveProg(); render(); },
   async toggleMoc(t) { const b = itemDe(t), m = t.dataset.moc; b.mocs = b.mocs.includes(m) ? b.mocs.filter(x => x !== m) : [...b.mocs, m]; await saveProg(); render(); },
-  async delItem(t) { const p = prog(), b = itemDe(t); if (!await confirmar('Quitar requisito', 'Se quitará de la base de este nodo.', 'Quitar')) return; p.base = p.base.filter(x => x.id !== b.id); await saveProg(); render(); },
+  async delItem(t) { const p = prog(), b = itemDe(t); if (!await confirmar('Quitar requisito', 'Se quitará de la base de este nodo.', 'Quitar')) return; p.base = p.base.filter(x => x.id !== b.id); await saveProg(); if (window.verticeRetirarTrazas) await window.verticeRetirarTrazas([`cal:${p.id}/${b.id}`], 'Requisito quitado de la base'); render(); },
   exportMatriz() { const p = prog(); download(`matriz_${p.nombre}.csv`, toCsv(CAB_MATRIZ, filasMatriz(p.nodos, itemsFiltrados(p))), 'text/csv;charset=utf-8'); },
   async congelarBl() {
     const p = prog();
@@ -750,9 +769,11 @@ const ACCIONES = {
   exportAll() { download('qualify_copia.json', JSON.stringify({ catalogo: S.catalogo, config: S.config, reglas: S.reglas, programas: S.programas }, null, 2), 'application/json'); },
   async delProg() {
     const p = prog();
-    if (!await confirmar('Eliminar programa', `Se borrará «${esc(p.nombre)}» con su base y baselines. No se puede deshacer.`)) return;
+    if (!await confirmar('Eliminar programa', `Se borrará «${esc(p.nombre)}» con su base y baselines, y se retirarán sus trazas con los demás módulos. No se puede deshacer.`)) return;
     await soltarBloqueo();
     try { await Store.remove(`programas/${p.id}.json`); } catch (e) { return toast('No se pudo borrar: ' + e.message, 'err'); }
+    const n = window.verticeRetirarTrazas ? await window.verticeRetirarTrazas([`cal:${p.id}/`], `Programa «${p.nombre}» eliminado`) : 0;
+    if (n) toast(`Se han retirado ${n} traza${n > 1 ? 's' : ''} del programa`);
     S.programas = S.programas.filter(x => x.id !== p.id); S.progId = S.programas[0]?.id ?? null; await tomarBloqueo(); S.view = 'resumen'; render();
   },
 };
@@ -773,6 +794,14 @@ document.addEventListener('click', async e => {
   const fn = ACCIONES[t.dataset.act];
   if (fn) { e.preventDefault(); await fn(t); }
 });
+
+// Arrastrar y soltar en el árbol de producto
+let arrastrando = null;
+document.addEventListener('dragstart', e => { const r = e.target.closest?.('.tree-row[draggable="true"]'); if (!r) return; arrastrando = r.dataset.nodo; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', arrastrando); });
+document.addEventListener('dragover', e => { const r = e.target.closest?.('.tree-row'); if (!r || !arrastrando || !destinoValido(prog(), arrastrando, r.dataset.nodo)) return; e.preventDefault(); r.classList.add('drop'); });
+document.addEventListener('dragleave', e => { e.target.closest?.('.tree-row')?.classList.remove('drop'); });
+document.addEventListener('drop', async e => { const r = e.target.closest?.('.tree-row'); if (!r || !arrastrando) return; e.preventDefault(); r.classList.remove('drop'); const id = arrastrando; arrastrando = null; await moverNodo(prog(), id, r.dataset.nodo); });
+document.addEventListener('dragend', () => { arrastrando = null; document.querySelectorAll('.tree-row.drop').forEach(x => x.classList.remove('drop')); });
 
 document.addEventListener('input', e => {
   if (e.target.id === 'catQ') { S.catQ = e.target.value; listaCatalogo(); }

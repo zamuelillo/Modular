@@ -91,6 +91,17 @@ window.verticeMontar = async function (st) {
   };
 })();
 
+/* Al borrar un programa, un elemento o un requisito de la base, se retiran sus trazas con los demás módulos (con motivo).
+   refs: referencias exactas o prefijos terminados en «/» (todo un programa: «cal:<programa>/»). Devuelve cuántas retiró. */
+window.verticeRetirarTrazas = async (refs, motivo) => {
+  const st = Store; if (!st.motor || !st.hasFolder() || !refs.length) return 0;
+  const ENL = await import('../../../motor/enlaces.js'), toca = r => typeof r === 'string' && refs.some(x => x.endsWith('/') ? r.startsWith(x) : r === x);
+  const es = (await ENL.leerEnlaces(st.io, st.P).catch(() => [])).filter(e => e.activo && (toca(e.de) || toca(e.a)));
+  for (const e of es) await ENL.retirarEnlace(st.io, st.P, e.uid, { por: st.nombreUsuario(), cuenta: st.ident.cuenta, perfil: 'calificacion', motivo });
+  if (es.length) (await import('../../../motor/interfaz/trazas.js')).olvidarCache();
+  return es.length;
+};
+
 /* Proyecto de demostración: la primera vez que alguien con rol de edición abre Calificación, se carga el programa de
    ejemplo; y trazas de ejemplo con requisitos, actividades de V&V y nodos de la PBS de la demo. */
 window.verticeDemo = async () => {
