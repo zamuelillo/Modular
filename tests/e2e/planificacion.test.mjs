@@ -11,7 +11,7 @@ test('Planificación: desactivar un producto lo oculta en visualización sin bor
   await page.modulo(3, 6000);
   const id = 'PROD-TAC';
   const estado = () => page.evaluate(i => ({ tarjeta: document.getElementById('home-container').innerText.includes(i), productos: productsList().length,
-    gantt: planHTML(null).includes(globalNodes[i].name), informes: scopeNodes().some(n => n.id === i), existe: !!globalNodes[i], tareas: globalNodes[i].tasks.length }), id);
+    gantt: planHTML(null).includes(globalNodes[i].name), ganttPadre: planHTML(globalNodes[i].parentId).includes(globalNodes[i].name), propio: planHTML(i).includes(globalNodes[i].name), informes: scopeNodes().some(n => n.id === i), existe: !!globalNodes[i], tareas: globalNodes[i].tasks.length }), id);
   const antes = await estado();
   assert.ok(antes.tarjeta && antes.gantt && antes.informes, JSON.stringify(antes));
   await page.click('#mode-btn'); await page.waitForTimeout(400);
@@ -20,7 +20,8 @@ test('Planificación: desactivar un producto lo oculta en visualización sin bor
   assert.ok((await page.locator('#home-container').innerText()).includes('DESACTIVADO'), 'en edición se ve, marcado');
   await page.click('#mode-btn'); await page.waitForTimeout(600);
   const despues = await estado();
-  assert.deepEqual({ tarjeta: despues.tarjeta, gantt: despues.gantt, informes: despues.informes }, { tarjeta: false, gantt: false, informes: false });
+  assert.deepEqual({ tarjeta: despues.tarjeta, gantt: despues.gantt, ganttPadre: despues.ganttPadre, informes: despues.informes }, { tarjeta: false, gantt: false, ganttPadre: false, informes: false });
+  assert.equal(despues.propio, true, 'abierto el propio producto, su Gantt se ve');
   assert.equal(despues.productos, antes.productos - 1);
   assert.equal(despues.existe, true); assert.equal(despues.tareas, antes.tareas, 'sus datos se conservan');
   // Se guarda (columna Active del CSV) y se puede reactivar
@@ -70,8 +71,8 @@ test('Planificación: escala de tiempos (días, semanas, meses, trimestres, ajus
   const ajustar = await medir();
   assert.ok(ajustar.ancho <= ajustar.visible + 2, 'ajustar: todo el plan cabe');
   const anchos = {};
-  for (const [k, n] of [['trimestres', 'Trimestres'], ['meses', 'Meses'], ['semanas', 'Semanas'], ['dias', 'Días']]) {
-    await page.click(`button[title="Escala: ${n}"]`); await page.waitForTimeout(500); anchos[k] = await medir();
+  for (const k of ['trimestres', 'meses', 'semanas', 'dias']) {
+    await page.selectOption('#plan-escala', k); await page.waitForTimeout(500); anchos[k] = await medir();
   }
   assert.ok(anchos.trimestres.ancho < anchos.meses.ancho && anchos.meses.ancho < anchos.semanas.ancho && anchos.semanas.ancho < anchos.dias.ancho, JSON.stringify(anchos));
   assert.match(anchos.trimestres.marcas[0], /^T[1-4] \d{4}$/); assert.match(anchos.semanas.marcas[0], /^\d{2}\/\d{2}$/); assert.match(anchos.dias.marcas[0], /^\d{1,2}( [a-z]{3})?$/);
@@ -81,7 +82,7 @@ test('Planificación: escala de tiempos (días, semanas, meses, trimestres, ajus
   assert.ok(await page.evaluate(() => { const c = document.querySelector('#gantt-scroll .sticky'); return c.getBoundingClientRect().left - document.getElementById('gantt-scroll').getBoundingClientRect().left < 2; }));
   // Se recuerda
   await page.evaluate(() => { goHome(); openPlan(); }); await page.waitForTimeout(500);
-  assert.equal(await page.getAttribute('button[title="Escala: Días"]', 'aria-pressed'), 'true');
+  assert.equal(await page.inputValue('#plan-escala'), 'dias');
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
@@ -90,7 +91,7 @@ test('Planificación: arrastrar hitos — de fecha, a otro nodo y anclados al fi
   const page = await pagina(E);
   await page.modulo(3, 6000);
   await page.evaluate(() => { openPlan(); }); await page.waitForTimeout(500);
-  await page.click('button[title="Escala: Semanas"]'); await page.waitForTimeout(400);
+  await page.selectOption('#plan-escala', 'semanas'); await page.waitForTimeout(400);
   await page.click('#mode-btn'); await page.waitForTimeout(500);
   const arrastrar = async (desde, a) => { if (typeof a === 'number') { await desde.evaluate(e => e.scrollIntoView({ block: 'center', inline: 'center' })); a = await centro(desde, a); } const b = await desde.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
     await page.mouse.move(b.x + b.width / 2 + 10, b.y + b.height / 2, { steps: 3 }); await page.mouse.move(a.x, a.y, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(500); };
@@ -109,7 +110,7 @@ test('Planificación: arrastrar hitos — de fecha, a otro nodo y anclados al fi
   assert.ok(despues > antes, `fecha ${antes} → ${despues}`);
   // 2) Sobre una actividad: pasa a hito de la planificación anclado a su fin (soltar en otra fila: moverHito con el destino)
   const actId = await page.evaluate(() => planItems().find(x => x.type !== 'ms').id);
-  const hito = await page.evaluate(([n, k, a]) => { const antes = new Set(planItems().map(x => x.id)), m = globalNodes[n].milestones[k], t = toDay(m.date);
+  const hito = await page.evaluate(([n, k, a]) => { const antes = new Set(planItems().map(x => x.id)), m = globalNodes[n].milestones[k], t = schedule(gplan()).res[a].e;   // soltado junto al fin (imán ±2 días)
     moverHito({ kind: 'pbs', nodo: n, k, d: t, delta: 0, destino: 'a:' + a });
     const i = planItems().find(x => !antes.has(x.id)); return i && { id: i.id, pred: i.pred, nodo: i.nodeId, nodoAct: planItems().find(x => x.id === a).nodeId, quedan: globalNodes[n].milestones.includes(m) }; }, [nodo, k, actId]);
   assert.ok(hito, 'el hito pasa a la planificación'); assert.deepEqual(hito.pred, [{ id: actId, lag: 0 }]); assert.equal(hito.nodo, hito.nodoAct); assert.equal(hito.quedan, false);
@@ -123,6 +124,14 @@ test('Planificación: arrastrar hitos — de fecha, a otro nodo y anclados al fi
   await arrastrar(rp, -9 * 60);
   const p4 = await page.evaluate(id => { const i = planItems().find(x => x.id === id); return { pred: i.pred, start: i.start }; }, hito.id);
   assert.deepEqual(p4.pred, []); assert.match(p4.start, /^\d{4}-\d{2}-\d{2}$/);
+  // 4b) Soltado en mitad de la barra de una actividad: queda en esa fecha, en su fila y sin ancla; después del fin, anclado con desfase
+  const mitad = await page.evaluate(([id, a]) => { const q = schedule(gplan()).res[a], d = nextWork(Math.round((q.s + q.e) / 2));
+    moverHito({ kind: 'plan', id, d, delta: 0, destino: 'a:' + a }); const i = planItems().find(x => x.id === id);
+    const r1 = { pred: i.pred, start: i.start, d: fromDay(d), s: fromDay(schedule(gplan()).res[id].s), nodo: i.nodeId === planItems().find(x => x.id === a).nodeId };
+    moverHito({ kind: 'plan', id, d: nextWork(q.e + 10), delta: 0, destino: 'a:' + a }); return { r1, r2: planItems().find(x => x.id === id).pred }; }, [hito.id, actId]);
+  assert.deepEqual(mitad.r1.pred, []); assert.equal(mitad.r1.start, mitad.r1.d); assert.equal(mitad.r1.s, mitad.r1.d, 'se queda donde se suelta'); assert.ok(mitad.r1.nodo);
+  assert.equal(mitad.r2.length, 1); assert.ok(mitad.r2[0].lag >= 5, 'después del fin: anclado con desfase ' + JSON.stringify(mitad.r2));
+  await page.evaluate(id => desanclarHito(id), hito.id);
   // 5) Sobre otro nodo: el hito pasa a ese nodo
   const otro = await page.evaluate(id => { const i = planItems().find(x => x.id === id), o = Object.keys(globalNodes).find(k => k !== i.nodeId);
     moverHito({ kind: 'plan', id, d: toDay(i.start), delta: 0, destino: 'n:' + o }); return o; }, hito.id);
@@ -176,6 +185,32 @@ test('Planificación: importar de Project (XML) — vista previa, ida y vuelta p
   await page.locator('input[type=file][accept=".xml"]').setInputFiles({ name: 'x.xml', mimeType: 'text/xml', buffer: Buffer.from('<a/>') });
   await page.waitForTimeout(300);
   assert.equal(await page.locator('#imp-modal').evaluate(e => e.classList.contains('hidden')), true);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
+
+test('Planificación: reordenar actividades arrastrando en el Gantt y llevarlas a otro nodo', { timeout: 120000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 6000); await page.evaluate(() => openPlan()); await page.waitForTimeout(500);
+  await page.click('#mode-btn'); await page.waitForTimeout(400);
+  const orden = n => page.evaluate(n => (nodePlans()[n] || []).map(x => x.id), n);
+  const n = await page.evaluate(() => Object.keys(nodePlans()).find(k => nodePlans()[k].filter(x => x.tk).length >= 3));
+  const o0 = await orden(n);
+  // Arrastrar el asa de la tercera a la mitad superior de la primera: queda la primera (también en las tareas de la PBS)
+  const asa = page.locator(`[data-actdrag="${o0[2]}"]`); await asa.evaluate(e => e.scrollIntoView({ block: 'center' }));
+  const b = await asa.boundingBox(), t = await page.locator(`[data-fila="a:${o0[0]}"]`).boundingBox();
+  await page.mouse.move(b.x + 4, b.y + 4); await page.mouse.down(); await page.mouse.move(b.x + 4, b.y - 10, { steps: 3 });
+  await page.mouse.move(t.x + 200, t.y + 5, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(600);
+  assert.deepEqual(await orden(n), [o0[2], o0[0], o0[1], ...o0.slice(3)]);
+  assert.deepEqual((await page.evaluate(n => globalNodes[n].tasks.map(t => t.id), n)).slice(0, 3), [o0[2], o0[0], o0[1]], 'mismo orden en las tareas de la PBS');
+  // A otro nodo (sin relación): pasa allí con su tarea y pierde las dependencias que ya no valen
+  const r = await page.evaluate(([n, id]) => {
+    const otro = Object.keys(globalNodes).find(k => k !== n && k !== globalNodes[n].parentId && globalNodes[k].parentId !== n && !globalNodes[k].children.length);
+    const vecino = nodePlans()[n].find(x => x.id !== id); vecino.pred = [{ id, lag: 0 }];
+    moverActividad(id, 'n:' + otro, 'dentro');
+    return { otro, nodo: planItems().find(x => x.id === id).nodeId, tarea: globalNodes[otro].tasks.some(t => t.id === id), fuera: !globalNodes[n].tasks.some(t => t.id === id), predVecino: planItems().find(x => x.id === vecino.id).pred };
+  }, [n, o0[2]]);
+  assert.equal(r.nodo, r.otro); assert.ok(r.tarea && r.fuera, 'la tarea de la PBS pasa al otro nodo'); assert.deepEqual(r.predVecino, []);
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });

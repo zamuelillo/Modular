@@ -51,3 +51,14 @@ export function atajoBuscar(fn) {
     if (((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey)) || (e.key === '/' && !e.ctrlKey && !e.metaKey && !editando())) { e.preventDefault(); atajo(); }
   });
 }
+
+/* Zona central común: proyecto · estado de la carpeta · usuario y roles · Proyecto…
+   estado: 'ok' | 'solo-lectura' | 'error'. inicio: ruta a la pantalla inicial. */
+export function centroComun({ ficha, P = '', dir = '', estado = 'ok', texto = '', usuario = '', roles = [], modulo = '', inicio = '../../inicio.html' }) {
+  const proj = ficha ? [ficha.codigo, ficha.nombre].filter(Boolean).join(' · ') : P;
+  const quien = `${usuario || 'sin nombre'} · ${roles.length ? roles.join(', ') : 'sin rol en ' + modulo}`;
+  return `<span class="proj" title="${esc(P)}">${esc(proj)}</span>`
+    + `<span class="chip" data-st="${esc(estado)}" title="Datos en ${esc(String(dir || P).split('/').slice(-2).join('/'))}"><i></i>${esc(texto)}</span>`
+    + `<span class="chip who" data-st="user" title="Mismo usuario en todos los módulos. Los roles se asignan en la pantalla inicial."><i></i>${esc(quien)}</span>`
+    + `<a class="btn-sec sm" href="${esc(inicio)}" title="Proyecto activo: ${esc(P)}. Se cambia en la pantalla inicial.">Proyecto…</a>`;
+}
