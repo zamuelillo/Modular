@@ -4,6 +4,7 @@
 
 | Tema | Cambio |
 | --- | --- |
+| Manual de usuario | `docs/manual-usuario.md`: el motor y los cinco módulos, su uso y sus relaciones, el trabajo en equipo, roles y permisos, atajos, solución de problemas y glosario |
 | Roadmap (nuevo) | SinerMap (`zamuelillo/sinermap`) como quinto módulo, sin costes ni exportación para IA: familias, nodos tecnológicos y sinergias, infraestructura, decisiones con punto de no retorno y rutas, capacidades e IOC, roadmap de incrementos, grafos de impacto y vista ejecutiva. El escenario se guarda en la carpeta del proyecto (`roadmap/roadmap.json`, con bloqueo); editan el Técnico, el Responsable y el Administrador; sus familias, nodos y decisiones se pueden trazar desde los demás módulos |
 | Acceso por módulo | Quien no tiene rol en un módulo no lo ve (ni en la pantalla inicial ni por enlace), salvo que se le conceda «solo lectura». Usuarios y roles se exportan y cargan por CSV, con vista previa por línea |
 | Pantalla inicial | Un módulo por línea (icono, tecla, nombre, descripción, rol y mensajes), para cualquier número de módulos visibles |
