@@ -176,7 +176,7 @@
         function planExportRows(scopeId) {
             const gp = gplan(), sch = schedule(gp), rows = [], scope = scopeId && globalNodes[scopeId] ? globalNodes[scopeId] : null;
             const walk = (n, lvl, num) => {
-                if (!scope && !visible(n)) return null;
+                if (n !== scope && !visible(n)) return null;
                 const its = nodePlans()[n.id] || [], row = { kind: 'node', n, lvl, num, s: null, e: null, pr: pctOf(agg(n)) ?? (parseInt(n.progress) || 0) };
                 rows.push(row);
                 let k = 0;

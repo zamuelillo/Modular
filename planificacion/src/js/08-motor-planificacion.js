@@ -263,6 +263,13 @@
         const ancla = i => i && i.type === 'ms' && (i.pred || []).length === 1 ? i.pred[0] : null;
         const anclaTxt = i => { const a = ancla(i), q = a && planItems().find(x => x.id === a.id); return q ? `${q.name}${+a.lag ? ` + ${a.lag} d háb.` : ''}` : ''; };
         const idxDia = (days, d) => { let lo = 0, hi = days.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (days[m] >= d) hi = m; else lo = m + 1; } return lo; };
+        // Soltar un hito sobre una actividad: queda donde se suelta. Después del fin (o a ±2 días hábiles, imán) se ancla
+        // al fin con el desfase correspondiente; antes del fin solo pasa a esa fila con fecha fija.
+        function soltarEnActividad(act, dia) {
+            const sch = schedule(gplan()), q = sch.res[act.id]; if (!q) return { pred: [], start: fromDay(dia), lag: null };
+            let lag = idxDia(sch.days, dia) - (q.ef - 1); if (Math.abs(lag) <= 2) lag = 0;
+            return lag < 0 ? { pred: [], start: fromDay(dia), lag: null } : { pred: [{ id: act.id, lag }], start: '', lag };
+        }
         let msDrag = null;
         document.addEventListener('pointerdown', e => {
             const h = e.target.closest && e.target.closest('[data-msdrag]'); if (!h || e.button) return;
@@ -281,7 +288,7 @@
             const f = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-fila]');
             d.destino = f && f !== d.fila0 ? f.dataset.fila : null;
             if (d.destino) f.classList.add('ring-1', 'ring-cyan-400');
-            const nd = nextWork(d.d + d.delta), dest = d.destino ? (d.destino[0] === 'n' ? 'a ' + (globalNodes[d.destino.slice(2)] || {}).name : 'anclar a ' + ((planItems().find(x => x.id === d.destino.slice(2)) || {}).name || '')) : '';
+            const nd = nextWork(d.d + d.delta), dest = d.destino ? (d.destino[0] === 'n' ? 'a ' + (globalNodes[d.destino.slice(2)] || {}).name : (() => { const a = planItems().find(x => x.id === d.destino.slice(2)); if (!a) return ''; const r = soltarEnActividad(a, nd); return r.lag === null ? `${fromDay(nd)} · fila de ${a.name} (sin ancla)` : `anclar al fin de ${a.name}${r.lag ? ` +${r.lag} d` : ''}`; })()) : '';
             let tip = document.getElementById('drag-tip');
             if (!tip) { tip = document.createElement('div'); tip.id = 'drag-tip'; tip.className = 'fixed z-[120] bg-slate-800 border border-cyan-500 text-slate-100 text-[11px] px-2 py-1 rounded pointer-events-none'; document.body.appendChild(tip); }
             tip.textContent = dest ? dest : fromDay(nd) + (d.kind === 'plan' && ancla(planItems().find(x => x.id === d.id)) ? ' · anclado' : '');
@@ -301,9 +308,9 @@
                 if (destino && destino[0] === 'n') { const t = globalNodes[destino.slice(2)]; if (t && t !== n) { n.milestones.splice(d.k, 1); t.milestones.push({ ...m, date: fromDay(dia) }); toast(`Hito «${m.title}» movido a ${t.name}.`); } }
                 else if (destino && destino[0] === 'a') {
                     const act = planItems().find(x => x.id === destino.slice(2)); if (!act || act.type === 'ms') return refreshPlanView();
-                    n.milestones.splice(d.k, 1);
-                    (plans[act.nodeId] = plans[act.nodeId] || []).push({ id: nextItemId('ms'), name: m.title, type: 'ms', start: '', dur: 0, pred: [{ id: act.id, lag: 0 }], res: [], pr: 0 });
-                    toast(`Hito «${m.title}» anclado al fin de «${act.name}».`);
+                    const r = soltarEnActividad(act, dia); n.milestones.splice(d.k, 1);
+                    (plans[act.nodeId] = plans[act.nodeId] || []).push({ id: nextItemId('ms'), name: m.title, type: 'ms', start: r.start, dur: 0, pred: r.pred, res: [], pr: 0 });
+                    toast(r.lag === null ? `Hito «${m.title}» el ${fromDay(dia)} en la fila de «${act.name}» (sin ancla: para anclarlo, suéltalo en el fin de la barra o después).` : `Hito «${m.title}» anclado al fin de «${act.name}»${r.lag ? ` con ${r.lag} día(s) de desfase` : ''}.`);
                 } else m.date = fromDay(dia);
                 persist(); return refreshPlanView();
             }
@@ -313,7 +320,8 @@
             else if (destino && destino[0] === 'a') {
                 const act = planItems().find(x => x.id === destino.slice(2)); if (!act || act === it || act.type === 'ms') return refreshPlanView();
                 if (act.nodeId !== it.nodeId) { sacar(); (plans[act.nodeId] = plans[act.nodeId] || []).push(it); }
-                it.pred = [{ id: act.id, lag: 0 }]; it.start = ''; toast(`Hito «${it.name}» anclado al fin de «${act.name}».`);
+                const r = soltarEnActividad(act, dia); it.pred = r.pred; it.start = r.start;
+                toast(r.lag === null ? `Hito «${it.name}» el ${fromDay(dia)} en la fila de «${act.name}» (sin ancla).` : `Hito «${it.name}» anclado al fin de «${act.name}»${r.lag ? ` con ${r.lag} día(s) de desfase` : ''}.`);
             } else if (d.delta) {
                 const a = ancla(it), sch = schedule(gplan()), q = a && sch.res[a.id];
                 if (q) {
@@ -323,6 +331,60 @@
                 } else it.start = fromDay(dia);
             }
             dbSave(); refreshPlanView();
+        }
+        // Reordenar actividades arrastrando su asa (⠿) en el Gantt: sobre una actividad se coloca delante o detrás (mitad
+        // superior o inferior de la fila); sobre un nodo, al final de sus actividades. Las predecesoras que dejan de ser
+        // válidas (solo del mismo nodo o del superior) se quitan con aviso. Las tareas de la PBS se reordenan con ella.
+        let actDrag = null;
+        const limpiarMarca = () => document.querySelectorAll('[data-fila].drop-antes,[data-fila].drop-despues,[data-fila].drop-dentro').forEach(x => x.classList.remove('drop-antes', 'drop-despues', 'drop-dentro'));
+        document.addEventListener('pointerdown', e => {
+            const h = e.target.closest && e.target.closest('[data-actdrag]'); if (!h || e.button || !editMode) return;
+            actDrag = { id: h.dataset.actdrag, y0: e.clientY, fila0: h.closest('[data-fila]'), moved: false, dest: null };
+            e.preventDefault(); e.stopPropagation();
+        }, true);
+        document.addEventListener('pointermove', e => {
+            const d = actDrag; if (!d) return;
+            if (!d.moved && Math.abs(e.clientY - d.y0) < 4) return;
+            d.moved = true; window.__pdrag = true; limpiarMarca(); d.fila0.style.opacity = .4;
+            const f = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-fila]');
+            if (!f || f === d.fila0) { d.dest = null; return; }
+            const r = f.getBoundingClientRect(), nodo = f.dataset.fila[0] === 'n', pos = nodo ? 'dentro' : (e.clientY < r.top + r.height / 2 ? 'antes' : 'despues');
+            d.dest = { fila: f.dataset.fila, pos }; f.classList.add('drop-' + pos);
+        });
+        document.addEventListener('pointerup', () => {
+            const d = actDrag; actDrag = null; if (!d) return;
+            limpiarMarca(); d.fila0.style.opacity = '';
+            if (!d.moved) return;
+            setTimeout(() => { window.__pdrag = false; }, 80);
+            if (d.dest) moverActividad(d.id, d.dest.fila, d.dest.pos);
+        });
+        function moverActividad(id, fila, pos) {
+            const it = planItems().find(x => x.id === id); if (!it) return;
+            let nodo, ref = null;
+            if (fila[0] === 'n') nodo = fila.slice(2);
+            else { ref = planItems().find(x => x.id === fila.slice(2)); if (!ref || ref === it) return; nodo = ref.nodeId; }
+            const n0 = globalNodes[it.nodeId], n1 = globalNodes[nodo]; if (!n1) return;
+            // Nuevo orden de la lista del nodo de destino
+            const lista = nodeItems(nodo).filter(x => x !== it), k = ref ? lista.indexOf(ref) + (pos === 'despues' ? 1 : 0) : lista.length;
+            lista.splice(k, 0, it);
+            const tarea = it.tk ? taskOf(it) : null;
+            if (n0 !== n1) { const l0 = nodeItems(n0.id), j = l0.indexOf(it); if (j >= 0) l0.splice(j, 1); }
+            if (tarea && n0 !== n1) { n0.tasks.splice(n0.tasks.indexOf(tarea.t), 1); normW(n0.tasks); n1.tasks.push(tarea.t); normW(n1.tasks); }
+            // Las actividades de tareas van primero (en el orden de las tareas); después las demás
+            const tk = lista.filter(x => x.tk && n1.tasks.some(t => t.id === x.id)), otras = lista.filter(x => !tk.includes(x));
+            if (tk.length) n1.tasks = tk.map(x => n1.tasks.find(t => t.id === x.id));
+            nodePlans()[nodo] = [...tk, ...otras]; it.nodeId = nodo;
+            // Predecesoras que dejan de valer al cambiar de nodo
+            let quitadas = 0;
+            if (n0 !== n1) planItems().forEach(x => {
+                const ok = new Set([x.nodeId, (globalNodes[x.nodeId] || {}).parentId].filter(Boolean));
+                const antes = (x.pred || []).length;
+                x.pred = (x.pred || []).filter(p => { const q = planItems().find(y => y.id === p.id); return !q || ok.has(q.nodeId); });
+                quitadas += antes - x.pred.length;
+            });
+            if (tarea || tk.length) commitTaskEdits(); else dbSave();
+            refreshPlanView();
+            toast(`«${it.name}» ${n0 !== n1 ? 'movida a ' + n1.name : 'reordenada'}.${quitadas ? ` Se quitaron ${quitadas} dependencia(s) que ya no son del mismo nodo ni del superior.` : ''}`);
         }
         function desanclarHito(id) { const it = planItems().find(x => x.id === id); if (!ancla(it)) return; const r = schedule(gplan()).res[id]; it.pred = []; it.start = fromDay(r.s); dbSave(); refreshPlanView(); toast(`Hito «${it.name}» desanclado: queda con fecha fija.`); }
         function setPlanStart(v) { cur().planStart = toDay(v) !== null ? v : ''; dbSave(); refreshPlanView(); }
