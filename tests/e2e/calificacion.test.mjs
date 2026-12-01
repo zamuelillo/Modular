@@ -18,6 +18,15 @@ test('Calificación: mover un elemento a otro segmento arrastrando; eliminar el 
   await page.waitForTimeout(800);
   assert.equal(await page.evaluate(i => nodo(prog(), i).parentId, id), destino, `«${nombre}» cuelga ahora del segmento`);
   assert.equal(await page.evaluate(async i => { const p = JSON.parse((await Store.io.leer(Store.dir + '/programas/' + prog().id + '.json')).texto); return p.nodos.find(n => n.id === i).parentId; }, id), destino, 'guardado');
+  // Se queda donde se suelta: en el borde superior de un hermano, delante de él; en el inferior, detrás
+  const her = await page.evaluate(([i, d]) => hijos(prog(), d).map(x => x.id).filter(x => x !== i), [id, destino]);
+  if (her.length) {
+    const fila = page.locator(`.tree-row[data-nodo="${her[0]}"]`), alto = (await fila.boundingBox()).height;
+    await page.locator(`.tree-row[data-nodo="${id}"]`).dragTo(fila, { targetPosition: { x: 40, y: 2 } }); await page.waitForTimeout(800);
+    assert.deepEqual(await page.evaluate(d => hijos(prog(), d).map(x => x.id), destino), [id, ...her], 'delante del primero');
+    await page.locator(`.tree-row[data-nodo="${id}"]`).dragTo(page.locator(`.tree-row[data-nodo="${her[0]}"]`), { targetPosition: { x: 40, y: alto - 2 } }); await page.waitForTimeout(800);
+    assert.deepEqual(await page.evaluate(d => hijos(prog(), d).map(x => x.id), destino), [her[0], id, ...her.slice(1)], 'detrás del primero');
+  }
   // Un segmento no se arrastra y un elemento no cae dentro de sí mismo
   assert.equal(await page.locator('.tree-row[draggable="true"]').evaluateAll(rs => rs.every(r => !/^(rama|sistema)$/.test(nodo(prog(), r.dataset.nodo).tipo))), true);
   assert.equal(await page.evaluate(i => destinoValido(prog(), i, i), id), false);

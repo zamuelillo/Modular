@@ -105,11 +105,19 @@ const descendientes = (p, id) => [id, ...hijos(p, id).flatMap(h => descendientes
 const movible = n => n && (n.tipo === 'subsistema' || n.tipo === 'equipo');
 const destinoValido = (p, id, destId) => { const n = nodo(p, id), d = nodo(p, destId); return movible(n) && !!d && d.tipo !== 'equipo' && d.id !== n.parentId && !descendientes(p, id).includes(destId); };
 const puedeMover = () => !S.readonly && !soloLecturaRol();
-async function moverNodo(p, id, destId) {
-  if (!puedeMover() || !destinoValido(p, id, destId)) return false;
-  const n = nodo(p, id); n.parentId = destId;
-  p.nodos = [...p.nodos.filter(x => x.id !== id), n];   // al final de sus nuevos hermanos
-  await saveProg(p); S.nodoId = id; render(); toast(`«${n.nombre}» movido a ${rutaNodo(p.nodos, destId)}`); return true;
+/* pos: 'dentro' (hijo, al final) | 'antes' | 'despues' (hermano del nodo destino, en ese sitio). */
+const destinoEn = (p, id, destId, pos = 'dentro') => {
+  if (pos === 'dentro') return destinoValido(p, id, destId) ? destId : null;
+  const n = nodo(p, id), t = nodo(p, destId), par = t && t.parentId;
+  if (!movible(n) || !t || t.id === id || !par || descendientes(p, id).includes(destId)) return null;
+  return par === n.parentId || destinoValido(p, id, par) ? par : null;
+};
+async function moverNodo(p, id, destId, pos = 'dentro') {
+  const par = puedeMover() && destinoEn(p, id, destId, pos); if (!par) return false;
+  const n = nodo(p, id); n.parentId = par;
+  const resto = p.nodos.filter(x => x.id !== id), k = pos === 'dentro' ? resto.length : resto.findIndex(x => x.id === destId) + (pos === 'despues' ? 1 : 0);
+  resto.splice(k, 0, n); p.nodos = resto;   // el orden de p.nodos es el de los hermanos
+  await saveProg(p); S.nodoId = id; render(); toast(pos === 'dentro' ? `«${n.nombre}» movido a ${rutaNodo(p.nodos, par)}` : `«${n.nombre}» colocado ${pos === 'antes' ? 'delante de' : 'detrás de'} «${nodo(p, destId).nombre}»`); return true;
 }
 const ramaDe = (p, n) => ancestros(p.nodos, n.id).find(a => a.tipo === 'rama')?.nombre ?? '';
 const iconoNodo = n => n.tipo === 'rama' ? (ICONO_RAMA[n.nombre] ?? '') : ICONO_TIPO[n.tipo] ?? '';
@@ -798,10 +806,12 @@ document.addEventListener('click', async e => {
 // Arrastrar y soltar en el árbol de producto
 let arrastrando = null;
 document.addEventListener('dragstart', e => { const r = e.target.closest?.('.tree-row[draggable="true"]'); if (!r) return; arrastrando = r.dataset.nodo; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', arrastrando); });
-document.addEventListener('dragover', e => { const r = e.target.closest?.('.tree-row'); if (!r || !arrastrando || !destinoValido(prog(), arrastrando, r.dataset.nodo)) return; e.preventDefault(); r.classList.add('drop'); });
-document.addEventListener('dragleave', e => { e.target.closest?.('.tree-row')?.classList.remove('drop'); });
-document.addEventListener('drop', async e => { const r = e.target.closest?.('.tree-row'); if (!r || !arrastrando) return; e.preventDefault(); r.classList.remove('drop'); const id = arrastrando; arrastrando = null; await moverNodo(prog(), id, r.dataset.nodo); });
-document.addEventListener('dragend', () => { arrastrando = null; document.querySelectorAll('.tree-row.drop').forEach(x => x.classList.remove('drop')); });
+const posDrop = (e, r) => { const b = r.getBoundingClientRect(), y = (e.clientY - b.top) / b.height; return y < .3 ? 'antes' : y > .7 ? 'despues' : 'dentro'; };
+const quitarDrop = () => document.querySelectorAll('.tree-row.drop,.tree-row.drop-antes,.tree-row.drop-despues').forEach(x => x.classList.remove('drop', 'drop-antes', 'drop-despues'));
+document.addEventListener('dragover', e => { const r = e.target.closest?.('.tree-row'); if (!r || !arrastrando) return; const pos = posDrop(e, r); quitarDrop(); if (!destinoEn(prog(), arrastrando, r.dataset.nodo, pos)) return; e.preventDefault(); r.classList.add(pos === 'dentro' ? 'drop' : 'drop-' + pos); });
+document.addEventListener('dragleave', e => { e.target.closest?.('.tree-row')?.classList.remove('drop', 'drop-antes', 'drop-despues'); });
+document.addEventListener('drop', async e => { const r = e.target.closest?.('.tree-row'); if (!r || !arrastrando) return; e.preventDefault(); const pos = posDrop(e, r); quitarDrop(); const id = arrastrando; arrastrando = null; await moverNodo(prog(), id, r.dataset.nodo, pos); });
+document.addEventListener('dragend', () => { arrastrando = null; quitarDrop(); });
 
 document.addEventListener('input', e => {
   if (e.target.id === 'catQ') { S.catQ = e.target.value; listaCatalogo(); }
