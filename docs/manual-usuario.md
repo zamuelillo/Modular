@@ -1,0 +1,841 @@
+# Vértice 2.0 · Manual de usuario
+
+Versión 2.0 · actualizado el 1 de diciembre de 2026 · [versión editable en Claude Docs](https://claude.ai/artifact/TwqVhK9kYKwW3KK7N632GG)
+
+## 1. Introducción
+
+Vértice 2.0 es una plataforma de ingeniería para prototipos de sistemas aéreos no tripulados. Se compone de un **motor común** y **cinco módulos** que trabajan sobre la misma carpeta de proyecto.
+
+| Tecla | Módulo | Para qué sirve |
+| --- | --- | --- |
+| 1 | **Requisitos** | Redactar requisitos (EARS), fijar criterios y márgenes SWaP, revisarlos y aprobarlos por rol, y congelarlos en baselines |
+| 2 | **V&V** | Planificar y registrar la verificación y validación: actividades, ejecuciones, firmas, no conformidades y campañas |
+| 3 | **Planificación** | Gestionar el árbol de producto (PBS) con tareas e hitos, avance técnico, Gantt, recursos, contrataciones y subcontratación |
+| 4 | **Calificación** | Construir la base de calificación: normas aplicables a cada elemento, métodos de cumplimiento, matriz y baselines, con un copiloto de IA local |
+
+La tecla **5** abre **Roadmap**: la estrategia de la cartera (familias de producto, nodos tecnológicos compartidos, decisiones con punto de no retorno, capacidades e IOC), adaptada de SinerMap y sin costes (sección 9 bis).
+
+El motor aporta lo que comparten los cuatro:
+
+- **El proyecto gobierna.** La ficha del proyecto, los usuarios y sus roles en todos los módulos se gestionan en un solo sitio: la pantalla inicial.
+- **La misma cabecera** en todos los módulos: buzón de mensajes, tutorial, buscador (Ctrl K) y vuelta a la pantalla inicial.
+- **Las trazas** entre objetos de módulos distintos: requisito ↔ nodo de la PBS ↔ requisito normativo ↔ actividad de V&V, con enlaces directos y avisos cuando algo enlazado cambia.
+- **El paquete `.vertice`**, que exporta e importa el proyecto entero.
+
+**A quién va dirigido.** A todas las personas que trabajan en un proyecto: ingenieros de sistemas y de diseño, responsables de V&V y de calidad, jefes de proyecto, técnicos de ensayo y administradores del proyecto. Cada uno ve y puede hacer lo que le permiten sus roles (sección 13).
+
+**Cómo leer este manual.** Las secciones 2 a 5 explican lo común y conviene leerlas primero. Las secciones 6 a 9 explican cada módulo y se pueden leer por separado. La sección 10 explica cómo se relacionan los módulos entre sí. El resto es referencia: trabajo en equipo, paquete `.vertice`, roles, atajos, problemas frecuentes y glosario.
+
+Cada módulo tiene además un **Tutorial** en su cabecera, que recorre la pantalla paso a paso sobre el proyecto de ejemplo.
+
+## 2. Conceptos básicos
+
+Todo en Vértice gira alrededor de un **proyecto**, que es una carpeta compartida. Quien entra lo hace con su cuenta, y sus **roles** en cada módulo deciden qué puede hacer.
+
+### Proyecto y carpeta del proyecto
+
+Un proyecto es una carpeta, normalmente en una biblioteca de SharePoint sincronizada con OneDrive en cada equipo. Todos los módulos guardan ahí sus datos, cada uno en su subcarpeta:
+
+| Subcarpeta | Qué contiene |
+| --- | --- |
+| `proyecto.json` | Ficha del proyecto: código y nombre |
+| `usuarios/` | Registro de usuarios y sus roles en todos los módulos |
+| `requisitos/` | Los requisitos (un documento con historial y baselines) |
+| `vv/` | Actividades, ejecuciones, firmas, no conformidades… (un fichero por elemento) |
+| `pbs/` | La PBS del proyecto (Planificación) |
+| `calificacion/` | Programas, catálogo de normas, reglas y configuración de Calificación |
+| `mensajes/`, `enlaces/` | El buzón entre módulos y las trazas entre objetos |
+
+No edites estos ficheros a mano: Vértice controla quién escribe, las versiones y los conflictos (sección 11). Para mover un proyecto entero se usa el paquete `.vertice` (sección 12).
+
+El **proyecto activo** es el que se eligió en la pantalla inicial. Los cuatro módulos trabajan siempre sobre él; para cambiar de proyecto se vuelve a la pantalla inicial.
+
+### Usuarios, roles y superusuario
+
+Cada persona se identifica con su cuenta de Windows (`DOMINIO\usuario`). El registro de usuarios del proyecto dice qué roles tiene en cada módulo.
+
+- **Superusuario**: administra todos los módulos y la ficha del proyecto. Quien crea el proyecto lo es.
+- **Cuatro roles por módulo**, iguales en todos: Administrador, Responsable, Técnico y Revisor.
+- **Sin rol** en un módulo, no se ve, salvo que el administrador conceda «solo lectura» (se consulta y se comenta en el buzón).
+- **Funciones de ensayo** (solo V&V): Chief Engineer, Responsable del ensayo, Piloto, Calidad… No dan permisos; dicen quién firma cada paso de una ejecución y pueden ser personas sin acceso a Vértice.
+
+La tabla completa de permisos está en la sección 13.
+
+### Escritorio y navegador
+
+|  | App de escritorio | Navegador (demostración) |
+| --- | --- | --- |
+| Dónde están los datos | En la carpeta del proyecto, en red | En una carpeta simulada dentro del navegador |
+| Quién eres | Tu cuenta de Windows | Un usuario de demostración elegido en la lista |
+| Para qué | Trabajo real en equipo | Conocer la aplicación y formar a usuarios |
+
+En el navegador se crea solo el **proyecto de ejemplo** (UAV-X1 · Prototipo de inspección), con datos en los cuatro módulos y trazas entre ellos. Es el que usan los tutoriales.
+
+### Sincronización
+
+Cada equipo trabaja sobre su copia y Vértice publica los cambios en la carpeta. Los demás los ven en unos segundos, más lo que tarde OneDrive en sincronizar (normalmente menos de un minuto). Sin conexión se puede seguir trabajando: al volver, se publican los cambios y Vértice avisa de los conflictos que haya.
+
+Cada módulo muestra en su cabecera el estado: sincronizado, guardando, pendiente o con conflictos. Al pulsarlo se abre el detalle.
+
+## 3. Instalación y primer uso
+
+Para empezar hacen falta tres cosas: una biblioteca compartida, la app instalada en cada equipo y un proyecto creado por quien vaya a ser su superusuario.
+
+### Preparar la carpeta compartida (una vez por equipo de trabajo)
+
+1. En el sitio de SharePoint del equipo, crea una biblioteca de documentos (por ejemplo `Vertice-datos`).
+2. Da permiso de **edición** a los usuarios de Vértice.
+3. Cada usuario abre la biblioteca en el navegador y pulsa **Sincronizar** (o «Agregar acceso directo a Mis archivos»). Aparece como una carpeta en el Explorador o en el Finder.
+4. Recomendado: clic derecho en la carpeta › **Mantener siempre en este dispositivo**, para que OneDrive no deje los ficheros solo en la nube.
+
+### Instalar la app
+
+Los instaladores de esta versión no están firmados, así que el sistema avisa la primera vez.
+
+- **Windows:** abre el `.exe` (se instala solo para tu usuario, sin permisos de administrador) o el `.msi`. Si SmartScreen avisa, pulsa **Más información › Ejecutar de todas formas**.
+- **macOS:** abre el `.dmg` y arrastra Vértice a Aplicaciones. La primera vez, macOS lo bloqueará: ve a **Ajustes del Sistema › Privacidad y seguridad › Abrir igualmente**. Si dice que la app «está dañada», ejecuta en Terminal: `xattr -dr com.apple.quarantine "/Applications/Vértice.app"`.
+
+### Primer arranque
+
+1. Abre Vértice. Aparece la **pantalla inicial**.
+2. En «Proyecto», pulsa **Nuevo proyecto…**. Elige la carpeta del proyecto dentro de la biblioteca sincronizada e indica el código y el nombre. Vértice crea la parte de cada módulo y el registro de usuarios, contigo como superusuario.
+3. Si te han enviado un proyecto completo, pulsa **Importar proyecto completo…** y elige el fichero `.vertice`.
+4. Despliega **Usuarios y roles** y da de alta a los demás con su cuenta `DOMINIO\usuario` y sus roles en cada módulo.
+5. Elige un módulo con su botón o con su tecla (1 a 4).
+
+Los demás usuarios abren Vértice, pulsan **Abrir proyecto…** y eligen la misma carpeta. Desde entonces aparece en «Recientes».
+
+### Probar sin instalar nada
+
+La versión de navegador (demostración) abre directamente el proyecto de ejemplo. En la cabecera de cada módulo se puede cambiar de usuario de demostración para ver la aplicación con otros roles. Es la forma recomendada de formar a los usuarios antes de usar un proyecto real.
+
+## 4. El motor: pantalla inicial y usuarios
+
+La pantalla inicial es la puerta de Vértice: en ella se elige el proyecto, se entra en un módulo y se gestionan los usuarios. Se vuelve a ella desde cualquier módulo con **Cambiar perfil**.
+
+### Bloque «Proyecto»
+
+Arriba aparece el proyecto activo (código, nombre y carpeta) y sus acciones:
+
+| Botón | Qué hace | Quién puede |
+| --- | --- | --- |
+| **Abrir proyecto…** | Elige otra carpeta de proyecto. Si la carpeta no tiene proyecto, ofrece crearlo o importarlo | Cualquiera con acceso a la carpeta |
+| **Nuevo proyecto…** | Crea un proyecto completo en una carpeta: la parte de cada módulo y el registro de usuarios, con quien lo crea como superusuario | Cualquiera |
+| **Importar proyecto completo…** | Trae un fichero `.vertice` (sección 12). Comprueba hashes e integridad antes de escribir nada | Cualquiera, en carpeta vacía; el superusuario, sobre un proyecto existente |
+| **Exportar proyecto completo** | Genera un único fichero `.vertice` con todos los módulos, usuarios, mensajes y trazas | Superusuario y Administrador de Requisitos (el botón explica quién si está desactivado) |
+| **Recientes** | Los últimos proyectos abiertos en este equipo, para cambiar con un clic | — |
+
+### Elegir módulo
+
+Debajo aparece un módulo por línea, solo los que puedes ver: icono, tecla, nombre, descripción, tus roles en ese módulo y los mensajes pendientes. Si no tienes acceso a un módulo, no aparece; si llegas a él por un enlace, vuelves aquí con el aviso «No tienes acceso a…».
+
+- Se entra con un clic o pulsando la tecla del módulo: **1** Requisitos, **2** V&V, **3** Planificación, **4** Calificación, 5 Roadmap.
+- Con **Entrar siempre con este perfil en este equipo** activado, Vértice abre directamente ese módulo la próxima vez. Para volver a elegir, usa **Cambiar perfil** en la cabecera.
+
+### Usuarios y roles
+
+El bloque **Usuarios y roles** aparece plegado. Al desplegarlo se ve la lista de personas del proyecto, con un buscador por nombre o cuenta.
+
+- **Añadir persona**: cuenta de Windows (`DOMINIO\usuario`), nombre tal como debe salir en firmas e informes, y sus roles en cada módulo.
+- **Editar** (o **Ver**, si no puedes gestionarla): cambia los roles de una persona. Cada administrador solo asigna los roles de su módulo; el superusuario, todos.
+- **Funciones de V&V**: las funciones de ensayo de cada persona (Chief Engineer, Piloto, Calidad…). Pueden darse a personas sin acceso a Vértice, que aparecen solo para firmar.
+- **Qué hace cada rol**: la ayuda de los cuatro roles estándar en cada módulo.
+- **Historial de cambios**: quién dio de alta, cambió o retiró cada rol y cuándo. El registro va firmado y su integridad se comprueba al leerlo.
+
+* **Solo lectura (sin rol)**: casilla por módulo. Sin rol ni esta casilla, la persona no ve el módulo. La concede el administrador de ese módulo.
+* **Exportar CSV** y **Cargar CSV…**: la lista de personas con sus roles en un fichero con las columnas `cuenta;nombre;superusuario;requisitos;vv;planificacion;calificacion;roadmap;funciones_vv`. En cada módulo, los roles (Administrador, Responsable, Técnico, Revisor) y/o `lectura`, separados por `|`; vacío es sin acceso. **Revisar** muestra qué hará cada línea (alta, cambio, sin cambios o error) y **Aplicar** solo se activa sin errores. El modo **Sustituir**, solo para el superusuario, da de baja a quien no está en el fichero.
+
+Los cambios de usuarios y roles se guardan en el registro del proyecto y los aplican los cuatro módulos sin más pasos.
+
+Casos especiales:
+
+- **Proyecto sin registro de usuarios** (proyectos antiguos): aparece «Este proyecto todavía no tiene registro de usuarios» y el botón **Crear el registro de usuarios**.
+- **Adoptar las funciones de V&V**: si un proyecto de V&V antiguo ya tenía personas en sus funciones de ensayo, se pueden incorporar al registro común con un clic.
+- **Normalizar roles**: convierte roles antiguos de cada módulo a los cuatro roles estándar.
+
+### Ficha del proyecto
+
+El código y el nombre del proyecto los cambia solo el superusuario. Todos los módulos muestran los mismos en su cabecera, en informes y en exportaciones.
+
+### En la demostración
+
+En el navegador, el bloque de usuarios incluye un selector de usuario de demostración. Marta no tiene roles y ve todo en solo lectura, lo que sirve para ver la aplicación con permisos mínimos. **Reiniciar los datos de demostración** vuelve al proyecto de ejemplo original.
+
+## 5. Interfaz común de los módulos
+
+Los cuatro módulos comparten la misma cabecera, el mismo buscador, el mismo buzón y el mismo tutorial. Lo que se aprende en uno sirve en los demás.
+
+### La cabecera
+
+De izquierda a derecha:
+
+1. **Vértice y el nombre del módulo.**
+2. **Zona del módulo**: el proyecto activo, el estado de sincronización (al pulsarlo se abre el detalle) y tu usuario con tus roles en ese módulo.
+3. **✉ Buzón** de mensajes entre módulos, con el número de novedades.
+4. **Tutorial**.
+5. **Buscar** (Ctrl K).
+6. **Cambiar perfil**, que vuelve a la pantalla inicial. Si hay cambios sin guardar, avisa antes de salir.
+
+### Buscador (Ctrl K)
+
+Se abre con **Ctrl K** (⌘K en Mac), con **/** cuando no se está escribiendo en un campo, o con el botón Buscar.
+
+- Busca en los datos del módulo: requisitos por ID, título o texto; actividades y ejecuciones en V\&V; nodos y tareas en Planificación; requisitos normativos y elementos en Calificación.
+- Ofrece también accesos comunes («Ir a»): pantalla inicial, Usuarios y roles y los demás módulos, cuando su nombre coincide con lo escrito.
+- No distingue mayúsculas ni acentos.
+- Teclado: **↑ ↓** para elegir, **Intro** para abrir, **Esc** para cerrar.
+
+### Buzón de mensajes
+
+El buzón reúne los mensajes entre módulos del proyecto. Se abre como un panel lateral con cinco pestañas:
+
+| Pestaña | Qué muestra |
+| --- | --- |
+| Novedades | Lo que han escrito otros módulos y nadie del tuyo ha atendido aún |
+| Pendientes | Mensajes que tu módulo tiene que atender |
+| Todos | Todos los hilos del proyecto |
+| Enviados | Lo que ha escrito tu módulo |
+| Actividad | Las trazas que los demás módulos han creado o cambiado |
+
+Tipos de mensaje:
+
+- **Petición de verificación**: de Requisitos a V&V. La atienden el Responsable o el Técnico de V&V, por ejemplo creando la actividad que la cubre.
+- **Solicitud de cambio**: de V&V a Requisitos. La atiende el Técnico de Requisitos.
+- **Notas libres**, en cualquier sentido.
+
+Cada hilo tiene su respuesta y comentarios. Cualquier usuario puede comentar, aunque solo tenga lectura. Un mensaje es novedad para todo el módulo que lo recibe hasta que alguien de ese módulo lo marca como leído, responde o comenta. El estado es del módulo, no de cada persona: si un compañero lo atiende, deja de ser novedad para ti.
+
+### Tutorial
+
+El botón **Tutorial** abre la lista de itinerarios del módulo, cada uno con su duración aproximada y tu progreso. Un itinerario resalta cada elemento de la pantalla y explica qué hace. Algunos pasos esperan a que hagas la acción; otros avanzan con **Siguiente**.
+
+Los itinerarios en **modo práctica** (por ejemplo en V&V) trabajan sobre una copia de datos de ejemplo. Lo que hagas ahí no toca el proyecto real y se descarta al salir.
+
+### Aspecto y uso con teclado
+
+- **Claro u oscuro**: Vértice sigue el tema del sistema operativo. Todos los módulos usan la misma paleta y tipografía.
+- **Teclado**: todo lo que se pulsa con el ratón se alcanza con **Tab** y se activa con **Intro** o **Espacio**, también tarjetas, filas y nodos de árbol. **Esc** cierra diálogos y fichas.
+- **Lectores de pantalla**: todos los campos tienen nombre; los de las tablas toman el encabezado de su columna.
+- **Cambios que llegan mientras escribes**: no se pierde el campo en el que estás ni la posición en la página; la pantalla se actualiza al salir del campo.
+
+## 6. Módulo Requisitos
+
+Requisitos es donde se escriben, revisan y aprueban los requisitos del proyecto, con su redacción EARS, sus criterios numéricos, sus márgenes SWaP y sus planes de verificación. Lo aprobado se congela en baselines.
+
+### Pestañas
+
+| Pestaña | Para qué |
+| --- | --- |
+| Requisitos | Árbol por sistema y nivel, y la ficha del requisito elegido |
+| Diagrama | Mapa de relaciones entre requisitos y nodos externos |
+| Baselines | Propuestas y baselines cerradas; comparación con la versión actual |
+| Conflictos | Cambios tuyos que chocaron con los de otro usuario, con las dos versiones |
+| Registro | Decisiones y cambios de rol, encadenados por hash |
+| Copias | Copias de seguridad del documento oficial y restauración |
+| Usuarios y roles | Acceso directo a la gestión común de usuarios |
+| Configuración | Sistemas, tipos, fases, tolerancias y unidades SWaP |
+| Migración | Importar datos de Vértice 1.x o del Redactor sin tocar el origen |
+| Prueba técnica | Comprobar que la carpeta de red bloquea bien entre equipos |
+
+### El árbol y los filtros
+
+Los requisitos se ordenan por sistema y por nivel: L0 → L1 → L2. Cada sistema y cada requisito con hijos se pliega con su flecha; Vértice recuerda lo plegado en cada equipo. Arriba hay un buscador (ID, título o texto) y filtros por estado, tipo y nivel. **+ Nuevo** crea un requisito (solo con rol de Técnico). Un ✉ junto a un requisito indica que tiene mensajes abiertos o nuevos.
+
+### La ficha del requisito
+
+- **Identidad**: identificador `SISTEMA-NIVEL-NNN`, título, tipo, nivel, sistema, autor y fecha.
+- **Redacción EARS** (en inglés): *While* (estado), *When* (evento), *Where* (característica), *If … then* (comportamiento no deseado), sujeto, *shall* y acción, más la restricción (conector, ≤/≥, valor y unidad). El texto se compone solo y se indica el patrón (Ubiquitous, Event-driven…). También se puede escribir en texto libre y pulsar **Convertir a EARS**.
+- **Criterio para V&V**: la restricción se convierte en un criterio con tres umbrales: objetivo (OK), aceptable (con desviación) y límite (degradado). Aceptable y límite salen de las tolerancias del proyecto si no se indican.
+- **Márgenes SWaP** (opcionales): Size (volumen), Weight (masa) y Power (potencia). Cada dimensión tiene asignado, actual y madurez (Estimado, Calculado, Medido). Vértice calcula el previsto, el margen y el reparto entre los hijos, y cada dimensión marcada pasa a V&V como criterio ≤.
+- **Origen (source node)**: el requisito padre o un nodo externo (PBS, ADR, norma…).
+- **Relaciones**: padre e hijos, y dependencias (depende de, refina a, relacionado con, en conflicto con, derivado de).
+- **Plan de verificación**: una o varias filas con fase, método (T Ensayo, A Análisis, I Inspección, D Demostración, S Similaridad), MOC 0 a 9, estrategia y estado VV (No probado, Preparado, Aprobado, Omitido, Eliminado).
+- **Justificación, notas, historial de versiones** y el panel de **trazas** con otros módulos (sección 10).
+
+### Ciclo de vida
+
+| Estado | Quién lo pone | Siguiente paso |
+| --- | --- | --- |
+| En progreso | El Técnico al crear o editar | Proponer |
+| Propuesto | El Técnico | El Revisor inicia la revisión |
+| En revisión | El Revisor | Aceptar, rechazar o devolver |
+| Aceptado | El Revisor (validación técnica) | El Responsable aprueba |
+| Aprobado | El Responsable (aprobación formal) | Entra en la siguiente baseline |
+| Rechazado | Revisor o Responsable | Reabrir o eliminar |
+| Eliminado | El Técnico al retirarlo | — |
+
+- **Editar un requisito propuesto, en revisión, aceptado o aprobado** crea una revisión nueva y lo devuelve a En progreso. Las decisiones anteriores quedan con la revisión anterior.
+- **Separación de funciones** (activa por defecto): nadie acepta ni aprueba una revisión que ha modificado él mismo.
+- Cada decisión registra usuario, rol, fecha, equipo y revisión.
+
+### Derivar
+
+**Derivar** copia un requisito completo (EARS, criterio, SWaP y planes) a uno o varios destinos: sistema, nivel y padre. Las copias tienen identidad nueva, un enlace al origen y empiezan en **Pendiente de validar** hasta que un Revisor las valida. Desde el diagrama, **+ Derivar hijo** hace lo mismo.
+
+### Diagrama
+
+Filas por nivel y una fila para los nodos externos. Se colorea por estado, tipo o estado VV, y marca avisos (problemas, SWaP sobrerrepartido). Un clic resalta la cadena de un requisito y abre un panel con **Abrir** y **+ Derivar hijo**. Se exporta a SVG o Mermaid.
+
+### Baselines
+
+1. El Responsable o el Administrador crea una **propuesta**: recoge todos los requisitos activos con su estado. Se puede regenerar mientras esté abierta.
+2. Al **cerrarla**, se congelan solo los aprobados, con su hash. Una baseline cerrada no cambia.
+3. La pestaña compara cada baseline con la versión actual: qué se añadió, cambió o retiró.
+
+### Publicación, conflictos y copias
+
+Trabajas sobre tu copia; Vértice publica unos segundos después de cada cambio o al pulsar **Publicar ahora**. Si otro usuario cambió campos distintos del mismo requisito, se combinan. Si cambió los mismos, tu cambio va a **Conflictos** con las dos versiones para que elijas; nunca se sobrescribe sin aviso. **Copias** guarda una versión por publicación (las últimas 300) y una diaria, y el Administrador puede restaurar cualquiera.
+
+### Administración
+
+- **Configuración**: sistemas y subsistemas, los 13 tipos (Funcional, Prestaciones, Interfaz…), fases de V&V, tolerancias del criterio y unidades y crecimiento SWaP por madurez.
+- **Migración**: lee datos de Vértice 1.x o del Redactor, permite elegir la correspondencia de niveles y muestra un informe de discrepancias antes de publicar. Los requisitos entran sin aprobación.
+- **Prueba técnica**: obligatoria antes de usar una carpeta de red nueva. Se ejecuta a la vez en varios equipos y la verificación debe dar CORRECTO; si no, esa carpeta no garantiza el bloqueo entre equipos y no debe usarse.
+
+### El Redactor
+
+`herramientas/redactor-requisitos.html` es una app ligera para escribir requisitos antes de llevarlos a Vértice: EARS, criterios, SWaP y origen. Exporta CSV que se importan en V&V (**Datos › Importar requisitos**) o en Requisitos por la Migración.
+
+## 7. Módulo V&V
+
+V&V lleva la verificación y validación de punta a punta: qué actividad verifica cada requisito, cómo se ejecutó, con qué resultado, quién lo firmó y qué no conformidades abrió. Sus requisitos vienen del módulo Requisitos, con el que queda vinculado solo.
+
+### Secciones
+
+Las pestañas se agrupan en cuatro secciones:
+
+| Sección | Pestañas |
+| --- | --- |
+| Trazabilidad | Vista V · Mapa de salud · Requisitos · Matriz · Tendencias |
+| Ejecución | Actividades · Checklists |
+| Calidad | No conformidades · Firmantes · Auditoría |
+| Configuración | Proyecto, campañas y aeronaves · Parámetros · Segmento tierra · Funciones de ensayo · Datos |
+
+Los indicadores de arriba resumen el estado del proyecto; al pulsarlos se filtran las vistas.
+
+### Estados de un resultado
+
+Cada actividad y cada requisito tienen un estado calculado a partir de sus ejecuciones:
+
+| Estado | Significado | Color |
+| --- | --- | --- |
+| OK | Cumple el objetivo | Verde |
+| Con desviación | Entre objetivo y aceptable | Verde |
+| Con concesión | No cumple, pero se aceptó «usar tal cual» con una NC | Verde |
+| Degradado | Entre aceptable y límite | Ámbar |
+| Fallo | Fuera del límite | Rojo |
+| Bloqueado | Una NC bloqueante lo impide | Rojo |
+| Re-verificar | Cambió el requisito o el criterio después de ejecutar | Azul |
+| Pendiente de validación / Inválido | Falta checklist, medidas o firmas | Azul |
+| Sin ejecutar | Todavía no hay ejecución | Gris |
+
+### Trazabilidad
+
+- **Vista V**: los niveles de requisitos a la izquierda y las actividades que los verifican a la derecha, coloreados por estado. Un clic abre la ficha. Se puede ajustar a la pantalla y enfocar una rama.
+- **Mapa de salud**: el estado por subsistema y nivel de un vistazo.
+- **Requisitos**: la lista de requisitos con su cobertura. Los que han cambiado en Requisitos aparecen como «por revisar» y los retirados, aparte, para confirmar la retirada o reincorporarlos.
+- **Matriz**: requisitos frente a subsistemas, con el estado en cada celda. Se exporta a CSV o Excel.
+- **Tendencias**: la evolución de los resultados en el tiempo, con filtros por campaña y aeronave.
+
+### Actividades
+
+Una actividad es un ensayo, un análisis, una inspección o una demostración que verifica uno o varios requisitos.
+
+- **Nueva actividad**: desde la pestaña o desde un requisito. Se indican tipo, entorno (vuelo, tierra, banco, simulación…), nivel, requisitos que verifica y criterios.
+- **Criterios**: cada uno con objetivo, aceptable y límite, y el sentido (≤ o ≥). **Traer de los requisitos** copia los criterios definidos en Requisitos. Cambiar los umbrales de una actividad con resultados exige un motivo, y esos resultados pasan a **Re-verificar**.
+- **Una actividad sin criterio numérico** se evalúa por veredicto (OK o Fallo) con su justificación.
+
+### Ejecuciones
+
+Una ejecución es una vez que se hace una actividad, en una aeronave y, opcionalmente, en una campaña.
+
+1. **Nueva ejecución** desde la ficha de la actividad: aeronave, campaña, configuración de lanzamiento (segmento tierra) y personas en cada función.
+2. **Checklist** por fases: antes, durante y después del ensayo. Cada punto se marca como pendiente, OK, KO o N/A (teclas 1 a 4). Un punto puede tener subtareas. **Marcar fase** da por buenos los pendientes de una fase.
+3. **Medidas**: el valor de cada criterio. Vértice calcula el veredicto (OK, con desviación, degradado o fallo).
+4. **Evidencias**: ficheros adjuntos, con su huella.
+5. **Firmas**: cuando la ejecución es válida, firman las funciones que exige su checklist (siempre el Responsable del ensayo y el Revisor independiente; además, según los documentos, Director de ensayo, Inspector, Piloto, Calidad…). Cada firmante usa su frase de paso.
+6. Con todas las firmas, la ejecución queda **cerrada y bloqueada**: nadie puede cambiarla.
+7. **Reabrir** solo lo puede hacer el Chief Engineer, con motivo y su firma; si los parámetros lo piden, también Calidad.
+
+Según los parámetros, algunas actividades (por nivel, entorno o criticidad) exigen además una **firma cualificada**: el PDF del informe firmado con un certificado reconocido. Vértice comprueba que el PDF corresponde al contenido.
+
+Desde una ejecución se exportan el **informe** (PDF o Word), el **paquete verificable** (JSON con hashes y firmas, que cualquiera puede comprobar en **Verificar paquete**) y los resultados en **Excel**.
+
+### No conformidades (NC)
+
+- Se crean desde una ejecución en fallo o desde la pestaña, con su nivel: **Bloqueante** (bloquea lo afectado), **Degradante** (lo limita) o **Sin impacto técnico** (aviso).
+- Avanzan por: Abierta → En análisis → Disposición decidida → Acción implementada → Eficacia verificada → Cerrada. También pueden anularse.
+- **Disposiciones**: corregir y re-verificar, aceptar con concesión («usar tal cual»), cambiar el requisito o anular. Una NC bloqueante no admite concesión.
+- **Bajar el nivel** de una NC exige firma. **Cerrar** solo lo puede hacer el Chief Engineer.
+- Se exportan a CSV y a documento.
+
+### Campañas
+
+Una campaña agrupa ejecuciones de un periodo (por ejemplo, «Ensayos en vuelo de mayo»). **Asignar por periodo** mete en ella las ejecuciones de esas fechas. Se puede cambiar la campaña de una ejecución sin alterar su huella, cerrarla para que no admita más, descargar sus evidencias en un ZIP con manifiesto y eliminarla (pide confirmación; sus ejecuciones quedan sin campaña).
+
+### Calidad: firmantes y auditoría
+
+- **Firmantes**: cada persona que firma crea su clave con una frase de paso. Las claves se pueden **revocar** (las firmas posteriores dejan de valer) y verificar con su acreditación.
+- **Funciones de ensayo**: la asignación de funciones la firma el Chief Engineer.
+- **Auditoría**: el registro de todos los cambios, encadenado por hash. **Verificar** comprueba que nadie lo ha alterado.
+
+### Configuración
+
+- **Proyecto, campañas y aeronaves**: nombre y fase del proyecto, campañas, y aeronaves con su número de serie, estado y configuración por subsistema.
+- **Parámetros**: niveles, subsistemas, criticidades, entornos, plantillas de checklist por entorno, política de firma cualificada y si reabrir requiere Calidad. Cambiar la criticidad pide confirmación; renombrar un subsistema se propaga; no se puede quitar uno en uso.
+- **Segmento tierra**: tipos de equipo con sus campos (texto, número, lista, ángulo), equipos por número de serie y configuraciones de lanzamiento (catapulta y boosters con orden y retardo). La configuración elegida se copia en la ejecución y en el informe.
+- **Datos**: importar y exportar requisitos, actividades y resultados (CSV y Excel), configuración (JSON), copias de seguridad y restaurar el ejemplo.
+
+### Vínculo con Requisitos
+
+V&V se vincula solo con el módulo Requisitos del mismo proyecto: un proyecto de V&V por carpeta. Los requisitos llegan de Requisitos y no se editan en V&V. Para pedir un cambio, **Pedir cambio** envía una solicitud al buzón de Requisitos. V&V sugiere el estado VV de cada plan y el Revisor de Requisitos lo confirma (sección 10).
+
+## 8. Módulo Planificación
+
+Planificación gestiona la PBS del proyecto (*Product Breakdown Structure*): el árbol de producto con sus tareas e hitos, el avance técnico, la planificación en Gantt con recursos, las contrataciones y la subcontratación. No lleva datos económicos. Dentro de Vértice hay una sola PBS por proyecto, guardada en la carpeta del proyecto (`pbs/pbs.json`).
+
+### Conceptos
+
+- **Nodo**: cada elemento del árbol. Los niveles son portfolio → categoría → producto → sistema → subsistema → componente. Cada nodo tiene tipo, nombre, descripción breve, responsable, equipo, fechas, TRL, estado, tareas e hitos.
+- **Tarea**: trabajo dentro de un nodo, con avance (0, 25, 50, 75 o 100 %), fechas, peso y responsable.
+- **Hito**: una fecha clave del nodo, que en el Gantt se ve como un rombo.
+- **Actividad**: cada barra del Gantt. Cada tarea es una actividad con el mismo ID.
+
+### Pestañas
+
+PBS · Planificación · Contrataciones · Subcontratación · Validación · Asistente · Configuración, y el botón **✎ Editar** para pasar de lectura a edición.
+
+### Pantalla de inicio
+
+- **Indicadores**: productos, avance global, nodos en riesgo y nodos retrasados. Los que llevan ▸ abren el detalle.
+- **Familias**: las tarjetas de producto se agrupan por familia y se pliegan con ▾ / ▸ (o Colapsar todo / Expandir todo).
+- **Tarjeta de producto**: tipo e ID, nombre, descripción, estado, TRL, avance técnico, responsable, fechas y próximo hito. Al pulsarla (o con Intro) se abre el producto.
+- **Vista dirección** y **Vista equipo**: informes de seguimiento.
+
+### Ficha de un nodo
+
+Al abrir un producto aparece el árbol a la izquierda y la ficha del nodo elegido a la derecha.
+
+- **Avance técnico (ponderado)**: suma de peso × avance de las tareas del nodo, combinada con la de sus subniveles. Cada subnivel pesa según su **peso** (vacío = 1); las tareas propias del nodo cuentan como un componente de peso 1.
+- **Peso de las tareas**: si todas tienen inicio y fin, es proporcional a su duración en días hábiles; si no, se usa el peso indicado o un reparto igual.
+- **Fechas del nodo**: van de la tarea o subnivel más temprano al más tardío. Cuando se calculan así, aparecen bloqueadas: se cambian en las tareas o en los subniveles.
+- **Tareas**: avance, texto, peso, inicio, fin y responsable. Una tarea al 100 % guarda quién la hizo («✔ Realizada por…»).
+- **Hitos**: línea de tiempo del nodo.
+- **Trazas**: requisitos que se asignan al nodo, actividades de V&V que lo verifican y elementos de Calificación que le corresponden (sección 10).
+
+En modo edición se cambian los campos, se añaden o quitan tareas e hitos, se cambia el tipo, el padre o el peso, o se elimina el nodo. La descripción admite 400 caracteres.
+
+**Activar y desactivar productos.** En modo edición, cada tarjeta de producto tiene la casilla **Activo**. Un producto desactivado se ve atenuado y marcado «DESACTIVADO» en edición, y en visualización desaparece del inicio, los indicadores, el Gantt global y los informes. Sus datos, tareas y trazas se conservan, y vuelve a verse al activarlo.
+
+### Añadir productos y subniveles
+
+En modo edición, **+ Añadir producto** (en el inicio) o **+ Añadir subnivel** (en la ficha) abren un formulario: ID (se genera del tipo y el nombre), tipo, nombre, descripción, de quién depende, familia, responsable, estado, equipo, TRL, fechas, una tarea inicial y un hito. También se puede **cargar desde CSV**: **Revisar** muestra los errores con su número de línea y **Añadir** solo se activa sin errores.
+
+### Planificación (Gantt)
+
+- **Tarea = actividad**: lo que cambias en la ficha se ve en el Gantt, y lo que cambias en el Gantt (mover, alargar, editar) vuelve a la tarea y a las fechas del nodo.
+- **Arrastrar** una barra la mueve en el tiempo; tirar de sus bordes la alarga o acorta.
+- **Calendario laboral**: de lunes a viernes, con festivos cargados por CSV.
+- **Dependencias y ruta crítica**: fin → inicio con desfase opcional; la ruta crítica se marca en rojo.
+- **Recursos**: en edición, se pulsa una actividad para asignar personas y dedicación. Las sobrecargas (más del 100 % diario) se marcan.
+- **Proponer reparto por peso**: reparte la dedicación de cada persona entre sus tareas simultáneas y propone contrataciones cuando no llega.
+- **Exportar e importar** la planificación en CSV.
+
+* **Exportar PDF**: el Gantt en A3 apaisado, con la tabla EDT, nombre, inicio, fin, días, avance y recursos, y las barras con el avance, la ruta crítica en rojo, los hitos y la línea de hoy. Ocupa varias páginas si hace falta.
+* **Exportar a Project**: un fichero XML que Microsoft Project abre directamente (Archivo › Abrir): la PBS como EDT, fechas, duración en días hábiles, avance, dependencias fin-inicio con su desfase, recursos con su dedicación y los festivos del calendario laboral.
+* **Importar de Project** (modo edición): en Project, *Archivo › Guardar como › XML*; aquí, «IMPORTAR DE PROJECT». Antes de aplicar nada se ve una vista previa con las actividades que se actualizan, las nuevas, los nodos que se crearán en la PBS, los días nuevos del calendario y los avisos. Lo que se exportó desde aquí vuelve reconocido por su identificador (en las notas de cada tarea) y se actualizan fechas, duración, avance, predecesoras y recursos. Las tareas nuevas van a los nodos de sus tareas de resumen (se crean los que falten) o todas a un nodo elegido. Las dependencias comienzo-comienzo y fin-fin se convierten a fin-inicio con su desfase; las comienzo-fin y las que no son del mismo nodo o del superior se avisan y se omiten. El avance se redondea al 25 % y los festivos se añaden al calendario laboral (las excepciones periódicas se avisan). Los ficheros .mpp no se leen: guárdalos antes como XML.
+* **Escala de tiempos**: días, semanas, meses, trimestres o «Ajustar» (todo el plan en pantalla); «HOY» lleva el Gantt a la fecha actual. La escala elegida se recuerda.
+* **Arrastrar hitos** (modo edición): un hito se arrastra a otra fecha, sobre otra fila de nodo (pasa a ese nodo) o sobre una actividad, que lo **ancla a su fin** (predecesora fin-inicio; el rombo se ve con borde blanco). Un hito anclado movido a la derecha conserva el ancla con un desfase en días hábiles; si se lleva antes del fin de la actividad se desancla con un aviso y queda con fecha fija. En la ficha del hito, «DESANCLAR» lo deja con la fecha que tiene.
+* Las dos exportaciones incluyen todo el plan o, desde la ficha de un nodo, solo ese nodo y sus subniveles. Los productos desactivados no se exportan.
+
+### Contrataciones y subcontratación
+
+- **Contrataciones**: los perfiles que hay que contratar, cuando el reparto deja tareas sin cubrir. Para cada uno, las tareas que lo necesitan, el periodo y la carga. **Agrupar en el mínimo de personas** reasigna sin superar el 100 % diario. Incluye el texto del puesto para RR. HH. y el seguimiento de la búsqueda externa (Propuesta → Encargo → Candidatos → Entrevistas → Oferta → Incorporado).
+- **Subcontratación**: lo asignado a «Subcontratación». Cada paquete sigue Propuesto → Solicitud de oferta → Adjudicado → En curso → Entregado, con proveedores de la lista. No se registran importes, y lo subcontratado no cuenta como sobrecarga.
+
+### Informes, validación y asistente
+
+- **Vista dirección**: compara el estado actual con una foto guardada: avance, mejoras, retrasos, nodos que entran o salen de riesgo y tareas hechas en el periodo.
+- **Vista equipo**: por persona, tareas hechas, pendientes y en nodos retrasados.
+- **Validación** (Ctrl+Shift+D): revisa equipo, nodos, fechas, tareas, hitos, planificación y sobrecargas sin modificar nada. Desde cada aviso, **ir** abre el nodo.
+- **Asistente**: crear la PBS desde cero paso a paso, o importar un CSV guiado con vista previa de errores.
+
+### Equipo y permisos dentro de Vértice
+
+- El **equipo** de la PBS son las personas del registro de usuarios del proyecto. Las altas, bajas y nombres se gestionan en Usuarios y roles; un cambio de nombre se aplica a todas sus tareas. En la PBS solo se edita el perfil profesional de cada persona.
+- Editan la PBS el **Técnico** y el **Responsable**. El responsable de un producto (dato del nodo) edita ese producto aunque no tenga rol. El **Revisor** y quien no tiene rol la ven en solo lectura.
+- Cada cambio se publica solo a los pocos segundos. Si dos personas cambian elementos distintos, se combinan; si cambian el mismo, se mantiene la versión que se publicó antes y la otra queda en **Conflictos** (se ven al pulsar el estado de la carpeta).
+
+Planificación tiene además su propio **Manual** integrado, con el formato completo de los CSV.
+
+## 9. Módulo Calificación
+
+Calificación construye y controla la **base de calificación** de cada sistema: qué requisitos de qué normas se aplican a cada elemento del producto, con qué método de cumplimiento se demuestran y en qué estado está cada uno. Sirve para ámbito militar y civil, y cubre segmento aire, segmento tierra, enlaces y carga o armamento.
+
+### Conceptos
+
+- **Programa**: una base de calificación completa, normalmente una por sistema o variante. Un proyecto puede tener varios.
+- **Árbol de producto**: los elementos del programa, agrupados por segmento (aire, tierra, enlaces, carga) y nivel sistema.
+- **Requisito normativo**: un requisito de una norma del catálogo (por ejemplo DO-178C, MIL-STD-810H o MIL-STD-461G) aplicado a un elemento.
+- **Aplicabilidad**: aplica, no aplica o *tailoring* (aplica adaptado), siempre con justificación.
+- **Método de cumplimiento** (MC0 a MC9):
+
+| Código | Método |
+| --- | --- |
+| MC0 | Declaración de cumplimiento o referencia a documentos |
+| MC1 | Revisión de diseño |
+| MC2 | Cálculo o análisis |
+| MC3 | Evaluación de seguridad |
+| MC4 | Ensayos de laboratorio |
+| MC5 | Ensayos en tierra sobre el producto |
+| MC6 | Ensayos en vuelo |
+| MC7 | Inspección de diseño o auditoría |
+| MC8 | Simulación |
+| MC9 | Cualificación de equipos |
+
+- **Estado** de cada requisito normativo: Propuesto → Acordado → En curso → Evidencia emitida → Cerrado. Los estados y los métodos se pueden ajustar en Ajustes.
+
+### Pestañas
+
+| Pestaña | Para qué |
+| --- | --- |
+| Resumen | El avance de la base por segmento y los avisos (requisitos aplicables sin método, sin justificación…). Un clic lleva al elemento |
+| Producto y base | El árbol de producto y, para cada elemento, su base de calificación |
+| Matriz | Requisitos normativos frente a métodos de cumplimiento, exportable a Excel (CSV) |
+| Baselines | Congelar la base y compararla con el estado actual |
+| Catálogo | Las normas y sus requisitos |
+| Reglas | Reglas que proponen requisitos según los atributos del elemento |
+| Ajustes | Estados, métodos, copiloto de IA y exportaciones |
+
+Arriba se elige el programa activo; **Nuevo programa** crea otro.
+
+### Construir la base de un elemento
+
+1. En **Producto y base**, añade los elementos con **+ Subsistema** o **+ Equipo**, o tráelos de la PBS con **Añadir desde la PBS…** (quedan enlazados con su nodo).
+2. Indica los atributos del elemento (tipo, criticidad, entorno…).
+3. Pulsa **Proponer**: las reglas sugieren los requisitos normativos que le corresponden. **Proponer para todo lo que cuelga** lo hace con todos sus elementos inferiores, y **Proponer base completa**, con el programa entero.
+4. Añade a mano lo que falte con **+ Añadir del catálogo** o **+ Requisito**.
+5. Para cada requisito normativo: aplicabilidad, justificación, método, estado y evidencias. **Quitar de la base** lo retira.
+
+Desde la ficha de un requisito normativo se ven y se crean sus **trazas** con actividades de V&V, nodos de la PBS y requisitos del proyecto (sección 10).
+
+**Reorganizar el árbol.** Un subsistema o equipo se lleva a otro segmento o bajo otro elemento arrastrándolo en el árbol, o con **Mover a…** en su ficha (también con teclado). Se mueve con sus elementos y requisitos, y sus trazas se conservan. Los segmentos y el sistema no se mueven.
+
+**Al eliminar** un programa, un elemento o un requisito de la base, Calificación retira también sus trazas con los demás módulos, con el motivo indicado.
+
+### Baselines y documento
+
+- **Congelar baseline** guarda la base tal como está, con autor y fecha. No cambia después.
+- **Comparar con hoy** muestra qué ha cambiado desde una baseline.
+- **Documento** genera el documento de la base de calificación listo para revisar o entregar.
+
+### Catálogo y reglas
+
+- **Catálogo**: **+ Norma** añade una norma y **+ Requisito** sus requisitos. Lo mantiene el Administrador.
+- **Reglas**: **+ Nueva regla** con una o varias condiciones (**+ condición**) sobre los atributos del elemento y los requisitos que propone. **Proponer requisitos con estos atributos** prueba una regla.
+
+### Edición de un programa
+
+Para no pisarse, un programa lo edita una persona a la vez. Mientras otro lo edita, verás «Solo lectura: el programa lo está editando…». **Tomar el control** quita el bloqueo al otro usuario, que podría perder cambios sin guardar; úsalo solo si sabes que ha dejado de trabajar. Si dos guardados coinciden, uno se guarda y el otro recibe el aviso «Otro usuario ha cambiado los datos» y recarga la última versión.
+
+### Copiloto con IA local
+
+El copiloto redacta borradores de justificación (**Redactar con el copiloto**) y revisa la base (**Revisar con el copiloto**). Funciona solo con un modelo de IA que corre en tu propio equipo: los datos no salen de él y no hace falta ninguna clave.
+
+1. Instala un servidor local compatible con OpenAI: Ollama (`http://localhost:11434`), LM Studio (`http://localhost:1234`), llama.cpp o vLLM (`http://localhost:8080`). También sirve el Docker de `herramientas/ollama/docker-compose.yml`.
+2. Descarga un modelo: **Qwen 3** (`qwen3:8b` o `qwen3:14b`) o **Gemma 3** (`gemma3:12b`, o `gemma3:4b` en equipos modestos).
+3. En la app de escritorio, permite las peticiones de Vértice: variable `OLLAMA_ORIGINS=http://tauri.localhost,tauri://localhost` y reinicia Ollama. En LM Studio, activa CORS.
+4. En **Ajustes › Copiloto IA local**: actívalo, pulsa **Detectar modelos**, elige uno y **Probar conexión**.
+
+Lo que propone el copiloto es un borrador: no se guarda hasta que lo aceptas.
+
+### Exportar
+
+En Ajustes: **Exportar todo (JSON)** y **Exportar a Excel (CSV)**. La base de todos los programas va también en el paquete `.vertice` del proyecto.
+
+## 9 bis. Módulo Roadmap
+
+Roadmap es la estrategia de la cartera: qué familias de producto comparten qué nodos tecnológicos, qué decisiones tienen punto de no retorno y cómo un fallo o un retraso mueve la IOC de cada familia. Es SinerMap adaptado a Vértice, sin costes.
+
+### Conceptos
+
+| Concepto | Qué es |
+| --- | --- |
+| Familia | Una línea de producto, con su IOC base y su TRL requerido |
+| Nodo core | Una tecnología o subsistema compartido entre familias, con su TRL y su riesgo |
+| Dependencia | Qué familia usa qué nodo y con qué criticidad (crítica, alta, media) |
+| Infraestructura | Medios de ensayo con su fecha de disponibilidad y su duración |
+| Decisión | Una elección con punto de no retorno (PNR) y varias rutas posibles |
+| Capacidad | Un objetivo operativo de la familia que las rutas mejoran o empeoran |
+| Incremento | Una entrega del roadmap: demostrador, IOC, bloque, mejora o FOC |
+| COTS | Comprar un producto comercial en lugar de usar el nodo compartido |
+
+### Vistas
+
+- **Cartera**: estado de cada familia (viable, en riesgo, bloqueada), IOC proyectado y causas.
+- **Sinergias**: qué familias comparten cada nodo y con qué criticidad; desde aquí se simula un fallo o el paso a COTS.
+- **Infraestructura**: el calendario de medios de ensayo y sus cuellos de botella.
+- **Decisiones**: cada PNR, su ruta activa, las alternativas y si están en riesgo o forzadas.
+- **Capacidades**: el efecto de las rutas elegidas en los objetivos operativos.
+- **Roadmap**: los incrementos de cada familia en el tiempo.
+- **Grafos**: la cadena de impacto de un nodo o de una familia.
+- **Datos**: las tablas del escenario, para editarlas a mano o cargarlas por CSV o JSON.
+
+Arriba están los indicadores, la **Fecha de situación** (el «hoy» de la simulación: las decisiones con PNR anterior quedan comprometidas), **Reiniciar simulación**, **Instrucciones** y la **Vista ejecutiva**. A la derecha, el **Registro de impacto** con cada acción y todo lo que provoca en cadena.
+
+### Guardado y permisos
+
+El escenario se guarda en la carpeta del proyecto (`roadmap/roadmap.json`), con bloqueo y revisión, a los pocos segundos de cada cambio. Editan el Técnico, el Responsable y el Administrador de Roadmap. El Revisor y quien tiene solo lectura pueden simular, pero no se guarda nada y la página lo avisa. Si otra persona guarda, la página se recarga con su versión.
+
+### Relación con los demás módulos
+
+Las familias, los nodos y las decisiones se pueden enlazar desde el panel de trazas de los demás módulos (`road:<id>`): por ejemplo, una familia con su producto de la PBS o un nodo con la actividad de V&V que lo madura. Queda pendiente que un fallo de V&V o un retraso de la PBS marquen solos el nodo enlazado.
+
+Roadmap usa la tipografía y la paleta de Vértice, en claro y en oscuro según el sistema.
+
+## 10. Relaciones entre módulos
+
+Los módulos no se leen los datos unos a otros: se relacionan mediante **trazas**, **mensajes** y **resúmenes públicos**, que guarda el motor. Así un requisito, el nodo de la PBS que lo implementa, la actividad que lo verifica y el requisito normativo que respalda quedan unidos y se navega de uno a otro.
+
+Diagrama de cómo se relacionan los módulos desde el punto de vista del uso: [arquitectura-uso.html](arquitectura-uso.html) (ábrelo en el navegador).
+
+Las diagonales unen requisito ↔ requisito normativo y nodo ↔ actividad. Cada módulo publica qué objetos se pueden enlazar:
+
+| Relación | Ejemplo | Dónde se crea |
+| --- | --- | --- |
+| Actividad de V&V verifica requisito | ACT-12 verifica EPS-L1-001 | V&V, al definir la actividad (vínculo, no traza) |
+| Requisito ↔ nodo de la PBS | EPS-L1-001 se implementa en el nodo de baterías | Ficha del requisito o del nodo |
+| Requisito ↔ requisito normativo | EPS-L1-001 respalda un requisito de MIL-STD-810H | Ficha de cualquiera de los dos |
+| Requisito normativo ↔ actividad de V&V | El ensayo de vibración aporta evidencia a MIL-STD-810H M514 | Ficha del requisito normativo o de la actividad |
+| Nodo de la PBS ↔ actividad de V&V | El ensayo se hace sobre el nodo de propulsión | Ficha del nodo o de la actividad |
+| Elemento de Calificación ↔ nodo de la PBS | El elemento «Segmento aire › Propulsión» corresponde a su nodo | Calificación, con **Añadir desde la PBS…** |
+
+### El panel de trazas
+
+La ficha de un requisito, un nodo, una actividad o un requisito normativo tiene un panel **Trazas** con los objetos enlazados de otros módulos, en los dos sentidos.
+
+- Cada traza muestra el objeto, su estado en su módulo y un **enlace directo** que lo abre en su módulo.
+- Se filtra por tipo de objeto.
+- **Añadir traza…** abre el buscador común con los objetos que se pueden enlazar. **Retirar** pide un motivo. Solo pueden hacerlo quienes editan en ese módulo.
+- **Por revisar**: si el objeto del otro lado cambió de versión después de enlazarlo (por ejemplo, el requisito se editó), la traza se marca para revisarla. Al revisarla se da por buena con la versión nueva.
+
+### Enlaces directos
+
+Cada objeto tiene una referencia que lo identifica en todo el proyecto: `req:EPS-L1-001`, `vv:ACT-12`, `plan:P-01`, `cal:<programa>/<id>`. Un enlace con `?ir=<referencia>` abre el módulo correspondiente con ese objeto seleccionado. Es lo que usa el panel de trazas y lo que se puede pegar en un mensaje.
+
+### Sugerencia de evidencia (V&V → Calificación)
+
+Si una actividad de V&V enlazada con un requisito normativo cumple (OK, con desviación o con concesión), Calificación muestra: «V&V: ACT-12 cumple. Este requisito normativo puede pasar a Evidencia emitida». No cambia solo: el Responsable de Calificación lo confirma con **Marcar «Evidencia emitida»**.
+
+### Vínculo Requisitos ↔ V&V
+
+Es la relación más estrecha. V&V trabaja siempre sobre los requisitos del módulo Requisitos del mismo proyecto:
+
+- Los requisitos nuevos o cambiados en Requisitos llegan solos a V&V. Los cambiados aparecen en V&V como «por revisar» y sus resultados como **Re-verificar**; los retirados, aparte, para confirmar la retirada.
+- Los criterios definidos en Requisitos se copian a las actividades.
+- V&V sugiere el estado VV de cada plan de verificación y el Revisor de Requisitos lo confirma.
+- **Petición de verificación** (Requisitos → V&V) y **Solicitud de cambio** (V&V → Requisitos) van por el buzón (sección 5).
+
+### Resúmenes públicos
+
+Cada módulo publica un resumen de solo lectura en la carpeta del proyecto (por ejemplo `vv/resumen.json`): estados de actividades y ejecuciones, avance de la PBS, estado de la base de calificación. Los demás módulos lo usan para mostrar el estado de un objeto enlazado sin abrir sus datos.
+
+## 11. Trabajo en equipo
+
+Varias personas trabajan a la vez sobre la misma carpeta y Vértice evita que una pise el trabajo de otra sin aviso. Cada módulo lo hace a su manera, según cómo guarda sus datos:
+
+| Módulo | Qué se guarda | Si dos personas cambian lo mismo a la vez |
+| --- | --- | --- |
+| Requisitos | Un documento con todos los requisitos | Si tocan campos distintos, se combinan. Si tocan el mismo, el cambio que llega después va a **Conflictos** con las dos versiones para elegir |
+| Usuarios y ficha del proyecto | Un documento cada uno | Igual que Requisitos |
+| Planificación | La PBS del proyecto | Si tocan elementos distintos, se combinan. Si tocan el mismo, se mantiene la versión publicada antes y la otra queda en **Conflictos** |
+| V&V | Un fichero por actividad, ejecución, NC… | Se mantiene la versión de quien guardó antes; la otra se guarda aparte y se avisa |
+| Calificación | Un fichero por programa, catálogo, reglas… | Un programa lo edita una persona a la vez. Si aun así coinciden dos guardados, uno se guarda y el otro ve «Otro usuario ha cambiado los datos» y recarga |
+
+### Estado de sincronización
+
+El aviso de la cabecera de cada módulo dice si está sincronizado, guardando, con cambios pendientes, sin conexión o con conflictos. Al pulsarlo se abre el detalle: carpeta, usuario, última lectura, conflictos y, si las hay, copias en conflicto creadas por OneDrive. En V&V incluye un **Diagnóstico** para soporte.
+
+### Resolver un conflicto
+
+1. Pulsa el aviso de la cabecera o abre la pestaña **Conflictos** del módulo.
+2. Compara tu versión con la otra.
+3. Elige una de las dos o rehaz tu cambio sobre la versión actual.
+
+Nada se pierde mientras no se resuelve: tu versión queda guardada aparte.
+
+### Sin conexión
+
+Se puede seguir trabajando. Los cambios se guardan en el equipo y se publican al volver, con reintentos. Cada cambio lleva un identificador, así que un reintento no lo duplica.
+
+### Solo lectura
+
+Ves un módulo en solo lectura cuando no tienes rol en él, cuando tu rol no permite editar (por ejemplo, Revisor en Planificación) o cuando otra persona está editando ese programa de Calificación. En solo lectura puedes navegar, buscar, exportar lo que el módulo permita y comentar en el buzón.
+
+### Copias de seguridad
+
+- **Requisitos**: una copia por publicación (las últimas 300) y una diaria; el Administrador restaura desde **Copias**.
+- **V&V**: copias automáticas y manuales en **Datos**.
+- **El proyecto entero**: el paquete `.vertice` (sección 12).
+
+Además, conviene mantener las copias de SharePoint y dar permiso de escritura en la carpeta solo a quien use Vértice.
+
+## 12. Paquete .vertice
+
+Un paquete `.vertice` es un único fichero con el proyecto entero: los cuatro módulos, los usuarios y roles, los mensajes y las trazas. Sirve para copias de seguridad, traslados a otra carpeta o a otra organización, y archivo.
+
+### Exportar
+
+1. En la pantalla inicial, pulsa **Exportar proyecto completo**. Pueden hacerlo el superusuario y el Administrador de Requisitos.
+2. Opcional: marca **Incluir el historial** (revisiones anteriores de los documentos y del registro de usuarios). Ocupa más.
+3. Pulsa **Exportar** y elige dónde guardarlo.
+
+El paquete lleva un hash por fichero, la versión de Vértice que lo creó, quién lo exportó y cuándo. No lleva los conflictos pendientes de V&V: resuélvelos antes de exportar.
+
+### Importar
+
+1. En la pantalla inicial, pulsa **Importar proyecto completo…** y elige el fichero.
+2. Vértice lo comprueba antes de escribir nada: formato, hashes e integridad de cada parte. Si todo es correcto, muestra el proyecto, quién lo exportó y cuándo, y cuántas personas, mensajes, trazas y ficheros trae.
+3. Elige la **carpeta de destino**.
+   - Si está vacía, se importa ahí.
+   - Si ya tiene un proyecto, solo su superusuario puede reemplazarlo, marcando la casilla. Antes se hace una copia de la carpeta (`<carpeta>-copia-<fecha>`).
+4. Pulsa **Importar**. El proyecto importado pasa a ser el proyecto activo.
+
+Cada módulo comprueba su parte al importar. Un paquete con un fichero alterado se rechaza y se explica qué parte falla.
+
+## 13. Roles y permisos
+
+Cada módulo tiene los mismos cuatro roles, que se asignan en la pantalla inicial › Usuarios y roles. Lo que significa cada uno depende del módulo:
+
+| Módulo | Administrador | Responsable | Técnico | Revisor |
+| --- | --- | --- | --- | --- |
+| Requisitos | Sistemas, configuración, copias, migración y roles de Requisitos | Aprueba formalmente, reabre aprobados y cierra baselines | Crea, edita y propone requisitos y planes VV; responde a las solicitudes de V&V | Revisa, acepta o rechaza; valida derivaciones y confirma el estado VV |
+| V&V | Configuración (niveles, parámetros, plantillas), funciones de ensayo y roles de V&V | Aprueba y decide: cierres, concesiones y conformidad | Actividades, campañas, ejecuciones y NC; atiende las peticiones de verificación | Revisión independiente de ejecuciones y NC |
+| Planificación | Calendario, parámetros y roles de Planificación | Aprueba la planificación; edita toda la PBS | Edita la PBS: productos, tareas, hitos, recursos, contrataciones y subcontratación | Revisa la planificación; no edita |
+| Calificación | Catálogo, reglas, estados, métodos y roles de Calificación | Aprueba la base y congela sus baselines | Propone y edita la base de cada elemento, métodos, justificaciones y evidencias | Revisa la base y sus justificaciones; no edita |
+
+**Roadmap**: el Administrador configura el escenario y asigna sus roles; el Responsable aprueba el escenario y las decisiones de ruta; el Técnico carga y edita familias, nodos, dependencias, decisiones, capacidades e incrementos; el Revisor revisa sin editar.
+
+Reglas generales:
+
+- **Superusuario**: administra todos los módulos, la ficha del proyecto y los demás superusuarios. Siempre queda al menos uno.
+- **Administrador**: configura y asigna los roles de su módulo. Por serlo no aprueba contenido.
+- **Responsable**: puede editar, pero no aprueba lo que ha editado él mismo (separación de funciones).
+- **Revisor**: no edita lo que revisa.
+- **Sin rol**: el módulo no se ve, salvo que se conceda «solo lectura» (consulta y comentarios en el buzón).
+- **Exportar el proyecto completo**: superusuario y Administrador de Requisitos.
+- **Responsable de un producto** (Planificación): edita ese producto aunque no tenga rol en el módulo.
+
+### Funciones de ensayo (V&V)
+
+No dan permisos sobre los datos: dicen quién firma cada paso de una ejecución, asiste al briefing o figura en el informe. Pueden ser personas sin acceso a Vértice.
+
+| Función | Qué firma o hace |
+| --- | --- |
+| Chief Engineer | Firma la asignación de funciones; reabre ejecuciones cerradas; cierra NC |
+| Responsable del ensayo | Registra la configuración; firma desviaciones, anomalías y la ejecución |
+| Ingeniería de ensayos | Elabora procedimientos, congela criterios, evalúa resultados y es responsable de las acciones de NC |
+| Jefatura de V&V (aprobación) | Aprueba procedimientos y criterios |
+| Director de ensayo en vuelo | Briefing y debriefing |
+| Inspección de mantenimiento y Piloto | Inspección previa al vuelo |
+| Revisión independiente | Revisión final, distinta del Responsable del ensayo |
+| Calidad | Emite las NC; puede ser obligatoria para reabrir |
+| Seguridad de vuelo, Telemetría | Figuran en el briefing y en el informe |
+| Gestor de claves | Gestiona las claves de firma de los firmantes |
+
+Qué funciones firman una ejecución concreta depende de los documentos de su checklist; la ficha de la ejecución lo indica.
+
+## 14. Atajos de teclado y accesibilidad
+
+Todo Vértice se puede usar sin ratón.
+
+| Atajo | Dónde | Qué hace |
+| --- | --- | --- |
+| 1, 2, 3, 4 | Pantalla inicial | Entra en Requisitos, V&V, Planificación o Calificación |
+| Ctrl K (⌘K en Mac) | Cualquier módulo | Abre el buscador |
+| / | Fuera de un campo de texto | Abre el buscador |
+| ↑ ↓, Intro, Esc | Buscador | Elegir, abrir y cerrar |
+| Tab, Mayús+Tab | Cualquier pantalla | Ir al siguiente o anterior elemento activo |
+| Intro o Espacio | Sobre un botón, tarjeta, fila o nodo | Activarlo |
+| Esc | Diálogos y fichas | Cerrar el diálogo, el asistente, el documento o la ficha abierta |
+| Ctrl S | Requisitos, editando un requisito | Guardar |
+| 1, 2, 3, 4 | V&V, en el estado de un punto del checklist | Pendiente, OK, KO o N/A |
+| Intro | V&V, en una fila de actividad o una celda de la matriz | Abrir la actividad o la celda |
+| Ctrl+Mayús+D | Planificación | Abrir la validación de datos |
+
+Accesibilidad:
+
+- El foco del teclado siempre se ve.
+- Todos los campos tienen nombre para los lectores de pantalla.
+- Vértice sigue el tema claro u oscuro del sistema, con contraste suficiente en los dos.
+- Una prueba automática recorre la pantalla inicial y los cuatro módulos en cada versión para comprobar el uso con teclado y los nombres de los campos.
+
+## 15. Solución de problemas y preguntas frecuentes
+
+| Problema | Qué hacer |
+| --- | --- |
+| Windows avisa con SmartScreen al instalar | Los instaladores no están firmados: **Más información › Ejecutar de todas formas** |
+| macOS no deja abrir la app o dice que «está dañada» | **Ajustes del Sistema › Privacidad y seguridad › Abrir igualmente**; si sigue, en Terminal: `xattr -dr com.apple.quarantine "/Applications/Vértice.app"` |
+| En macOS la cabecera dice «no se puede leer» | Da permiso a Vértice en **Privacidad y seguridad › Archivos y carpetas** (o Acceso total al disco) y vuelve a abrirla |
+| Veo todo en solo lectura | No tienes rol en ese módulo, tu rol no edita o tu cuenta no está en el registro. Pídeselo al administrador del módulo o al superusuario |
+| Un compañero no ve mis cambios | Espera a que OneDrive sincronice (normalmente menos de un minuto). Comprueba el estado en la cabecera y que la carpeta está en «Mantener siempre en este dispositivo» |
+| Un usuario no ve los datos de V&V | En la web de SharePoint, comprueba que `vv/vertice/proyectos` tiene ficheros. En su equipo, pulsa el aviso de la cabecera de V&V › **Diagnóstico** |
+| Aparecen ficheros `…-NOMBRE-EQUIPO.json` | Son copias en conflicto de OneDrive. Vértice no las usa y las lista en el estado para que las borres |
+| Tengo cambios en Conflictos | Abre la pestaña o el aviso de la cabecera, compara las dos versiones y elige (sección 11) |
+| «Ejecución cerrada y firmada» al intentar cambiarla | Está bloqueada. Solo el Chief Engineer puede reabrirla, con motivo y firma |
+| «Solo lectura: el programa lo está editando…» en Calificación | Otra persona lo edita. Espera o, si sabes que ha dejado de trabajar, **Tomar el control** |
+| Resultados en «Re-verificar» | Cambió el requisito o el criterio después de ejecutar. Revisa y repite la ejecución si hace falta |
+| El copiloto no detecta modelos | Comprueba que el servidor local está en marcha, que la dirección es la correcta y, en la app de escritorio, `OLLAMA_ORIGINS` (sección 9) |
+| No puedo exportar el proyecto completo | Solo lo hacen el superusuario y el Administrador de Requisitos |
+| Dos identificadores que solo cambian en mayúsculas | Evítalo: Windows no distingue `SYS-01` de `sys-01` en los nombres de fichero |
+
+**No veo un módulo en la pantalla inicial.** No tienes rol en él ni solo lectura. Pide acceso al superusuario o al administrador de ese módulo; en cuanto lo asigne, aparece sin reinstalar nada.
+
+### Preguntas frecuentes
+
+**¿La aprobación de un requisito es una firma digital?** No. Se registra con tu cuenta de Windows, que no es una firma personal. En V&V, en cambio, las ejecuciones se firman con la clave de cada firmante; y si se exige firma cualificada, con un certificado reconocido.
+
+**¿Se puede editar la carpeta del proyecto a mano?** No se debe. Los registros van encadenados por hash, así que Vértice detecta y avisa de las ediciones externas, pero no las impide. La protección real es dar escritura solo a quien usa Vértice.
+
+**¿Cómo paso un proyecto a otra carpeta u organización?** Con el paquete `.vertice` (sección 12).
+
+**¿Los datos salen del equipo al usar el copiloto?** No. Solo se conecta a servidores en tu propio equipo.
+
+**¿Qué pasa si me quedo sin conexión?** Sigues trabajando; al volver se publican tus cambios y se avisa de los conflictos.
+
+## 16. Glosario
+
+| Término | Significado |
+| --- | --- |
+| Actividad | En V&V, un ensayo, análisis, inspección o demostración que verifica requisitos. En Planificación, cada barra del Gantt |
+| Aplicabilidad | Si un requisito normativo aplica, no aplica o aplica adaptado (*tailoring*) a un elemento |
+| Base de calificación | Conjunto de requisitos normativos aplicables a un sistema, con su método de cumplimiento y estado |
+| Baseline | Foto congelada de los requisitos aprobados o de una base de calificación, que no cambia |
+| Campaña | Grupo de ejecuciones de V&V de un periodo |
+| Concesión | Aceptar un resultado que no cumple («usar tal cual»), mediante una NC |
+| Conflicto | Dos cambios simultáneos sobre el mismo dato; Vértice guarda los dos y pide elegir |
+| Criterio | Umbrales numéricos de un requisito o actividad: objetivo, aceptable y límite |
+| EARS | *Easy Approach to Requirements Syntax*: patrón de redacción de requisitos en inglés (While, When, Where, If-then, shall) |
+| Ejecución | Una vez que se realiza una actividad de V&V, con su checklist, medidas, evidencias y firmas |
+| Enlace directo | Dirección con `?ir=<referencia>` que abre un objeto en su módulo |
+| Firma cualificada | Firma del informe con un certificado reconocido, exigida a algunas actividades |
+| Función de ensayo | Papel en una ejecución de V&V (Chief Engineer, Piloto, Calidad…); no da permisos |
+| Hito | Fecha clave de un nodo de la PBS |
+| MC0–MC9 | Métodos de cumplimiento de Calificación (declaración, revisión de diseño, análisis, ensayos…) |
+| MOC | *Means of Compliance*: medio de cumplimiento del plan de verificación de un requisito (0 a 9) |
+| Motor | La parte común de Vértice: proyecto, usuarios, cabecera, buzón, trazas y paquete |
+| NC | No conformidad: un incumplimiento registrado, con nivel, disposición y cierre |
+| Nodo | Elemento del árbol de producto (PBS): producto, sistema, subsistema, componente |
+| Paquete `.vertice` | Fichero con el proyecto entero, para copias y traslados |
+| PBS | *Product Breakdown Structure*: árbol de producto |
+| Por revisar | Traza o requisito cuyo otro extremo cambió después de enlazarlo |
+| Programa | En Calificación, una base de calificación completa |
+| Proyecto activo | El proyecto elegido en la pantalla inicial, sobre el que trabajan los cuatro módulos |
+| Re-verificar | Estado de un resultado cuyo requisito o criterio cambió después de ejecutar |
+| Requisito normativo | Requisito de una norma (DO-178C, MIL-STD-810H…) aplicado a un elemento |
+| Rol | Administrador, Responsable, Técnico o Revisor en un módulo; decide qué puedes hacer |
+| Superusuario | Quien administra todos los módulos y la ficha del proyecto |
+| SWaP | *Size, Weight and Power*: márgenes de volumen, masa y potencia |
+| Traza | Enlace entre objetos de módulos distintos (requisito, nodo, actividad, requisito normativo) |
+| TRL | *Technology Readiness Level*: nivel de madurez tecnológica de un nodo |
+| Vista V | Representación en V de los niveles de requisitos y las actividades que los verifican |
