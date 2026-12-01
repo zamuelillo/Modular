@@ -26,17 +26,11 @@ window.verticeMontar = async function (st) {
     buscar: () => BUS.abrirBuscador({ placeholder: 'Buscar programas, elementos y requisitos normativos…', buscar, irA: [{ titulo: 'Pantalla inicial', sub: 'Proyecto, usuarios y módulos', href: INICIO }] }),
     tutorial: () => (tut = tut || TUT.crearTutorial({ modulo: 'Calificación', intro: 'Visitas guiadas por el módulo Calificación: te señalan cada parte y no cambian nada.', itinerarios: ITIN, clave: 'cal-tutorial' })).abrirLista() });
   /* Zona central, igual que en Requisitos y V&V: proyecto · estado de la carpeta · usuario y roles · Proyecto… */
-  const e = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   window.verticeCentro = () => {
-    const f = st.ficha, proj = f ? [f.codigo, f.nombre].filter(Boolean).join(' · ') : (st.P || '');
-    const [estado, txt] = !st.hasFolder() ? ['error', 'Sin proyecto abierto'] : S.readonly ? ['solo-lectura', `Solo lectura · edita ${S.lockBy?.usuario || 'otra persona'}`]
+    const [estado, texto] = !st.hasFolder() ? ['error', 'Sin proyecto abierto'] : S.readonly ? ['solo-lectura', `Solo lectura · edita ${S.lockBy?.usuario || 'otra persona'}`]
       : st.soloLectura() ? ['solo-lectura', 'Carpeta del proyecto · solo lectura'] : ['ok', 'Carpeta del proyecto · conectado'];
     const su = st.R && st.PR.esSuper(st.R, st.ident.cuenta), roles = su ? ['Superusuario'] : (st.roles || []).map(r => st.PR.nombreRol(st.R, 'calificacion', r));
-    const quien = `${st.nombreUsuario() || 'sin nombre'} · ${roles.length ? roles.join(', ') : 'sin rol en Calificación'}`;
-    cab.ponerCentro(`<span class="proj" title="${e(st.P)}">${e(proj)}</span>`
-      + `<span class="chip" data-st="${estado}" title="Datos en ${e((st.dir || '').split('/').slice(-2).join('/'))}"><i></i>${e(txt)}</span>`
-      + `<span class="chip who" data-st="user" title="Mismo usuario en todos los módulos. Los roles se asignan en la pantalla inicial."><i></i>${e(quien)}</span>`
-      + `<a class="btn-sec sm" href="../../inicio.html" title="Proyecto activo: ${e(st.P)}. Se cambia en la pantalla inicial.">Proyecto…</a>`);
+    cab.ponerCentro(CAB.centroComun({ ficha: st.ficha, P: st.P, dir: st.dir, estado, texto, usuario: st.nombreUsuario(), roles, modulo: 'Calificación' }));
   };
   window.verticeCentro();
   const X = { mensajes: [], enlaces: [] };

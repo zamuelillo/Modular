@@ -43,7 +43,7 @@ test('Planificación: el Revisor no puede editar ni añadir trazas; Requisitos r
 test('Acceso por módulo: sin rol ni solo lectura, el módulo no aparece ni se abre por enlace; usuarios por CSV', { timeout: 180000 }, async () => {
   const page = await pagina(E);
   await page.ir('inicio.html?elegir&usuario=' + encodeURIComponent('DEMO\\marta'), 2500);
-  const visibles = () => page.$$eval('#perfiles .perfil:not([hidden])', bs => bs.map(b => b.dataset.p));
+  const visibles = () => page.$$eval('#perfiles .perfil', bs => bs.filter(b => b.getBoundingClientRect().height > 0).map(b => b.dataset.p));   // que de verdad no se vean, no solo el atributo
   assert.deepEqual(await visibles(), ['requisitos', 'vv', 'planificacion', 'calificacion', 'roadmap'], 'en la demo, Marta tiene solo lectura en todo');
   // Le quitan la solo lectura de Calificación
   await page.evaluate(async () => { const PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), P = PR.CARPETA_DEMO, [ana] = PR.DEMO_USUARIOS;

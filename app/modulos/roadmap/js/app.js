@@ -2,7 +2,7 @@
    cabecera, buscador, tutorial y buzón comunes. El escenario de SinerMap (js/sinermap.js) se guarda en
    <proyecto>/roadmap/roadmap.json (documento con bloqueo y revisión del motor) a través de window.ROADMAP. */
 import * as PR from '../../../motor/proyecto.js';
-import { montarCabecera } from '../../../motor/interfaz/cabecera.js';
+import { montarCabecera, centroComun } from '../../../motor/interfaz/cabecera.js';
 import { abrirBuscador } from '../../../motor/interfaz/buscador.js';
 import { crearTutorial } from '../../../motor/interfaz/tutorial.js';
 import { crearBuzon } from '../../../motor/buzon.js';
@@ -38,7 +38,6 @@ async function iniciar() {
   X.R = await PR.leerRegistro(X.io, X.P).catch(() => null);
   if (!PR.exigirAcceso(X.R, X.ident.cuenta, ID)) return;
   const cab = montarCabecera($('#cab'), { modulo: NOMBRE, perfil: INICIO,
-    centro: `<span class="mono small">${(X.P || '').replace(/[<>&]/g, '')}</span> <span id="vx-who" class="small"></span>`,
     buscar: () => abrirBuscador({ placeholder: 'Buscar familias, nodos, decisiones…', buscar, irA: IR_A }),
     tutorial: () => (tutorial ||= crearTutorial({ modulo: NOMBRE, intro: 'Visitas guiadas por Roadmap.', itinerarios: ITINERARIOS, clave: 'tutorial-' + ID })).abrirLista() });
   X.mensajes = await MEN.leerMensajes(X.io, X.P).catch(() => []);
@@ -46,7 +45,11 @@ async function iniciar() {
     conRol: () => roles().length > 0, recargar: async () => { X.mensajes = await MEN.leerMensajes(X.io, X.P).catch(() => []); buzon.actualizar(); }, toast: m => window.toast?.(m), claseBoton: 'btn sm' });
   cab.ponerBuzon(buzon.boton); buzon.actualizar();
   const rs = roles();
-  $('#vx-who').textContent = `· ${PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario)}${rs.length ? ' · ' + rs.map(r => PR.nombreRol(X.R, ID, r)).join(', ') : ' · solo lectura'}`;
+  X.ficha = await PR.leerFicha(X.io, X.P).catch(() => null);
+  X.centro = () => { const su = X.R && PR.esSuper(X.R, X.ident.cuenta), ed = puedeEditar();
+    cab.ponerCentro(centroComun({ ficha: X.ficha, P: X.P, dir: X.P + '/roadmap', estado: !X.P ? 'error' : ed ? 'ok' : 'solo-lectura', texto: !X.P ? 'Sin proyecto abierto' : ed ? 'Carpeta del proyecto · conectado' : 'Carpeta del proyecto · solo lectura',
+      usuario: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), roles: su ? ['Superusuario'] : roles().map(r => PR.nombreRol(X.R, ID, r)), modulo: NOMBRE })); };
+  X.centro();
   if (!puedeEditar()) { const ro = $('#ro'); ro.hidden = false; ro.textContent = rs.length ? 'Solo lectura: como Revisor revisas el escenario; lo editan el Técnico, el Responsable y el Administrador de Roadmap. Puedes simular, pero no se guarda.' : 'Solo lectura: no tienes rol en Roadmap. Puedes simular, pero no se guarda.'; }
   window.ROADMAP = {
     puedeEditar,
