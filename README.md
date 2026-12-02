@@ -12,7 +12,7 @@ Plataforma de ingeniería para prototipos de sistemas aéreos no tripulados: un 
 
 Lo común lo pone el motor: **el proyecto gobierna** (ficha, usuarios y roles de todos los módulos desde la pantalla inicial, con roles estándar Administrador, Responsable, Técnico y Revisor), la **misma cabecera** en todos (✉ buzón de mensajes entre módulos, Tutorial, Buscar con Ctrl K, Cambiar perfil), las **trazas** entre objetos de módulos distintos (requisito ↔ nodo de la PBS ↔ requisito normativo ↔ actividad de V&V, con enlaces directos y avisos si algo cambia), el paquete **`.vertice`** con el proyecto entero y la **política de seguridad**. Con «Entrar siempre con este perfil en este equipo» se salta la pantalla inicial.
 
-Manual de usuario del motor y de cada módulo en [docs/manual-usuario.md](docs/manual-usuario.md); cómo se conectan los módulos desde el punto de vista del uso en [docs/arquitectura-uso.html](docs/arquitectura-uso.html). Novedades por versión en [CAMBIOS.md](CAMBIOS.md).
+Manual de usuario del motor y de cada módulo en [docs/manual-usuario.md](docs/manual-usuario.md) y un manual por módulo, con su relación con los demás, en [docs/manuales/](docs/manuales/README.md); cómo se conectan los módulos desde el punto de vista del uso en [docs/arquitectura-uso.html](docs/arquitectura-uso.html). Novedades por versión en [CAMBIOS.md](CAMBIOS.md).
 
 ## Estructura: motor + módulos
 

@@ -611,6 +611,8 @@ Roadmap usa la tipografía y la paleta de Vértice, en claro y en oscuro según 
 
 Los módulos no se leen los datos unos a otros: se relacionan mediante **trazas**, **mensajes** y **resúmenes públicos**, que guarda el motor. Así un requisito, el nodo de la PBS que lo implementa, la actividad que lo verifica y el requisito normativo que respalda quedan unidos y se navega de uno a otro.
 
+Cada módulo tiene además su propio manual, con su uso y su relación con los demás: [Requisitos](manuales/requisitos.md), [V&V](manuales/vv.md), [Planificación](manuales/planificacion.md), [Calificación](manuales/calificacion.md) y [Roadmap](manuales/roadmap.md).
+
 Diagrama de cómo se relacionan los módulos desde el punto de vista del uso: [arquitectura-uso.html](arquitectura-uso.html) (ábrelo en el navegador).
 
 Las diagonales unen requisito ↔ requisito normativo y nodo ↔ actividad. Cada módulo publica qué objetos se pueden enlazar:
