@@ -52,3 +52,7 @@ test('Escritorio: arrastrar y soltar de la página activo (dragDropEnabled false
   const ventanas = JSON.parse(fs.readFileSync(path.join(RAIZ, 'escritorio/src-tauri/tauri.conf.json'), 'utf8')).app.windows;
   assert.ok(ventanas.length && ventanas.every(v => v.dragDropEnabled === false), JSON.stringify(ventanas));
 });
+
+test('Manuales de la app (app/manuales) generados a partir de docs/ y al día', () => {
+  execFileSync('python3', [path.join(RAIZ, 'herramientas/manuales.py'), '--comprobar'], { stdio: 'pipe' });
+});

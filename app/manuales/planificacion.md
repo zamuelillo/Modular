@@ -1,0 +1,110 @@
+# Manual de Planificación
+
+Vértice 2.0 · manual del módulo Planificación · [manual general](../manual-usuario.md) · [cómo se conectan los módulos](../arquitectura-uso.html)
+
+## Antes de empezar
+
+- **Proyecto y carpeta**: todos los módulos trabajan sobre la carpeta del proyecto activo, que se elige en la pantalla inicial. En la demostración del navegador la carpeta está simulada.
+- **Acceso**: el módulo solo aparece si tienes un rol en él o «solo lectura». Los roles los asigna el superusuario o el Administrador del módulo en la pantalla inicial › **Usuarios y roles**.
+- **Cabecera común**: proyecto, estado de la carpeta, usuario y roles, **Proyecto…**, ✉ buzón de mensajes entre módulos, **Tutorial**, **Buscar** (Ctrl K) y **Cambiar perfil**.
+- El funcionamiento común (instalación, trabajo en equipo, copias, paquete `.vertice`, atajos y solución de problemas) está en el [manual general](../manual-usuario.md).
+
+## Para qué sirve
+
+Planificación gestiona la PBS del proyecto (*Product Breakdown Structure*): el árbol de producto con sus tareas e hitos, el avance técnico, la planificación en Gantt con recursos, las contrataciones y la subcontratación. No lleva datos económicos. Dentro de Vértice hay una sola PBS por proyecto, guardada en la carpeta del proyecto (`pbs/pbs.json`).
+
+## Conceptos
+
+- **Nodo**: cada elemento del árbol. Los niveles son portfolio → categoría → producto → sistema → subsistema → componente. Cada nodo tiene tipo, nombre, descripción breve, responsable, equipo, fechas, TRL, estado, tareas e hitos.
+- **Tarea**: trabajo dentro de un nodo, con avance (0, 25, 50, 75 o 100 %), fechas, peso y responsable.
+- **Hito**: una fecha clave del nodo, que en el Gantt se ve como un rombo.
+- **Actividad**: cada barra del Gantt. Cada tarea es una actividad con el mismo ID.
+
+## Pestañas
+
+PBS · Planificación · Contrataciones · Subcontratación · Validación · Asistente · Configuración, y el botón **✎ Editar** para pasar de lectura a edición.
+
+## Pantalla de inicio
+
+- **Indicadores**: productos, avance global, nodos en riesgo y nodos retrasados. Los que llevan ▸ abren el detalle.
+- **Familias**: las tarjetas de producto se agrupan por familia y se pliegan con ▾ / ▸ (o Colapsar todo / Expandir todo).
+- **Tarjeta de producto**: tipo e ID, nombre, descripción, estado, TRL, avance técnico, responsable, fechas y próximo hito. Al pulsarla (o con Intro) se abre el producto.
+- **Vista dirección** y **Vista equipo**: informes de seguimiento.
+
+## Ficha de un nodo
+
+Al abrir un producto aparece el árbol a la izquierda y la ficha del nodo elegido a la derecha.
+
+- **Avance técnico (ponderado)**: suma de peso × avance de las tareas del nodo, combinada con la de sus subniveles. Cada subnivel pesa según su **peso** (vacío = 1); las tareas propias del nodo cuentan como un componente de peso 1.
+- **Peso de las tareas**: si todas tienen inicio y fin, es proporcional a su duración en días hábiles; si no, se usa el peso indicado o un reparto igual.
+- **Fechas del nodo**: van de la tarea o subnivel más temprano al más tardío. Cuando se calculan así, aparecen bloqueadas: se cambian en las tareas o en los subniveles.
+- **Tareas**: avance, texto, peso, inicio, fin y responsable. Una tarea al 100 % guarda quién la hizo («✔ Realizada por…»).
+- **Hitos**: línea de tiempo del nodo.
+- **Trazas**: requisitos que se asignan al nodo, actividades de V&V que lo verifican y elementos de Calificación que le corresponden (ver «Relación con los demás módulos»).
+
+En modo edición se cambian los campos, se añaden o quitan tareas e hitos, se cambia el tipo, el padre o el peso, o se elimina el nodo. La descripción admite 400 caracteres.
+
+**Activar y desactivar productos.** En modo edición, cada tarjeta de producto tiene la casilla **Activo**. Un producto desactivado se ve atenuado y marcado «DESACTIVADO» en edición, y en visualización desaparece del inicio, los indicadores, el Gantt global y los informes. Sus datos, tareas y trazas se conservan, y vuelve a verse al activarlo.
+
+## Añadir productos y subniveles
+
+En modo edición, **+ Añadir producto** (en el inicio) o **+ Añadir subnivel** (en la ficha) abren un formulario: ID (se genera del tipo y el nombre), tipo, nombre, descripción, de quién depende, familia, responsable, estado, equipo, TRL, fechas, una tarea inicial y un hito. También se puede **cargar desde CSV**: **Revisar** muestra los errores con su número de línea y **Añadir** solo se activa sin errores.
+
+## Planificación (Gantt)
+
+- **Tarea = actividad**: lo que cambias en la ficha se ve en el Gantt, y lo que cambias en el Gantt (mover, alargar, editar) vuelve a la tarea y a las fechas del nodo.
+- **Arrastrar** una barra la mueve en el tiempo; tirar de sus bordes la alarga o acorta.
+- **Calendario laboral**: de lunes a viernes, con festivos cargados por CSV.
+- **Dependencias y ruta crítica**: fin → inicio con desfase opcional; la ruta crítica se marca en rojo.
+- **Recursos**: en edición, se pulsa una actividad para asignar personas y dedicación. Las sobrecargas (más del 100 % diario) se marcan.
+- **Proponer reparto por peso**: reparte la dedicación de cada persona entre sus tareas simultáneas y propone contrataciones cuando no llega.
+- **Exportar e importar** la planificación en CSV.
+
+* **Exportar PDF**: el Gantt en A3 apaisado, con la tabla EDT, nombre, inicio, fin, días, avance y recursos, y las barras con el avance, la ruta crítica en rojo, los hitos y la línea de hoy. Ocupa varias páginas si hace falta.
+* **Exportar a Project**: un fichero XML que Microsoft Project abre directamente (Archivo › Abrir): la PBS como EDT, fechas, duración en días hábiles, avance, dependencias fin-inicio con su desfase, recursos con su dedicación y los festivos del calendario laboral.
+* **Importar de Project** (modo edición): en Project, *Archivo › Guardar como › XML*; aquí, «IMPORTAR DE PROJECT». Antes de aplicar nada se ve una vista previa con las actividades que se actualizan, las nuevas, los nodos que se crearán en la PBS, los días nuevos del calendario y los avisos. Lo que se exportó desde aquí vuelve reconocido por su identificador (en las notas de cada tarea) y se actualizan fechas, duración, avance, predecesoras y recursos. Las tareas nuevas van a los nodos de sus tareas de resumen (se crean los que falten) o todas a un nodo elegido. Las dependencias comienzo-comienzo y fin-fin se convierten a fin-inicio con su desfase; las comienzo-fin y las que no son del mismo nodo o del superior se avisan y se omiten. El avance se redondea al 25 % y los festivos se añaden al calendario laboral (las excepciones periódicas se avisan). Los ficheros .mpp no se leen: guárdalos antes como XML.
+* **Escala de tiempos**: en el desplegable «Escala», días, semanas, meses, trimestres o «Ajustar» (todo el plan en pantalla); «HOY» lleva el Gantt a la fecha actual. La escala elegida se recuerda.
+* **Arrastrar hitos** (modo edición): el hito queda donde se suelta. A otra fecha en su fila; sobre otra fila de nodo, pasa a ese nodo; sobre una actividad, si cae en el fin de la barra o después se **ancla a su fin** (predecesora fin-inicio, con el desfase en días hábiles; a ±2 días del fin se imanta al fin; el rombo se ve con borde blanco), y si cae antes del fin queda en esa fila con fecha fija, sin ancla. Mientras arrastras, el rótulo dice qué pasará. Un hito anclado movido a la derecha conserva el ancla con desfase; llevado antes del fin se desancla con aviso. En la ficha del hito, «DESANCLAR» lo deja con la fecha que tiene.
+* **Reordenar actividades** (modo edición): arrastra el asa ⠿ de una actividad arriba o abajo. Soltada en la mitad superior de otra actividad queda delante; en la inferior, detrás; sobre un nodo, pasa a ese nodo, al final. Las tareas de la PBS siguen el mismo orden y nodo, y las dependencias que dejan de ser del mismo nodo o del superior se quitan con aviso.
+* **Productos desactivados**: no salen en el Gantt ni en las exportaciones en visualización, tampoco al abrir un portfolio o una categoría; solo al abrir el propio producto. En modo edición se ven atenuados.
+* Las dos exportaciones incluyen todo el plan o, desde la ficha de un nodo, solo ese nodo y sus subniveles. Los productos desactivados no se exportan.
+
+## Contrataciones y subcontratación
+
+- **Contrataciones**: los perfiles que hay que contratar, cuando el reparto deja tareas sin cubrir. Para cada uno, las tareas que lo necesitan, el periodo y la carga. **Agrupar en el mínimo de personas** reasigna sin superar el 100 % diario. Incluye el texto del puesto para RR. HH. y el seguimiento de la búsqueda externa (Propuesta → Encargo → Candidatos → Entrevistas → Oferta → Incorporado).
+- **Subcontratación**: lo asignado a «Subcontratación». Cada paquete sigue Propuesto → Solicitud de oferta → Adjudicado → En curso → Entregado, con proveedores de la lista. No se registran importes, y lo subcontratado no cuenta como sobrecarga.
+
+## Informes, validación y asistente
+
+- **Vista dirección**: compara el estado actual con una foto guardada: avance, mejoras, retrasos, nodos que entran o salen de riesgo y tareas hechas en el periodo.
+- **Vista equipo**: por persona, tareas hechas, pendientes y en nodos retrasados.
+- **Validación** (Ctrl+Shift+D): revisa equipo, nodos, fechas, tareas, hitos, planificación y sobrecargas sin modificar nada. Desde cada aviso, **ir** abre el nodo.
+- **Asistente**: crear la PBS desde cero paso a paso, o importar un CSV guiado con vista previa de errores.
+
+## Equipo y permisos dentro de Vértice
+
+- El **equipo** de la PBS son las personas del registro de usuarios del proyecto. Las altas, bajas y nombres se gestionan en Usuarios y roles; un cambio de nombre se aplica a todas sus tareas. En la PBS solo se edita el perfil profesional de cada persona.
+- Editan la PBS el **Técnico** y el **Responsable**. El responsable de un producto (dato del nodo) edita ese producto aunque no tenga rol. El **Revisor** y quien no tiene rol la ven en solo lectura.
+- Cada cambio se publica solo a los pocos segundos. Si dos personas cambian elementos distintos, se combinan; si cambian el mismo, se mantiene la versión que se publicó antes y la otra queda en **Conflictos** (se ven al pulsar el estado de la carpeta).
+
+Planificación tiene además su propio **Manual** integrado, con el formato completo de los CSV.
+
+## Roles en Planificación
+
+| Administrador | Responsable | Técnico | Revisor |
+| --- | --- | --- | --- |
+| Calendario, parámetros y roles de Planificación | Aprueba la planificación; edita toda la PBS | Edita la PBS: productos, tareas, hitos, recursos, contrataciones y subcontratación | Revisa la planificación; no edita |
+
+## Relación con los demás módulos
+
+| Con | Qué se intercambia | Cómo |
+| --- | --- | --- |
+| **Requisitos** | Cada nodo de la PBS puede enlazarse con los requisitos que implementa. | Traza desde la ficha del nodo o del requisito |
+| **V&V** | Un nodo puede enlazarse con las actividades que se hacen sobre él; su estado se ve en el panel de trazas. | Traza |
+| **Calificación** | Los elementos del árbol de producto de Calificación se crean desde la PBS (**Añadir desde la PBS…**) y quedan enlazados con su nodo. | Calificación lee el resumen público de la PBS |
+| **Roadmap** | Los nodos y productos se pueden enlazar con familias, nodos tecnológicos y decisiones del roadmap. | Traza |
+| **Microsoft Project** | La planificación se exporta en XML (y en PDF y CSV) y se importa de Project con vista previa. | Botones de la vista de planificación |
+
+Planificación publica un resumen (avance de la PBS y estado de los nodos) que usan los demás módulos para mostrar el estado de un nodo enlazado.
+
+**Flujo típico**: cargar o crear la PBS → planificar actividades, hitos y recursos en el Gantt (o importarlos de Project) → enlazar los nodos con sus requisitos y actividades de V&V → Calificación toma de aquí su árbol de producto.

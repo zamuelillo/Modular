@@ -40,6 +40,7 @@ h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spa
 .lead{color:var(--muted);margin:6px 0 28px;font-size:16px}
 .perfiles{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0 0 8px}   /* un módulo por línea: vale para cualquier número de módulos visibles */
 .perfil[hidden]{display:none}
+.manuales{margin:0 0 10px;font-size:13px;color:var(--muted)}.manuales a{color:var(--accent);margin-right:2px}.manuales a[hidden]{display:none}
 .perfil{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:row;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;position:relative;transition:border-color .15s,box-shadow .15s,transform .15s;min-width:0}
 .perfil:hover{border-color:var(--accent);box-shadow:0 6px 20px rgba(13,104,112,.12)}
 .perfil:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
@@ -98,6 +99,7 @@ h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spa
   <div class="proy" id="proy" hidden></div>
   <div class="sesion" id="sesion" hidden></div>
   <div class="perfiles" id="perfiles"></div>
+  <p class="manuales" id="manuales"></p>
   <div class="pie">
     <label><input type="checkbox" id="recordar"> Entrar siempre con este perfil en este equipo</label>
     <span>Puedes cambiar de perfil en cualquier momento desde la cabecera.</span>

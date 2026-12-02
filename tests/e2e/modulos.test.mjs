@@ -57,3 +57,24 @@ test('modo oscuro: los cinco módulos usan la paleta oscura de Vértice', { time
   }
   await page.cerrar();
 });
+
+test('Pantalla inicial: manuales general y de cada módulo, con su relación con los demás, imprimir y descargar', { timeout: 90000 }, async () => {
+  const page = await pagina(E);
+  await page.ir('inicio.html?elegir', 2500);
+  const enlaces = await page.locator('#manuales a:not([hidden])').evaluateAll(as => as.map(a => a.getAttribute('href')));
+  for (const m of ['general', 'requisitos', 'vv', 'planificacion', 'calificacion', 'roadmap']) assert.ok(enlaces.includes(`manuales/${m}.html`), m + ': ' + enlaces);
+  await page.click('#manuales a[href="manuales/calificacion.html"]'); await page.waitForLoadState('load');
+  assert.match(await page.title(), /Manual de Calificación/);
+  assert.ok(await page.locator('h2', { hasText: 'Relación con los demás módulos' }).count(), 'sección de relaciones');
+  assert.ok(await page.locator('h2', { hasText: 'Roles en Calificación' }).count());
+  assert.ok(await page.locator('table').count() > 1);
+  // Descargar el Markdown y volver al inicio
+  const dl = page.waitForEvent('download', { timeout: 10000 });
+  await page.click('#descargar');
+  assert.equal((await dl).suggestedFilename(), 'vertice-manual-calificacion.md');
+  await page.click('a[href="general.html"]'); await page.waitForLoadState('load');
+  assert.ok(await page.locator('nav.toc li').count() > 10, 'índice del manual general');
+  await page.click('text=← Volver al inicio'); await page.waitForURL(/inicio\.html/);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
