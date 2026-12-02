@@ -1,0 +1,88 @@
+{
+  "formato": "vertice-modulo",
+  "version": 3,
+  "id": "configuracion",
+  "nombre": "Configuración",
+  "descripcion": "Árbitro SWaP: árbol de configuración, líneas base, variaciones con su cascada, mercado de márgenes y escalamiento al CCB.",
+  "icono": "cubo",
+  "entrada": "index.html",
+  "tecla": "6",
+  "datos": "configuracion",
+  "tarjeta": {
+    "puntos": [
+      "Árbol de configuración y línea base (masa, volumen, CdG y eléctrico)",
+      "Variaciones (ECO) valoradas en seco y su cascada sobre V&V",
+      "Mercado de márgenes y escalamiento L2 → L1 → L0 (CCB)"
+    ]
+  },
+  "roles": {
+    "admin": "admin",
+    "resp": "resp",
+    "tec": "tec",
+    "rev": "rev"
+  },
+  "ayudaRoles": {
+    "admin": "Configura Configuración (parámetros de la aeronave) y asigna sus roles y funciones.",
+    "resp": "Jefe de sistema: edita, participa en el mercado de márgenes y cierra las decisiones de nivel L1.",
+    "tec": "Edita el árbol y la línea base, propone y valora variaciones y aplica las de nivel L2.",
+    "rev": "Revisa la configuración y las variaciones; no edita."
+  },
+  "funciones": {
+    "ccb": "Miembro del CCB",
+    "presccb": "Presidente del CCB"
+  },
+  "ayudaFunciones": "El CCB registra la disposición de las decisiones escaladas a L0 y puede revertir con la autonomía L2 bloqueada. Quien propone una variación no la dispone.",
+  "registro": {
+    "clave": "cfg",
+    "siempre": false,
+    "claveFunciones": "cfgf"
+  },
+  "exportaPaquete": false,
+  "mensajes": {},
+  "atienden": {},
+  "trazas": {
+    "prefijo": "cfg",
+    "objetos": {
+      "elemento": "Elemento del árbol de configuración, p. ej. cfg:E0007"
+    }
+  },
+  "resumen": "configuracion/resumen.json",
+  "marcadores": [
+    "configuracion/kv/sesion.json"
+  ],
+  "paquete": {
+    "incluir": [
+      "configuracion/**"
+    ],
+    "excluir": [
+      "**/*.lock"
+    ],
+    "documentos": []
+  },
+  "navegador": [],
+  "ganchos": "js/motor.js",
+  "publico": "js/publico.js",
+  "demo": {
+    "porCuenta": {
+      "DEMO\\eva": [
+        "admin",
+        "resp"
+      ],
+      "DEMO\\luis": [
+        "tec"
+      ],
+      "DEMO\\mcastillo": [
+        "rev"
+      ]
+    },
+    "porNombre": {
+      "presccb": [
+        "Ana Ruiz"
+      ],
+      "ccb": [
+        "Eva Martín",
+        "M. Castillo"
+      ]
+    }
+  }
+}

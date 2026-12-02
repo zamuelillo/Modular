@@ -44,12 +44,12 @@ test('Acceso por módulo: sin rol ni solo lectura, el módulo no aparece ni se a
   const page = await pagina(E);
   await page.ir('inicio.html?elegir&usuario=' + encodeURIComponent('DEMO\\marta'), 2500);
   const visibles = () => page.$$eval('#perfiles .perfil', bs => bs.filter(b => b.getBoundingClientRect().height > 0).map(b => b.dataset.p));   // que de verdad no se vean, no solo el atributo
-  assert.deepEqual(await visibles(), ['requisitos', 'vv', 'planificacion', 'calificacion', 'roadmap', 'cuadro'], 'en la demo, Marta tiene solo lectura en todo');
+  assert.deepEqual(await visibles(), ['requisitos', 'vv', 'planificacion', 'calificacion', 'roadmap', 'configuracion', 'cuadro'], 'en la demo, Marta tiene solo lectura en todo');
   // Le quitan la solo lectura de Calificación
   await page.evaluate(async () => { const PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), P = PR.CARPETA_DEMO, [ana] = PR.DEMO_USUARIOS;
-    await PR.modificarRegistro(io, P, ana, R => PR.guardarUsuario(R, ana.cuenta, { clave: PR.usuarioDe(R, 'DEMO\\marta').clave, lectura: ['requisitos', 'vv', 'planificacion', 'roadmap', 'cuadro'] })); });
+    await PR.modificarRegistro(io, P, ana, R => PR.guardarUsuario(R, ana.cuenta, { clave: PR.usuarioDe(R, 'DEMO\\marta').clave, lectura: ['requisitos', 'vv', 'planificacion', 'roadmap', 'configuracion', 'cuadro'] })); });
   await page.ir('inicio.html?elegir&usuario=' + encodeURIComponent('DEMO\\marta'), 2500);
-  assert.deepEqual(await visibles(), ['requisitos', 'vv', 'planificacion', 'roadmap', 'cuadro']);
+  assert.deepEqual(await visibles(), ['requisitos', 'vv', 'planificacion', 'roadmap', 'configuracion', 'cuadro']);
   await page.keyboard.press('4'); await page.waitForTimeout(800);
   assert.match(page.url(), /inicio\.html/, 'la tecla 4 no entra');
   // Por enlace directo: vuelve a la pantalla inicial con el aviso

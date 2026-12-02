@@ -1,0 +1,7 @@
+{
+  "name": "vertice-configuracion",
+  "private": true,
+  "description": "Configuración (Árbitro SWaP) de Vértice: fuentes y pruebas propias. La página del módulo se genera con node build.mjs.",
+  "scripts": { "build": "node build.mjs --sin-pruebas", "test": "node build.mjs" },
+  "devDependencies": { "jsdom": "^24.1.3" }
+}
