@@ -18,6 +18,9 @@ export const chip=(h,lbl)=>`<span class="chip h-${h}">${esc(lbl)}</span>`;
 export const hchip=h=>chip(h,HEALTH[h].lbl);
 export const tchip=st=>chip(TEST_ST[st].h,TEST_ST[st].lbl);
 export const sym=c=>c.dir==="<="?"≤":"≥";
+/* Umbral de un criterio para tablas y documentos (los cualitativos no tienen umbral numérico). */
+export const umbral=(c,k)=>c.tipo==="cual"?(k==="obj"?"Cumple":"—"):`${sym(c)} ${fmt(c[k])}`;
+export const medidoTxt=(c,v)=>c.tipo==="cual"?({cumple:"Cumple",obs:"Con observaciones",no:"No cumple"}[v]||"—"):fmt(v);
 export const fdt=d=>d?new Date(d).toLocaleString("es-ES",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"—";
 export const fdate=d=>d?new Date(d+"T12:00:00").toLocaleDateString("es-ES",{day:"2-digit",month:"short",year:"numeric"}):"—";
 

@@ -63,12 +63,21 @@
             toast(`«${old}» → «${nw}»: ${k} asignación(es) actualizada(s).`);
         }
         function setMemberRole(i, value) { if (!team[i]) return; team[i].role = clean(value); teamSave(); dbSave(); renderTeam(); }
+        // Quita a una persona de las actividades de esos nodos (recurso y dedicación). La actividad de una tarea que se queda
+        // sin nadie no vuelve a tomar al responsable.
+        function quitarDePlan(nm, nodes) {
+            const ids = new Set(nodes.map(n => n.id));
+            planItems().forEach(i => { if (!ids.has(i.nodeId) || !(i.res || []).includes(nm)) return;
+                i.res = i.res.filter(x => x !== nm); if (i.alloc) delete i.alloc[nm];
+                if (i.tk && !i.res.some(r => !isHire(r) && !isSub(r))) i.sinRec = true; });
+        }
         function delMember(i) {
             const nm = team[i].name;
             const finish = () => {
                 team = team.filter(m => m.name !== nm);
                 teamSave();
                 Object.values(globalNodes).forEach(n => { n.team = n.team.filter(x => x !== nm); });
+                quitarDePlan(nm, Object.values(globalNodes));
                 persist(); renderTeam(); redraw();
             };
             if (!affectedBy(nm, Object.values(globalNodes)).length) return finish();
@@ -87,7 +96,7 @@
             const n = globalNodes[id], nm = team[idx] && team[idx].name;
             if (!n || !nm) return;
             if (!n.team.includes(nm)) return update(id, x => { x.team.push(nm); });
-            const drop = () => update(id, x => { x.team = x.team.filter(y => y !== nm); });
+            const drop = () => { quitarDePlan(nm, allNodes(n)); update(id, x => { x.team = x.team.filter(y => y !== nm); }); };
             if (!affectedBy(nm, allNodes(n)).length) return drop();
             openReassign({ nm, nodes: allNodes(n), title: `Quitar a ${nm} de «${n.name}»`, candidates: n.team.filter(y => y !== nm), after: drop });
         }

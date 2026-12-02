@@ -11,7 +11,10 @@ import {
 } from './vv.js';
 exponer(__este);
 /* ---------- Motor de evaluación y propagación ---------- */
+/* Criterio cualitativo (tipo «cual», p. ej. «El paracaídas se despliega correctamente»): cumple / con observaciones / no cumple. */
+export const CUAL={cumple:"Cumple",obs:"Cumple con observaciones",no:"No cumple"};
 export function evalCrit(c,m){
+  if(c&&c.tipo==="cual") return {cumple:"OK",obs:"DESV",no:"FALLO"}[m]||null;
   if(m===null||m===undefined||m===""||isNaN(m)) return null;
   m=Number(m);
   const pass=(lim)=>c.dir==="<="?m<=lim:m>=lim;

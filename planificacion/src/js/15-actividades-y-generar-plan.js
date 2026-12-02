@@ -43,6 +43,7 @@
                 ${it && ancla(it) ? `<div class="flex items-center gap-2 text-xs text-cyan-300">⚓ Anclado al fin de «${esc(anclaTxt(it))}»<button onclick="closeAct();desanclarHito('${esc(it.id)}')" class="px-2 py-1 rounded border border-cyan-600 text-cyan-300 hover:bg-cyan-900/30">DESANCLAR</button></div>` : ''}
                 <div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs text-slate-400">Recursos${type === 'ms' ? '' : ' y % de dedicación diaria'}</div>${type === 'ms' ? '' : `<button onclick="closeAct();proposeAlloc()" class="px-3 py-1 rounded border border-cyan-600 text-cyan-300 hover:bg-slate-700 text-[11px] font-bold">PROPONER REPARTO</button>`}</div>
                 <div class="space-y-1">${team.map((m, k) => `<div class="flex items-center gap-2 text-xs text-slate-300"><label class="flex items-center gap-2 flex-1"><input type="checkbox" id="ar-${k}" ${it && (it.res || []).includes(m.name) ? 'checked' : ''} class="accent-cyan-500">${esc(m.name)}</label>${type === 'ms' ? '' : `<input id="aa-${k}" type="number" min="1" max="100" value="${it ? allocOf(it, m.name) : 100}" title="% de dedicación" class="${INP} w-16"><span class="text-slate-500">%</span>`}</div>`).join('') || '<span class="italic text-[10px] text-slate-500">Añade personas en ⚙ CONFIGURACIÓN → EQUIPO</span>'}
+                ${((it && it.res) || []).filter(x => !team.some(m => m.name === x) && !isSub(x)).map((x, k) => `<label class="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" id="ak-${k}" data-n="${esc(x)}" checked class="accent-cyan-500">${esc(x)} <span class="text-slate-500">(${isHire(x) ? 'contratación' : 'fuera del equipo del área'})</span></label>`).join('')}
                 <label class="flex items-center gap-2 text-xs text-violet-300"><input type="checkbox" id="ar-sub" ${it && (it.res || []).includes(SUBC) ? 'checked' : ''} class="accent-violet-500">🤝 ${SUBC} (capacidad externa, sin límite)</label>
                 ${it && (it.res || []).filter(isHire).length ? `<div class="text-[11px] text-amber-300">Contratación propuesta: ${esc((it.res || []).filter(isHire).join(', '))}</div>` : ''}</div>`;
             document.getElementById('act-modal').classList.remove('hidden');
@@ -57,7 +58,7 @@
             const pred = [];
             actCtx.others.forEach((oid, k) => { if (ch('ap-' + k)) pred.push({ id: oid, lag: parseInt(g('al-' + k)) || 0 }); });
             ((old && old.pred) || []).filter(p => !actCtx.others.includes(p.id)).forEach(p => pred.push(p));
-            const keep = ((old && old.res) || []).filter(x => !team.some(m => m.name === x) && !isSub(x)), alloc = {};
+            const keep = [...document.querySelectorAll('#act-body input[id^="ak-"]')].filter(c => c.checked).map(c => c.dataset.n), alloc = {};   // asignados fuera del equipo: se quitan desmarcándolos
             keep.forEach(x => { alloc[x] = allocOf(old, x); });
             team.forEach((m, k) => { if (ch('ar-' + k)) alloc[m.name] = Math.min(100, Math.max(1, parseInt(g('aa-' + k)) || 100)); });
             if (ch('ar-sub')) alloc[SUBC] = 100;
@@ -65,6 +66,7 @@
             const item = Object.assign({}, old || {}, { id, nodeId, name, type, start: toDay(g('ac-start')) !== null ? g('ac-start') : '', dur: type === 'ms' ? 0 : Math.max(1, Math.round(parseFloat(g('ac-dur'))) || 1), pred, res, alloc, w: type === 'ms' ? 1 : (isNaN(w) ? 1 : Math.max(0, w)), pr: type === 'ms' ? 0 : snapPr(g('ac-pr')) });
             const items = old ? all.map(x => x === old ? item : x) : [...all, item];
             if (schedule({ start: cur().planStart || '', items }).cyc) { document.getElementById('act-err').textContent = 'Esas predecesoras crean una dependencia circular.'; return; }
+            if (item.tk) { if (!res.some(r => !isHire(r) && !isSub(r))) item.sinRec = true; else delete item.sinRec; }
             const arr = nodeItems(nodeId);
             if (old) arr[arr.indexOf(old)] = item; else arr.push(item);
             if (item.tk && itemToTask(item)) commitTaskEdits(); else dbSave();

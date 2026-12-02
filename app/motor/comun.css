@@ -43,3 +43,20 @@ legend{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--
 .quien{display:inline-flex;gap:6px;align-items:center;font-size:13px}
 .quien{flex-wrap:wrap;max-width:100%}
 .quien select{width:auto;max-width:min(260px,100%);padding:3px 6px}
+
+/* Usuarios: un indicador por módulo y detalle plegado */
+.mods{display:inline-flex;gap:4px;flex-wrap:wrap}
+.mi{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 4px;border-radius:6px;font:600 12px/1 var(--mono,monospace);border:1px solid var(--line);color:var(--muted);background:transparent;position:relative}
+.mi[data-st=rol]{background:var(--accent);border-color:var(--accent);color:#fff}
+.mi[data-st=su]{background:var(--accent2);border-color:var(--accent);color:var(--accent)}
+.mi[data-st=lec]{border-color:var(--accent);color:var(--accent);border-style:dashed}
+.mi[data-st=no]{opacity:.45;text-decoration:line-through}
+.mi sup{font-size:9px;margin-left:1px}
+table.usu tr.fila-u{cursor:pointer} table.usu tr.fila-u:hover td{background:var(--surface2)} table.usu tr.fila-u:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+table.usu tr.fila-det td{background:var(--surface2)}
+.det{display:grid;gap:4px}.det-m{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+details.ayuda{margin:0}details.ayuda summary{cursor:pointer;width:max-content}
+details.mod-ed{border:1px solid var(--line);border-radius:10px;padding:6px 12px}
+details.mod-ed>summary{cursor:pointer;display:flex;align-items:center;gap:8px;list-style:none;padding:2px 0}
+details.mod-ed>summary::before{content:'▸';color:var(--muted)}details.mod-ed[open]>summary::before{content:'▾'}
+details.mod-ed[open]>summary{margin-bottom:6px}

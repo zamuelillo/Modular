@@ -39,3 +39,46 @@ test('Calificación: mover un elemento a otro segmento arrastrando; eliminar el 
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Calificación: catálogo con filtros y borrado de varias normas; recuento de la base; matriz por cualquier elemento y dominio', { timeout: 150000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(4, 7000);
+  // Catálogo: filtro «sin usar», marcar las visibles y eliminarlas
+  await page.evaluate(() => { S.view = 'catalogo'; render(); }); await page.waitForTimeout(300);
+  const total = await page.evaluate(() => S.catalogo.normas.length);
+  await page.selectOption('[data-catf="uso"]', 'sin'); await page.waitForTimeout(200);
+  const sinUso = await page.locator('[data-catmark]').count();
+  assert.ok(sinUso > 0 && sinUso < total, `sin usar: ${sinUso} de ${total}`);
+  await page.check('[data-catmarcatodas]'); await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(() => S.catMarca.size), sinUso);
+  await page.click('[data-act="delMarcadas"]'); await page.click('form button[type=submit]'); await page.waitForTimeout(800);
+  assert.equal(await page.evaluate(() => S.catalogo.normas.length), total - sinUso);
+  // En uso: elegir eliminar solo las libres no borra ninguna (todas están en uso)
+  await page.selectOption('[data-catf="uso"]', 'en'); await page.waitForTimeout(200);
+  await page.locator('[data-catmark]').first().check(); await page.waitForTimeout(150);
+  await page.click('[data-act="delMarcadas"]'); await page.waitForTimeout(300);
+  assert.equal(await page.locator('form input[name=modo][value=todas]').isChecked(), true, 'si todas están en uso, la única opción es quitarlas de las bases');
+  await page.click('form [data-m=cancel]'); await page.waitForTimeout(200);
+  // Filtros por dominio y ámbito
+  const dom = await page.evaluate(() => S.catalogo.normas[0].dominio || 'Sin dominio');
+  await page.selectOption('[data-catf="uso"]', ''); await page.selectOption('[data-catf="dominio"]', dom); await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(d => normasCatalogo().every(n => (n.dominio || 'Sin dominio') === d), dom), true);
+  // Producto: un segmento muestra «propios · con los de debajo» y puede listar los de sus elementos
+  await page.evaluate(() => { S.view = 'producto'; const p = prog(); S.nodoId = p.nodos.find(n => n.tipo === 'rama' && descendientes(p, n.id).length > 1 && p.base.some(b => descendientes(p, n.id).includes(b.nodoId) && b.nodoId !== n.id)).id; render(); });
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => { const p = prog(), n = nodo(p, S.nodoId); return { propios: p.base.filter(b => b.nodoId === n.id).length, total: totalNodo(p, n) }; });
+  assert.ok(r.total > r.propios, JSON.stringify(r));
+  assert.match(await page.locator('[data-act=nodoTab][data-t=base]').innerText(), new RegExp(`\\(${r.propios} · ${r.total} con los de debajo\\)`));
+  await page.click('input[data-act="conHijos"]'); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => document.querySelectorAll('#view .divide-y > *').length), r.total, 'con los de debajo se listan todos');
+  await page.click('input[data-act="conHijos"]'); await page.waitForTimeout(200);
+  // Matriz: filtro por un elemento cualquiera (no solo segmentos) y por dominio
+  const sub = await page.evaluate(() => { const p = prog(); return p.nodos.find(n => n.tipo !== 'rama' && n.tipo !== 'sistema' && p.base.some(b => b.nodoId === n.id)).id; });
+  await page.evaluate(() => { S.view = 'matriz'; render(); }); await page.waitForTimeout(300);
+  await page.selectOption('[data-filtro="rama"]', sub); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(id => { const p = prog(), ids = new Set(descendientes(p, id)); return itemsFiltrados(p).length === p.base.filter(b => ids.has(b.nodoId)).length && itemsFiltrados(p).length > 0; }, sub), true);
+  await page.selectOption('[data-filtro="rama"]', ''); await page.selectOption('[data-filtro="dominio"]', { index: 1 }); await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => { const p = prog(), d = S.filtro.dominio; return itemsFiltrados(p).every(b => (findNorma(b.normaId)?.dominio || 'Sin dominio') === d); }), true);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

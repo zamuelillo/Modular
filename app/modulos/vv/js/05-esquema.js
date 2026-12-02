@@ -34,7 +34,7 @@ export function demoAeronaves(){
 }
 export const clone=x=>JSON.parse(JSON.stringify(x));
 /* ---------- Esquema de datos y migraciones numeradas ---------- */
-export const SCHEMA_VERSION=8;
+export const SCHEMA_VERSION=9;
 export const MIGRACIONES=[
   {v:1,nombre:"Identificador de proyecto y revisiones de requisitos y ensayos",up(P){
     if(!P.id) P.id="p"+Math.random().toString(36).slice(2,9);
@@ -67,7 +67,9 @@ export const MIGRACIONES=[
   {v:7,nombre:"No conformidades",up(P){
     if(!Array.isArray(P.ncs)) P.ncs=[];}},
   {v:8,nombre:"Rol Gestor de claves",up(P){
-    P.roles=P.roles||[]; if(!P.roles.some(r=>r.id==="claves")) P.roles.push({id:"claves",nombre:"Gestor de claves",personas:[]});}}
+    P.roles=P.roles||[]; if(!P.roles.some(r=>r.id==="claves")) P.roles.push({id:"claves",nombre:"Gestor de claves",personas:[]});}},
+  {v:9,nombre:"Plantillas de checklist con nombre, criterios cualitativos y adjuntos",up(P){
+    P.listas=P.listas||[]; (P.ensayos||[]).forEach(t=>{if(!t.adjuntos) t.adjuntos=[];}); (P.ejecuciones||[]).forEach(e=>{if(!e.adjuntos) e.adjuntos=[];});}}
 ];
 /* Aplica a P las migraciones pendientes. Devuelve la versión de partida.
    opts.fresh: proyecto recién creado (no se hace copia de seguridad). */

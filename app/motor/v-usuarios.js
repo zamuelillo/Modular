@@ -13,7 +13,7 @@ const $m = s => RAIZ.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fecha = ts => { try { return new Date(ts).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }); } catch { return ts || ''; } };
 function toast(m, tipo) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); t.hidden = true; document.body.appendChild(t); } t.textContent = m; t.className = tipo || ''; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 4500); }
-const X = { io: null, ident: null, P: '', R: null, ver: null, semilla: null, resumenes: {}, q: '', bajas: false };
+const X = { io: null, ident: null, P: '', R: null, ver: null, semilla: null, resumenes: {}, q: '', bajas: false, fm: '', fe: '', abierto: null };
 const MODS = () => MOD.modulos(), clave = m => m.registro?.clave || m.id, claveF = m => m.registro?.claveFunciones || null;
 const leerJSON = async r => { try { const l = await X.io.leer(r); return l ? JSON.parse(l.texto) : null; } catch { return null; } };
 
@@ -48,30 +48,37 @@ function sesion() {
   const q = $('#quien'); if (q) q.onchange = () => { PR.fijarIdentidadDemo(q.value); location.reload(); };
 }
 
+/* Estado de una persona en un módulo: 'su' (superusuario), 'rol', 'lec' (solo lectura) o 'no' (sin acceso). */
+const rolesDe = (u, m) => u.super ? [] : (PR.rolesEn(X.R, u.cuenta, m.id).length ? PR.rolesEn(X.R, u.cuenta, m.id) : (u[clave(m)] || []));
+const estadoEn = (u, m) => u.super ? 'su' : rolesDe(u, m).length ? 'rol' : u.acceso && (u.lectura || []).includes(m.id) ? 'lec' : 'no';
+const TXT_ESTADO = { su: 'todos los roles (superusuario)', rol: '', lec: 'solo lectura', no: 'sin acceso' };
+const resumenEn = (u, m) => { const e = estadoEn(u, m), fs = PR.funcionesDe(X.R, u, m.id);
+  return (e === 'rol' ? rolesDe(u, m).map(r => PR.nombreRol(X.R, m.id, r)).join(', ') : TXT_ESTADO[e]) + (fs.length ? ` · ${fs.length} función(es) en ensayos` : ''); };
+const indicadores = u => `<span class="mods">${MODS().map(m => { const e = estadoEn(u, m), fs = PR.funcionesDe(X.R, u, m.id).length;
+  return `<span class="mi" data-st="${e}" title="${esc(m.nombre)}: ${esc(resumenEn(u, m))}" aria-label="${esc(m.nombre)}: ${esc(resumenEn(u, m))}">${esc(m.tecla || m.nombre[0])}${fs ? `<sup>+${fs}</sup>` : ''}</span>`; }).join('')}</span>`;
+const detalle = u => `<div class="det">${MODS().map(m => { const e = estadoEn(u, m), fs = PR.funcionesDe(X.R, u, m.id);
+  return `<div class="det-m"><span class="mi" data-st="${e}">${esc(m.tecla || m.nombre[0])}</span><b>${esc(m.nombre)}</b> <span class="${e === 'rol' ? '' : 'muted '}small">${e === 'rol' ? rolesDe(u, m).map(r => `<span class="rol">${esc(PR.nombreRol(X.R, m.id, r))}</span>`).join('') : esc(TXT_ESTADO[e])}${fs.map(f => `<span class="rol fun" title="Función en los ensayos">${esc(PR.nombreFuncion(X.R, m.id, f))}</span>`).join('')}</span></div>`; }).join('')}</div>`;
+
 function render() {
   if (PAGINA) sesion();
   if (PAGINA) $('#proj').textContent = X.R ? `${X.ficha?.codigo || X.R.proyecto.codigo || ''} · ${X.ficha?.nombre || X.R.proyecto.nombre || ''} · registro r${X.R.revision}` : X.P;
   if (!X.R) return renderSinRegistro();
   const p = permisos(), mios = MODS().filter(m => p.g[m.id]);
-  const us = Object.values(X.R.usuarios).filter(u => (X.bajas || u.activo) && (!X.q || (u.nombre + ' ' + (u.cuenta || '')).toLowerCase().includes(X.q)))
+  const us = Object.values(X.R.usuarios).filter(u => (X.bajas || u.activo) && (!X.q || (u.nombre + ' ' + (u.cuenta || '')).toLowerCase().includes(X.q)) && (!X.fm || !X.fe || estadoEn(u, MOD.modulo(X.fm)) === X.fe))
     .sort((a, b) => (b.super - a.super) || (b.acceso - a.acceso) || a.nombre.localeCompare(b.nombre, 'es'));
   const quePuedo = p.sup ? 'Eres <b>superusuario</b>: gestionas usuarios, acceso y roles de todos los módulos.'
     : mios.length ? `Gestionas ${mios.map(m => `los roles de ${esc(m.nombre)}`).join(' y ')} y puedes dar de alta personas.`
       : 'Lo ves en solo lectura. Gestionan usuarios y roles el superusuario y, en cada módulo, su Administrador.';
   /* Adoptar solo tiene sentido si el módulo tenía personas propias (proyectos anteriores al registro común). */
   const adop = MODS().filter(m => m.registro?.adoptado && !X.R[m.registro.adoptado] && (X.resumenes[m.id]?.roles || []).some(r => (r.personas || []).length)).map(m => tarjetaAdopcion(p, m)).join('');
-  const celda = (u, m) => { const xs = PR.rolesEn(X.R, u.cuenta, m.id).length && !u.super ? PR.rolesEn(X.R, u.cuenta, m.id) : (u.super ? [] : (u[clave(m)] || [])), fs = PR.funcionesDe(X.R, u, m.id);
-    return xs.map(r => `<span class="rol m-${esc(m.id)}">${esc(PR.nombreRol(X.R, m.id, r))}</span>`).join('') + fs.map(f => `<span class="rol fun" title="Función en los ensayos">${esc(PR.nombreFuncion(X.R, m.id, f))}</span>`).join('') || (u.super ? '<span class="muted small">todos (superusuario)</span>' : u.acceso && (u.lectura || []).includes(m.id) ? '<span class="muted small">solo lectura</span>' : '<span class="muted small">sin acceso</span>'); };
   RAIZ.innerHTML = `
     <div class="card"><div class="row"><h2 style="flex:1">Usuarios y roles del proyecto</h2>${COMPACTO ? `<span class="muted small">Los ven y aplican todos los módulos del proyecto</span>` : ''}<button class="btn" id="csv-exp" title="Lista de usuarios con sus roles, en el formato que se carga">Exportar CSV</button>${p.alta ? '<button class="btn" id="csv-imp">Cargar CSV…</button><button class="btn primary" id="nuevo">Añadir persona</button>' : ''}</div>
-      <p class="small muted" style="margin:0">Una sola lista para toda la aplicación: cada persona tiene sus roles en cada módulo. Quien no tiene rol en un módulo <b>no lo ve</b>, salvo que se le conceda <b>solo lectura</b> (puede consultar y comentar en el buzón). Las personas «sin acceso» no entran en la aplicación; solo figuran en los roles de los módulos que lo admiten (${esc(MODS().filter(m => m.registro?.sinAcceso).map(m => m.nombre).join(', ') || 'ninguno')}: firmas, briefings, informes).</p>
-      <div class="note">${quePuedo}</div>
-      ${X.ver && !X.ver.ok ? `<div class="note err"><b>El registro no cuadra:</b> ${X.ver.problemas.map(esc).join(' · ')}. Puede haberse editado fuera de la aplicación; revisa el historial en <span class="mono">usuarios/historial</span>.</div>` : X.ver ? `<div class="note ok">Registro íntegro: ${X.R.registro.length} cambios encadenados.</div>` : ''}
-      <div class="row"><input class="inp" id="q" aria-label="Buscar usuarios" placeholder="Buscar por nombre o cuenta" value="${esc(X.q)}" style="max-width:320px"><label class="small"><input type="checkbox" id="bajas" ${X.bajas ? 'checked' : ''}> Mostrar bajas</label><span class="sp"></span><span class="muted small">${us.length} personas</span></div>
-      <div class="tablewrap"><table class="t"><thead><tr><th>Nombre</th><th>Cuenta</th>${MODS().map(m => `<th>${esc(m.nombre)}</th>`).join('')}<th>Estado</th><th></th></tr></thead><tbody>
-      ${us.map(u => `<tr class="${u.activo ? '' : 'baja'}"><td><b>${esc(u.nombre)}</b>${u.cuenta && u.cuenta.toLowerCase() === yo().toLowerCase() ? ' <span class="muted small">(tú)</span>' : ''}</td><td class="mono small">${esc(u.cuenta || '—')}</td>
-        ${MODS().map((m, i) => `<td>${i === 0 && u.super ? '<span class="rol su">Superusuario</span>' : ''}${i === 0 && u.super && !(u[clave(m)] || []).length ? '' : celda(u, m)}</td>`).join('')}
-        <td class="small">${!u.activo ? 'Baja' : u.acceso ? 'Con acceso' : 'Sin acceso'}</td><td><button class="btn sm" data-ed="${esc(u.clave)}">${gestionaAlgo(p) ? 'Editar' : 'Ver'}</button></td></tr>`).join('')}
+      <details class="ayuda small muted"><summary title="Cómo funcionan los usuarios y el acceso">? Cómo funciona</summary>Una sola lista para toda la aplicación: cada persona tiene sus roles en cada módulo. Quien no tiene rol en un módulo <b>no lo ve</b>, salvo que se le conceda <b>solo lectura</b> (puede consultar y comentar en el buzón). Las personas «sin acceso» no entran en la aplicación; solo figuran en los roles de los módulos que lo admiten (${esc(MODS().filter(m => m.registro?.sinAcceso).map(m => m.nombre).join(', ') || 'ninguno')}: firmas, briefings, informes). Indicadores: <span class="mi" data-st="rol">n</span> con rol · <span class="mi" data-st="lec">n</span> solo lectura · <span class="mi" data-st="no">n</span> sin acceso · <span class="mi" data-st="su">n</span> superusuario.</details>
+      <div class="note${X.ver && !X.ver.ok ? ' err' : ''}">${quePuedo}${X.ver && !X.ver.ok ? ` <b>El registro no cuadra:</b> ${X.ver.problemas.map(esc).join(' · ')}. Puede haberse editado fuera de la aplicación; revisa el historial en <span class="mono">usuarios/historial</span>.` : X.ver ? ` <span class="muted">· Registro íntegro (${X.R.registro.length} cambios)</span>` : ''}</div>
+      <div class="row"><input class="inp" id="q" aria-label="Buscar usuarios" placeholder="Buscar por nombre o cuenta" value="${esc(X.q)}" style="max-width:320px"><label class="small">Acceso a <select class="inp" id="fm" style="width:auto"><option value="">cualquier módulo</option>${MODS().map(m => `<option value="${esc(m.id)}" ${X.fm === m.id ? 'selected' : ''}>${esc(m.nombre)}</option>`).join('')}</select></label><select class="inp" id="fe" aria-label="Estado en el módulo" style="width:auto" ${X.fm ? '' : 'disabled'}><option value="">todos</option>${[['rol', 'con rol'], ['lec', 'solo lectura'], ['no', 'sin acceso'], ['su', 'superusuario']].map(([v, t]) => `<option value="${v}" ${X.fe === v ? 'selected' : ''}>${t}</option>`).join('')}</select><label class="small"><input type="checkbox" id="bajas" ${X.bajas ? 'checked' : ''}> Mostrar bajas</label><span class="sp"></span><span class="muted small">${us.length} personas</span></div>
+      <div class="tablewrap"><table class="t usu"><thead><tr><th>Persona</th><th>Módulos</th><th>Estado</th><th></th></tr></thead><tbody>
+      ${us.map(u => `<tr class="${u.activo ? '' : 'baja'} fila-u" data-ab="${esc(u.clave)}" tabindex="0" aria-expanded="${X.abierto === u.clave}" title="Pulsa para ver sus roles por módulo"><td><b>${esc(u.nombre)}</b>${u.cuenta && u.cuenta.toLowerCase() === yo().toLowerCase() ? ' <span class="muted small">(tú)</span>' : ''}${u.super ? ' <span class="rol su">Superusuario</span>' : ''}<div class="mono small muted">${esc(u.cuenta || '—')}</div></td>
+        <td>${indicadores(u)}</td><td class="small">${!u.activo ? 'Baja' : u.acceso ? 'Con acceso' : 'Sin acceso'}</td><td><button class="btn sm" data-ed="${esc(u.clave)}">${gestionaAlgo(p) ? 'Editar' : 'Ver'}</button></td></tr>${X.abierto === u.clave ? `<tr class="fila-det"><td colspan="4">${detalle(u)}</td></tr>` : ''}`).join('')}
       </tbody></table></div></div>
     ${adop}${!X.R.rolesEstandar ? `<div class="card" style="border-left:4px solid var(--pend)"><h3>Roles estándar</h3><p class="small" style="margin:0">Este registro es anterior a los roles estándar (Administrador, Responsable, Técnico y Revisor en cada módulo). Mientras tanto, los roles de ${esc(MODS().filter(m => m.registro?.derivarDeFunciones).map(m => m.nombre).join(', ') || 'los módulos')} se deducen de las funciones de cada persona (p. ej. Chief Engineer → Administrador y Responsable). Al normalizar quedan registrados y se pueden ajustar uno a uno.</p>
       ${p.sup ? '<div class="row"><button class="btn primary" id="normalizar">Normalizar roles</button></div>' : '<p class="muted small" style="margin:0">Los normaliza un superusuario.</p>'}</div>` : ''}
@@ -86,6 +93,10 @@ function render() {
     </tbody></table></div></div>`}`;
   $m('#q').oninput = e => { X.q = e.target.value.toLowerCase(); const pos = e.target.selectionStart; render(); const i = $m('#q'); i.focus(); i.setSelectionRange(pos, pos); };
   $m('#bajas').onchange = e => { X.bajas = e.target.checked; render(); };
+  $m('#fm').onchange = e => { X.fm = e.target.value; if (!X.fm) X.fe = ''; else if (!X.fe) X.fe = 'rol'; render(); };
+  $m('#fe').onchange = e => { X.fe = e.target.value; render(); };
+  RAIZ.querySelectorAll('[data-ab]').forEach(f => { const t = () => { X.abierto = X.abierto === f.dataset.ab ? null : f.dataset.ab; render(); RAIZ.querySelector(`[data-ab="${CSS.escape(f.dataset.ab)}"]`)?.focus(); };
+    f.onclick = e => { if (!e.target.closest('button')) t(); }; f.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === f) { e.preventDefault(); t(); } }; });
   const nv = $m('#nuevo'); if (nv) nv.onclick = () => editor(null);
   $m('#csv-exp').onclick = () => guardarTexto(`usuarios-${(X.ficha?.codigo || X.R.proyecto.codigo || 'proyecto').replace(/[^\w-]+/g, '_')}.csv`, '\uFEFF' + PR.usuariosACsv(X.R));
   const ci = $m('#csv-imp'); if (ci) ci.onclick = () => cargarCsv(p);
@@ -172,10 +183,10 @@ function editor(u) {
     <div class="checks"><label><input type="checkbox" id="e-a" ${x.acceso ? 'checked' : ''} ${dis(g)}><span>Tiene acceso a la aplicación</span></label>
       <label><input type="checkbox" id="e-s" ${x.super ? 'checked' : ''} ${dis(sup)}><span>Superusuario</span></label>
       ${nuevo ? '' : `<label><input type="checkbox" id="e-v" ${x.activo ? 'checked' : ''} ${dis(sup)}><span>Activo (sin marcar: baja)</span></label>`}</div>
-    ${MODS().map(m => `<fieldset><legend>${esc(m.nombre)}</legend><div class="checks">${MOD.catalogo(X.R, m.id).map(r => `<label title="${esc(r.desc)}"><input type="checkbox" data-m="${esc(m.id)}" data-rol="${esc(r.id)}" ${(x[clave(m)] || []).includes(r.id) ? 'checked' : ''} ${dis(p.g[m.id])}><span>${esc(r.nombre)}</span></label>`).join('')}</div>
+    ${MODS().map(m => `<details class="mod-ed"${estadoEn(x, m) === 'rol' || (PR.funcionesDe(X.R, x, m.id) || []).length ? ' open' : ''}><summary><span class="mi" data-st="${nuevo ? 'no' : estadoEn(x, m)}">${esc(m.tecla || m.nombre[0])}</span><b>${esc(m.nombre)}</b> <span class="muted small">${nuevo ? '' : esc(resumenEn(x, m))}</span></summary><div class="checks">${MOD.catalogo(X.R, m.id).map(r => `<label title="${esc(r.desc)}"><input type="checkbox" data-m="${esc(m.id)}" data-rol="${esc(r.id)}" ${(x[clave(m)] || []).includes(r.id) ? 'checked' : ''} ${dis(p.g[m.id])}><span>${esc(r.nombre)}</span></label>`).join('')}</div>
       ${m.funciones ? `<div class="small muted" style="margin-top:6px">Funciones en los ensayos (no dan permisos; también para personas sin acceso)</div><div class="checks">${MOD.funciones(X.R, m.id).map(f => `<label><input type="checkbox" data-mf="${esc(m.id)}" data-fun="${esc(f.id)}" ${(x[claveF(m)] || []).includes(f.id) ? 'checked' : ''} ${dis(p.g[m.id])}><span>${esc(f.nombre)}</span></label>`).join('')}</div>` : ''}
       <div class="checks" style="margin-top:6px"><label title="Sin rol en ${esc(m.nombre)}: puede consultarlo y comentar en el buzón. Sin esta casilla ni roles, no lo ve."><input type="checkbox" data-lec="${esc(m.id)}" ${(x.lectura || []).includes(m.id) ? 'checked' : ''} ${dis(p.g[m.id])}><span>Solo lectura (sin rol)</span></label></div>
-      ${p.g[m.id] ? '' : `<span class="muted small">Los asigna ${esc(MOD.textoGestor(m.id))} o un superusuario.</span>`}</fieldset>`).join('')}
+      ${p.g[m.id] ? '' : `<span class="muted small">Los asigna ${esc(MOD.textoGestor(m.id))} o un superusuario.</span>`}</details>`).join('')}
     <p class="muted small" style="margin:0">Sin acceso: no entra en la aplicación (no necesita cuenta), no tiene roles y solo puede figurar en las funciones de ${esc(MODS().filter(m => m.registro?.sinAcceso).map(m => m.nombre).join(', ') || 'ningún módulo')}. El superusuario tiene todos los roles de todos los módulos aunque no estén marcados.</p>
     <div class="row" style="justify-content:flex-end"><button class="btn" id="e-x">${puedeAlgo ? 'Cancelar' : 'Cerrar'}</button>${puedeAlgo ? '<button class="btn primary" id="e-ok">Guardar</button>' : ''}</div></div>`;
   document.body.appendChild(raiz);

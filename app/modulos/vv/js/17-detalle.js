@@ -4,7 +4,7 @@ import {
   DEF_PARAMS, LVL_TEST, TEST_ST, TIPO_ACT, VEREDICTO, esVeredicto, tipoOf, // 00-config.js
   C, S, UI, persist, // 02-estado.js
   chip, esc, fdate, fdt, fmt, pl, sym, tchip, // 03-utilidades.js
-  execEval, execsOf, impactOfTest, measured, preClosed, progress, syncPre, validityInfo, // 04-motor.js
+  CUAL, execEval, execsOf, impactOfTest, measured, preClosed, progress, syncPre, validityInfo, // 04-motor.js
   ESTL, clone, subDefault, syncSub, // 05-esquema.js
   renderAll, // 10-render.js
   newChecklist, nextExecId, // 16-datos.js
@@ -18,6 +18,7 @@ import {
   curAuthor, fpShort, gv, sha256Bytes, toast, // 30-cripto.js
   isClosed, lockGuard, qualState, requiresQualified, signatureSection, // 32-firmas.js
   SYNC, // 40-sync.js
+  adjuntosHTML, // 45-adjuntos.js
 } from './vv.js';
 exponer(__este);
 /* ---------- Cajón de detalle ---------- */
@@ -46,6 +47,7 @@ export function drawerTest(id){
   if(UI.newExec===id) html+=newExecForm(t,ex[ex.length-1]);
   else html+=`<div class="toolbar"><button class="btn primary" data-accion="nuevaEjec('${id}')">Registrar nueva ejecución</button></div>`;
   if(UI.flash) html+=`<div class="note h-azul">${esc(UI.flash)}</div>`;
+  html+=adjuntosHTML("act",t,false);
   if(!e){html+=`<p class="muted">Esta actividad aún no tiene ejecuciones.</p></div>`; return html;}
   html+=`<fieldset class="lockfs" ${locked?"disabled":""}>${locked?'<div class="note h-verde">Ejecución cerrada y firmada: sus datos no se pueden modificar. Para cambiarlos, el Chief Engineer debe reabrirla.</div>':""}`;
   html+=`<div class="sec"><h3>Ejecución</h3>
@@ -76,7 +78,7 @@ export function drawerTest(id){
     ${fase(3,"Cierre","post","Se habilita cuando hay medidas válidas registradas.")}
     </div>
     <p style="margin:10px 0 0;font-size:13px">Nivel de éxito: <b>${ev.lvl?TEST_ST[ev.lvl].lbl:"sin evaluar"}</b>${ev.score!==null?` · puntuación ${ev.score} / 100`:""}${ev.lvl&&!ms?' <span class="muted">(provisional, aún no cuenta)</span>':""}</p></details>`;
-  html+=`</fieldset>`+signatureSection(t,e)+execNcBlock(t,e)+`</div>`;
+  html+=adjuntosHTML("ej",e,locked)+`</fieldset>`+signatureSection(t,e)+execNcBlock(t,e)+`</div>`;
   return html;
 }
 export function newExecForm(t,last){
@@ -100,7 +102,7 @@ export function newExecForm(t,last){
 export function saveExec(tid){
   const t=S.ensayos.find(x=>x.id===tid); const g=k=>document.getElementById(k).value;
   const valores={};
-  const e={id:nextExecId(),ensayo:tid,fecha:g("ne-fecha")||new Date().toISOString().slice(0,10),hw:g("ne-hw")||"—",sw:g("ne-sw")||"—",operador:g("ne-op")||"—",valores,checklist:newChecklist(t.entorno,"pend"),bloqueado:document.getElementById("ne-bloq").checked,motivo:g("ne-mot"),importado:false,medidoEn:null,preCerradaEn:null,firmantes:Object.assign({},(execsOf(tid).slice(-1)[0]||{}).firmantes||{}),asistentes:[],aeronave:"",configSnap:null};
+  const e={id:nextExecId(),ensayo:tid,fecha:g("ne-fecha")||new Date().toISOString().slice(0,10),hw:g("ne-hw")||"—",sw:g("ne-sw")||"—",operador:g("ne-op")||"—",valores,checklist:newChecklist(t.entorno,"pend",t.lista),bloqueado:document.getElementById("ne-bloq").checked,motivo:g("ne-mot"),importado:false,medidoEn:null,preCerradaEn:null,firmantes:Object.assign({},(execsOf(tid).slice(-1)[0]||{}).firmantes||{}),asistentes:[],aeronave:"",configSnap:null};
   if(g("ne-op")) e.firmantes.resp=g("ne-op"); else delete e.firmantes.resp;
   const ac=S.aeronaves.find(a=>a.sn===g("ne-ac")); if(ac){e.aeronave=ac.sn; e.configSnap=clone(ac.config); if(e.hw==="—") e.hw=ac.sn;}
   e.campana=g("ne-camp")||"";
@@ -144,7 +146,7 @@ export function cycleSub(eid,iid,n){if(lockGuard(eid)) return;const e=exById(eid
 export function setSubNota(eid,iid,n,v){if(lockGuard(eid)) return;const e=exById(eid), it=findItem(eid,iid); if(!it||!it.sub[n]) return; it.sub[n].nota=v; syncSub(it); syncPre(e); persist(); renderAll();}
 export function markPhase(eid,f){if(lockGuard(eid)) return;const e=exById(eid); if(!e) return; e.checklist.forEach(i=>{if(i.fase===f&&i.estado==="pend"&&!(i.sub&&i.sub.length)) i.estado="ok";}); syncPre(e); UI.flash=""; persist(); renderAll();}
 export function saveMeasures(eid){if(lockGuard(eid)) return;const e=exById(eid); if(!e||!preClosed(e)||e.bloqueado) return; const t=S.ensayos.find(x=>x.id===e.ensayo);
-  const v={}; t.criterios.forEach(c=>{const el=document.getElementById(`m-${eid}-${c.id}`); if(el&&el.value!=="") v[c.id]=Number(el.value);});
+  const v={}; t.criterios.forEach(c=>{const el=document.getElementById(`m-${eid}-${c.id}`); if(el&&el.value!=="") v[c.id]=c.tipo==="cual"?el.value:Number(el.value);});
   e.valores=v; e.medidoEn=new Date().toISOString(); e.importado=false; e.revs=currentRevs(t); UI.flash=""; persist(); renderAll();}
 export function measureBlock(t,e,ev,pc,ms){
   if(esVeredicto(t)) return verdictBlock(t,e,pc,ms);
@@ -155,6 +157,7 @@ export function measureBlock(t,e,ev,pc,ms){
     :ms?`<div class="note h-verde">Medidas registradas el ${fdt(e.medidoEn)}, después de cerrar la preparación (${fdt(e.preCerradaEn)}).</div>`
     :e.medidoEn?`<div class="note h-ambar">Estas medidas son anteriores al último cierre de la preparación. Vuelve a registrarlas.</div>`:"";
   return `<div class="stack" style="gap:6px">${head}<div class="tblwrap"><table class="ct"><thead><tr><th>Criterio</th><th>Objetivo</th><th>Aceptable</th><th>Límite</th><th>Medido</th><th>Nivel</th></tr></thead><tbody>${t.criterios.map(c=>{const l=ev.per[c.id];
+    if(c.tipo==="cual") return `<tr><td>${esc(c.nombre)} <span class="muted">(cualitativo)</span></td><td colspan="3" class="muted">Cumple · con observaciones · no cumple</td><td><select class="inp" style="padding:4px 6px" id="m-${e.id}-${c.id}" aria-label="Resultado de ${esc(c.nombre)}" ${lock?"disabled":""}><option value="">—</option>${Object.entries(CUAL).map(([k,v])=>`<option value="${k}" ${e.valores[c.id]===k?"selected":""}>${v}</option>`).join("")}</select></td><td>${l?chip(TEST_ST[l].h,TEST_ST[l].lbl):"—"}</td></tr>`;
     return `<tr><td>${esc(c.nombre)} <span class="muted">(${esc(c.unidad)})</span></td><td>${sym(c)} ${fmt(c.obj)}</td><td>${sym(c)} ${fmt(c.acc)}</td><td>${sym(c)} ${fmt(c.lim)}</td><td><input class="inp num" style="width:72px;text-align:right;padding:4px 6px" type="number" step="any" id="m-${e.id}-${c.id}" aria-label="Medida de ${esc(c.nombre)}" value="${e.valores[c.id]!==undefined?e.valores[c.id]:""}" ${lock?"disabled":""}></td><td>${l?chip(TEST_ST[l].h,TEST_ST[l].lbl):"—"}</td></tr>`;}).join("")}</tbody></table></div>
     ${lock?"":`<div class="toolbar"><button class="btn primary sm" data-accion="saveMeasures('${e.id}')">${e.importado&&!e.medidoEn?"Confirmar medidas":"Registrar medidas"}</button></div>`}</div>`;
 }

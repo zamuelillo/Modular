@@ -47,3 +47,12 @@ test('el código no carga scripts ni librerías de internet (solo app/vendor)', 
 test('V&V publica en window solo lo que usan sus manejadores en línea (lista generada al día)', () => {
   execFileSync('python3', [path.join(RAIZ, 'herramientas/globales-vv.py'), '--comprobar'], { stdio: 'pipe' });
 });
+
+test('Escritorio: arrastrar y soltar de la página activo (dragDropEnabled false; si no, en Windows no llega el «drop» al HTML)', () => {
+  const ventanas = JSON.parse(fs.readFileSync(path.join(RAIZ, 'escritorio/src-tauri/tauri.conf.json'), 'utf8')).app.windows;
+  assert.ok(ventanas.length && ventanas.every(v => v.dragDropEnabled === false), JSON.stringify(ventanas));
+});
+
+test('Manuales de la app (app/manuales) generados a partir de docs/ y al día', () => {
+  execFileSync('python3', [path.join(RAIZ, 'herramientas/manuales.py'), '--comprobar'], { stdio: 'pipe' });
+});

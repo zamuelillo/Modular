@@ -138,12 +138,12 @@
             if ((t.pr || 0) >= 100) return;
             const r = it.res || [];
             if (t.o) {
-                if (!r.length) it.res = [t.o];
+                if (!r.length) { if (!it.sinRec) it.res = [t.o]; }   // sinRec: se le quitaron los recursos a mano; no se vuelve a poner al responsable
                 else if (r[0] !== t.o && !isHire(r[0]) && !isSub(r[0])) {
                     const old = r[0]; it.res = [t.o, ...r.slice(1).filter(x => x !== t.o)];
                     if (it.alloc[old] !== undefined) { it.alloc[t.o] = it.alloc[old]; delete it.alloc[old]; }
                 }
-            } else if (!r.length) it.res = n.owner ? [n.owner] : n.team.slice(0, 1);
+            } else if (!r.length && !it.sinRec) it.res = n.owner ? [n.owner] : n.team.slice(0, 1);
         }
         // Lo editado en la planificación (Gantt, ficha de la actividad) vuelve a la tarea de la PBS
         function itemToTask(it) {

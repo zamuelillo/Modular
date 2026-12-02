@@ -30,6 +30,14 @@ test('Planificación: desactivar un producto lo oculta en visualización sin bor
   await page.locator('#home-container > * >> text=' + id).first().locator('xpath=ancestor::div[contains(@class,"rounded-lg")][1]').locator('input[type=checkbox]').check();
   await page.click('#mode-btn'); await page.waitForTimeout(600);
   assert.equal((await estado()).tarjeta, true);
+  // Una familia (rama) con todos sus productos desactivados tampoco se ve en la planificación
+  const fam = await page.evaluate(() => {
+    const c = Object.values(globalNodes).find(n => !/^product$/i.test(n.type) && n.parentId && allNodes(n).some(x => /^product$/i.test(x.type)));
+    const ps = allNodes(c).filter(x => /^product$/i.test(x.type)), antes = planHTML(null).includes('data-fila="n:' + c.id + '"');
+    ps.forEach(p => { p.inactive = true; });
+    const r = { nombre: c.name, antes, despues: planHTML(null).includes('data-fila="n:' + c.id + '"') };
+    ps.forEach(p => { p.inactive = false; }); return r; });
+  assert.deepEqual([fam.antes, fam.despues], [true, false], 'familia sin productos activos: ' + fam.nombre);
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
@@ -92,6 +100,9 @@ test('Planificación: arrastrar hitos — de fecha, a otro nodo y anclados al fi
   await page.modulo(3, 6000);
   await page.evaluate(() => { openPlan(); }); await page.waitForTimeout(500);
   await page.selectOption('#plan-escala', 'semanas'); await page.waitForTimeout(400);
+  // En modo edición cada rombo está en su fecha y todas las filas comparten el mismo origen del calendario
+  assert.deepEqual(await page.evaluate(() => ({ origenes: new Set([...document.querySelectorAll('#gantt-scroll [data-tn]')].map(w => Math.round(w.getBoundingClientRect().left))).size,
+    mal: [...document.querySelectorAll('[data-msdrag]')].filter(e => { const w = e.closest('[data-tn]'), r = e.getBoundingClientRect(), wr = w.getBoundingClientRect(); return Math.abs(+w.dataset.t0 + (r.left + r.width / 2 - wr.left) / wr.width * +w.dataset.tn - +e.dataset.d) > 1; }).length })), { origenes: 1, mal: 0 });
   await page.click('#mode-btn'); await page.waitForTimeout(500);
   const arrastrar = async (desde, a) => { if (typeof a === 'number') { await desde.evaluate(e => e.scrollIntoView({ block: 'center', inline: 'center' })); a = await centro(desde, a); } const b = await desde.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
     await page.mouse.move(b.x + b.width / 2 + 10, b.y + b.height / 2, { steps: 3 }); await page.mouse.move(a.x, a.y, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(500); };
@@ -211,6 +222,32 @@ test('Planificación: reordenar actividades arrastrando en el Gantt y llevarlas 
     return { otro, nodo: planItems().find(x => x.id === id).nodeId, tarea: globalNodes[otro].tasks.some(t => t.id === id), fuera: !globalNodes[n].tasks.some(t => t.id === id), predVecino: planItems().find(x => x.id === vecino.id).pred };
   }, [n, o0[2]]);
   assert.equal(r.nodo, r.otro); assert.ok(r.tarea && r.fuera, 'la tarea de la PBS pasa al otro nodo'); assert.deepEqual(r.predVecino, []);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
+
+test('Planificación: los recursos que se quitan desaparecen del Gantt (ficha de la actividad y equipo de un nodo)', { timeout: 120000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 6000); await page.evaluate(() => openPlan()); await page.waitForTimeout(500);
+  await page.click('#mode-btn'); await page.waitForTimeout(400);
+  // Desde la ficha: la actividad de una tarea se queda sin recursos (no vuelve el responsable), también tras sincronizar
+  const r = await page.evaluate(async () => {
+    const it = planItems().find(x => x.tk && x.type !== 'ms' && (x.res || []).length), antes = [...it.res];
+    openAct(it.id); await new Promise(r => setTimeout(r, 200));
+    const casillas = [...document.querySelectorAll('#act-body input[id^="ar-"]:checked, #act-body input[id^="ak-"]:checked')].length;
+    document.querySelectorAll('#act-body input[id^="ar-"], #act-body input[id^="ak-"]').forEach(c => { c.checked = false; }); saveAct(); await new Promise(r => setTimeout(r, 300));
+    syncTaskPlan(false); refreshPlanView(); await new Promise(r => setTimeout(r, 200));
+    return { id: it.id, antes, casillas, despues: planItems().find(x => x.id === it.id).res, gantt: antes.some(n => document.querySelector(`[data-fila="a:${it.id}"]`).textContent.includes(n)) };
+  });
+  assert.equal(r.casillas, r.antes.length, 'cada recurso asignado tiene su casilla, también los de fuera del equipo'); assert.deepEqual(r.despues, [], JSON.stringify(r)); assert.equal(r.gantt, false);
+  // Quitar a alguien del equipo de un nodo lo quita de las actividades de ese nodo y de sus hijos
+  const q = await page.evaluate(() => {
+    const it = planItems().find(x => (x.res || []).some(p => !isHire(p) && !isSub(p) && globalNodes[x.nodeId].team.includes(p)));
+    const nm = it.res.find(p => globalNodes[it.nodeId].team.includes(p)), n = globalNodes[it.nodeId];
+    quitarDePlan(nm, allNodes(n)); n.team = n.team.filter(x => x !== nm); syncTaskPlan(false);
+    return { nm, quedan: allNodes(n).flatMap(m => (nodePlans()[m.id] || []).filter(i => (i.res || []).includes(nm))).map(i => i.id) };
+  });
+  assert.deepEqual(q.quedan, [], q.nm);
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });

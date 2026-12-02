@@ -2,7 +2,9 @@
         // ---------- TRL ----------
         // Productos desactivados (se activan y desactivan en modo edición): en visualización no aparecen en el inicio, los
         // indicadores, el Gantt global ni los informes; sus datos, tareas y trazas se conservan.
-        const visible = n => editMode || !(prodOf(n) || {}).inactive;
+        // En visualización no se ven los productos desactivados ni las ramas (familias, categorías…) cuyos productos están todos desactivados
+        const sinActivos = n => { const ps = allNodes(n).filter(x => /^product$/i.test(x.type)); return ps.length > 0 && ps.every(x => x.inactive); };
+        const visible = n => { if (editMode) return true; const p = prodOf(n); return p ? !p.inactive : !sinActivos(n); };
         const productsList = () => { const pr = Object.values(globalNodes).filter(x => /^product$/i.test(x.type)); return pr.length ? pr.filter(visible) : treeRoots; };
         const TRL_DESC = ['—', 'Principios básicos observados', 'Concepto tecnológico formulado', 'Prueba de concepto experimental', 'Validación en laboratorio', 'Validación en entorno relevante', 'Prototipo demostrado en entorno relevante', 'Prototipo demostrado en entorno operativo', 'Sistema completo y cualificado', 'Sistema probado en misión real'];
         const trlDesc = v => TRL_DESC[parseInt(v)] || '';

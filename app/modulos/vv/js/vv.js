@@ -45,4 +45,5 @@ export * from './40-sync.js';
 export * from './42-vinculo.js';
 export * from './43-tierra.js';
 export * from './44-acciones.js';
+export * from './45-adjuntos.js';
 export * from './99-arranque.js';

@@ -1,7 +1,22 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Ventana principal: núcleo y diálogos de abrir y guardar",
-  "windows": ["main"],
-  "permissions": ["core:default", "dialog:default"]
+  "description": "Ventana principal: núcleo, diálogos de abrir y guardar, y abrir adjuntos y enlaces con su programa",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "dialog:default",
+    "opener:default",
+    {
+      "identifier": "opener:allow-open-path",
+      "allow": [
+        {
+          "path": "**"
+        }
+      ]
+    },
+    "opener:allow-open-url"
+  ]
 }

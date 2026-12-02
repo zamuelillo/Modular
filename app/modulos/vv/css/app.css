@@ -300,3 +300,10 @@ details.tplcard[open]>summary h3::before,details.chksec[open]>summary h3::before
 .chip.syncbtn{max-width:260px;overflow:hidden;text-overflow:ellipsis;display:inline-block;white-space:nowrap;vertical-align:middle}
 .chip.syncbtn::before{display:inline-block;margin-right:6px;vertical-align:1px}
 #vx-trazas-vv{padding:14px 16px 20px;border-top:1px solid var(--line)}
+/* Adjuntos y subpuntos de las plantillas */
+.adjl{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:4px}
+.adjl li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lnk{border:0;background:none;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline;font:inherit}
+.subs{display:inline-flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.subchip{display:inline-flex;align-items:center;gap:4px;font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:var(--muted)}
+.subchip .lnk{text-decoration:none;color:var(--muted)}

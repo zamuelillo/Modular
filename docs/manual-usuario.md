@@ -136,8 +136,10 @@ Debajo aparece un módulo por línea, solo los que puedes ver: icono, tecla, nom
 
 El bloque **Usuarios y roles** aparece plegado. Al desplegarlo se ve la lista de personas del proyecto, con un buscador por nombre o cuenta.
 
+Cada persona ocupa una línea: nombre y cuenta, la insignia de superusuario si lo es y **un indicador por módulo** (su tecla, 1 a 5). Relleno: tiene rol; con borde discontinuo: solo lectura; tachado: sin acceso. Al pasar el ratón por un indicador se ven sus roles; «+n» junto a V&V es el número de funciones de ensayo. **Al pulsar la persona** (o con Intro) se despliegan sus roles y funciones por módulo; al volver a pulsar se pliega. El filtro **Acceso a** muestra quién tiene rol, solo lectura o ningún acceso en un módulo. La explicación completa está en **? Cómo funciona**.
+
 - **Añadir persona**: cuenta de Windows (`DOMINIO\usuario`), nombre tal como debe salir en firmas e informes, y sus roles en cada módulo.
-- **Editar** (o **Ver**, si no puedes gestionarla): cambia los roles de una persona. Cada administrador solo asigna los roles de su módulo; el superusuario, todos.
+- **Editar** (o **Ver**, si no puedes gestionarla): cambia los roles de una persona. Cada módulo es un bloque plegable con su resumen en la cabecera; vienen abiertos los que tienen roles o funciones. Cada administrador solo asigna los roles de su módulo; el superusuario, todos.
 - **Funciones de V&V**: las funciones de ensayo de cada persona (Chief Engineer, Piloto, Calidad…). Pueden darse a personas sin acceso a Vértice, que aparecen solo para firmar.
 - **Qué hace cada rol**: la ayuda de los cuatro roles estándar en cada módulo.
 - **Historial de cambios**: quién dio de alta, cambió o retiró cada rol y cuándo. El registro va firmado y su integridad se comprueba al leerlo.
@@ -274,7 +276,7 @@ Los requisitos se ordenan por sistema y por nivel: L0 → L1 → L2. Cada sistem
 
 ### Diagrama
 
-Filas por nivel y una fila para los nodos externos. Se colorea por estado, tipo o estado VV, y marca avisos (problemas, SWaP sobrerrepartido). Un clic resalta la cadena de un requisito y abre un panel con **Abrir** y **+ Derivar hijo**. Se exporta a SVG o Mermaid.
+Filas por nivel y una fila para los nodos externos. Se colorea por estado, tipo o estado VV, con colores bien separados (también para daltonismo), una banda de color en la cabecera de cada nodo y un icono por estado (○ propuesto, ▶ en progreso, ⧗ pendiente de validar, ? en revisión, ✓ aceptado, ✓✓ aprobado, ✕ rechazado) que se repite en la leyenda; y marca avisos (problemas, SWaP sobrerrepartido). Un clic resalta la cadena de un requisito y abre un panel con **Abrir** y **+ Derivar hijo**. Se exporta a SVG o Mermaid.
 
 ### Baselines
 
@@ -287,6 +289,9 @@ Filas por nivel y una fila para los nodos externos. Se colorea por estado, tipo 
 Trabajas sobre tu copia; Vértice publica unos segundos después de cada cambio o al pulsar **Publicar ahora**. Si otro usuario cambió campos distintos del mismo requisito, se combinan. Si cambió los mismos, tu cambio va a **Conflictos** con las dos versiones para que elijas; nunca se sobrescribe sin aviso. **Copias** guarda una versión por publicación (las últimas 300) y una diaria, y el Administrador puede restaurar cualquiera.
 
 ### Administración
+
+Registro, Copias, Usuarios y roles, Configuración, Migración y Prueba técnica están dentro de la pestaña **⚙ Ajustes**, con un menú lateral; al volver a Ajustes se abre la última sección usada.
+
 
 - **Configuración**: sistemas y subsistemas, los 13 tipos (Funcional, Prestaciones, Interfaz…), fases de V&V, tolerancias del criterio y unidades y crecimiento SWaP por madurez.
 - **Migración**: lee datos de Vértice 1.x o del Redactor, permite elegir la correspondencia de niveles y muestra un informe de discrepancias antes de publicar. Los requisitos entran sin aprobación.
@@ -344,6 +349,9 @@ Una actividad es un ensayo, un análisis, una inspección o una demostración qu
 - **Nueva actividad**: desde la pestaña o desde un requisito. Se indican tipo, entorno (vuelo, tierra, banco, simulación…), nivel, requisitos que verifica y criterios.
 - **Criterios**: cada uno con objetivo, aceptable y límite, y el sentido (≤ o ≥). **Traer de los requisitos** copia los criterios definidos en Requisitos. Cambiar los umbrales de una actividad con resultados exige un motivo, y esos resultados pasan a **Re-verificar**.
 - **Una actividad sin criterio numérico** se evalúa por veredicto (OK o Fallo) con su justificación.
+- **Criterio cualitativo**: en un ensayo o un vuelo, un criterio puede ser cualitativo (tipo «Cualitativo»), por ejemplo «El paracaídas se despliega correctamente». No tiene unidad ni umbrales: en la ejecución se registra **Cumple**, **Cumple con observaciones** o **No cumple**, que cuentan como Correcto, Desviación o Fallo.
+- **Checklist**: en la ficha de la actividad se elige qué plantilla usa: la predeterminada de su entorno u otra con nombre (por ejemplo, una para el ensayo #01 SIL y otra para el #02).
+- **Adjuntos**: fotos, vídeos, logs o cualquier fichero (**Adjuntar ficheros…**) y enlaces a ellos (**Añadir enlace**: dirección web o ruta de red). Los ficheros se copian a la carpeta del proyecto (`vv/adjuntos/`) con su huella SHA-256; en el escritorio se abren con su programa. En la demostración del navegador se admiten ficheros de hasta 5 MB.
 
 ### Ejecuciones
 
@@ -351,7 +359,8 @@ Una ejecución es una vez que se hace una actividad, en una aeronave y, opcional
 
 1. **Nueva ejecución** desde la ficha de la actividad: aeronave, campaña, configuración de lanzamiento (segmento tierra) y personas en cada función.
 2. **Checklist** por fases: antes, durante y después del ensayo. Cada punto se marca como pendiente, OK, KO o N/A (teclas 1 a 4). Un punto puede tener subtareas. **Marcar fase** da por buenos los pendientes de una fase.
-3. **Medidas**: el valor de cada criterio. Vértice calcula el veredicto (OK, con desviación, degradado o fallo).
+3. **Medidas**: el valor de cada criterio. Vértice calcula el veredicto (OK, con desviación, degradado o fallo). En los criterios cualitativos se elige cumple, con observaciones o no cumple.
+4. **Adjuntos de la ejecución**: como en la actividad (registros de vuelo, vídeos, fotos…). Con la ejecución cerrada ya no se añaden ni se quitan.
 4. **Evidencias**: ficheros adjuntos, con su huella.
 5. **Firmas**: cuando la ejecución es válida, firman las funciones que exige su checklist (siempre el Responsable del ensayo y el Revisor independiente; además, según los documentos, Director de ensayo, Inspector, Piloto, Calidad…). Cada firmante usa su frase de paso.
 6. Con todas las firmas, la ejecución queda **cerrada y bloqueada**: nadie puede cambiarla.
@@ -382,7 +391,7 @@ Una campaña agrupa ejecuciones de un periodo (por ejemplo, «Ensayos en vuelo d
 ### Configuración
 
 - **Proyecto, campañas y aeronaves**: nombre y fase del proyecto, campañas, y aeronaves con su número de serie, estado y configuración por subsistema.
-- **Parámetros**: niveles, subsistemas, criticidades, entornos, plantillas de checklist por entorno, política de firma cualificada y si reabrir requiere Calidad. Cambiar la criticidad pide confirmación; renombrar un subsistema se propaga; no se puede quitar uno en uso.
+- **Parámetros**: niveles, subsistemas, criticidades, entornos, plantillas de checklist por entorno, (en la pestaña Checklists: además de la predeterminada de cada entorno, plantillas con nombre que se **duplican**, **renombran** y **eliminan**; cada punto se **edita** —texto, fase, tipo y sección del documento—, se **reordena** con ↑ ↓ y sus subpuntos se quitan con ✕; **PDF** saca la plantilla para imprimirla y rellenarla a mano. Las ejecuciones ya registradas conservan su checklist), política de firma cualificada y si reabrir requiere Calidad. Cambiar la criticidad pide confirmación; renombrar un subsistema se propaga; no se puede quitar uno en uso.
 - **Segmento tierra**: tipos de equipo con sus campos (texto, número, lista, ángulo), equipos por número de serie y configuraciones de lanzamiento (catapulta y boosters con orden y retardo). La configuración elegida se copia en la ejecución y en el informe.
 - **Datos**: importar y exportar requisitos, actividades y resultados (CSV y Excel), configuración (JSON), copias de seguridad y restaurar el ejemplo.
 
@@ -503,7 +512,7 @@ Calificación construye y controla la **base de calificación** de cada sistema:
 | --- | --- |
 | Resumen | El avance de la base por segmento y los avisos (requisitos aplicables sin método, sin justificación…). Un clic lleva al elemento |
 | Producto y base | El árbol de producto y, para cada elemento, su base de calificación |
-| Matriz | Requisitos normativos frente a métodos de cumplimiento, exportable a Excel (CSV) |
+| Matriz | Requisitos normativos frente a métodos de cumplimiento, exportable a Excel (CSV); se filtra por cualquier elemento del árbol (segmento, sistema, subsistema o equipo, con lo que cuelga de él), norma, dominio de la norma, estado y aplicabilidad |
 | Baselines | Congelar la base y compararla con el estado actual |
 | Catálogo | Las normas y sus requisitos |
 | Reglas | Reglas que proponen requisitos según los atributos del elemento |
@@ -512,6 +521,9 @@ Calificación construye y controla la **base de calificación** de cada sistema:
 Arriba se elige el programa activo; **Nuevo programa** crea otro.
 
 ### Construir la base de un elemento
+
+En el árbol, cada elemento muestra sus requisitos **propios · con los de los elementos de debajo** (un solo número si coinciden). La pestaña **Base de calificación** indica lo mismo y, con **Incluir los requisitos de los elementos de debajo**, los lista agrupados por elemento.
+
 
 1. En **Producto y base**, añade los elementos con **+ Subsistema** o **+ Equipo**, o tráelos de la PBS con **Añadir desde la PBS…** (quedan enlazados con su nodo).
 2. Indica los atributos del elemento (tipo, criticidad, entorno…).
@@ -533,7 +545,7 @@ Desde la ficha de un requisito normativo se ven y se crean sus **trazas** con ac
 
 ### Catálogo y reglas
 
-- **Catálogo**: **+ Norma** añade una norma y **+ Requisito** sus requisitos. Lo mantiene el Administrador.
+- **Catálogo**: **+ Norma** añade una norma y **+ Requisito** sus requisitos. Lo mantiene el Administrador. La lista se filtra por dominio, ámbito, edición por verificar y uso (en uso o sin usar en las bases). Cada norma tiene una casilla: **marcar las visibles** y **Eliminar** borra varias a la vez. Las que están en uso solo se eliminan si se elige quitarlas también de las bases de calificación, con sus trazas.
 - **Reglas**: **+ Nueva regla** con una o varias condiciones (**+ condición**) sobre los atributos del elemento y los requisitos que propone. **Proponer requisitos con estos atributos** prueba una regla.
 
 ### Edición de un programa
@@ -598,6 +610,8 @@ Roadmap usa la tipografía y la paleta de Vértice, en claro y en oscuro según 
 ## 10. Relaciones entre módulos
 
 Los módulos no se leen los datos unos a otros: se relacionan mediante **trazas**, **mensajes** y **resúmenes públicos**, que guarda el motor. Así un requisito, el nodo de la PBS que lo implementa, la actividad que lo verifica y el requisito normativo que respalda quedan unidos y se navega de uno a otro.
+
+Cada módulo tiene además su propio manual, con su uso y su relación con los demás: [Requisitos](manuales/requisitos.md), [V&V](manuales/vv.md), [Planificación](manuales/planificacion.md), [Calificación](manuales/calificacion.md) y [Roadmap](manuales/roadmap.md).
 
 Diagrama de cómo se relacionan los módulos desde el punto de vista del uso: [arquitectura-uso.html](arquitectura-uso.html) (ábrelo en el navegador).
 

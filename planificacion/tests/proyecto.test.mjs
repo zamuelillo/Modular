@@ -154,7 +154,10 @@ test('proyecto: la página de usuarios y roles muestra y asigna los roles están
   const page = await ctx.newPage();
   await page.goto(base + 'usuarios.html?usuario=' + encodeURIComponent('DEMO\\eva'));
   await page.waitForSelector('table.t');
-  assert.match(await page.textContent('table.t thead'), /Planificación/);
-  assert.match(await page.locator('table.t tr', { hasText: 'Eva Martín' }).first().innerText(), /Administrador[\s\S]*Responsable/);
+  // Un indicador por módulo; el de Planificación lleva sus roles (y se ven al desplegar la persona)
+  const fila = page.locator('table.t tr.fila-u', { hasText: 'Eva Martín' }).first();
+  assert.match(await fila.locator('.mi[title^="Planificación"]').getAttribute('title'), /Administrador[\s\S]*Responsable/);
+  await fila.click(); await page.waitForSelector('tr.fila-det');
+  assert.match(await page.locator('tr.fila-det .det-m', { hasText: 'Planificación' }).innerText(), /Administrador[\s\S]*Responsable/);
   await ctx.close();
 });

@@ -2,7 +2,7 @@
 // adecuado se ve todo en solo lectura y no se escribe nada en la carpeta.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { arrancar, pagina } from './entorno.mjs';
+import { arrancar, pagina, erroresReales } from './entorno.mjs';
 
 let E; before(async () => { E = await arrancar(); }); after(async () => { await E?.cerrar(); });
 
@@ -70,5 +70,36 @@ test('Acceso por módulo: sin rol ni solo lectura, el módulo no aparece ni se a
   const vis = await page.evaluate(async () => { const PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo());
     return PR.modulosVisibles(await PR.leerRegistro(io, PR.CARPETA_DEMO), 'DEMO\\pablo').map(m => m.id); });
   assert.deepEqual(vis, ['requisitos', 'vv']);
+  await page.cerrar();
+});
+
+test('Usuarios: un indicador por módulo, detalle plegado, filtro por acceso y módulos plegables en la ficha', { timeout: 120000 }, async () => {
+  const page = await pagina(E);
+  await page.ir('inicio.html?elegir', 2500);
+  await page.evaluate(() => { document.querySelectorAll('details').forEach(d => { if (/usuario/i.test(d.querySelector('summary')?.textContent || '')) d.open = true; }); });
+  await page.waitForTimeout(400);
+  const nMods = await page.locator('#perfiles .perfil').count();
+  // Columnas fijas (persona, módulos, estado y acción), sea cual sea el número de módulos; un indicador por módulo y persona
+  assert.equal(await page.locator('table.usu thead th').count(), 4);
+  const filas = await page.locator('tr.fila-u').count();
+  assert.equal(await page.locator('tr.fila-u .mi').count(), filas * nMods);
+  // Pulsar una persona despliega sus roles por módulo; volver a pulsar la pliega
+  await page.locator('tr.fila-u').nth(1).click(); await page.waitForTimeout(200);
+  assert.equal(await page.locator('tr.fila-det .det-m').count(), nMods);
+  await page.locator('tr.fila-u').nth(1).click(); await page.waitForTimeout(200);
+  assert.equal(await page.locator('tr.fila-det').count(), 0);
+  // Filtro: con rol en Calificación
+  await page.selectOption('#fm', 'calificacion'); await page.waitForTimeout(200);
+  const con = await page.locator('tr.fila-u').count();
+  assert.ok(con > 0 && con < filas, `filtradas ${con} de ${filas}`);
+  assert.equal(await page.locator('tr.fila-u').evaluateAll(fs => fs.every(f => [...f.querySelectorAll('.mi')].some(m => m.dataset.st === 'rol' && /Calificación/.test(m.title)))), true);
+  await page.selectOption('#fm', ''); await page.waitForTimeout(200);
+  // Ficha: un bloque plegable por módulo; abiertos solo los que tienen roles o funciones
+  const k = await page.locator('tr.fila-u').evaluateAll(fs => fs.findIndex(f => { const st = [...f.querySelectorAll('.mi')].map(m => m.dataset.st); return st.includes('rol') && st.some(x => x !== 'rol'); }));
+  await page.locator('tr.fila-u').nth(k).locator('[data-ed]').click(); await page.waitForTimeout(300);
+  assert.equal(await page.locator('.modal details.mod-ed').count(), nMods);
+  const abiertos = await page.locator('.modal details.mod-ed[open]').count();
+  assert.ok(abiertos >= 1 && abiertos < nMods, 'abiertos: ' + abiertos);
+  assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });

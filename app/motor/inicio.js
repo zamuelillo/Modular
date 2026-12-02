@@ -24,6 +24,8 @@ function pintarModulos() {
       <span class="cab"><span class="ico" aria-hidden="true">${icono(m.icono)}</span>${m.tecla ? `<kbd>${esc(m.tecla)}</kbd>` : ''}</span>
       <h2>${esc(m.nombre)}</h2><span class="desc">${esc(m.descripcion || '')}</span><span class="mis" data-mis="${esc(m.id)}"></span></button>`).join('');
   caja.querySelectorAll('.perfil').forEach(b => b.onclick = () => entrar(b.dataset.p));
+  // Manuales (app/manuales, generados con herramientas/manuales.py): el general y el de cada módulo; se abren aquí mismo
+  $('#manuales').innerHTML = '📖 Manuales: <a href="manuales/general.html">General</a>' + MOD.modulos().map(m => ` · <a href="manuales/${esc(m.id)}.html" data-man="${esc(m.id)}">${esc(m.nombre)}</a>`).join('') + ' · <a href="manuales/arquitectura-uso.html">Cómo se conectan</a>';
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || document.querySelector('.mdl')) return;
     const m = MOD.modulos().find(x => x.tecla === e.key); if (m) entrar(m.id);
@@ -101,6 +103,7 @@ async function pintarSesion() {
   OCULTOS.clear();
   if (X.P) for (const m of MOD.modulos()) if (PR.accesoModulo(R, ident.cuenta, m.id) === 'no') OCULTOS.add(m.id);
   document.querySelectorAll('#perfiles .perfil').forEach(b => { b.hidden = OCULTOS.has(b.dataset.p); });
+  document.querySelectorAll('#manuales [data-man]').forEach(a => { a.hidden = OCULTOS.has(a.dataset.man); if (a.previousSibling?.nodeType === 3) a.previousSibling.textContent = a.hidden ? '' : ' · '; });
   let av = $('#sin-modulos'); if (!av) { av = document.createElement('p'); av.id = 'sin-modulos'; av.className = 'nota'; $('#perfiles').after(av); }
   const pedido = new URLSearchParams(location.search).get('sinacceso'), mp = pedido && MOD.modulo(pedido);
   av.hidden = !X.P || (OCULTOS.size < MOD.modulos().length && !(mp && OCULTOS.has(pedido)));
