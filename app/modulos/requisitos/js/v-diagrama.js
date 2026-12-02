@@ -5,13 +5,15 @@ import * as E from './ears.js';
 import { esc, descargar, toast } from './ui.js';
 
 const HEX = { bg: '#0d1117', panel: '#131a23', panel2: '#18212c', line: '#26313f', line2: '#3a4757', fg: '#e6edf3', muted: '#8b98a8', accent: '#5eead4', warn: '#fbbf24', ok: '#4ade80', bad: '#f87171', grey: '#94a3b8', info: '#7dd3fc', vio: '#c4b5fd', blue: '#93c5fd' };
-const EST = { 'Pendiente de validar': HEX.vio, 'En progreso': HEX.blue, 'Propuesto': HEX.accent, 'En revisión': HEX.warn, 'Aceptado': HEX.ok, 'Aprobado': '#22c55e', 'Rechazado': HEX.bad, 'Eliminado': HEX.grey };
-const VV = { 'Sin plan': HEX.bad, 'Fallido': HEX.bad, 'No probado': HEX.grey, 'En curso': HEX.blue, 'Preparado': HEX.blue, 'Aprobado': HEX.ok, 'Omitido': HEX.warn, 'Eliminado': HEX.grey };
-const PALETA = ['#5eead4', '#7dd3fc', '#c4b5fd', '#fbbf24', '#f9a8d4', '#86efac', '#fca5a5', '#fdba74', '#a5b4fc', '#67e8f9', '#d9f99d', '#f0abfc', '#cbd5e1'];
+/* Colores bien separados (también con daltonismo) y un icono por estado: dos estados nunca se distinguen solo por un tono parecido. */
+const EST = { 'Propuesto': ['#4e9cff', '○'], 'En progreso': ['#b48cff', '▶'], 'Pendiente de validar': ['#ff9f1c', '⧗'], 'En revisión': ['#ffd23f', '?'], 'Aceptado': ['#a3e635', '✓'], 'Aprobado': ['#16c060', '✓✓'], 'Rechazado': ['#f43f5e', '✕'], 'Eliminado': ['#6b7280', '–'] };
+const VV = { 'Sin plan': ['#ff9f1c', '!'], 'Fallido': ['#f43f5e', '✕'], 'No probado': ['#8b98a8', '○'], 'En curso': ['#4e9cff', '▶'], 'Preparado': ['#b48cff', '●'], 'Aprobado': ['#16c060', '✓'], 'Omitido': ['#ffd23f', '–'], 'Eliminado': ['#6b7280', '–'] };
+const PALETA = ['#56b4e9', '#e69f00', '#009e73', '#f0e442', '#cc79a7', '#d55e00', '#4e9cff', '#a3e635', '#b48cff', '#f43f5e', '#22d3ee', '#f5f5f5'];
+const SIN = ['#6b7280', ''];
 const COLOR = {
-  estado: { lbl: 'Estado', fn: (d, r) => EST[r.estado] || HEX.grey, leyenda: () => M.ESTADOS.filter(e => e !== 'Eliminado').map(e => [e, EST[e]]) },
-  tipo: { lbl: 'Tipo', fn: (d, r) => { const i = d.config.tipos.findIndex(t => t.codigo === r.tipo); return i < 0 ? HEX.grey : PALETA[i % PALETA.length]; }, leyenda: d => [...d.config.tipos.map((t, i) => [t.nombre, PALETA[i % PALETA.length]]), ['Sin tipo', HEX.grey]] },
-  vv: { lbl: 'Estado VV', fn: (d, r) => VV[M.estadoVVDe(d, r.uid)] || HEX.grey, leyenda: () => Object.entries(VV).filter(([k]) => k !== 'Eliminado') }
+  estado: { lbl: 'Estado', fn: (d, r) => EST[r.estado] || SIN, leyenda: () => M.ESTADOS.filter(e => e !== 'Eliminado').map(e => [e, ...(EST[e] || SIN)]) },
+  tipo: { lbl: 'Tipo', fn: (d, r) => { const i = d.config.tipos.findIndex(t => t.codigo === r.tipo); return i < 0 ? SIN : [PALETA[i % PALETA.length], String.fromCharCode(65 + (i % 26))]; }, leyenda: d => [...d.config.tipos.map((t, i) => [t.nombre, PALETA[i % PALETA.length], String.fromCharCode(65 + (i % 26))]), ['Sin tipo', ...SIN]] },
+  vv: { lbl: 'Estado VV', fn: (d, r) => VV[M.estadoVVDe(d, r.uid)] || SIN, leyenda: () => Object.entries(VV).filter(([k]) => k !== 'Eliminado').map(([k, v]) => [k, ...v]) }
 };
 const COL_REL = { depende: '#fbbf24', refina: '#93c5fd', derivado: '#c4b5fd', relacionado: '#94a3b8', conflicto: '#f87171' };
 const NW = 188, NH = 74, GX = 20, GY = 62, LBL = 110, TOP = 24;
@@ -95,10 +97,12 @@ export function svg(d, G, o) {
         `<text x="${NW / 2}" y="${NH / 2 - 2}" text-anchor="middle" fill="${HEX.info}" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="13" font-weight="700">${xe(n.id)}</text><text x="${NW / 2}" y="${NH / 2 + 15}" text-anchor="middle" fill="${HEX.muted}" font-size="10">externo · ${n.kids.length} deriva(n)</text></g>`);
       continue;
     }
-    const r = n.r, c = col(d, r), lines = wrapText(r.titulo || r.texto, 25, 2), sw = E.dimsActivas(r).map(k => E.DIMS[k].lbl[0]).join(''), s = d.sistemas[r.sistema];
+    const r = n.r, [c, ic] = col(d, r), lines = wrapText(r.titulo || r.texto, 25, 2), sw = E.dimsActivas(r).map(k => E.DIMS[k].lbl[0]).join(''), s = d.sistemas[r.sistema];
     P.push(`<g data-k="${xe(n.key)}" transform="translate(${n.px},${n.py})" opacity="${fade}" style="cursor:pointer"><title>${xe(r.id + ' · ' + r.titulo)}</title>`,
       `<rect width="${NW}" height="${NH}" rx="9" fill="${HEX.panel2}" stroke="${selC ? HEX.fg : c}" stroke-width="${selC ? 2.6 : 1.6}" ${['En progreso', 'Pendiente de validar'].includes(r.estado) ? 'stroke-dasharray="4 3"' : ''}/>`,
-      `<rect width="5" height="${NH}" rx="2" fill="${c}"/>`,
+      `<path d="M9 0H${NW - 9}a9 9 0 0 1 9 9V22H0V9a9 9 0 0 1 9-9Z" fill="${c}" fill-opacity=".22"/>`,
+      `<rect width="7" height="${NH}" rx="3" fill="${c}"/>`,
+      ic ? `<text x="${NW - 9}" y="16" text-anchor="end" fill="${c}" font-size="13" font-weight="700">${xe(ic)}</text>` : '',
       `<text x="13" y="18" fill="${HEX.accent}" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="13" font-weight="700">${xe(r.id)}</text>`,
       `<text x="13" y="32" fill="${HEX.muted}" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="10">${xe(s?.codigo || '?')} · ${xe(r.tipo || '—')} · ${xe(r.nivel)}${sw ? ' · ' : ''}<tspan fill="${HEX.info}">${sw}</tspan></text>`,
       ...lines.map((l, i) => `<text x="13" y="${50 + i * 15}" fill="${HEX.fg}" font-size="12.5" font-weight="500">${xe(l)}</text>`));
@@ -149,7 +153,7 @@ export function vistaDiagrama(main, C) {
     if (!G.nodes.size) { cv.innerHTML = '<div class="empty">No hay requisitos que mostrar.</div>'; $('#info').hidden = true; return; }
     cv.innerHTML = svg(d, G, st); svgEl = cv.querySelector('svg');
     if (refit || !st.vb || st.vb.W !== G.W) fit(); else apply();
-    $('#legend').innerHTML = COLOR[st.color].leyenda(d).map(([l, c]) => `<div><i style="background:${c}"></i>${esc(l)}</div>`).join('')
+    $('#legend').innerHTML = COLOR[st.color].leyenda(d).map(([l, c, ic]) => `<div><i style="background:${c}"></i><b style="color:${c};display:inline-block;min-width:1.4em">${esc(ic || '')}</b>${esc(l)}</div>`).join('')
       + `<div><i style="border:1.5px dashed ${HEX.info};background:none"></i>Externo</div><div><i style="background:${HEX.bad};border-radius:50%"></i>Problemas / avisos</div>`
       + (st.rels ? Object.entries(COL_REL).map(([k, c]) => `<div><i class="ln" style="border-color:${c}"></i>${esc(M.TIPOS_RELACION[k])}</div>`).join('') : '');
     $('#stats').textContent = `${G.count} req · ${G.ext} externo(s) · ${G.orphans} sin source${G.missing ? ' · ' + G.missing + ' padre ausente' : ''}${G.cycles ? ' · ' + G.cycles + ' en ciclo' : ''}`;
@@ -165,7 +169,7 @@ export function vistaDiagrama(main, C) {
     if (n.ext) box.innerHTML = `<div class="id">${esc(n.id)} <span class="chp" style="color:${HEX.info}">externo</span></div><p>${n.kids.length} requisito(s) derivan directamente de este nodo · ${desc} en total.</p><div class="acts"><button id="cl" class="gh">Cerrar</button></div>`;
     else {
       const r = n.r, s = d.sistemas[r.sistema], tipo = d.config.tipos.find(t => t.codigo === r.tipo);
-      box.innerHTML = `<div class="id">${esc(r.id)} <span class="chp" style="color:${EST[r.estado]}">${esc(r.estado)}</span> <span class="chp">VV: ${esc(M.estadoVVDe(d, r.uid))}</span></div><div class="path">${path.map(esc).join(' › ')}</div>
+      box.innerHTML = `<div class="id">${esc(r.id)} <span class="chp" style="color:${(EST[r.estado] || SIN)[0]}">${esc((EST[r.estado] || SIN)[1])} ${esc(r.estado)}</span> <span class="chp">VV: ${esc(M.estadoVVDe(d, r.uid))}</span></div><div class="path">${path.map(esc).join(' › ')}</div>
         <p>${esc(r.texto || r.titulo)}</p><div class="hint">${esc(r.nivel)} · ${esc(s?.codigo || '?')} · ${esc(tipo?.nombre || 'sin tipo')} · rev ${r.rev} · ${n.kids.length} hijo(s), ${desc} descendiente(s)${n.errs ? ` · <b style="color:${HEX.bad}">${n.errs} problema(s)</b>` : ''}${n.avs ? ` · ${n.avs} aviso(s)` : ''}${n.over ? ' · SWaP sobrerrepartido' : ''}</div>
         <div class="acts"><button class="pr" id="ed">Abrir</button>${C.puede('autor') && r.nivel !== 'L2' ? '<button id="dv">+ Derivar hijo</button>' : ''}<button id="cl" class="gh">Cerrar</button></div>`;
       box.querySelector('#ed').onclick = () => C.irA('requisitos', r.uid);
