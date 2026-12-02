@@ -5,7 +5,7 @@
 const S = {
   view: 'resumen', catalogo: null, config: null, reglas: null, programas: [],
   progId: null, nodoId: null, nodoTab: 'base', openItem: null,
-  filtro: {}, catSel: null, catQ: '', blCmp: null,
+  filtro: {}, conHijos: false, catSel: null, catQ: '', catF: {}, catMarca: new Set(), blCmp: null,
   readonly: false, lockBy: null,
 };
 /* Dentro de Vértice el usuario es el del registro de usuarios del proyecto. */
@@ -335,10 +335,10 @@ function viewProducto() {
 function arbol(p, parentId, depth) {
   return hijos(p, parentId).map(n => {
     const ids = new Set(descendientes(p, n.id));
-    const total = p.base.filter(b => ids.has(b.nodoId)).length;
+    const total = p.base.filter(b => ids.has(b.nodoId)).length, propios = p.base.filter(b => b.nodoId === n.id).length;
     return `<div class="tree-row flex items-center gap-1.5 py-1 pr-2 text-sm ${n.id === S.nodoId ? 'sel' : ''}" style="padding-left:${depth * 16 + 6}px" data-nodo="${n.id}"${movible(n) && puedeMover() ? ' draggable="true" title="Arrastra a otro segmento o elemento para moverlo"' : ''}>
       <span>${iconoNodo(n)}</span><span class="${n.tipo === 'rama' || n.tipo === 'sistema' ? 'font-semibold' : ''} truncate">${esc(n.nombre)}</span>
-      ${total ? `<span class="ml-auto text-xs text-slate-400">${total}</span>` : ''}</div>` + arbol(p, n.id, depth + 1);
+      ${total ? `<span class="ml-auto text-xs text-slate-400 whitespace-nowrap" title="Requisitos propios · con los de los elementos de debajo">${total === propios ? total : `${propios} · ${total}`}</span>` : ''}</div>` + arbol(p, n.id, depth + 1);
   }).join('');
 }
 function panelNodo(p, n) {
@@ -359,7 +359,7 @@ function panelNodo(p, n) {
     </div>
   </div>
   <div class="flex gap-5 border-b mt-4 mb-4 text-sm">
-    ${[['base', `Base de calificación (${items.length})`], ['attrs', 'Atributos'], ...(Store.motor && n.tipo !== 'rama' ? [['trazas', 'Trazas']] : [])].map(([t, l]) => `<button data-act="nodoTab" data-t="${t}" class="pb-2 ${S.nodoTab === t ? 'border-b-2 border-indigo-600 text-indigo-700 font-semibold' : 'text-slate-500'}">${l}</button>`).join('')}
+    ${[['base', `Base de calificación (${items.length}${totalNodo(p, n) > items.length ? ` · ${totalNodo(p, n)} con los de debajo` : ''})`], ['attrs', 'Atributos'], ...(Store.motor && n.tipo !== 'rama' ? [['trazas', 'Trazas']] : [])].map(([t, l]) => `<button data-act="nodoTab" data-t="${t}" class="pb-2 ${S.nodoTab === t ? 'border-b-2 border-indigo-600 text-indigo-700 font-semibold' : 'text-slate-500'}">${l}</button>`).join('')}
   </div>
   ${S.nodoTab === 'attrs' ? panelAtributos(p, n) : S.nodoTab === 'trazas' ? `<div class="card p-4" data-trz="cal:${esc(p.id)}/el/${esc(n.id)}" data-trz-tipo="elemento"></div>` : panelBase(p, n, items)}`;
 }
@@ -383,13 +383,16 @@ function panelAtributos(p, n) {
   </div></div>
   <div class="mt-6"><button class="btn" data-act="proponerNodo">Proponer requisitos con estos atributos</button></div>`;
 }
+const totalNodo = (p, n) => { const ids = new Set(descendientes(p, n.id)); return p.base.filter(b => ids.has(b.nodoId)).length; };
 function panelBase(p, n, items) {
   const bar = `<div class="flex flex-wrap gap-2 mb-3"><button class="btn" data-act="proponerNodo">Proponer</button><button class="btn-sec" data-act="addManual">+ Añadir del catálogo</button>
     ${n.tipo !== 'equipo' ? `<button class="btn-sec" data-act="proponerRama" title="Incluye todos los nodos por debajo">Proponer para todo lo que cuelga</button>` : ''}
     ${items.length ? `<button class="btn-sec ml-auto" data-act="copRevisar" title="El copiloto busca huecos e incoherencias">Revisar con el copiloto</button>` : ''}</div>`;
-  if (!items.length) return bar + `<div class="text-center py-10 text-slate-500 text-sm border-2 border-dashed rounded-xl">
-    Este nodo aún no tiene requisitos.<br>Usa <b>Proponer</b> para que las reglas sugieran normas según sus atributos.</div>`;
-  return bar + `<div class="divide-y border rounded-lg">${items.map(b => filaItem(b)).join('')}</div>`;
+  const tot = totalNodo(p, n), conmuta = tot > items.length ? `<label class="flex items-center gap-2 text-sm mb-3"><input type="checkbox" data-act="conHijos" ${S.conHijos ? 'checked' : ''}> Incluir los ${tot - items.length} requisito(s) de los elementos de debajo</label>` : '';
+  const debajo = S.conHijos && tot > items.length ? descendientes(p, n.id).filter(id => id !== n.id).map(id => { const its = p.base.filter(b => b.nodoId === id); return its.length ? `<div class="text-xs uppercase text-slate-400 mt-4 mb-1"><button class="underline" data-nodo="${id}">${esc(rutaNodo(p.nodos, id))}</button> · ${its.length}</div><div class="divide-y border rounded-lg">${its.map(b => filaItem(b)).join('')}</div>` : ''; }).join('') : '';
+  if (!items.length) return bar + conmuta + `<div class="text-center py-10 text-slate-500 text-sm border-2 border-dashed rounded-xl">
+    Este nodo aún no tiene requisitos propios.<br>Usa <b>Proponer</b> para que las reglas sugieran normas según sus atributos.</div>` + debajo;
+  return bar + conmuta + `<div class="divide-y border rounded-lg">${items.map(b => filaItem(b)).join('')}</div>` + debajo;
 }
 function filaItem(b) {
   const n = findNorma(b.normaId), r = findReq(n, b.reqId);
@@ -447,6 +450,7 @@ function itemsFiltrados(p) {
   const f = S.filtro; let it = p.base;
   if (f.rama) { const ids = new Set(descendientes(p, f.rama)); it = it.filter(b => ids.has(b.nodoId)); }
   if (f.norma) it = it.filter(b => b.normaId === f.norma);
+  if (f.dominio) it = it.filter(b => (findNorma(b.normaId)?.dominio || 'Sin dominio') === f.dominio);
   if (f.estado) it = it.filter(b => b.estado === f.estado);
   if (f.aplic) it = it.filter(b => b.aplicabilidad === f.aplic);
   if (f.q) { const q = f.q.toLowerCase(); it = it.filter(b => { const n = findNorma(b.normaId), r = findReq(n, b.reqId); return [n?.codigo, r?.ref, r?.titulo, b.justificacion, b.evidencia, rutaNodo(p.nodos, b.nodoId)].join(' ').toLowerCase().includes(q); }); }
@@ -462,9 +466,10 @@ function viewMatriz() {
   const sel = (k, l, opts) => `<label class="lbl">${l}<select class="inp" data-filtro="${k}"><option value="">Todos</option>${opts.map(([v, t]) => `<option value="${esc(v)}" ${f[k] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
   $('#view').innerHTML = `
   <div class="flex flex-wrap gap-2 items-center mb-4"><h1 class="text-2xl font-bold">Matriz de cumplimiento</h1><button class="btn ml-auto" data-act="exportMatriz">Exportar a Excel (CSV)</button></div>
-  <div class="card p-4 mb-4 grid grid-cols-2 lg:grid-cols-5 gap-3">
+  <div class="card p-4 mb-4 grid grid-cols-2 lg:grid-cols-6 gap-3">
     <label class="lbl">Buscar<input class="inp" data-filtro="q" value="${esc(f.q ?? '')}" placeholder="Texto, evidencia…"></label>
-    ${sel('rama', 'Rama', p.nodos.filter(n => n.tipo === 'rama').map(r => [r.id, r.nombre]))}
+    ${sel('rama', 'Elemento', (function orden(pid, d) { return hijos(p, pid).flatMap(n => [[n.id, '\u00a0\u00a0'.repeat(d) + n.nombre], ...orden(n.id, d + 1)]); })(null, 0))}
+    ${sel('dominio', 'Dominio de la norma', [...new Set(p.base.map(b => findNorma(b.normaId)?.dominio || 'Sin dominio'))].sort().map(d => [d, d]))}
     ${sel('norma', 'Norma', [...new Set(p.base.map(b => b.normaId))].map(id => [id, findNorma(id)?.codigo ?? '¿?']))}
     ${sel('estado', 'Estado', S.config.estados.map(e => [e, e]))}
     ${sel('aplic', 'Aplicabilidad', APLIC)}
@@ -531,19 +536,30 @@ function viewCatalogo() {
   <div class="flex flex-wrap items-center mb-4 gap-2"><h1 class="text-2xl font-bold">Catálogo normativo</h1>
     <div class="ml-auto flex gap-2"><label class="btn-sec cursor-pointer">Importar CSV<input type="file" accept=".csv,.txt" id="csvIn" class="hidden"></label><button class="btn" data-act="addNorma">+ Norma</button></div></div>
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-    <div class="lg:col-span-4 card p-3 max-h-72 lg:max-h-none overflow-y-auto"><input class="inp mb-2" id="catQ" placeholder="Buscar…" value="${esc(S.catQ)}"><div id="catLista"></div></div>
+    <div class="lg:col-span-4 card p-3 max-h-72 lg:max-h-none overflow-y-auto"><input class="inp mb-2" id="catQ" placeholder="Buscar…" value="${esc(S.catQ)}"><div class="grid grid-cols-2 gap-1 mb-2"><select class="inp-s" data-catf="dominio" aria-label="Dominio" title="Dominio"><option value="">Dominio: todos</option>${[...new Set(S.catalogo.normas.map(n => n.dominio || 'Sin dominio'))].sort().map(d => [d, d]).map(([v, t]) => `<option value="${esc(v)}" ${S.catF.dominio === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select><select class="inp-s" data-catf="ambito" aria-label="Ámbito" title="Ámbito"><option value="">Ámbito: todos</option>${AMBITOS.map(([v, t]) => `<option value="${esc(v)}" ${S.catF.ambito === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select><select class="inp-s" data-catf="verif" aria-label="Edición" title="Edición"><option value="">Edición: todos</option>${[['si', 'Por verificar'], ['no', 'Verificada']].map(([v, t]) => `<option value="${esc(v)}" ${S.catF.verif === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select><select class="inp-s" data-catf="uso" aria-label="Uso" title="Uso"><option value="">Uso: todos</option>${[['en', 'En uso'], ['sin', 'Sin usar']].map(([v, t]) => `<option value="${esc(v)}" ${S.catF.uso === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div><div id="catBarra"></div><div id="catLista"></div></div>
     <div class="lg:col-span-8 card p-4 md:p-5 overflow-x-auto">${detalleNorma(findNorma(S.catSel))}</div>
   </div>
   <p class="text-xs text-slate-400 mt-3">CSV: norma_codigo;norma_titulo;ref;titulo;resumen — crea la norma si no existe. El catálogo guarda referencias y resúmenes propios, no el texto de las normas.</p>`;
   listaCatalogo();
 }
+const usosNorma = id => S.programas.reduce((a, x) => a + x.base.filter(b => b.normaId === id).length, 0);
+function normasCatalogo() {
+  const q = S.catQ.toLowerCase(), f = S.catF;
+  return S.catalogo.normas.filter(n => (!q || (n.codigo + ' ' + n.titulo + ' ' + n.dominio).toLowerCase().includes(q))
+    && (!f.dominio || (n.dominio || 'Sin dominio') === f.dominio) && (!f.ambito || n.ambito === f.ambito)
+    && (!f.verif || !!n.verificar === (f.verif === 'si')) && (!f.uso || (usosNorma(n.id) > 0) === (f.uso === 'en')));
+}
 function listaCatalogo() {
-  const q = S.catQ.toLowerCase();
-  const normas = S.catalogo.normas.filter(n => !q || (n.codigo + ' ' + n.titulo + ' ' + n.dominio).toLowerCase().includes(q));
+  const normas = normasCatalogo(), vis = new Set(normas.map(n => n.id));
+  [...S.catMarca].forEach(id => { if (!findNorma(id)) S.catMarca.delete(id); });
+  const marcadas = [...S.catMarca].filter(id => vis.has(id)).length, todas = normas.length && normas.every(n => S.catMarca.has(n.id));
+  $('#catBarra').innerHTML = `<div class="flex items-center gap-2 text-xs text-slate-500 mb-1 px-1"><label class="flex items-center gap-1"><input type="checkbox" data-catmarcatodas ${todas ? 'checked' : ''} aria-label="Marcar todas las visibles"> ${normas.length} norma(s)</label>
+    ${S.catMarca.size ? `<span class="ml-auto">${S.catMarca.size} marcada(s)${marcadas < S.catMarca.size ? ` (${S.catMarca.size - marcadas} ocultas por el filtro)` : ''}</span><button class="btn-del" data-act="delMarcadas">Eliminar</button><button class="btn-sec" data-act="desmarcar">Desmarcar</button>` : ''}</div>`;
   const dominios = [...new Set(normas.map(n => n.dominio || 'Sin dominio'))].sort();
   $('#catLista').innerHTML = dominios.map(d => `<div class="text-[11px] uppercase text-slate-400 mt-3 mb-1 px-1">${esc(d)}</div>
-    ${normas.filter(n => (n.dominio || 'Sin dominio') === d).map(n => `<div class="tree-row px-2 py-1.5 text-sm ${n.id === S.catSel ? 'sel' : ''}" data-catsel="${n.id}">
-      <div class="font-medium">${esc(n.codigo)} ${n.verificar ? '<span title="Edición por verificar" style="color:var(--warn)">●</span>' : ''}</div><div class="text-xs text-slate-500 truncate">${esc(n.titulo)}</div></div>`).join('')}`).join('')
+    ${normas.filter(n => (n.dominio || 'Sin dominio') === d).map(n => `<div class="tree-row flex items-start gap-2 px-2 py-1.5 text-sm ${n.id === S.catSel ? 'sel' : ''}" data-catsel="${n.id}">
+      <input type="checkbox" class="mt-1" data-catmark="${n.id}" ${S.catMarca.has(n.id) ? 'checked' : ''} aria-label="Marcar ${esc(n.codigo)}">
+      <div class="min-w-0"><div class="font-medium">${esc(n.codigo)} ${n.verificar ? '<span title="Edición por verificar" style="color:var(--warn)">●</span>' : ''}${usosNorma(n.id) ? '' : ' <span class="text-[10px] text-slate-400">sin usar</span>'}</div><div class="text-xs text-slate-500 truncate">${esc(n.titulo)}</div></div></div>`).join('')}`).join('')
     || '<p class="text-sm text-slate-400 p-2">Sin resultados</p>';
 }
 function detalleNorma(n) {
@@ -759,6 +775,27 @@ const ACCIONES = {
     if (!await confirmar('Eliminar norma', 'Se eliminará del catálogo.')) return;
     S.catalogo.normas = S.catalogo.normas.filter(n => n.id !== id); S.catSel = null; await saveCatalogo(); render();
   },
+  desmarcar() { S.catMarca.clear(); listaCatalogo(); },
+  conHijos() { S.conHijos = !S.conHijos; render(); },
+  /* Eliminar varias normas: las que están en uso en alguna base se eliminan también de esos programas (con sus trazas) solo si se confirma. */
+  async delMarcadas() {
+    const ids = [...S.catMarca].filter(id => findNorma(id)); if (!ids.length) return;
+    const usadas = ids.filter(id => usosNorma(id)), nUsos = usadas.reduce((a, id) => a + usosNorma(id), 0);
+    let quitarDeBases = false;
+    if (usadas.length) {
+      const libres = ids.length - usadas.length;
+      const r = await modal({ title: `Eliminar ${ids.length} norma(s)`, ok: 'Eliminar', danger: true,
+        body: `<p>${usadas.length} de ellas se usan en ${nUsos} requisito(s) de las bases de calificación: ${esc(usadas.map(id => findNorma(id).codigo).join(', '))}.</p>
+          ${libres ? `<label class="flex gap-2 mt-2"><input type="radio" name="modo" value="libres" checked> Eliminar solo las ${libres} que no se usan</label>` : ''}
+          <label class="flex gap-2 mt-1"><input type="radio" name="modo" value="todas" ${libres ? '' : 'checked'}> Eliminar las ${ids.length} y quitar esos requisitos de las bases (con sus trazas)</label>` });
+      if (!r) return; quitarDeBases = r.get('modo') === 'todas';
+    } else if (!await confirmar(`Eliminar ${ids.length} norma(s)`, esc(ids.map(id => findNorma(id).codigo).join(', ')))) return;
+    const fuera = quitarDeBases ? ids : ids.filter(id => !usosNorma(id)), set = new Set(fuera), refs = [];
+    if (quitarDeBases) for (const p of S.programas) { const q = p.base.filter(b => set.has(b.normaId)); if (!q.length) continue; q.forEach(b => refs.push(`cal:${p.id}/${b.id}`)); p.base = p.base.filter(b => !set.has(b.normaId)); await saveProg(p); }
+    S.catalogo.normas = S.catalogo.normas.filter(n => !set.has(n.id)); fuera.forEach(id => S.catMarca.delete(id)); if (set.has(S.catSel)) S.catSel = null;
+    await saveCatalogo(); if (refs.length && window.verticeRetirarTrazas) await window.verticeRetirarTrazas(refs, 'Norma eliminada del catálogo');
+    toast(`${fuera.length} norma(s) eliminada(s)${refs.length ? ` y ${refs.length} requisito(s) quitados de las bases` : ''}`); render();
+  },
   async addReq() { findNorma(S.catSel).requisitos.push(req('', '')); await saveCatalogo(); render(); },
   async delReq(t) {
     const n = findNorma(S.catSel), rid = t.closest('[data-req]').dataset.req;
@@ -798,7 +835,7 @@ document.addEventListener('click', async e => {
   if (t.dataset.view) { S.view = t.dataset.view; return render(); }
   if (t.dataset.nodo) { S.nodoId = t.dataset.nodo; S.openItem = null; return render(); }
   if (t.dataset.goto) return irA(t.dataset.goto, t.dataset.item);
-  if (t.dataset.catsel) { S.catSel = t.dataset.catsel; return render(); }
+  if (t.dataset.catsel) { if (e.target.matches('[data-catmark]')) return; S.catSel = t.dataset.catsel; return render(); }
   const fn = ACCIONES[t.dataset.act];
   if (fn) { e.preventDefault(); await fn(t); }
 });
@@ -824,6 +861,9 @@ document.addEventListener('change', async e => {
   if (t.id === 'selProg') return cambiarPrograma(t.value);
   if (t.id === 'usuarioIn') { LS.set('qualify:usuario', t.value.trim()); toast('Nombre guardado'); return render(); }
   if (t.dataset.filtro !== undefined) { S.filtro[t.dataset.filtro] = t.value; return render(); }
+  if (t.dataset.catf !== undefined) { S.catF[t.dataset.catf] = t.value; return listaCatalogo(); }
+  if (t.dataset.catmark) { if (t.checked) S.catMarca.add(t.dataset.catmark); else S.catMarca.delete(t.dataset.catmark); return listaCatalogo(); }
+  if (t.dataset.catmarcatodas !== undefined) { normasCatalogo().forEach(n => t.checked ? S.catMarca.add(n.id) : S.catMarca.delete(n.id)); return listaCatalogo(); }
   if (t.id === 'csvIn' && t.files[0]) return importarCsv(t.files[0]);
   if (t.id === 'restoreIn' && t.files[0]) return restaurar(t.files[0]);
   if (t.dataset.cop) {
