@@ -30,6 +30,14 @@ test('Planificación: desactivar un producto lo oculta en visualización sin bor
   await page.locator('#home-container > * >> text=' + id).first().locator('xpath=ancestor::div[contains(@class,"rounded-lg")][1]').locator('input[type=checkbox]').check();
   await page.click('#mode-btn'); await page.waitForTimeout(600);
   assert.equal((await estado()).tarjeta, true);
+  // Una familia (rama) con todos sus productos desactivados tampoco se ve en la planificación
+  const fam = await page.evaluate(() => {
+    const c = Object.values(globalNodes).find(n => !/^product$/i.test(n.type) && n.parentId && allNodes(n).some(x => /^product$/i.test(x.type)));
+    const ps = allNodes(c).filter(x => /^product$/i.test(x.type)), antes = planHTML(null).includes('data-fila="n:' + c.id + '"');
+    ps.forEach(p => { p.inactive = true; });
+    const r = { nombre: c.name, antes, despues: planHTML(null).includes('data-fila="n:' + c.id + '"') };
+    ps.forEach(p => { p.inactive = false; }); return r; });
+  assert.deepEqual([fam.antes, fam.despues], [true, false], 'familia sin productos activos: ' + fam.nombre);
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
@@ -92,6 +100,9 @@ test('Planificación: arrastrar hitos — de fecha, a otro nodo y anclados al fi
   await page.modulo(3, 6000);
   await page.evaluate(() => { openPlan(); }); await page.waitForTimeout(500);
   await page.selectOption('#plan-escala', 'semanas'); await page.waitForTimeout(400);
+  // En modo edición cada rombo está en su fecha y todas las filas comparten el mismo origen del calendario
+  assert.deepEqual(await page.evaluate(() => ({ origenes: new Set([...document.querySelectorAll('#gantt-scroll [data-tn]')].map(w => Math.round(w.getBoundingClientRect().left))).size,
+    mal: [...document.querySelectorAll('[data-msdrag]')].filter(e => { const w = e.closest('[data-tn]'), r = e.getBoundingClientRect(), wr = w.getBoundingClientRect(); return Math.abs(+w.dataset.t0 + (r.left + r.width / 2 - wr.left) / wr.width * +w.dataset.tn - +e.dataset.d) > 1; }).length })), { origenes: 1, mal: 0 });
   await page.click('#mode-btn'); await page.waitForTimeout(500);
   const arrastrar = async (desde, a) => { if (typeof a === 'number') { await desde.evaluate(e => e.scrollIntoView({ block: 'center', inline: 'center' })); a = await centro(desde, a); } const b = await desde.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
     await page.mouse.move(b.x + b.width / 2 + 10, b.y + b.height / 2, { steps: 3 }); await page.mouse.move(a.x, a.y, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(500); };
