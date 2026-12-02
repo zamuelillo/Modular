@@ -302,6 +302,30 @@ function aplicarUna(d, o, reg, avisos) {
     if (o.proyecto) d.proyecto = Object.assign(d.proyecto, o.proyecto);
     return true;
   }
+  /* Requisitos SWaP gestionados por Configuración (Árbitro SWaP). La autoridad es el Árbitro (foro L1 o CCB): aquí quedan
+     como requisitos Aprobados con su origen, sin volver a revisión. o = { clave, nivel, padreClave, titulo, texto, valor,
+     unidad, dir, decision: { id, nivel, texto, fecha, por } }. Un valor igual al vigente no crea revisión. */
+  if (o.tipo === 'gestionado') {
+    if (!rolesDe(d, o.cuenta).length) return { motivo: `${o.cuenta} no tiene rol en el almacén de requisitos` };
+    const lista = Object.values(d.requisitos), cur = lista.find(r => r.gestion?.clave === o.clave && r.estado !== 'Eliminado');
+    const raiz = Object.values(d.sistemas || {}).find(x => !x.padre); if (!raiz) return { motivo: 'El almacén no tiene sistemas' };
+    const padre = o.padreClave ? lista.find(r => r.gestion?.clave === o.padreClave && r.estado !== 'Eliminado') : null;
+    const gestion = { modulo: 'configuracion', clave: o.clave, autoridad: o.decision?.nivel || 'CCB', decision: o.decision || null };
+    const crit = { nombre: o.titulo, dir: o.dir || '<=', obj: String(o.valor), unidad: o.unidad || '', acc: '', lim: '' };
+    if (!cur) {
+      const r = requisitoNuevo(d, { sistema: raiz.uid, nivel: o.nivel || 'L1', padre: padre?.uid || null, cuenta: o.cuenta, titulo: o.titulo, texto: o.texto, tipo: 'RES', modo: 'libre' });
+      r.criterio = { ...r.criterio, ...crit }; r.estado = 'Aprobado'; r.gestion = gestion; r.ver = 1; r.modificado = t; d.requisitos[r.uid] = r;
+      reg({ tipo: 'gestionado', fecha: t, cuenta: o.cuenta, requisito: r.uid, id: r.id, rev: 1, estadoA: 'Aprobado', detalle: `Alta por Configuración (${gestion.autoridad}): ${o.titulo} = ${o.valor} ${o.unidad || ''}`.trim() });
+      return true;
+    }
+    if (String(cur.criterio?.obj) === String(o.valor) && cur.texto === o.texto) { if (!igual(cur.gestion, gestion) && !cur.gestion?.decision) { cur.gestion = gestion; cur.ver++; } return true; }
+    d.revisiones[`${cur.uid}@${cur.rev}`] = { requisito: cur.uid, rev: cur.rev, fecha: cur.modificado, cuenta: cur.modificadoPor, estado: cur.estado, datos: Object.fromEntries(CAMPOS_CONTENIDO.map(k => [k, cur[k]])) };
+    const antes = cur.criterio?.obj;
+    Object.assign(cur, { titulo: o.titulo, texto: o.texto, criterio: { ...cur.criterio, ...crit }, rev: cur.rev + 1, ver: cur.ver + 1, modificado: t, modificadoPor: o.cuenta, estado: 'Aprobado', pendienteRevision: false, gestion });
+    reg({ tipo: 'gestionado', fecha: t, cuenta: o.cuenta, requisito: cur.uid, id: cur.id, rev: cur.rev, estadoA: 'Aprobado',
+      detalle: `Cambio por Configuración (${gestion.autoridad}${o.decision?.id ? ' · ' + o.decision.id : ''}): ${o.titulo} ${antes} → ${o.valor} ${o.unidad || ''}`.trim() });
+    return true;
+  }
   if (o.tipo === 'registro') {               // eventos sin cambio de datos (migración, restauración)
     reg(Object.assign({ fecha: t, cuenta: o.cuenta }, o.evento)); return true;
   }

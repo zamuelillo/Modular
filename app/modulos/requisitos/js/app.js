@@ -101,6 +101,7 @@ export async function abrirCarpeta(carpeta, { silencioso } = {}) {
   s.addEventListener('publicado', e => { const x = e.detail; if (x.aplicadas) toast(`Publicado: revisión ${x.revision} (${x.aplicadas} cambio${x.aplicadas > 1 ? 's' : ''})`); if (x.conflictos) toast(`${x.conflictos} cambio(s) en conflicto: revísalos en Conflictos`, 'err'); (x.avisos || []).forEach(a => toast(a)); });
   await s.iniciar();
   s.arrancarSondeo();
+  await sincronizarGestionados().catch(e => console.warn('requisitos gestionados:', e));
   await cargarVV(C); C.buzon.actualizar();
   irPedido();
   render();
@@ -131,11 +132,30 @@ function renderSiNoEscribe() { if (escribiendo()) { renderPend = true; return; }
 document.addEventListener('focusout', () => setTimeout(() => { if (renderPend && !escribiendo()) { renderPend = false; render(); } }, 80));
 /* Lo que publica el perfil V&V (resultados, asignaciones, mensajes). No se repinta mientras escribes. */
 let vvPend = false, vvTimer = null;
+/* Requisitos SWaP gestionados por Configuración: el Árbitro decide las asignaciones (foro L1 o CCB) y aquí se reflejan como
+   nueva revisión aprobada, con su origen (operación «gestionado» del modelo). Lo hace cualquiera con rol en Requisitos. */
+export async function sincronizarGestionados() {
+  const s = C.sync; if (!s?.oficial || !MOD.modulo('configuracion') || !M.rolesDe(s.oficial, C.ident.cuenta).length) return 0;
+  const CF = await import('../../configuracion/js/publico.js'), r = await CF.leerResumen(C.io, C.proyecto).catch(() => null);
+  if (!r?.asignaciones) return 0;
+  const d = s.vista || s.oficial, lista = Object.values(d.requisitos || {}), decs = r.decisiones || [];
+  const pend = new Set(s.pendientes.filter(o => o.tipo === 'gestionado').map(o => o.clave + '|' + o.valor));
+  const orden = Object.keys(r.asignaciones).sort((a, b) => (a.startsWith('L0.') ? 0 : 1) - (b.startsWith('L0.') ? 0 : 1));
+  let n = 0;
+  for (const clave of orden) {
+    const a = r.asignaciones[clave], cur = lista.find(x => x.gestion?.clave === clave && x.estado !== 'Eliminado');
+    if ((cur && String(cur.criterio?.obj) === String(a.valor) && cur.texto === a.texto) || pend.has(clave + '|' + a.valor)) continue;
+    const dec = [...decs].reverse().find(x => (x.claves || []).includes(clave));
+    await s.operar('gestionado', { clave, ...a, decision: dec ? { id: dec.id, nivel: dec.nivel, texto: dec.texto, fecha: dec.fecha, por: dec.por, eco: dec.eco || null } : null }); n++;
+  }
+  return n;
+}
 function sondearVV() {
   clearInterval(vvTimer);
   vvTimer = setInterval(async () => {
     if (document.hidden) return;
     if (await cargarVV(C)) { vvPend = true; C.buzon.actualizar(); }
+    sincronizarGestionados().catch(() => { });
     if (await cargarRegistro()) vvPend = true;
     if (vvPend && !escribiendo()) { vvPend = false; render(); }
   }, 5000);

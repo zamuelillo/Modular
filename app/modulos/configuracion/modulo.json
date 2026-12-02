@@ -38,7 +38,13 @@
     "claveFunciones": "cfgf"
   },
   "exportaPaquete": false,
-  "mensajes": {},
+  "mensajes": {
+    "asignacion": {
+      "nombre": "Cambio de asignación SWaP",
+      "para": "requisitos",
+      "estilo": "cam"
+    }
+  },
   "atienden": {},
   "trazas": {
     "prefijo": "cfg",

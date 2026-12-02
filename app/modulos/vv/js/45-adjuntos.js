@@ -4,6 +4,7 @@ import {
   S, UI, persist, // 02-estado.js
   esc, // 03-utilidades.js
   askConfirm, // 09-gestion.js
+  markDirty, // 08-indices.js
   renderAll, // 10-render.js
   curAuthor, toast, // 30-cripto.js
   encId, // 40-sync.js
@@ -92,4 +93,12 @@ export async function adjQuitar(tipo, id, i) {
   const o = adjObjDe(tipo, id), a = o && (o.adjuntos || [])[i]; if (!a) return;
   if (!await askConfirm({ titulo: 'Quitar el adjunto', texto: a.tipo === 'enlace' ? `Se quita el enlace «${a.nombre}».` : `Se quita «${a.nombre}» de la lista. El fichero se conserva en la adjCarpeta del proyecto.`, accion: 'Quitar' })) return;
   o.adjuntos.splice(i, 1); persist(); renderAll();
+}
+
+/* ---------- Resumen de Configuración (Árbitro SWaP): elementos y variaciones aplicadas, para «depende de» y re-verificación ---------- */
+let cfgUlt="";
+export async function cfgCargar(){
+  try{const io=await vincIo(), P=await deskProyecto(); if(!io||!P) return; const CF=await import("../../configuracion/js/publico.js"); const r=await CF.leerResumen(io,P);
+    const j=r?JSON.stringify([r.revision,(r.cambios||[]).length,(r.elementos||[]).length]):""; if(j===cfgUlt) return; cfgUlt=j; window.__VV_CFG=r||null; markDirty(); renderAll();}
+  catch(e){/* sin módulo de Configuración o sin resumen todavía */}
 }

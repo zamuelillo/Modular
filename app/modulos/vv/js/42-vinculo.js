@@ -20,6 +20,7 @@ import {
   ncRestringe, // 27-nc.js
   curAuthor, sha256, toast, // 30-cripto.js
   rolesSigBox, // 33-roles-firma.js
+  cfgCargar, // 45-adjuntos.js
   DESK, vvProyectoVacio, // 41-escritorio.js
   TUT, // 29-tutorial.js
   SYNC, replaceS, scheduleRender, // 40-sync.js
@@ -178,7 +179,7 @@ export async function vincSync(opts){
   finally{VINC.ocupado=false;}
 }
 export function vincProgramar(ms){if(!vincOn()||VINC.aplicando) return; clearTimeout(VINC.timer); VINC.timer=setTimeout(()=>vincSync(),ms??1200);}
-export function vincSondeo(){clearInterval(VINC.poll); VINC.poll=setInterval(()=>{if(vincOn()&&!document.hidden) vincSync();},5000);}
+export function vincSondeo(){clearInterval(VINC.poll); let n=0; cfgCargar(); VINC.poll=setInterval(()=>{if(vincOn()&&!document.hidden){vincSync(); if(++n%4===0) cfgCargar();}},5000);}
 
 /* ---- Vincular ---- */
 export async function vincLeer(){

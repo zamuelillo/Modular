@@ -21,6 +21,10 @@ export function suspectInfo(t,e,R){
   t.verifica.forEach(r=>{const q=R[r]; if(!q) return; const prev=(e.revs.reqs||{})[r];
     if(prev===undefined) out.push(`El requisito ${r} se vinculó después de esta ejecución`);
     else if(prev!==(q.rev||1)){const h=(q.hist||[]).slice(-1)[0]; out.push(`El requisito ${r} ha cambiado (rev ${prev} → ${q.rev||1})${h&&h.cambios?": "+h.cambios:""}`);}});
+  const cf=typeof window!=="undefined"?window.__VV_CFG:null;   // resumen de Configuración (lo carga 45-adjuntos.js)
+  if(cf&&(t.dependeDe||[]).length) (cf.cambios||[]).forEach(c=>{ if(!(c.fecha>e.medidoEn)) return;
+    const els=(c.elementos||[]).filter(x=>t.dependeDe.includes(x)), sen=!(t.sensibleA||[]).length||(c.categorias||[]).some(k=>t.sensibleA.includes(k));
+    if(els.length&&sen) out.push(`Configuración: ${c.eco} cambia ${els.join(", ")} (${(c.categorias||[]).join(", ").toLowerCase()})${c.nivel?" · decidido en "+c.nivel:""}`); });
   const d=preClosed(e)?configDiff(e):[];
   if(d.length){const a=(S.aeronaves||[]).find(x=>x.sn===e.aeronave); if(!(a&&e.cfgAceptada===stable(a.config))) out.push(`La configuración de ${e.aeronave} ha cambiado en ${d.join(", ")}`);}
   return out;

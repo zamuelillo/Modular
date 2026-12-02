@@ -23,6 +23,11 @@ export const MODULOS = [
     "nombre": "Petición de verificación",
     "para": "vv",
     "estilo": "pet"
+   },
+   "pedirasig": {
+    "nombre": "Petición de cambio de asignación",
+    "para": "configuracion",
+    "estilo": "pet"
    }
   },
   "trazas": {
@@ -541,7 +546,13 @@ export const MODULOS = [
    "claveFunciones": "cfgf"
   },
   "exportaPaquete": false,
-  "mensajes": {},
+  "mensajes": {
+   "asignacion": {
+    "nombre": "Cambio de asignación SWaP",
+    "para": "requisitos",
+    "estilo": "cam"
+   }
+  },
   "atienden": {},
   "trazas": {
    "prefijo": "cfg",

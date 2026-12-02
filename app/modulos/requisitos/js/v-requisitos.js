@@ -91,7 +91,7 @@ function arbol(C) {
 }
 
 function ficha(C, r) {
-  const d = C.d, b = borradores.get(r.uid), x = b ? { ...r, ...b } : r, editable = C.puede('autor') && r.estado !== 'Eliminado';
+  const d = C.d, b = borradores.get(r.uid), x = b ? { ...r, ...b } : r, editable = C.puede('autor') && r.estado !== 'Eliminado' && !r.gestion;   // gestionado por Configuración: no se edita aquí
   const sucio = sucioDe(b, r);
   const sis = d.sistemas[x.sistema], conflicto = C.sync.conflictos.find(c => (c.op.uid || c.op.requisito) === r.uid);
   const pendiente = C.sync.pendientes.some(o => (o.uid === r.uid || o.requisito === r.uid) && !o.conflicto);
@@ -108,6 +108,7 @@ function ficha(C, r) {
       <div class="muted small">${esc(sis ? sis.codigo + ' · ' + sis.nombre : 'Sin sistema')} · autor <span class="mono">${esc(r.autor)}</span> · creado ${fecha(r.creado)} · última revisión ${fecha(r.modificado)} por <span class="mono">${esc(r.modificadoPor)}</span></div></div>
       <div class="row"><button class="btn sm" id="verDiag">Ver en diagrama</button>${C.puede('autor') ? '<button class="btn sm" id="derivar">Derivar…</button>' : ''}</div></div>
     ${r.pendienteRevision ? `<div class="note" style="--c:var(--vio)">Copia derivada de <a href="#" data-sel="${esc(r.origen?.uid)}" class="mono">${esc(r.origen?.id)}</a> (rev ${r.origen?.rev}), pendiente de revisión: un revisor debe validarla antes de trabajar sobre ella.</div>` : ''}
+    ${r.gestion ? `<div class="note gestion" style="--c:var(--accent)"><b>Gestionado por Configuración</b> · Aprobado por ${r.gestion.autoridad === 'CCB' ? 'CCB' : 'foro L1'}${r.gestion.decision ? ` (${esc(r.gestion.decision.id)}${r.gestion.decision.eco ? ' · ' + esc(r.gestion.decision.eco) : ''}, ${fecha(r.gestion.decision.fecha)}, ${esc(r.gestion.decision.por || '')})` : ''}. Su valor lo decide el Árbitro SWaP: aquí no se edita. <button class="btn sm" id="pedirArbitro" type="button">Pedir cambio al Árbitro…</button> <a href="../configuracion/index.html">Abrir Configuración →</a></div>` : ''}
     ${conflicto ? `<div class="note err">Hay un cambio tuyo sobre este requisito en conflicto: ${esc(conflicto.motivo)}. <a href="#" data-tab="conflictos">Resolver</a></div>` : ''}
     <div class="card"><h3>Datos<span class="sp"></span>${editable ? `<button class="btn sm" id="descartar" ${sucio ? '' : 'disabled'}>Descartar</button><button class="btn sm primary" id="guardar" ${sucio ? '' : 'disabled'}>Guardar cambios</button>` : '<span class="muted small">Solo lectura</span>'}</h3>
       <label class="f"><span>Título (summary)</span><input class="inp" data-c="titulo" value="${esc(x.titulo)}" placeholder="Se propone a partir de la acción si lo dejas vacío" ${ro}></label>
@@ -310,6 +311,11 @@ function enlazar(main, C) {
     if (imp.responder.length) await responderAceptadas(C, r, imp.responder);
   };
   const g = main.querySelector('#guardar'); if (g) g.onclick = guardar;
+  const pa = main.querySelector('#pedirArbitro'); if (pa) pa.onclick = () => modal(`<h3>Pedir cambio al Árbitro</h3><p class="small muted">${esc(r.id)} · ${esc(r.titulo)}: valor vigente ${esc(r.criterio?.obj)} ${esc(r.criterio?.unidad || '')}. El cambio lo decide Configuración (foro L1 o CCB) y vuelve aquí como nueva revisión.</p>
+      <label class="f">Qué cambio y por qué<textarea id="pa-txt" rows="4" class="inp"></textarea></label><div class="row" style="justify-content:flex-end"><button class="btn" data-cerrar>Cancelar</button><button class="btn primary" id="pa-ok">Enviar</button></div>`,
+    (box, cerrar) => { box.querySelector('#pa-ok').onclick = async () => { const t = box.querySelector('#pa-txt').value.trim(); if (!t) return toast('Explica el cambio', 'err');
+      await (await import('../../../motor/mensajes.js')).enviarMensaje(C.io, C.proyecto, { tipo: 'pedirasig', de: 'requisitos', requisito: r.uid, requisitoId: r.id, rev: r.rev, texto: `${r.id} (${r.titulo}, vigente ${r.criterio?.obj} ${r.criterio?.unidad || ''}): ${t}`, por: C.nombre(), cuenta: C.ident.cuenta, rol: true });
+      cerrar(); toast('Petición enviada al buzón de Configuración'); C.buzon?.actualizar?.(); }; });
   C._guardar = guardar;
   const ds = main.querySelector('#descartar'); if (ds) ds.onclick = () => { borradores.delete(r.uid); C.render(); };
   refrescar(main, C, r);

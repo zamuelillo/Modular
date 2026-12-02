@@ -59,7 +59,7 @@ await prueba('Todas las clases usadas existen en el CSS compilado', async () => 
   const recoger = () => t.d.querySelectorAll('[class]').forEach(el => el.classList.forEach(c => vistas.add(c)));
   for (const tab of ['proyectos', 'resumen', 'arbol', 'config', 'elec', 'vv', 'var', 'datos']) { await t.tab(tab); recoger(); }
   t.ev(`Store.arbol && document.querySelector('vista-arbol')`); await t.tab('arbol'); await t.click('vista-arbol [data-codigo="EST-FUS-01"]'); recoger();
-  for (const s of ['aero', 'param', 'rev', 'csv']) { await t.tab('arbol'); await t.click(`vista-arbol [data-sec="${s}"]`); recoger(); }
+  for (const s of ['aero', 'param', 'rev', 'csv', 'bom', 'cots', 'cmp']) { await t.tab('arbol'); await t.click(`vista-arbol [data-sec="${s}"]`); recoger(); }
   await t.tab('vv'); await t.click('vista-vv [data-accion="nueva"]'); recoger();
   await t.tab('var'); await t.click('panel-simulador [data-accion="add-alta"]'); await t.click('panel-simulador [data-accion="add-baja"]');
   await t.click('panel-simulador [data-accion="form-valorar"]'); recoger();
@@ -171,7 +171,7 @@ await prueba('Manual: glosario con búsqueda, filtro y enlaces', async () => {
 });
 
 /* ---------- 5. Protecciones del modo práctica (fase A) ---------- */
-for (const f of ['practica.mjs', 'volumen.mjs', 'asistente-cde.mjs', 'registro.mjs', 'fichas.mjs', 'informes.mjs', 'motor.mjs', 'almacen.mjs', 'proyectos.mjs', 'arbol.mjs', 'sync.mjs']) {
+for (const f of ['practica.mjs', 'volumen.mjs', 'asistente-cde.mjs', 'registro.mjs', 'fichas.mjs', 'informes.mjs', 'motor.mjs', 'almacen.mjs', 'proyectos.mjs', 'arbol.mjs', 'bom.mjs', 'sync.mjs']) {
   try { const m = await import(new URL('./' + f, import.meta.url)); await m.default({ abrir, prueba, ok, wait }); if (m.diario) await m.diario({ abrir, prueba, ok, wait }); }
   catch (e) { res.push([false, 'Carga de test/' + f, e.message]); }
 }

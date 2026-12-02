@@ -9,7 +9,7 @@ import { abrirBuscador } from '../../../motor/interfaz/buscador.js';
 import { crearTutorial } from '../../../motor/interfaz/tutorial.js';
 import { crearBuzon } from '../../../motor/buzon.js';
 import * as MEN from '../../../motor/mensajes.js';
-import { dir, escribirResumen } from './publico.js';
+import { dir, escribirResumen, leerResumen } from './publico.js';
 
 const ID = 'configuracion', NOMBRE = 'Configuración', INICIO = '../../inicio.html?elegir';
 const $ = s => document.querySelector(s);
@@ -61,12 +61,62 @@ function resumen() {
     margenes: { masa_g: k.mtow != null ? k.mtow - k.masa : null, volumen_m3: k.volMax ? k.volMax - k.vol : null, electrico_pct: e.margenP ?? null, energia_pct: e.margenE ?? null },
     mtow_g: k.mtow ?? null, masa_g: k.masa, cdg_pct: k.cdg, cdgDesv_pct: k.desv, cdgTol_pct: k.tol, margenElecMin_pct: e.min ?? null,
     sistemas: (k.sistemas || []).map(s => ({ id: s.id, nombre: s.nombre, masa_g: s.masa, asignacion_g: s.asig, volumen_m3: s.vol, asignacion_vol_m3: s.asigVol })),
-    ecoPendientes: (S.cola || []).filter(i => i.estado !== 'APLICADO').length, programa: mo.state?.aeronave?.programa || '',
-    elementos: els.map(x => ({ uid: x.uid, codigo: x.codigo, nombre: x.nombre, tipo: x.tipo, ruta: ruta(x) })) };
+    ecoPendientes: (S.cola || []).filter(i => i.estado !== 'APLICADO').length, programa: mo.state?.aeronave?.programa || '', cambios: cambiosAplicados(mo),
+    elementos: els.map(x => ({ uid: x.uid, codigo: x.codigo, nombre: x.nombre, tipo: x.tipo, ruta: ruta(x), ...(x.bom?.pn ? { pn: x.bom.pn, rev: x.bom.rev || 'A', fuente: x.bom.fuente || 'FAB' } : {}) })),
+    bom: (() => { try { const b = Bom.plana(a); return { pn: b.filas.length, comprados: b.filas.filter(f => f.fuente === 'COMPRA').length, sinPN: b.sinPN.length }; } catch { return null; } })() };
+}
+/* Asignaciones que el Árbitro decide y Requisitos refleja como requisitos SWaP gestionados (L0: aeronave; L1: por sistema). */
+const num = (v, d = 4) => Math.round(v * 10 ** d) / 10 ** d;
+function asignaciones() {
+  const S = window.Store || (typeof Store !== 'undefined' ? Store : null), mo = S?.motor; if (!mo) return {};
+  const a = mo.state.aeronave || {}, k = M.metricas(mo.state), out = {}, prog = a.programa || 'la aeronave';
+  const pon = (clave, o) => { out[clave] = o; };
+  if (a.mtow_g > 0) pon('L0.mtow', { nivel: 'L0', titulo: 'Masa máxima al despegue', texto: `La masa total de ${prog} no superará ${num(a.mtow_g, 1)} g (MTOW).`, valor: num(a.mtow_g, 1), unidad: 'g', dir: '<=' });
+  if (a.volumenMax_m3 > 0) pon('L0.volumen', { nivel: 'L0', titulo: 'Volumen máximo', texto: `El volumen total de ${prog} no superará ${num(a.volumenMax_m3, 5)} m³.`, valor: num(a.volumenMax_m3, 5), unidad: 'm³', dir: '<=' });
+  if (a.cdgIdeal_pct != null && a.cdgTolerancia_pct != null) pon('L0.cdg', { nivel: 'L0', titulo: 'Centro de gravedad longitudinal', texto: `El centro de gravedad longitudinal de ${prog} estará en ${num(a.cdgIdeal_pct, 2)} ± ${num(a.cdgTolerancia_pct, 2)} % de la longitud de referencia.`, valor: `${num(a.cdgIdeal_pct, 2)}±${num(a.cdgTolerancia_pct, 2)}`, unidad: '%', dir: '=' });
+  if (a.margenElecMin_pct > 0) pon('L0.elec', { nivel: 'L0', titulo: 'Margen eléctrico mínimo', texto: `El margen de potencia y de energía de ${prog} no será inferior al ${num(a.margenElecMin_pct, 1)} %.`, valor: num(a.margenElecMin_pct, 1), unidad: '%', dir: '>=' });
+  if (a.autonomia_min > 0) pon('L0.autonomia', { nivel: 'L0', titulo: 'Autonomía eléctrica', texto: `La batería de ${prog} cubrirá la demanda no cubierta por los generadores durante ${num(a.autonomia_min, 0)} min.`, valor: num(a.autonomia_min, 0), unidad: 'min', dir: '>=' });
+  for (const s of k.sistemas || []) {
+    if (s.asig != null) pon('L1.masa.' + s.id, { nivel: 'L1', padreClave: 'L0.mtow', titulo: `Asignación de masa · ${s.nombre}`, texto: `La masa del sistema ${s.nombre} no superará ${num(s.asig, 1)} g.`, valor: num(s.asig, 1), unidad: 'g', dir: '<=' });
+    if (s.asigVol != null) pon('L1.volumen.' + s.id, { nivel: 'L1', padreClave: 'L0.volumen', titulo: `Asignación de volumen · ${s.nombre}`, texto: `El volumen del sistema ${s.nombre} no superará ${num(s.asigVol, 5)} m³.`, valor: num(s.asigVol, 5), unidad: 'm³', dir: '<=' });
+  }
+  return out;
+}
+/* Una decisión por cada cambio de asignaciones: autoridad CCB si cambia algo de nivel L0, foro L1 si solo cambian sistemas. */
+function decisionNueva(previo, ahora, decisiones) {
+  const claves = Object.keys(ahora).filter(c => !previo[c] || String(previo[c].valor) !== String(ahora[c].valor)); if (!claves.length) return null;
+  const S = window.Store || (typeof Store !== 'undefined' ? Store : null), mo = S.motor, eco = mo.historial?.at(-1)?.eco || null;
+  const n = (decisiones.reduce((m, d) => Math.max(m, +String(d.id).slice(2) || 0), 0)) + 1;
+  return { id: 'D-' + String(n).padStart(3, '0'), fecha: new Date().toISOString(), por: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), cuenta: X.ident.cuenta,
+    nivel: claves.some(c => c.startsWith('L0.')) ? 'CCB' : 'L1', eco, claves,
+    texto: claves.map(c => `${ahora[c].titulo}: ${previo[c] ? previo[c].valor + ' → ' : ''}${ahora[c].valor} ${ahora[c].unidad}`).join(' · ') };
+}
+/* Variaciones aplicadas (registro de decisiones del Árbitro): elementos afectados (con sus antecesores) y categoría del
+   cambio, para que V&V marque «re-verificar» las actividades que dependen de ellos y son sensibles a esa categoría. */
+const CAT = a => /^masa/.test(a) ? ['MASA'] : /^[xyz]_mm$/.test(a) ? ['POSICION'] : /^(elec|potencia|capacidad)/.test(a) ? ['ELECTRICO'] : ['GEOMETRIA'];
+function cambiosAplicados(mo) {
+  const st = mo.state, nodo = id => st.nodos?.[id] ? id : st.parametros?.[id]?.nodo || null;
+  const antecesores = id => { const o = []; let x = id, n = 0; while (x && st.nodos?.[x] && n++ < 20) { o.push(x); x = st.nodos[x].padre; } return o; };
+  const L = (typeof Registro !== 'undefined' ? Registro.lista : []) || [];
+  return L.filter(e => e.tipo === 'ECO_APLICADO' && e.datos?.eco).slice(-100).map(e => {
+    const cs = e.datos.cambios || [], els = new Set(), cats = new Set();
+    for (const c of cs) { const n = nodo(c.objetivo); if (n) antecesores(n).forEach(x => els.add(x)); if (st.parametros?.[c.objetivo]) { els.add(c.objetivo); cats.add('GEOMETRIA'); }
+      (c.accion === 'MOD' ? CAT(String(c.atributo || '')) : ['MASA', 'POSICION', 'ELECTRICO']).forEach(k => cats.add(k)); }
+    return { eco: e.datos.eco, fecha: e.fecha, nivel: e.datos.nivel || '', detalle: e.detalle, elementos: [...els], categorias: [...cats] };
+  });
 }
 async function publicar() {
   if (!puedeEditar()) return;
-  try { const r = resumen(); if (!r) return; const j = JSON.stringify(r); if (j === ultimo) return; ultimo = j; await escribirResumen(X.io, X.P, r); }
+  try {
+    const r = resumen(); if (!r) return;
+    const ant = await leerResumen(X.io, X.P).catch(() => null), asig = asignaciones(), decisiones = ant?.decisiones || [];
+    const dec = ant?.asignaciones ? decisionNueva(ant.asignaciones, asig, decisiones) : (Object.keys(asig).length ? { id: 'D-001', fecha: new Date().toISOString(), por: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), cuenta: X.ident.cuenta, nivel: 'CCB', eco: null, claves: Object.keys(asig), texto: 'Línea base inicial de Configuración' } : null);
+    if (dec) decisiones.push(dec);
+    Object.assign(r, { asignaciones: asig, decisiones: decisiones.slice(-200), revision: (ant?.revision || 0) + (dec ? 1 : 0) });
+    const j = JSON.stringify({ ...r, generado: 0 }); if (j === ultimo) return; ultimo = j;
+    await escribirResumen(X.io, X.P, r);
+    if (dec) await MEN.enviarMensaje(X.io, X.P, { tipo: 'asignacion', de: 'configuracion', texto: `${dec.id} (${dec.nivel === 'CCB' ? 'CCB' : 'foro L1'}${dec.eco ? ' · ' + dec.eco : ''}): ${dec.texto}. Requisitos lo refleja como nueva revisión aprobada de los requisitos SWaP gestionados.`, por: dec.por, cuenta: X.ident.cuenta, rol: true }).catch(() => { });
+  }
   catch (e) { console.warn('resumen de Configuración:', e); }
 }
 
