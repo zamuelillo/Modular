@@ -56,7 +56,7 @@ function tplCardHTML(k){
 }
 export function viewChecklists(){
   const cards=Object.keys(S.plantillas).map(env=>tplCardHTML(env)+listasDe(env).map(l=>tplCardHTML("L:"+l.id)).join("")).join("");
-  return `<div class="note h-azul">Cada entorno tiene su plantilla predeterminada y puede tener otras con nombre (p. ej. una para el ensayo #01 SIL y otra para el #02): en la ficha de la actividad se elige cuál usa. Cada ejecución copia la plantilla de su actividad al registrarse, así que los cambios aquí solo afectan a ejecuciones nuevas. El orden es fijo: 1) preparación, 2) ejecución y medidas, que solo se pueden registrar con la preparación cerrada, y 3) cierre. Los puntos que implican documentación (procedimiento, criterios congelados, registros, actas, evaluación, revisión, no conformidad, debriefing) aportan cada uno una sección a un único documento final por ejecución. Un resultado cuenta como evidencia cuando las medidas son posteriores al cierre de la preparación y todos los puntos obligatorios están en OK, o en N/A justificado.</div><div class="toolbar"><button class="btn" data-accion="tplTodas(false)">Plegar todas</button><button class="btn" data-accion="tplTodas(true)">Desplegar todas</button><button class="btn" data-accion="exportChkCSV()">Exportar CSV</button><button class="btn" data-accion="irPlantillaChecklist()">Importar CSV</button></div>${cards}`;
+  return `<div class="note h-azul">Cada entorno tiene su plantilla predeterminada y puede tener otras con nombre (p. ej. una para el ensayo #01 SIL y otra para el #02): en la ficha de la actividad se elige cuál usa. Cada ejecución copia la plantilla de su actividad al registrarse, así que los cambios aquí solo afectan a ejecuciones nuevas. El orden es fijo: 1) preparación, 2) ejecución y medidas, que solo se pueden registrar con la preparación cerrada, y 3) cierre. Los puntos que implican documentación (procedimiento, criterios congelados, registros, actas, evaluación, revisión, no conformidad, debriefing) aportan cada uno una sección a un único documento final por ejecución. Un resultado cuenta como evidencia cuando las medidas son posteriores al cierre de la preparación y todos los puntos obligatorios están en OK, o en N/A justificado.</div><div class="toolbar"><button class="btn primary" data-accion="uiPon('tplCrear',true)">Nueva plantilla</button><button class="btn" data-accion="tplTodas(false)">Plegar todas</button><button class="btn" data-accion="tplTodas(true)">Desplegar todas</button><button class="btn" data-accion="exportChkCSV()">Exportar CSV</button><button class="btn" data-accion="irPlantillaChecklist()">Importar CSV</button></div>${UI.tplCrear?tplFormNueva():""}${cards}`;
 }
 const tplKidDe=k=>String(k).replace(/[^\w-]/g,"_");
 export function addItem(k){
@@ -73,6 +73,20 @@ export function tplGuardarPunto(k,id){const it=itemsDe(k).find(i=>i.id===id); if
   Object.assign(it,{texto:t,fase:gv("te-f"),ob:gv("te-o")==="1",doc:gv("te-d")||null,sub:gv("te-s").split("\n").map(x=>x.trim()).filter(Boolean)}); UI.tplEdit=null; persist(); renderAll();}
 export function tplMover(k,id,d){const a=itemsDe(k), i=a.findIndex(x=>x.id===id), j=i+d; if(i<0||j<0||j>=a.length) return; [a[i],a[j]]=[a[j],a[i]]; persist(); renderAll();}
 export async function delItem(k,id){if(!await askConfirm({titulo:"Eliminar el punto del checklist",texto:"Se quita de la plantilla. Las ejecuciones ya registradas conservan su checklist."})) return; const a=itemsDe(k), i=a.findIndex(x=>x.id===id); if(i>=0) a.splice(i,1); persist(); renderAll();}
+/* Plantillas con nombre: crear desde cero (vacía) o a partir de la predeterminada del entorno */
+function tplFormNueva(){const envs=Object.keys(S.plantillas);
+  return `<div class="panel p stack" style="gap:8px"><h3 style="font-size:16px;margin:0">Nueva plantilla de checklist</h3><div class="formgrid">
+    <label class="f" for="tn-nom">Nombre<input class="inp" id="tn-nom" placeholder="Ej.: SIL · ensayo #01"></label>
+    <label class="f" for="tn-env">Entorno<select class="inp" id="tn-env">${envs.map(e=>`<option value="${esc(e)}">${esc(e)}</option>`).join("")}</select></label>
+    <label class="f" for="tn-base">Contenido inicial<select class="inp" id="tn-base"><option value="vacia">Vacía (se añaden los puntos después)</option><option value="copia">Copia de la predeterminada del entorno</option></select></label></div>
+    <p class="muted" style="margin:0;font-size:12.5px">Para un entorno nuevo, créalo antes en Configuración › Parámetros.</p>
+    <div class="toolbar"><button class="btn primary" data-accion="tplCrear()">Crear</button><button class="btn" data-accion="uiPon('tplCrear',false)">Cancelar</button></div></div>`;}
+export function tplCrear(){const env=gv("tn-env"), nombre=gv("tn-nom").trim(); if(!env) return; if(!nombre){toast("Indica un nombre para la plantilla."); return;}
+  if(listasDe(env).some(l=>l.nombre.toLowerCase()===nombre.toLowerCase())){toast("Ya hay una plantilla con ese nombre en "+env+"."); return;}
+  S.listas=S.listas||[]; const id="L"+Date.now().toString(36);
+  S.listas.push({id,nombre,entorno:env,items:gv("tn-base")==="copia"?JSON.parse(JSON.stringify(S.plantillas[env]||[])):[]});
+  UI.tplCrear=false; UI.tplCard=Object.assign(UI.tplCard||{},{["L:"+id]:true}); persist(); renderAll(); toast(`Plantilla «${nombre}» creada en ${env}.`);
+  setTimeout(()=>{const x=document.getElementById("ti-L_"+id.replace(/[^\w-]/g,"_")); if(x){x.scrollIntoView({block:"center"}); x.focus();}},40);}
 /* Plantillas con nombre */
 export function tplNueva(env,desde){S.listas=S.listas||[]; const id="L"+Date.now().toString(36), base=JSON.parse(JSON.stringify(itemsDe(desde||env)));
   S.listas.push({id,nombre:`${env} · nueva ${listasDe(env).length+1}`,entorno:env,items:base}); UI.tplCard=Object.assign(UI.tplCard||{},{["L:"+id]:true}); persist(); renderAll();
