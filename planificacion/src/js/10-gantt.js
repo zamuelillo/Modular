@@ -122,7 +122,7 @@
                 const who = (i.res || []).map(n => {
                     const o = ri[n], me = o && o.list.find(y => y.i === i), a = allocOf(i, n), over = !isSub(n) && !ms && o && me && isOver(o, me), txt = esc(n) + (a !== 100 ? ' ' + a + '%' : '');
                     return over ? `<span onclick="showOverlap(event,'${esc(i.id)}','${esc(n)}')" title="Sobrecarga: pulsa para ver las tareas solapadas" class="text-red-400 font-bold underline decoration-dotted cursor-pointer">${txt}</span>` : `<span class="${isHire(n) ? 'text-amber-300' : isSub(n) ? 'text-violet-300' : ''}">${txt}</span>`;
-                }).join(', ') || ((i.pr || 0) < 100 && pbsWho(i) ? `<span class="text-slate-500 italic" title="Responsable en la PBS: la actividad no tiene recursos asignados en la planificación">${esc(pbsWho(i))} (PBS)</span>` : '');
+                }).join(', ') || ((i.pr || 0) < 100 && !i.sinRec && pbsWho(i) ? `<span class="text-slate-500 italic" title="Responsable en la PBS: la actividad no tiene recursos asignados en la planificación">${esc(pbsWho(i))} (PBS)</span>` : '');
                 const dateTxt = ms ? esc(fromDay(r.s)) + (r.late ? ` ⚠ +${r.lateDays} d háb.` : '') : '';
                 const label = dateTxt || who ? `<span class="absolute top-2.5 text-[9px] ${r.late ? 'text-red-400' : 'text-slate-400'} whitespace-nowrap" style="${pos(ms ? r.s + 1 : r.e) > 76 && pos(r.s) > 38 ? `right:calc(${100 - pos(r.s)}% + ${ms ? 12 : 5}px)` : `left:calc(${pos(ms ? r.s + 1 : r.e)}% + ${ms ? 12 : 5}px)`}">${dateTxt}${dateTxt && who ? ' · ' : ''}${who ? '👤 ' + who : ''}</span>` : '';
                 const bar = ms

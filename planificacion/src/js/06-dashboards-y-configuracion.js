@@ -182,13 +182,13 @@
             if (ren.length) return uiConfirm(`Cambios de nombre detectados: ${ren.map(([a, b]) => `«${a}» → «${b}»`).join(', ')}. Se actualizarán sus asignaciones. ¿Continuar?`, () => {
                 ren.forEach(([a, b]) => renameRefs(a, b));
                 const ren2 = new Set(ren.map(([a]) => a)), removed2 = team.map(m => m.name).filter(x => !keep.has(x) && !ren2.has(x));
-                removed2.forEach(nm => nodes.forEach(n => { if (n.owner === nm) n.owner = ''; n.team = n.team.filter(x => x !== nm); n.tasks.forEach(t => { if (t.o === nm) t.o = ''; }); }));
+                removed2.forEach(nm => quitarDePlan(nm, nodes)); removed2.forEach(nm => nodes.forEach(n => { if (n.owner === nm) n.owner = ''; n.team = n.team.filter(x => x !== nm); n.tasks.forEach(t => { if (t.o === nm) t.o = ''; }); }));
                 team = inc; done(); dbSave();
             });
             const removed = team.map(m => m.name).filter(x => !keep.has(x));
             const aff = removed.reduce((s, nm) => s + affectedBy(nm, nodes).length, 0);
             const go = () => {
-                removed.forEach(nm => nodes.forEach(n => { if (n.owner === nm) n.owner = ''; n.team = n.team.filter(x => x !== nm); n.tasks.forEach(t => { if (t.o === nm) t.o = ''; }); }));
+                removed.forEach(nm => quitarDePlan(nm, nodes)); removed.forEach(nm => nodes.forEach(n => { if (n.owner === nm) n.owner = ''; n.team = n.team.filter(x => x !== nm); n.tasks.forEach(t => { if (t.o === nm) t.o = ''; }); }));
                 team = inc;
                 done();
             };

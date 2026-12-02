@@ -225,3 +225,29 @@ test('Planificación: reordenar actividades arrastrando en el Gantt y llevarlas 
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Planificación: los recursos que se quitan desaparecen del Gantt (ficha de la actividad y equipo de un nodo)', { timeout: 120000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 6000); await page.evaluate(() => openPlan()); await page.waitForTimeout(500);
+  await page.click('#mode-btn'); await page.waitForTimeout(400);
+  // Desde la ficha: la actividad de una tarea se queda sin recursos (no vuelve el responsable), también tras sincronizar
+  const r = await page.evaluate(async () => {
+    const it = planItems().find(x => x.tk && x.type !== 'ms' && (x.res || []).length), antes = [...it.res];
+    openAct(it.id); await new Promise(r => setTimeout(r, 200));
+    const casillas = [...document.querySelectorAll('#act-body input[id^="ar-"]:checked, #act-body input[id^="ak-"]:checked')].length;
+    document.querySelectorAll('#act-body input[id^="ar-"], #act-body input[id^="ak-"]').forEach(c => { c.checked = false; }); saveAct(); await new Promise(r => setTimeout(r, 300));
+    syncTaskPlan(false); refreshPlanView(); await new Promise(r => setTimeout(r, 200));
+    return { id: it.id, antes, casillas, despues: planItems().find(x => x.id === it.id).res, gantt: antes.some(n => document.querySelector(`[data-fila="a:${it.id}"]`).textContent.includes(n)) };
+  });
+  assert.equal(r.casillas, r.antes.length, 'cada recurso asignado tiene su casilla, también los de fuera del equipo'); assert.deepEqual(r.despues, [], JSON.stringify(r)); assert.equal(r.gantt, false);
+  // Quitar a alguien del equipo de un nodo lo quita de las actividades de ese nodo y de sus hijos
+  const q = await page.evaluate(() => {
+    const it = planItems().find(x => (x.res || []).some(p => !isHire(p) && !isSub(p) && globalNodes[x.nodeId].team.includes(p)));
+    const nm = it.res.find(p => globalNodes[it.nodeId].team.includes(p)), n = globalNodes[it.nodeId];
+    quitarDePlan(nm, allNodes(n)); n.team = n.team.filter(x => x !== nm); syncTaskPlan(false);
+    return { nm, quedan: allNodes(n).flatMap(m => (nodePlans()[m.id] || []).filter(i => (i.res || []).includes(nm))).map(i => i.id) };
+  });
+  assert.deepEqual(q.quedan, [], q.nm);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

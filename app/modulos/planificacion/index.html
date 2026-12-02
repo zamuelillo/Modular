@@ -1261,12 +1261,21 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             toast(`«${old}» → «${nw}»: ${k} asignación(es) actualizada(s).`);
         }
         function setMemberRole(i, value) { if (!team[i]) return; team[i].role = clean(value); teamSave(); dbSave(); renderTeam(); }
+        // Quita a una persona de las actividades de esos nodos (recurso y dedicación). La actividad de una tarea que se queda
+        // sin nadie no vuelve a tomar al responsable.
+        function quitarDePlan(nm, nodes) {
+            const ids = new Set(nodes.map(n => n.id));
+            planItems().forEach(i => { if (!ids.has(i.nodeId) || !(i.res || []).includes(nm)) return;
+                i.res = i.res.filter(x => x !== nm); if (i.alloc) delete i.alloc[nm];
+                if (i.tk && !i.res.some(r => !isHire(r) && !isSub(r))) i.sinRec = true; });
+        }
         function delMember(i) {
             const nm = team[i].name;
             const finish = () => {
                 team = team.filter(m => m.name !== nm);
                 teamSave();
                 Object.values(globalNodes).forEach(n => { n.team = n.team.filter(x => x !== nm); });
+                quitarDePlan(nm, Object.values(globalNodes));
                 persist(); renderTeam(); redraw();
             };
             if (!affectedBy(nm, Object.values(globalNodes)).length) return finish();
@@ -1285,7 +1294,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             const n = globalNodes[id], nm = team[idx] && team[idx].name;
             if (!n || !nm) return;
             if (!n.team.includes(nm)) return update(id, x => { x.team.push(nm); });
-            const drop = () => update(id, x => { x.team = x.team.filter(y => y !== nm); });
+            const drop = () => { quitarDePlan(nm, allNodes(n)); update(id, x => { x.team = x.team.filter(y => y !== nm); }); };
             if (!affectedBy(nm, allNodes(n)).length) return drop();
             openReassign({ nm, nodes: allNodes(n), title: `Quitar a ${nm} de «${n.name}»`, candidates: n.team.filter(y => y !== nm), after: drop });
         }
@@ -1561,13 +1570,13 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             if (ren.length) return uiConfirm(`Cambios de nombre detectados: ${ren.map(([a, b]) => `«${a}» → «${b}»`).join(', ')}. Se actualizarán sus asignaciones. ¿Continuar?`, () => {
                 ren.forEach(([a, b]) => renameRefs(a, b));
                 const ren2 = new Set(ren.map(([a]) => a)), removed2 = team.map(m => m.name).filter(x => !keep.has(x) && !ren2.has(x));
-                removed2.forEach(nm => nodes.forEach(n => { if (n.owner === nm) n.owner = ''; n.team = n.team.filter(x => x !== nm); n.tasks.forEach(t => { if (t.o === nm) t.o = ''; }); }));
+                removed2.forEach(nm => quitarDePlan(nm, nodes)); removed2.forEach(nm => nodes.forEach(n => { if (n.owner === nm) n.owner = ''; n.team = n.team.filter(x => x !== nm); n.tasks.forEach(t => { if (t.o === nm) t.o = ''; }); }));
                 team = inc; done(); dbSave();
             });
             const removed = team.map(m => m.name).filter(x => !keep.has(x));
             const aff = removed.reduce((s, nm) => s + affectedBy(nm, nodes).length, 0);
             const go = () => {
-                removed.forEach(nm => nodes.forEach(n => { if (n.owner === nm) n.owner = ''; n.team = n.team.filter(x => x !== nm); n.tasks.forEach(t => { if (t.o === nm) t.o = ''; }); }));
+                removed.forEach(nm => quitarDePlan(nm, nodes)); removed.forEach(nm => nodes.forEach(n => { if (n.owner === nm) n.owner = ''; n.team = n.team.filter(x => x !== nm); n.tasks.forEach(t => { if (t.o === nm) t.o = ''; }); }));
                 team = inc;
                 done();
             };
@@ -2014,12 +2023,12 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             if ((t.pr || 0) >= 100) return;
             const r = it.res || [];
             if (t.o) {
-                if (!r.length) it.res = [t.o];
+                if (!r.length) { if (!it.sinRec) it.res = [t.o]; }   // sinRec: se le quitaron los recursos a mano; no se vuelve a poner al responsable
                 else if (r[0] !== t.o && !isHire(r[0]) && !isSub(r[0])) {
                     const old = r[0]; it.res = [t.o, ...r.slice(1).filter(x => x !== t.o)];
                     if (it.alloc[old] !== undefined) { it.alloc[t.o] = it.alloc[old]; delete it.alloc[old]; }
                 }
-            } else if (!r.length) it.res = n.owner ? [n.owner] : n.team.slice(0, 1);
+            } else if (!r.length && !it.sinRec) it.res = n.owner ? [n.owner] : n.team.slice(0, 1);
         }
         // Lo editado en la planificación (Gantt, ficha de la actividad) vuelve a la tarea de la PBS
         function itemToTask(it) {
@@ -2534,7 +2543,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                 const who = (i.res || []).map(n => {
                     const o = ri[n], me = o && o.list.find(y => y.i === i), a = allocOf(i, n), over = !isSub(n) && !ms && o && me && isOver(o, me), txt = esc(n) + (a !== 100 ? ' ' + a + '%' : '');
                     return over ? `<span onclick="showOverlap(event,'${esc(i.id)}','${esc(n)}')" title="Sobrecarga: pulsa para ver las tareas solapadas" class="text-red-400 font-bold underline decoration-dotted cursor-pointer">${txt}</span>` : `<span class="${isHire(n) ? 'text-amber-300' : isSub(n) ? 'text-violet-300' : ''}">${txt}</span>`;
-                }).join(', ') || ((i.pr || 0) < 100 && pbsWho(i) ? `<span class="text-slate-500 italic" title="Responsable en la PBS: la actividad no tiene recursos asignados en la planificación">${esc(pbsWho(i))} (PBS)</span>` : '');
+                }).join(', ') || ((i.pr || 0) < 100 && !i.sinRec && pbsWho(i) ? `<span class="text-slate-500 italic" title="Responsable en la PBS: la actividad no tiene recursos asignados en la planificación">${esc(pbsWho(i))} (PBS)</span>` : '');
                 const dateTxt = ms ? esc(fromDay(r.s)) + (r.late ? ` ⚠ +${r.lateDays} d háb.` : '') : '';
                 const label = dateTxt || who ? `<span class="absolute top-2.5 text-[9px] ${r.late ? 'text-red-400' : 'text-slate-400'} whitespace-nowrap" style="${pos(ms ? r.s + 1 : r.e) > 76 && pos(r.s) > 38 ? `right:calc(${100 - pos(r.s)}% + ${ms ? 12 : 5}px)` : `left:calc(${pos(ms ? r.s + 1 : r.e)}% + ${ms ? 12 : 5}px)`}">${dateTxt}${dateTxt && who ? ' · ' : ''}${who ? '👤 ' + who : ''}</span>` : '';
                 const bar = ms
@@ -3324,6 +3333,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                 ${it && ancla(it) ? `<div class="flex items-center gap-2 text-xs text-cyan-300">⚓ Anclado al fin de «${esc(anclaTxt(it))}»<button onclick="closeAct();desanclarHito('${esc(it.id)}')" class="px-2 py-1 rounded border border-cyan-600 text-cyan-300 hover:bg-cyan-900/30">DESANCLAR</button></div>` : ''}
                 <div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs text-slate-400">Recursos${type === 'ms' ? '' : ' y % de dedicación diaria'}</div>${type === 'ms' ? '' : `<button onclick="closeAct();proposeAlloc()" class="px-3 py-1 rounded border border-cyan-600 text-cyan-300 hover:bg-slate-700 text-[11px] font-bold">PROPONER REPARTO</button>`}</div>
                 <div class="space-y-1">${team.map((m, k) => `<div class="flex items-center gap-2 text-xs text-slate-300"><label class="flex items-center gap-2 flex-1"><input type="checkbox" id="ar-${k}" ${it && (it.res || []).includes(m.name) ? 'checked' : ''} class="accent-cyan-500">${esc(m.name)}</label>${type === 'ms' ? '' : `<input id="aa-${k}" type="number" min="1" max="100" value="${it ? allocOf(it, m.name) : 100}" title="% de dedicación" class="${INP} w-16"><span class="text-slate-500">%</span>`}</div>`).join('') || '<span class="italic text-[10px] text-slate-500">Añade personas en ⚙ CONFIGURACIÓN → EQUIPO</span>'}
+                ${((it && it.res) || []).filter(x => !team.some(m => m.name === x) && !isSub(x)).map((x, k) => `<label class="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" id="ak-${k}" data-n="${esc(x)}" checked class="accent-cyan-500">${esc(x)} <span class="text-slate-500">(${isHire(x) ? 'contratación' : 'fuera del equipo del área'})</span></label>`).join('')}
                 <label class="flex items-center gap-2 text-xs text-violet-300"><input type="checkbox" id="ar-sub" ${it && (it.res || []).includes(SUBC) ? 'checked' : ''} class="accent-violet-500">🤝 ${SUBC} (capacidad externa, sin límite)</label>
                 ${it && (it.res || []).filter(isHire).length ? `<div class="text-[11px] text-amber-300">Contratación propuesta: ${esc((it.res || []).filter(isHire).join(', '))}</div>` : ''}</div>`;
             document.getElementById('act-modal').classList.remove('hidden');
@@ -3338,7 +3348,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             const pred = [];
             actCtx.others.forEach((oid, k) => { if (ch('ap-' + k)) pred.push({ id: oid, lag: parseInt(g('al-' + k)) || 0 }); });
             ((old && old.pred) || []).filter(p => !actCtx.others.includes(p.id)).forEach(p => pred.push(p));
-            const keep = ((old && old.res) || []).filter(x => !team.some(m => m.name === x) && !isSub(x)), alloc = {};
+            const keep = [...document.querySelectorAll('#act-body input[id^="ak-"]')].filter(c => c.checked).map(c => c.dataset.n), alloc = {};   // asignados fuera del equipo: se quitan desmarcándolos
             keep.forEach(x => { alloc[x] = allocOf(old, x); });
             team.forEach((m, k) => { if (ch('ar-' + k)) alloc[m.name] = Math.min(100, Math.max(1, parseInt(g('aa-' + k)) || 100)); });
             if (ch('ar-sub')) alloc[SUBC] = 100;
@@ -3346,6 +3356,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             const item = Object.assign({}, old || {}, { id, nodeId, name, type, start: toDay(g('ac-start')) !== null ? g('ac-start') : '', dur: type === 'ms' ? 0 : Math.max(1, Math.round(parseFloat(g('ac-dur'))) || 1), pred, res, alloc, w: type === 'ms' ? 1 : (isNaN(w) ? 1 : Math.max(0, w)), pr: type === 'ms' ? 0 : snapPr(g('ac-pr')) });
             const items = old ? all.map(x => x === old ? item : x) : [...all, item];
             if (schedule({ start: cur().planStart || '', items }).cyc) { document.getElementById('act-err').textContent = 'Esas predecesoras crean una dependencia circular.'; return; }
+            if (item.tk) { if (!res.some(r => !isHire(r) && !isSub(r))) item.sinRec = true; else delete item.sinRec; }
             const arr = nodeItems(nodeId);
             if (old) arr[arr.indexOf(old)] = item; else arr.push(item);
             if (item.tk && itemToTask(item)) commitTaskEdits(); else dbSave();
