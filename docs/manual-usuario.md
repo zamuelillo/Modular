@@ -136,8 +136,10 @@ Debajo aparece un módulo por línea, solo los que puedes ver: icono, tecla, nom
 
 El bloque **Usuarios y roles** aparece plegado. Al desplegarlo se ve la lista de personas del proyecto, con un buscador por nombre o cuenta.
 
+Cada persona ocupa una línea: nombre y cuenta, la insignia de superusuario si lo es y **un indicador por módulo** (su tecla, 1 a 5). Relleno: tiene rol; con borde discontinuo: solo lectura; tachado: sin acceso. Al pasar el ratón por un indicador se ven sus roles; «+n» junto a V&V es el número de funciones de ensayo. **Al pulsar la persona** (o con Intro) se despliegan sus roles y funciones por módulo; al volver a pulsar se pliega. El filtro **Acceso a** muestra quién tiene rol, solo lectura o ningún acceso en un módulo. La explicación completa está en **? Cómo funciona**.
+
 - **Añadir persona**: cuenta de Windows (`DOMINIO\usuario`), nombre tal como debe salir en firmas e informes, y sus roles en cada módulo.
-- **Editar** (o **Ver**, si no puedes gestionarla): cambia los roles de una persona. Cada administrador solo asigna los roles de su módulo; el superusuario, todos.
+- **Editar** (o **Ver**, si no puedes gestionarla): cambia los roles de una persona. Cada módulo es un bloque plegable con su resumen en la cabecera; vienen abiertos los que tienen roles o funciones. Cada administrador solo asigna los roles de su módulo; el superusuario, todos.
 - **Funciones de V&V**: las funciones de ensayo de cada persona (Chief Engineer, Piloto, Calidad…). Pueden darse a personas sin acceso a Vértice, que aparecen solo para firmar.
 - **Qué hace cada rol**: la ayuda de los cuatro roles estándar en cada módulo.
 - **Historial de cambios**: quién dio de alta, cambió o retiró cada rol y cuándo. El registro va firmado y su integridad se comprueba al leerlo.
