@@ -118,7 +118,7 @@ label.f input,label.f select{color:var(--ink)}
 
 /* Cajón de detalle */
 .scrim{position:fixed;inset:0;background:rgba(8,15,14,.35);z-index:20}
-aside.drawer{position:fixed;top:0;right:0;height:100%;width:min(500px,100%);background:var(--surface);border-left:1px solid var(--line);z-index:21;overflow-y:auto;box-shadow:-8px 0 24px rgba(0,0,0,.12)}
+aside.drawer{position:fixed;top:0;right:0;height:100%;width:min(var(--drawer-w,920px),100%);background:var(--surface);border-left:1px solid var(--line);z-index:21;overflow-y:auto;box-shadow:-8px 0 24px rgba(0,0,0,.12)}
 .dhd{position:sticky;top:0;background:var(--surface);padding:14px 16px 10px;border-bottom:1px solid var(--line);display:grid;gap:6px;z-index:1}
 .dhd .x{position:absolute;right:10px;top:10px}
 .dhd h2{font-size:19px;padding-right:44px}
@@ -307,3 +307,8 @@ details.tplcard[open]>summary h3::before,details.chksec[open]>summary h3::before
 .subs{display:inline-flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .subchip{display:inline-flex;align-items:center;gap:4px;font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;color:var(--muted)}
 .subchip .lnk{text-decoration:none;color:var(--muted)}
+
+/* Panel de detalle: más ancho y ajustable arrastrando su borde (se recuerda en este equipo) */
+.drawer-asa{position:sticky;top:0;float:left;margin-left:-1px;width:8px;height:100vh;cursor:ew-resize;z-index:2}
+.drawer-asa:hover,.drawer-asa.activa{background:var(--accent);opacity:.35}
+@media (max-width:760px){.drawer-asa{display:none}}

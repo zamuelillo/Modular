@@ -28,7 +28,7 @@ export function renderDrawer(){
   const {kind,id}=UI.sel;
   const body = kind==="editReq"?editReqView():kind==="editTest"?editTestView():kind==="test"?drawerTest(id):kind==="req"?drawerReq(id):kind==="nc"?drawerNC(id):drawerSS(id);
   const keepScroll = root.querySelector("aside")?root.querySelector("aside").scrollTop:0;
-  root.innerHTML=`<div class="scrim" data-accion="closeDrawer()"></div><aside class="drawer" role="dialog" aria-label="Detalle">${body}</aside>${UI.doc?docViewer():""}${UI.wiz?wizView():""}`;
+  root.innerHTML=`<div class="scrim" data-accion="closeDrawer()"></div><aside class="drawer" role="dialog" aria-label="Detalle"><div class="drawer-asa" title="Arrastra para cambiar el ancho del panel" aria-hidden="true"></div>${body}</aside>${UI.doc?docViewer():""}${UI.wiz?wizView():""}`;
   root.querySelector("aside").scrollTop=keepScroll;
 }
 export const closeBtn=`<button class="btn sm x" data-accion="closeDrawer()" aria-label="Cerrar detalle">Cerrar</button>`;
@@ -146,8 +146,10 @@ export function cycleSub(eid,iid,n){if(lockGuard(eid)) return;const e=exById(eid
 export function setSubNota(eid,iid,n,v){if(lockGuard(eid)) return;const e=exById(eid), it=findItem(eid,iid); if(!it||!it.sub[n]) return; it.sub[n].nota=v; syncSub(it); syncPre(e); persist(); renderAll();}
 export function markPhase(eid,f){if(lockGuard(eid)) return;const e=exById(eid); if(!e) return; e.checklist.forEach(i=>{if(i.fase===f&&i.estado==="pend"&&!(i.sub&&i.sub.length)) i.estado="ok";}); syncPre(e); UI.flash=""; persist(); renderAll();}
 export function saveMeasures(eid){if(lockGuard(eid)) return;const e=exById(eid); if(!e||!preClosed(e)||e.bloqueado) return; const t=S.ensayos.find(x=>x.id===e.ensayo);
-  const v={}; t.criterios.forEach(c=>{const el=document.getElementById(`m-${eid}-${c.id}`); if(el&&el.value!=="") v[c.id]=c.tipo==="cual"?el.value:Number(el.value);});
-  e.valores=v; e.medidoEn=new Date().toISOString(); e.importado=false; e.revs=currentRevs(t); UI.flash=""; persist(); renderAll();}
+  const v={}, obs={}; let falta=null; t.criterios.forEach(c=>{const el=document.getElementById(`m-${eid}-${c.id}`); if(el&&el.value!=="") v[c.id]=c.tipo==="cual"?el.value:Number(el.value);
+    if(c.tipo==="cual"){const o=(document.getElementById(`mo-${eid}-${c.id}`)||{}).value||""; if(o.trim()) obs[c.id]=o.trim(); else if(v[c.id]==="obs"&&!falta) falta=c.nombre;}});
+  if(falta){toast(`Escribe las observaciones de «${falta}»: es obligatorio si cumple con observaciones.`); return;}
+  e.valores=v; if(Object.keys(obs).length) e.obs=obs; else delete e.obs; e.medidoEn=new Date().toISOString(); e.importado=false; e.revs=currentRevs(t); UI.flash=""; persist(); renderAll();}
 export function measureBlock(t,e,ev,pc,ms){
   if(esVeredicto(t)) return verdictBlock(t,e,pc,ms);
   const lock=!pc||e.bloqueado;
@@ -157,7 +159,8 @@ export function measureBlock(t,e,ev,pc,ms){
     :ms?`<div class="note h-verde">Medidas registradas el ${fdt(e.medidoEn)}, después de cerrar la preparación (${fdt(e.preCerradaEn)}).</div>`
     :e.medidoEn?`<div class="note h-ambar">Estas medidas son anteriores al último cierre de la preparación. Vuelve a registrarlas.</div>`:"";
   return `<div class="stack" style="gap:6px">${head}<div class="tblwrap"><table class="ct"><thead><tr><th>Criterio</th><th>Objetivo</th><th>Aceptable</th><th>Límite</th><th>Medido</th><th>Nivel</th></tr></thead><tbody>${t.criterios.map(c=>{const l=ev.per[c.id];
-    if(c.tipo==="cual") return `<tr><td>${esc(c.nombre)} <span class="muted">(cualitativo)</span></td><td colspan="3" class="muted">Cumple · con observaciones · no cumple</td><td><select class="inp" style="padding:4px 6px" id="m-${e.id}-${c.id}" aria-label="Resultado de ${esc(c.nombre)}" ${lock?"disabled":""}><option value="">—</option>${Object.entries(CUAL).map(([k,v])=>`<option value="${k}" ${e.valores[c.id]===k?"selected":""}>${v}</option>`).join("")}</select></td><td>${l?chip(TEST_ST[l].h,TEST_ST[l].lbl):"—"}</td></tr>`;
+    if(c.tipo==="cual") return `<tr><td>${esc(c.nombre)} <span class="muted">(cualitativo)</span></td><td colspan="3" class="muted">Cumple · con observaciones · no cumple</td><td><select class="inp" style="padding:4px 6px" id="m-${e.id}-${c.id}" aria-label="Resultado de ${esc(c.nombre)}" data-cambio="obsVisible('${e.id}','${c.id}',this.value)" ${lock?"disabled":""}><option value="">—</option>${Object.entries(CUAL).map(([k,v])=>`<option value="${k}" ${e.valores[c.id]===k?"selected":""}>${v}</option>`).join("")}</select>
+      <textarea class="inp" rows="2" id="mo-${e.id}-${c.id}" aria-label="Observaciones de ${esc(c.nombre)}" placeholder="Observaciones (obligatorias si cumple con observaciones)" style="margin-top:4px;min-width:220px;font-size:12.5px;${e.valores[c.id]==="obs"||(e.obs&&e.obs[c.id])?"":"display:none"}" ${lock?"disabled":""}>${esc((e.obs&&e.obs[c.id])||"")}</textarea></td><td>${l?chip(TEST_ST[l].h,TEST_ST[l].lbl):"—"}</td></tr>`;
     return `<tr><td>${esc(c.nombre)} <span class="muted">(${esc(c.unidad)})</span></td><td>${sym(c)} ${fmt(c.obj)}</td><td>${sym(c)} ${fmt(c.acc)}</td><td>${sym(c)} ${fmt(c.lim)}</td><td><input class="inp num" style="width:72px;text-align:right;padding:4px 6px" type="number" step="any" id="m-${e.id}-${c.id}" aria-label="Medida de ${esc(c.nombre)}" value="${e.valores[c.id]!==undefined?e.valores[c.id]:""}" ${lock?"disabled":""}></td><td>${l?chip(TEST_ST[l].h,TEST_ST[l].lbl):"—"}</td></tr>`;}).join("")}</tbody></table></div>
     ${lock?"":`<div class="toolbar"><button class="btn primary sm" data-accion="saveMeasures('${e.id}')">${e.importado&&!e.medidoEn?"Confirmar medidas":"Registrar medidas"}</button></div>`}</div>`;
 }
@@ -190,3 +193,15 @@ export async function uploadReport(eid,inp){if(lockGuard(eid)) return; const f=i
 
 /* Asignación desde otros módulos (ES: un módulo no reasigna lo que importa). */
 export function set_drawerTest(v) { drawerTest = v; return v; }
+
+/* Ancho del panel de detalle: arrastrando su borde izquierdo (entre 480 px y el 96 % de la ventana); se recuerda en este equipo. */
+(()=>{const K="vv-drawer-w", pon=w=>document.documentElement.style.setProperty("--drawer-w",Math.round(w)+"px");
+  try{const w=+localStorage.getItem(K); if(w) pon(w);}catch(e){}
+  let arr=null;
+  document.addEventListener("pointerdown",e=>{const a=e.target.closest&&e.target.closest(".drawer-asa"); if(!a||e.button) return; arr={a}; a.classList.add("activa"); e.preventDefault();});
+  document.addEventListener("pointermove",e=>{if(!arr) return; pon(Math.min(innerWidth*0.96,Math.max(480,innerWidth-e.clientX)));});
+  document.addEventListener("pointerup",()=>{if(!arr) return; arr.a.classList.remove("activa"); arr=null; try{localStorage.setItem(K,parseInt(getComputedStyle(document.documentElement).getPropertyValue("--drawer-w"))||"");}catch(e){}});
+})();
+
+/* Observaciones de un criterio cualitativo: el campo aparece al elegir «Cumple con observaciones» (y se puede usar con cualquier resultado). */
+export function obsVisible(eid,cid,v){const t=document.getElementById(`mo-${eid}-${cid}`); if(!t) return; if(v==="obs"||t.value.trim()){t.style.display=""; if(v==="obs") t.focus();} else t.style.display="none";}

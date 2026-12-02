@@ -355,11 +355,11 @@ Una actividad es un ensayo, un análisis, una inspección o una demostración qu
 
 ### Ejecuciones
 
-Una ejecución es una vez que se hace una actividad, en una aeronave y, opcionalmente, en una campaña.
+Una ejecución es una vez que se hace una actividad, en una aeronave y, opcionalmente, en una campaña. Su ficha se abre en el panel lateral, que se puede ensanchar arrastrando su borde izquierdo.
 
 1. **Nueva ejecución** desde la ficha de la actividad: aeronave, campaña, configuración de lanzamiento (segmento tierra) y personas en cada función.
 2. **Checklist** por fases: antes, durante y después del ensayo. Cada punto se marca como pendiente, OK, KO o N/A (teclas 1 a 4). Un punto puede tener subtareas. **Marcar fase** da por buenos los pendientes de una fase.
-3. **Medidas**: el valor de cada criterio. Vértice calcula el veredicto (OK, con desviación, degradado o fallo). En los criterios cualitativos se elige cumple, con observaciones o no cumple.
+3. **Medidas**: el valor de cada criterio. Vértice calcula el veredicto (OK, con desviación, degradado o fallo). En los criterios cualitativos se elige cumple, con observaciones o no cumple; con observaciones, se escriben en el campo que aparece al lado (es obligatorio), quedan firmadas con la ejecución y salen en los documentos.
 4. **Adjuntos de la ejecución**: como en la actividad (registros de vuelo, vídeos, fotos…). Con la ejecución cerrada ya no se añaden ni se quitan.
 4. **Evidencias**: ficheros adjuntos, con su huella.
 5. **Firmas**: cuando la ejecución es válida, firman las funciones que exige su checklist (siempre el Responsable del ensayo y el Revisor independiente; además, según los documentos, Director de ensayo, Inspector, Piloto, Calidad…). Cada firmante usa su frase de paso.
@@ -391,7 +391,7 @@ Una campaña agrupa ejecuciones de un periodo (por ejemplo, «Ensayos en vuelo d
 ### Configuración
 
 - **Proyecto, campañas y aeronaves**: nombre y fase del proyecto, campañas, y aeronaves con su número de serie, estado y configuración por subsistema.
-- **Parámetros**: niveles, subsistemas, criticidades, entornos, plantillas de checklist por entorno, (en la pestaña Checklists: además de la predeterminada de cada entorno, plantillas con nombre que se **duplican**, **renombran** y **eliminan**; cada punto se **edita** —texto, fase, tipo y sección del documento—, se **reordena** con ↑ ↓ y sus subpuntos se quitan con ✕; **PDF** saca la plantilla para imprimirla y rellenarla a mano. Las ejecuciones ya registradas conservan su checklist), política de firma cualificada y si reabrir requiere Calidad. Cambiar la criticidad pide confirmación; renombrar un subsistema se propaga; no se puede quitar uno en uso.
+- **Parámetros**: niveles, subsistemas, criticidades, entornos, plantillas de checklist por entorno, (en la pestaña Checklists: además de la predeterminada de cada entorno, plantillas con nombre que se **crean** con **Nueva plantilla** —vacías o como copia de la predeterminada—, se **duplican**, **renombran** y **eliminan**; cada punto se **edita** —texto, fase, tipo y sección del documento—, se **reordena** con ↑ ↓ y sus subpuntos se quitan con ✕; **PDF** saca la plantilla para imprimirla y rellenarla a mano. Las ejecuciones ya registradas conservan su checklist), política de firma cualificada y si reabrir requiere Calidad. Cambiar la criticidad pide confirmación; renombrar un subsistema se propaga; no se puede quitar uno en uso.
 - **Segmento tierra**: tipos de equipo con sus campos (texto, número, lista, ángulo), equipos por número de serie y configuraciones de lanzamiento (catapulta y boosters con orden y retardo). La configuración elegida se copia en la ejecución y en el informe.
 - **Datos**: importar y exportar requisitos, actividades y resultados (CSV y Excel), configuración (JSON), copias de seguridad y restaurar el ejemplo.
 
