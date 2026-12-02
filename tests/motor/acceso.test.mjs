@@ -33,15 +33,15 @@ test('acceso: con rol, solo lectura concedida o sin acceso; el superusuario lo v
 test('CSV de usuarios: exportar, analizar con errores por línea, añadir, cambiar y sustituir', async () => {
   const io = await demo(); let R = await registro(io);
   const csv = PR.usuariosACsv(R), cab = csv.split('\n')[0];
-  assert.equal(cab, 'cuenta;nombre;superusuario;requisitos;vv;planificacion;calificacion;roadmap;funciones_vv');
+  assert.equal(cab, 'cuenta;nombre;superusuario;requisitos;vv;planificacion;calificacion;roadmap;cuadro;funciones_vv');
   // Volver a cargar lo exportado no cambia nada
   assert.ok(PR.analizarCsvUsuarios(R, ana.cuenta, csv).filas.every(f => f.accion === 'igual'), 'exportar e importar es estable');
   const nuevo = [cab,
-    'DEMO\\pablo;Pablo Ortiz;;Técnico;lectura;;rev|lectura;;',
-    'DEMO\\luis;Luis Gómez;;admin|tec;tec;;;;resp',
-    ';Piloto externo;;;;;;;Piloto',
-    'DEMO\\mal;Mal;;jefe;;;;;',
-    ';;;;;;;;'].join('\n');
+    'DEMO\\pablo;Pablo Ortiz;;Técnico;lectura;;rev|lectura;;;',
+    'DEMO\\luis;Luis Gómez;;admin|tec;tec;;;;;resp',
+    ';Piloto externo;;;;;;;;Piloto',
+    'DEMO\\mal;Mal;;jefe;;;;;;',
+    ';;;;;;;;;'].join('\n');
   const a = PR.analizarCsvUsuarios(R, ana.cuenta, nuevo);
   assert.deepEqual(a.filas.map(f => [f.linea, f.accion]), [[2, 'alta'], [3, 'cambio'], [4, 'alta'], [5, 'error']]);
   assert.match(a.filas[3].errores.join(), /rol desconocido «jefe»/);

@@ -29,7 +29,8 @@ test('nuevo módulo: se crea sin tocar el motor y el motor lo usa entero', async
   const MOD = await imp('motor/modulos.js'), PR = await imp('motor/proyecto.js'), { IoSimulado, KvMemoria } = await imp('motor/almacen/io.js');
   const previos = fs.readdirSync(path.join(RAIZ, 'app/modulos'), { withFileTypes: true }).filter(d => d.isDirectory()).length;
   assert.ok(MOD.ids().includes('prueba') && MOD.ids().length === previos + 1);
-  assert.equal(MOD.modulo('prueba').tecla, String(previos + 1)); assert.equal(MOD.entrada('prueba'), 'modulos/prueba/index.html');
+  const usadas = new Set(MOD.ids().filter(i => i !== 'prueba').map(i => MOD.modulo(i).tecla));   // la primera tecla libre
+  assert.equal(MOD.modulo('prueba').tecla, String([...'123456789'].find(t => !usadas.has(t)))); assert.equal(MOD.entrada('prueba'), 'modulos/prueba/index.html');
   assert.equal(MOD.leerRef('prb:E-1').modulo, 'prueba');
 
   // Demo: la parte de cada módulo y el registro con los roles que declara el manifiesto

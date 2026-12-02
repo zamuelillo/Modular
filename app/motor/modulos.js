@@ -41,11 +41,13 @@ export const claveFunciones = id => porClave(id)?.registro?.claveFunciones || nu
 export const idRol = (id, estandar) => porClave(id)?.roles?.[estandar] || null;
 export const estandarDe = (id, guardado) => Object.entries(porClave(id)?.roles || {}).find(([, g]) => g === guardado)?.[0] || null;
 /* { guardado: nombre estándar } (compatibilidad: ROLES_REQ). */
-export const rolesFijos = id => Object.fromEntries(ORDEN_ROLES.filter(e => porClave(id)?.roles?.[e]).map(e => [porClave(id).roles[e], ROLES_ESTANDAR[e].nombre]));
+/* Un módulo puede dar a un rol estándar un nombre propio (manifiesto «nombresRoles», p. ej. { "rev": "Dirección" }). */
+const nombreEst = (m, e) => m?.nombresRoles?.[e] || ROLES_ESTANDAR[e].nombre;
+export const rolesFijos = id => Object.fromEntries(ORDEN_ROLES.filter(e => porClave(id)?.roles?.[e]).map(e => [porClave(id).roles[e], nombreEst(porClave(id), e)]));
 /* Los cuatro roles del módulo: [{ id (guardado), estandar, nombre, desc, ayuda }]. */
 export function catalogo(R, id) {
   const m = porClave(id); if (!m) return [];
-  return ORDEN_ROLES.filter(e => m.roles?.[e]).map(e => ({ id: m.roles[e], estandar: e, nombre: ROLES_ESTANDAR[e].nombre, desc: ROLES_ESTANDAR[e].desc, ayuda: m.ayudaRoles?.[e] || '' }));
+  return ORDEN_ROLES.filter(e => m.roles?.[e]).map(e => ({ id: m.roles[e], estandar: e, nombre: nombreEst(m, e), desc: m.nombresRoles?.[e] ? (m.ayudaRoles?.[e] || ROLES_ESTANDAR[e].desc) : ROLES_ESTANDAR[e].desc, ayuda: m.ayudaRoles?.[e] || '' }));
 }
 /* Funciones propias del módulo (V&V: funciones de ensayo). El catálogo puede ampliarse en el registro. */
 export function funciones(R, id) {
