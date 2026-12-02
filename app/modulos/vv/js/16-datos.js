@@ -81,7 +81,7 @@ export function applyRT(){
   S.ensayos=t.out; S.ejecuciones=S.ejecuciones.filter(e=>ids.has(e.ensayo)); UI.sel=null; persist(); renderAll();
   document.getElementById("rt-msg").innerHTML=`<div class="note h-verde">Aplicado: ${pl(t.out.length,"actividad","actividades")}.${lost.length?` Se han retirado ${pl(lost.length,"ejecución","ejecuciones")} de actividades que ya no existen.`:""}</div>`;
 }
-export function newChecklist(env,estado){return (S.plantillas[env]||[]).map(i=>{const d=subDefault(i); const o={...i,estado,nota:""}; if(d&&d.length) o.sub=d.map(t=>({t,estado,nota:""})); else delete o.sub; return o;});}
+export function newChecklist(env,estado,listaId){const L=listaId&&(S.listas||[]).find(l=>l.id===listaId&&l.entorno===env); return ((L&&L.items)||S.plantillas[env]||[]).map(i=>{const d=subDefault(i); const o={...i,estado,nota:""}; if(d&&d.length) o.sub=d.map(t=>({t,estado,nota:""})); else delete o.sub; return o;});}
 export function nextExecId(){let m=0; S.ejecuciones.forEach(e=>{const n=parseInt(String(e.id).replace(/^E/,""))||0; if(n>m)m=n;}); return "E"+(m+1)+"-"+Math.random().toString(36).slice(2,5);}
 export function importCSV(){
   const out=document.getElementById("csv-msg");
@@ -105,7 +105,7 @@ export function importCSV(){
     groups.get(key).valores[cr.id]=v;
   });
   const n0=S.ejecuciones.length;
-  groups.forEach(g=>S.ejecuciones.push({id:nextExecId(),ensayo:g.t.id,fecha:g.fecha,hw:g.hw||"—",sw:g.sw||"—",operador:"Importación CSV",firmantes:{},asistentes:[],aeronave:"",configSnap:null,valores:g.valores,checklist:newChecklist(g.t.entorno,"pend"),bloqueado:false,motivo:"",importado:true,medidoEn:null,preCerradaEn:null}));
+  groups.forEach(g=>S.ejecuciones.push({id:nextExecId(),ensayo:g.t.id,fecha:g.fecha,hw:g.hw||"—",sw:g.sw||"—",operador:"Importación CSV",firmantes:{},asistentes:[],aeronave:"",configSnap:null,valores:g.valores,checklist:newChecklist(g.t.entorno,"pend",g.t.lista),bloqueado:false,motivo:"",importado:true,medidoEn:null,preCerradaEn:null}));
   S.ejecuciones.slice(n0).forEach(e=>{e.campana=defaultCamp(e);});
   persist(); renderAll();
   const o=document.getElementById("csv-msg");

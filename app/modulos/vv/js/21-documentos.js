@@ -3,7 +3,7 @@ import * as __este from './21-documentos.js';
 import {
   FASES, HEALTH, LVL_REQ, LVL_TEST, METODO, TEST_ST, TIPO_ACT, VEREDICTO, esVeredicto, tipoOf, // 00-config.js
   C, S, UI, persist, // 02-estado.js
-  esc, fdate, fdt, fmt, hchip, pl, sym, tchip, // 03-utilidades.js
+  esc, fdate, fdt, fmt, hchip, medidoTxt, pl, sym, tchip, umbral, // 03-utilidades.js
   ancestorsReq, execEval, impactOfTest, progress, validityInfo, // 04-motor.js
   ESTL, SUB_DEFAULT, // 05-esquema.js
   renderAll, // 10-render.js
@@ -38,7 +38,7 @@ export function buildDoc(k,t,e){
   const ev=execEval(t,e), ct=C.test[t.id], [,vtxt]=validityInfo(e);
   const objeto={h:"Objeto",list:t.verifica.map(r=>`${r}: ${C.R[r]?C.R[r].texto:""}`)};
   const critT=(meas)=>({table:{cols:["Criterio","Unidad","Objetivo","Aceptable","Límite"].concat(meas?["Medido","Nivel"]:[]),
-    rows:t.criterios.map(c=>[c.nombre,c.unidad,`${sym(c)} ${fmt(c.obj)}`,`${sym(c)} ${fmt(c.acc)}`,`${sym(c)} ${fmt(c.lim)}`].concat(meas?[fmt(e.valores[c.id]),ev.per[c.id]?TEST_ST[ev.per[c.id]].lbl:"—"]:[]))}});
+    rows:t.criterios.map(c=>[c.nombre,c.tipo==="cual"?"cualitativo":c.unidad,umbral(c,"obj"),umbral(c,"acc"),umbral(c,"lim")].concat(meas?[medidoTxt(c,e.valores[c.id]),ev.per[c.id]?TEST_ST[ev.per[c.id]].lbl:"—"]:[]))}});
   const nivel=ev.lvl?`${TEST_ST[ev.lvl].lbl}${ev.score!==null?` (puntuación ${ev.score} / 100)`:""}`:"Sin evaluar";
   const imp=impactOfTest(t.id);
   switch(k){
@@ -83,7 +83,7 @@ export function buildFinal(t,e){
   if((e.aceptaciones||[]).length) secs.push({part:`${++n}. Cambios aceptados sin re-verificar`},{table:{cols:["Fecha","Cambios","Análisis de impacto","Aceptado por"],rows:e.aceptaciones.map(a=>[fdt(a.fecha),(a.cambios||[]).join("; "),a.motivo,authorLabel(a.autor)])}});
   const sus=suspectInfo(t,e); if(sus.length) secs.push({part:`${++n}. Cambios pendientes de re-verificación`},{list:sus});
   if(!kinds.includes("eval")&&esVeredicto(t)) secs.push({part:`${++n}. Veredicto`},{kv:[["Veredicto",VEREDICTO[e.veredicto]||"Sin registrar"],["Conclusión",e.conclusion||"—"],["Informe adjunto",e.adjunto?e.adjunto.nombre:"Ninguno"]]});
-  else if(!kinds.includes("eval")) secs.push({part:`${++n}. Medidas`},{table:{cols:["Criterio","Medido","Nivel"],rows:t.criterios.map(c=>[c.nombre,`${fmt(e.valores[c.id])} ${c.unidad}`,ev.per[c.id]?TEST_ST[ev.per[c.id]].lbl:"—"])}});
+  else if(!kinds.includes("eval")) secs.push({part:`${++n}. Medidas`},{table:{cols:["Criterio","Medido","Nivel"],rows:t.criterios.map(c=>[c.nombre,c.tipo==="cual"?medidoTxt(c,e.valores[c.id]):`${fmt(e.valores[c.id])} ${c.unidad}`,ev.per[c.id]?TEST_ST[ev.per[c.id]].lbl:"—"])}});
   secs.push({part:`${++n}. Checklist de validación`},{table:{cols:["Fase","Punto","Oblig.","Estado"],rows:e.checklist.flatMap(i=>[[FASES[i.fase],i.texto+(i.nota?` (${i.nota})`:""),i.ob?"Sí":"No",ESTL[i.estado]],...(i.sub||[]).map(x=>["","   · "+x.t+(x.nota?` (${x.nota})`:""),"",ESTL[x.estado]])])}});
   ["Responsable del ensayo","Revisor independiente (distinto del responsable)"].forEach(fm=>{if(!firmas.includes(fm)) firmas.push(fm);});
   const hash=execHash(t,e), closed=isClosed(t,e);

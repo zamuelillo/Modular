@@ -6,6 +6,7 @@ import {
   esc, pl, // 03-utilidades.js
   clone, // 05-esquema.js
   askConfirm, // 09-gestion.js
+  listasDe, // 15-checklists.js
   closeDrawer, renderAll, select, // 10-render.js
   closeBtn, // 17-detalle.js
   parseNum, // 20-asistente.js
@@ -28,6 +29,7 @@ export function deriveReq(pid){const p=S.requisitos.find(x=>x.id===pid); const l
   const sameLevel=S.requisitos.filter(r=>r.nivel===next.req).length+1;
   openReqEditor(null,{nivel:next.req,padre:p.id,ss:p.ss,crit:p.crit,id:`${next.req}-${String(sameLevel).padStart(2,"0")}`});}
 export function fset(k,v,rerender){UI.form[k]=v; if(rerender) renderAll();}
+const listaOk=f=>!!f.lista&&listasDe(f.entorno).some(l=>l.id===f.lista);
 export function descendantsOf(id){const out=[]; S.requisitos.filter(r=>r.padre===id).forEach(k=>out.push(k.id,...descendantsOf(k.id))); return out;}
 export function editReqView(){
   const f=UI.form, lv=S.niveles||DEF_NIVELES, P=S.params||DEF_PARAMS;
@@ -86,8 +88,8 @@ export async function delReq(){
 }
 export function openTestEditor(id,preset){
   const t=id?S.ensayos.find(x=>x.id===id):null; const lv=S.niveles||DEF_NIVELES; const envs=Object.keys(S.plantillas||{});
-  let base={mode:"test",isNew:true,orig:null,id:"",nivel:lv.length?lv[lv.length-1].test:"",nombre:"",entorno:envs[0]||"",verifica:[],subsistemas:[],criterios:[{id:"c1",nombre:"",unidad:"",dir:"<=",obj:"",acc:"",lim:""}],motivo:"",errs:[],tipo:"ensayo",conCrit:true};
-  if(t) base={mode:"test",isNew:false,orig:t.id,id:t.id,nivel:t.nivel,nombre:t.nombre,entorno:t.entorno,verifica:[...t.verifica],subsistemas:[...t.subsistemas],criterios:clone(t.criterios),motivo:"",errs:[],tipo:tipoOf(t),conCrit:t.criterios.length>0};
+  let base={mode:"test",isNew:true,orig:null,id:"",nivel:lv.length?lv[lv.length-1].test:"",nombre:"",entorno:envs[0]||"",verifica:[],subsistemas:[],criterios:[{id:"c1",nombre:"",unidad:"",dir:"<=",obj:"",acc:"",lim:""}],motivo:"",errs:[],tipo:"ensayo",lista:"",conCrit:true};
+  if(t) base={mode:"test",isNew:false,orig:t.id,id:t.id,nivel:t.nivel,nombre:t.nombre,entorno:t.entorno,verifica:[...t.verifica],subsistemas:[...t.subsistemas],criterios:clone(t.criterios),motivo:"",errs:[],tipo:tipoOf(t),lista:t.lista||"",conCrit:t.criterios.length>0};
   else if(preset){Object.assign(base,preset);
     if(preset.verifica&&preset.verifica.length){const r=S.requisitos.find(x=>x.id===preset.verifica[0]); if(r){const n=lv.find(x=>x.req===r.nivel); if(n) base.nivel=n.test; base.subsistemas=[r.ss];
       const ty=(METODO_TIPOS[r.metodo]||["ensayo"])[0]; if(!preset.tipo) applyTipo(base,ty);
@@ -102,6 +104,7 @@ export function applyTipo(f,ty){f.tipo=ty; const envs=Object.keys(S.plantillas||
   f.conCrit=ty==="ensayo";}
 export function ftipo(ty){const f=UI.form; const auto=f.isNew&&(!f.id||f.id===nextActId(f)); applyTipo(f,ty); if(auto) f.id=nextActId(f); renderAll();}
 export function fcrit(i,k,v){UI.form.criterios[i][k]=v;}
+export function fcritTipo(i,v){const c=UI.form.criterios[i]; if(v==="cual") c.tipo="cual"; else delete c.tipo; renderAll();}
 export function fcritAdd(){const c=UI.form.criterios; let m=0; c.forEach(x=>{const n=parseInt(String(x.id).replace(/\D/g,""))||0; if(n>m) m=n;}); c.push({id:"c"+(m+1),nombre:"",unidad:"",dir:"<=",obj:"",acc:"",lim:""}); renderAll();}
 export function fcritDel(i){UI.form.criterios.splice(i,1); renderAll();}
 /* Añade los criterios de aceptación de los requisitos que verifica la actividad (sin duplicar por nombre). */
@@ -122,7 +125,8 @@ export function editTestView(){
       <label class="f" for="ft-tipo">Tipo<select class="inp" id="ft-tipo" data-cambio="ftipo(this.value)">${Object.entries(TIPO_ACT).map(([k,v])=>o(k,f.tipo,v)).join("")}</select></label>
       <label class="f" for="ft-id">Identificador<input class="inp mono" id="ft-id" value="${esc(f.id)}" ${f.isNew?"":"disabled"} data-cambio="fsetId(this.value)"></label>
       <label class="f" for="ft-niv">Nivel de la V<select class="inp" id="ft-niv" data-cambio="fset('nivel',this.value)">${lv.map(n=>o(n.test,f.nivel,n.testNombre)).join("")}</select></label>
-      <label class="f" for="ft-env">Entorno<select class="inp" id="ft-env" data-cambio="fset('entorno',this.value)">${envs.map(x=>o(x,f.entorno)).join("")}</select></label>
+      <label class="f" for="ft-env">Entorno<select class="inp" id="ft-env" data-cambio="fset('entorno',this.value,true)">${envs.map(x=>o(x,f.entorno)).join("")}</select></label>
+      <label class="f" for="ft-lista">Checklist<select class="inp" id="ft-lista" data-cambio="fset('lista',this.value)"><option value="">Predeterminada de ${esc(f.entorno)}</option>${listasDe(f.entorno).map(l=>`<option value="${esc(l.id)}" ${f.lista===l.id?"selected":""}>${esc(l.nombre)}</option>`).join("")}</select></label>
     </div>
     <label class="f" for="ft-no">Nombre<input class="inp" id="ft-no" value="${esc(f.nombre)}" data-cambio="fset('nombre',this.value)"></label>
     <div class="sec"><h3>Requisitos que verifica</h3><div class="causes">${f.verifica.map(r=>`<span class="idchip" data-accion="fver('${esc(r)}',false)" title="Quitar">${esc(r)} ×</span>`).join("")||'<span class="muted" style="font-size:13px">Ninguno todavía.</span>'}</div>
@@ -130,7 +134,7 @@ export function editTestView(){
     <div class="sec"><h3>Subsistemas implicados</h3><div class="asis">${S.subsistemas.map((x,k)=>`<label for="fts-${k}"><input type="checkbox" id="fts-${k}" ${f.subsistemas.includes(x.id)?"checked":""} data-cambio="fss('${esc(x.id)}',this.checked)"><span><span class="mono">${esc(x.id)}</span> ${esc(x.nombre)}</span></label>`).join("")}</div></div>
     ${f.tipo!=="ensayo"?`<label style="display:flex;gap:8px;align-items:center;font-size:13.5px"><input type="checkbox" id="ft-cc" ${f.conCrit?"checked":""} data-cambio="uiPon(['form','conCrit'],this.checked)"> Evaluar con criterios numéricos (si no, se registra un veredicto: cumple, cumple con observaciones o no cumple)</label>${!f.conCrit&&f.verifica.some(id=>((S.requisitos.find(r=>r.id===id)||{}).criterios||[]).length)?`<button class="btn sm" style="align-self:flex-start" data-accion="fcritFromReqs()">Traer criterios de los requisitos</button>`:""}`:""}
     ${f.tipo==="ensayo"||f.conCrit?`<div class="sec"><h3>Criterios de éxito</h3><div class="tblwrap"><table class="wtbl"><thead><tr><th>Criterio</th><th>Unidad</th><th>Sentido</th><th>Objetivo</th><th>Aceptable</th><th>Límite</th><th></th></tr></thead><tbody>
-      ${f.criterios.map((c,i)=>`<tr><td><input class="inp" aria-label="Criterio" value="${esc(c.nombre)}" data-cambio="fcrit(${i},'nombre',this.value)"></td><td><input class="inp" style="width:70px" aria-label="Unidad" value="${esc(c.unidad)}" data-cambio="fcrit(${i},'unidad',this.value)"></td><td><select class="inp" aria-label="Sentido" data-cambio="fcrit(${i},'dir',this.value)">${o("<=",c.dir,"≤ (máximo)")}${o(">=",c.dir,"≥ (mínimo)")}</select></td>${["obj","acc","lim"].map(k=>`<td><input class="inp num" style="width:78px" type="number" step="any" aria-label="${k}" value="${esc(c[k])}" data-cambio="fcrit(${i},'${k}',this.value)"></td>`).join("")}<td><button class="btn sm" data-accion="fcritDel(${i})">Quitar</button></td></tr>`).join("")}
+      ${f.criterios.map((c,i)=>`<tr><td><input class="inp" aria-label="Criterio" value="${esc(c.nombre)}" placeholder="${c.tipo==="cual"?"Ej.: El paracaídas se despliega correctamente":""}" data-cambio="fcrit(${i},'nombre',this.value)"><select class="inp" style="margin-top:4px" aria-label="Tipo de criterio" data-cambio="fcritTipo(${i},this.value)"><option value="num" ${c.tipo!=="cual"?"selected":""}>Numérico</option><option value="cual" ${c.tipo==="cual"?"selected":""}>Cualitativo (cumple / no cumple)</option></select></td>${c.tipo==="cual"?`<td colspan="5" class="muted" style="font-size:12.5px">Se registra en la ejecución: cumple, cumple con observaciones o no cumple.</td>`:`<td><input class="inp" style="width:70px" aria-label="Unidad" value="${esc(c.unidad)}" data-cambio="fcrit(${i},'unidad',this.value)"></td><td><select class="inp" aria-label="Sentido" data-cambio="fcrit(${i},'dir',this.value)">${o("<=",c.dir,"≤ (máximo)")}${o(">=",c.dir,"≥ (mínimo)")}</select></td>${["obj","acc","lim"].map(k=>`<td><input class="inp num" style="width:78px" type="number" step="any" aria-label="${k}" value="${esc(c[k])}" data-cambio="fcrit(${i},'${k}',this.value)"></td>`).join("")}`}<td><button class="btn sm" data-accion="fcritDel(${i})">Quitar</button></td></tr>`).join("")}
       </tbody></table></div><div class="toolbar" style="margin-top:6px"><button class="btn sm" data-accion="fcritAdd()">Añadir criterio</button>${f.verifica.some(id=>((S.requisitos.find(r=>r.id===id)||{}).criterios||[]).length)?`<button class="btn sm" data-accion="fcritFromReqs()">Traer de los requisitos</button>`:""}</div>
       <p class="muted" style="font-size:12px;margin:6px 0 0">Objetivo, aceptable y límite deben ir en orden: de menor a mayor si el sentido es ≤, de mayor a menor si es ≥.</p></div>`:""}
     ${hasEv?`<div class="note h-ambar">Esta actividad tiene evidencias. Si cambias criterios, tipo, entorno o nivel, pasarán a pendientes de re-verificación.</div>
@@ -147,14 +151,15 @@ export function saveTest(){
   if(!lv.some(n=>n.test===f.nivel)) errs.push("Elige un nivel de la V."); if(!(S.plantillas||{})[f.entorno]) errs.push("Elige un entorno con checklist.");
   const useCrit=f.tipo==="ensayo"||f.conCrit; if(!useCrit) f.criterios=[];
   if(useCrit&&!f.criterios.length) errs.push("Añade al menos un criterio de éxito.");
-  const crit=f.criterios.map(c=>{const n={id:c.id,nombre:String(c.nombre).trim(),unidad:String(c.unidad).trim(),dir:c.dir,obj:parseNum(c.obj),acc:parseNum(c.acc),lim:parseNum(c.lim)};
+  const crit=f.criterios.map(c=>{if(c.tipo==="cual"){const n={id:c.id,tipo:"cual",nombre:String(c.nombre).trim()}; if(!n.nombre) errs.push("Todos los criterios necesitan nombre."); return n;}
+    const n={id:c.id,nombre:String(c.nombre).trim(),unidad:String(c.unidad).trim(),dir:c.dir,obj:parseNum(c.obj),acc:parseNum(c.acc),lim:parseNum(c.lim)};
     if(!n.nombre) errs.push("Todos los criterios necesitan nombre.");
     if([n.obj,n.acc,n.lim].some(isNaN)) errs.push(`Criterio «${n.nombre||"sin nombre"}»: objetivo, aceptable y límite deben ser números.`);
     else if(n.dir==="<="?!(n.obj<=n.acc&&n.acc<=n.lim):!(n.obj>=n.acc&&n.acc>=n.lim)) errs.push(`Criterio «${n.nombre}»: los umbrales no están en orden para el sentido ${n.dir==="<="?"≤":"≥"}.`);
     return n;});
   const now=new Date().toISOString();
   if(f.isNew){ if(errs.length){f.errs=[...new Set(errs)]; renderAll(); return;}
-    const t={id:f.id,tipo:f.tipo,nivel:f.nivel,nombre:f.nombre.trim(),entorno:f.entorno,verifica:f.verifica,subsistemas:f.subsistemas,criterios:crit,rev:1,hist:[{rev:1,fecha:now,autor:curAuthor(),cambios:"Alta de la actividad",motivo:""}]};
+    const t={id:f.id,tipo:f.tipo,nivel:f.nivel,nombre:f.nombre.trim(),entorno:f.entorno,verifica:f.verifica,subsistemas:f.subsistemas,criterios:crit,...(listaOk(f)?{lista:f.lista}:{}),rev:1,hist:[{rev:1,fecha:now,autor:curAuthor(),cambios:"Alta de la actividad",motivo:""}]};
     S.ensayos.push(t); persist(); select("test",t.id); return; }
   const t=S.ensayos.find(x=>x.id===f.orig); const ch=[];
   if(stable(t.criterios)!==stable(crit)) ch.push("criterios"); if(tipoOf(t)!==f.tipo) ch.push("tipo"); if(t.entorno!==f.entorno) ch.push("entorno"); if(t.nivel!==f.nivel) ch.push("nivel");
@@ -162,7 +167,7 @@ export function saveTest(){
   if(ch.length&&hasEv&&!f.motivo.trim()) errs.push("Indica el motivo del cambio: hay evidencias que quedarán pendientes de re-verificación.");
   if(errs.length){f.errs=[...new Set(errs)]; renderAll(); return;}
   if(ch.length){t.rev=(t.rev||1)+1; t.hist=t.hist||[]; t.hist.push({rev:t.rev,fecha:now,autor:curAuthor(),cambios:"Cambia "+ch.join(", "),motivo:f.motivo.trim()});}
-  Object.assign(t,{tipo:f.tipo,nivel:f.nivel,nombre:f.nombre.trim(),entorno:f.entorno,verifica:f.verifica,subsistemas:f.subsistemas,criterios:crit});
+  Object.assign(t,{tipo:f.tipo,nivel:f.nivel,nombre:f.nombre.trim(),entorno:f.entorno,verifica:f.verifica,subsistemas:f.subsistemas,criterios:crit}); if(listaOk(f)) t.lista=f.lista; else delete t.lista;
   persist(); select("test",t.id);
 }
 export async function delTest(){const f=UI.form; const nEx=S.ejecuciones.filter(e=>e.ensayo===f.orig).length; if(!await askConfirm({titulo:`Eliminar la actividad ${f.orig}`,texto:nEx?`Se borran también ${pl(nEx,"ejecución","ejecuciones")} con sus firmas y evidencias. No se puede deshacer.`:"La actividad no tiene ejecuciones."})) return;

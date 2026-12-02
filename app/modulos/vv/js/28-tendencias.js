@@ -85,7 +85,7 @@ export function viewTendencias(){
   const last=P[P.length-1], first=P[0], dv=last.verde-first.verde;
   const NK=[{l:"Bloqueantes abiertas",c:"var(--fail)",v:p=>p.nc.bloqueante},{l:"Degradantes abiertas",c:"var(--warn)",v:p=>p.nc.degradante},{l:"Sin impacto abiertas",c:"var(--none)",v:p=>p.nc.sin_impacto}];
   const hasNc=P.some(p=>p.nc.bloqueante+p.nc.degradante+p.nc.sin_impacto+p.nc.cerradas);
-  const acts=S.ensayos.filter(t=>!esVeredicto(t)&&t.criterios.length&&execsOf(t.id).length), t=acts.find(x=>x.id===f.act)||acts.slice().sort((a,b)=>execsOf(b.id).length-execsOf(a.id).length)[0], c=t&&(t.criterios.find(x=>x.id===f.crit)||t.criterios[0]);
+  const numCrit=t=>t.criterios.filter(x=>x.tipo!=="cual"), acts=S.ensayos.filter(t=>!esVeredicto(t)&&numCrit(t).length&&execsOf(t.id).length), t=acts.find(x=>x.id===f.act)||acts.slice().sort((a,b)=>execsOf(b.id).length-execsOf(a.id).length)[0], c=t&&(numCrit(t).find(x=>x.id===f.crit)||numCrit(t)[0]);
   return `<div class="stack">${filt}
     <div class="panel p stack"><div><h2 style="font-size:17px">Requisitos verificados en el tiempo</h2><p class="muted" style="margin:2px 0 0;font-size:13px"><b>${last.verde} de ${H.total}</b> verificados a ${fdate(last.d)}${last.conc?` (${last.conc} con concesión)`:""} · ${dv>=0?"+":""}${dv} desde ${fdate(first.d)}.</p></div>
       ${trStackBars(P,RK,"Requisitos por estado en cada fecha")}${trLegend(RK)}

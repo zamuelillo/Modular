@@ -20,10 +20,10 @@ export const SYNC={sess:Math.random().toString(36).slice(2,8),events:{},sessKey:
 export function stable(o){if(Array.isArray(o)) return "["+o.map(stable).join(",")+"]"; if(o&&typeof o==="object") return "{"+Object.keys(o).filter(k=>o[k]!==undefined).sort().map(k=>JSON.stringify(k)+":"+stable(o[k])).join(",")+"}"; return JSON.stringify(o===undefined?null:o);}
 export function encId(id){let x=String(id).replace(/[^A-Za-z0-9_\-.~:@+]/g,c=>"~"+c.charCodeAt(0).toString(16).padStart(2,"0")); if(!x||x==="."||x==="..") x="~"+x; return x;}
 export const COLLS=["requisitos","ensayos","ejecuciones","firmantes","ncs"];
-export const META_KEYS=["id","proyecto","niveles","params","plantillas","roles","aeronaves","subsistemas","rolesFirma","schema","archivado","campanas","tierra","vinculo"];
+export const META_KEYS=["id","proyecto","niveles","params","plantillas","roles","aeronaves","subsistemas","rolesFirma","schema","archivado","campanas","tierra","vinculo","listas"];
 export function projBase(P){return "proyectos/"+encId(P.id);}
 export function projDocs(P){const base=projBase(P), out={};
-  out[base]={id:P.id,proyecto:P.proyecto,niveles:P.niveles,params:P.params,plantillas:P.plantillas,roles:P.roles,aeronaves:P.aeronaves,subsistemas:P.subsistemas,rolesFirma:P.rolesFirma||null,schema:P.schema||0,archivado:P.archivado||null,campanas:P.campanas||[],tierra:P.tierra||null,vinculo:P.vinculo||null};
+  out[base]={id:P.id,proyecto:P.proyecto,niveles:P.niveles,params:P.params,plantillas:P.plantillas,roles:P.roles,aeronaves:P.aeronaves,subsistemas:P.subsistemas,rolesFirma:P.rolesFirma||null,schema:P.schema||0,archivado:P.archivado||null,campanas:P.campanas||[],tierra:P.tierra||null,vinculo:P.vinculo||null,listas:P.listas||[]};
   COLLS.forEach(k=>(P[k]||[]).forEach((x,i)=>{out[base+"/"+k+"/"+encId(x.id)]=Object.assign({},x,{orden:i});}));
   return out;}
 export function setSt(){const el=document.getElementById("syncst"); if(!el) return;

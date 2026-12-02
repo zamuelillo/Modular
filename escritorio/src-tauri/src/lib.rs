@@ -43,6 +43,19 @@ fn write_b64(path: String, data: String) -> Result<(), String> {
     write_atomic(&path, &bytes)
 }
 
+/// Adjunto de V&V: copia el fichero elegido a la carpeta del proyecto y devuelve su huella SHA-256 y su tamaño.
+#[derive(serde::Serialize)]
+struct Adjunto { sha256: String, bytes: u64 }
+#[tauri::command]
+fn adjuntar(de: String, destino: String) -> Result<Adjunto, String> {
+    use sha2::{Digest, Sha256};
+    let datos = fs::read(&de).map_err(|e| format!("{}: {}", de, e))?;
+    if let Some(dir) = Path::new(&destino).parent() { fs::create_dir_all(dir).map_err(|e| format!("{}: {}", dir.display(), e))?; }
+    write_atomic(&destino, &datos)?;
+    let h = Sha256::digest(&datos);
+    Ok(Adjunto { sha256: h.iter().map(|b| format!("{:02x}", b)).collect(), bytes: datos.len() as u64 })
+}
+
 /// Borra el fichero y, si su carpeta queda vacía, también la carpeta.
 #[tauri::command]
 fn remove_file(path: String) -> Result<(), String> {
@@ -105,8 +118,9 @@ mod requisitos {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
-            write_text, write_b64, remove_file,
+            write_text, write_b64, remove_file, adjuntar,
             requisitos::identidad, requisitos::listar, requisitos::leer, requisitos::escribir, requisitos::copiar,
             requisitos::hora_servidor, requisitos::bloquear, requisitos::renovar, requisitos::liberar,
             requisitos::titular, requisitos::publicar, requisitos::dir_local, requisitos::borrar_prueba
