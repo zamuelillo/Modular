@@ -88,6 +88,19 @@ h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spa
 .mdl .lista button{display:grid;text-align:left;gap:2px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface);color:var(--ink);cursor:pointer;font:inherit}
 .mdl .lista button:hover{border-color:var(--accent)}
 .mdl .err{color:#cc2d27;font-size:13px} .mdl .ok{color:#1d8749;font-size:13px}
+.ajustes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-2px 0 10px}
+.ajustes .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-right:4px}
+.ajb{font:inherit;font-size:12.5px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;background:var(--surface);color:var(--ink);cursor:pointer}
+.ajb:hover{border-color:var(--accent)}
+.lateral{position:fixed;top:0;right:0;bottom:0;width:min(760px,100%);background:var(--surface);color:var(--ink);box-shadow:-12px 0 40px rgba(0,0,0,.25);z-index:40;display:flex;flex-direction:column}
+.lateral-cab{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.lateral-cab h2{margin:0;flex:1;font-family:var(--display);font-size:18px}
+.lateral-cerrar{font:inherit;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);cursor:pointer;padding:2px 9px}
+.lateral-c{padding:12px 16px;overflow:auto;flex:1}
+.lateral .t{width:100%;border-collapse:collapse;font-size:13px}.lateral .t th,.lateral .t td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left}
+.lateral .err{color:#cc2d27;font-size:13px}
+.pv-alta,.pv-csv{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+.pv-alta input,.pv-alta select{font:inherit;font-size:13.5px;border:1px solid var(--line);border-radius:7px;padding:4px 8px;background:var(--surface);color:var(--ink);min-width:0;flex:1 1 120px}
 .demo button{font:inherit;font-size:13px;color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:3px 9px;cursor:pointer;margin-left:6px}
 @media (max-width:760px){.perfil .desc{display:none}.perfil h2{min-width:0}}
 </style>
@@ -97,6 +110,7 @@ h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spa
   <h1>Vértice <span class="muted small" id="version"></span></h1>
   <p class="lead">¿Con qué perfil vas a trabajar?</p>
   <div class="proy" id="proy" hidden></div>
+  <div class="ajustes" id="ajustes" hidden></div>
   <div class="sesion" id="sesion" hidden></div>
   <div class="perfiles" id="perfiles"></div>
   <p class="manuales" id="manuales"></p>
@@ -104,7 +118,6 @@ h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spa
     <label><input type="checkbox" id="recordar"> Entrar siempre con este perfil en este equipo</label>
     <span>Puedes cambiar de perfil en cualquier momento desde la cabecera.</span>
   </div>
-  <details class="usu" id="usu" hidden><summary><b>Usuarios y roles</b><span class="muted small" id="usu-n"></span></summary><div class="usu-c" id="usu-c"></div></details>
   <p class="demo" id="demo" hidden>Demostración en el navegador: todos los módulos comparten una carpeta de proyecto simulada en este navegador. Los usuarios y sus roles son los mismos en todos; cambia de usuario arriba para probar permisos (Marta no tiene roles: ve todo en solo lectura). Ese selector solo existe en la demostración: en la aplicación de escritorio el usuario es tu cuenta de Windows y no se puede cambiar. El proyecto se abre, crea, importa o exporta arriba y vale para todos los módulos. <button type="button" id="reiniciar">Reiniciar los datos de demostración</button></p>
 </main>
 <script type="module" src="motor/inicio.js"></script>

@@ -12,9 +12,9 @@ test('pantalla inicial: los cinco módulos con su tecla, y cada uno con la cabec
   await page.ir('inicio.html?elegir', 2500);
   const tarjetas = await page.$$eval('.perfil h2', e => e.map(x => x.textContent.trim()));
   assert.equal(tarjetas.length, MODULOS.length, JSON.stringify(tarjetas));
-  // Un módulo por línea (independiente de cuántos vea cada usuario), todos visibles sin desplazarse (1400×900); «Usuarios y roles» plegado
+  // Un módulo por línea (independiente de cuántos vea cada usuario), todos visibles sin desplazarse (1400×900); «Usuarios y roles» cerrado (botón de ajustes)
   const caja = await page.evaluate(() => ({ tops: [...new Set([...document.querySelectorAll('.perfil')].map(b => Math.round(b.getBoundingClientRect().top)))],
-    fondo: Math.max(...[...document.querySelectorAll('.perfil')].map(b => b.getBoundingClientRect().bottom)), usu: document.getElementById('usu').open,
+    fondo: Math.max(...[...document.querySelectorAll('.perfil')].map(b => b.getBoundingClientRect().bottom)), usu: !!document.querySelector('.lateral'),
     texto: [...document.querySelectorAll('.perfil')].map(b => b.innerText.replace(/\s+/g, ' ')) }));
   assert.equal(caja.tops.length, MODULOS.length, 'una línea por módulo'); assert.ok(caja.fondo < 900, 'visibles sin desplazarse'); assert.equal(caja.usu, false, 'usuarios plegado');
   assert.ok(await page.$$eval('.perfil', bs => bs.every(b => b.getBoundingClientRect().height < 64)), 'cada módulo en una sola línea');

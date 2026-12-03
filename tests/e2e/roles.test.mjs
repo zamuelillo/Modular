@@ -58,7 +58,7 @@ test('Acceso por módulo: sin rol ni solo lectura, el módulo no aparece ni se a
   assert.match(await page.locator('#sin-modulos').innerText(), /No tienes acceso a Calificación/);
   // Ana (superusuaria) carga un usuario por CSV desde «Usuarios y roles»
   await page.ir('inicio.html?elegir&usuario=' + encodeURIComponent('DEMO\\ana'), 2500);
-  await page.evaluate(() => { const d = [...document.querySelectorAll('details')].find(x => /Usuarios y roles/.test(x.innerText)); if (d) d.open = true; });
+  await page.click('button.ajb[data-ajuste=usuarios]'); await page.waitForSelector('#csv-imp');
   await page.click('#csv-imp');
   const cab = await page.evaluate(async () => (await import('/motor/proyecto.js')).columnasCsvUsuarios().join(';'));
   await page.fill('#c-t', `${cab}\nDEMO\\pablo;Pablo Ortiz;;Técnico;lectura;;;`);
@@ -76,8 +76,7 @@ test('Acceso por módulo: sin rol ni solo lectura, el módulo no aparece ni se a
 test('Usuarios: un indicador por módulo, detalle plegado, filtro por acceso y módulos plegables en la ficha', { timeout: 120000 }, async () => {
   const page = await pagina(E);
   await page.ir('inicio.html?elegir', 2500);
-  await page.evaluate(() => { document.querySelectorAll('details').forEach(d => { if (/usuario/i.test(d.querySelector('summary')?.textContent || '')) d.open = true; }); });
-  await page.waitForTimeout(400);
+  await page.click('button.ajb[data-ajuste=usuarios]'); await page.waitForTimeout(400);
   const nMods = await page.locator('#perfiles .perfil').count();
   // Columnas fijas (persona, módulos, estado y acción), sea cual sea el número de módulos; un indicador por módulo y persona
   assert.equal(await page.locator('table.usu thead th').count(), 4);

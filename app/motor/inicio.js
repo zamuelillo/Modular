@@ -27,7 +27,7 @@ function pintarModulos() {
   // Manuales (app/manuales, generados con herramientas/manuales.py): el general y el de cada módulo; se abren aquí mismo
   $('#manuales').innerHTML = '📖 Manuales: <a href="manuales/general.html">General</a>' + MOD.modulos().map(m => ` · <a href="manuales/${esc(m.id)}.html" data-man="${esc(m.id)}">${esc(m.nombre)}</a>`).join('') + ' · <a href="manuales/arquitectura-uso.html">Cómo se conectan</a>';
   document.addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || document.querySelector('.mdl')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || document.querySelector('.mdl, .lateral')) return;
     const m = MOD.modulos().find(x => x.tecla === e.key); if (m) entrar(m.id);
   });
   (caja.querySelector('.perfil.ultimo') || caja.querySelector('.perfil'))?.focus();
@@ -55,17 +55,16 @@ async function iniciar() {
   X.io = await PR.abrirIo(PR.ESCRITORIO ? null : PR.identidadDemo()); X.ident = await PR.identidad(X.io); X.P = await PR.carpetaProyecto(X.io);
   if (!PR.ESCRITORIO && X.P === PR.CARPETA_DEMO) await PR.asegurarDemo(X.io, X.P);
   X.inf = X.P ? await PR.infoProyecto(X.io, X.P) : null; X.R = X.inf?.registro || null;
-  await pintarProyecto(); await pintarSesion(); await pintarUsuarios();
+  await pintarProyecto(); await pintarSesion(); await pintarAjustesMotor();
 }
-/* Usuarios y roles del proyecto, aquí mismo: el registro común que aplican todos los módulos. */
-async function pintarUsuarios() {
-  const box = $('#usu'), inf = X.inf; if (!X.P || !inf || !(inf.almacen || inf.registro)) { box.hidden = true; return; }
-  box.hidden = false;
-  const cuenta = () => { const n = X.R ? Object.values(X.R.usuarios).filter(u => u.activo).length : 0; $('#usu-n').textContent = X.R ? `${n} personas · los aplican ${MOD.modulos().map(m => m.nombre).join(', ')}` : 'el proyecto todavía no tiene registro de usuarios'; };
-  cuenta();
-  box.open = false;   // siempre plegado al entrar: se despliega al pulsarlo
-  const { montarUsuarios } = await import('./v-usuarios.js');
-  await montarUsuarios($('#usu-c'), { compacto: true, alCambiar: async R => { X.R = R; cuenta(); await pintarSesion(); } });
+/* Ajustes del motor (usuarios y roles, proveedores y socios…): un botón pequeño por ajuste con su panel lateral. */
+async function pintarAjustesMotor() {
+  const caja = $('#ajustes'), inf = X.inf; if (!X.P || !inf || !(inf.almacen || inf.registro)) { caja.hidden = true; return; }
+  caja.hidden = false;
+  const ctx = { io: X.io, P: X.P, R: X.R, ident: X.ident, alCambiar: async R => { X.R = R; ctx.R = R; await pintarSesion(); } };
+  const { pintarAjustes, abrirAjuste } = await import('./ajustes.js');
+  await pintarAjustes(caja, ctx);
+  const pedido = new URLSearchParams(location.search).get('ajuste'); if (pedido) await abrirAjuste(pedido, ctx, caja);
 }
 
 async function pintarProyecto() {
