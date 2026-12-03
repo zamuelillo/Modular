@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+## 2.0.3 · 3 de diciembre de 2026
+
+| Tema | Cambio |
+| --- | --- |
+| Proveedores y socios en el motor | Lista única del proyecto (`proveedores.json`, con revisión, bloqueo e historial): nombre, tipo (Proveedor o Socio), área y contacto, con identificador estable. La editan el superusuario y los administradores; CSV `Nombre;Tipo;Área;Contacto` (y el antiguo `Name;Area;Contact`), añadir o sustituir; quitar es una baja lógica. Planificación la usa en Subcontratación y, la primera vez que se abre, le pasa sus proveedores sin duplicar; su pestaña Proveedores enlaza a la lista del proyecto |
+| Pantalla inicial: ajustes | Fila **Ajustes** con un botón pequeño por ajuste del motor (👥 Usuarios y roles, 🏢 Proveedores y socios) y su contador; cada uno abre su panel lateral (✕ o Escape). «Usuarios y roles» deja de ser un bloque plegable. Enlace directo `inicio.html?elegir&ajuste=<id>` |
+
 ## 2.0.2 · 3 de diciembre de 2026
 
 | Tema | Cambio |

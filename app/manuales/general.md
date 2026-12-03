@@ -100,7 +100,7 @@ Los instaladores de esta versión no están firmados, así que el sistema avisa 
 1. Abre Vértice. Aparece la **pantalla inicial**.
 2. En «Proyecto», pulsa **Nuevo proyecto…**. Elige la carpeta del proyecto dentro de la biblioteca sincronizada e indica el código y el nombre. Vértice crea la parte de cada módulo y el registro de usuarios, contigo como superusuario.
 3. Si te han enviado un proyecto completo, pulsa **Importar proyecto completo…** y elige el fichero `.vertice`.
-4. Despliega **Usuarios y roles** y da de alta a los demás con su cuenta `DOMINIO\usuario` y sus roles en cada módulo.
+4. Abre **Ajustes › Usuarios y roles** y da de alta a los demás con su cuenta `DOMINIO\usuario` y sus roles en cada módulo.
 5. Elige un módulo con su botón o con su tecla (1 a 4).
 
 Los demás usuarios abren Vértice, pulsan **Abrir proyecto…** y eligen la misma carpeta. Desde entonces aparece en «Recientes».
@@ -132,9 +132,15 @@ Debajo aparece un módulo por línea, solo los que puedes ver: icono, tecla, nom
 - Se entra con un clic o pulsando la tecla del módulo: **1** Requisitos, **2** V&V, **3** Planificación, **4** Calificación, 5 Roadmap.
 - Con **Entrar siempre con este perfil en este equipo** activado, Vértice abre directamente ese módulo la próxima vez. Para volver a elegir, usa **Cambiar perfil** en la cabecera.
 
+### Ajustes del proyecto
+
+Bajo el proyecto hay una fila **Ajustes** con un botón pequeño por cada ajuste común a todos los módulos, con su número de elementos: **👥 Usuarios y roles** y **🏢 Proveedores y socios**. Cada botón abre su panel a la derecha; se cierra con ✕ o Escape.
+
+**Proveedores y socios** es la lista del proyecto: nombre, tipo (Proveedor o Socio), área y contacto. La usan Planificación (Subcontratación) y Requisitos (propietario externo). La editan el superusuario y los administradores de cualquier módulo; el resto la ve en solo lectura. Se exporta e importa en CSV (`Nombre;Tipo;Área;Contacto`; también vale el antiguo `Name;Area;Contact` de Planificación), añadiendo o sustituyendo. Quitar un proveedor no lo borra: deja de ofrecerse, pero lo que lo usaba sigue mostrando quién era.
+
 ### Usuarios y roles
 
-El bloque **Usuarios y roles** aparece plegado. Al desplegarlo se ve la lista de personas del proyecto, con un buscador por nombre o cuenta.
+El panel **Usuarios y roles** muestra la lista de personas del proyecto, con un buscador por nombre o cuenta.
 
 Cada persona ocupa una línea: nombre y cuenta, la insignia de superusuario si lo es y **un indicador por módulo** (su tecla, 1 a 5). Relleno: tiene rol; con borde discontinuo: solo lectura; tachado: sin acceso. Al pasar el ratón por un indicador se ven sus roles; «+n» junto a V&V es el número de funciones de ensayo. **Al pulsar la persona** (o con Intro) se despliegan sus roles y funciones por módulo; al volver a pulsar se pliega. El filtro **Acceso a** muestra quién tiene rol, solo lectura o ningún acceso en un módulo. La explicación completa está en **? Cómo funciona**.
 
@@ -464,7 +470,7 @@ En modo edición, **+ Añadir producto** (en el inicio) o **+ Añadir subnivel**
 ### Contrataciones y subcontratación
 
 - **Contrataciones**: los perfiles que hay que contratar, cuando el reparto deja tareas sin cubrir. Para cada uno, las tareas que lo necesitan, el periodo y la carga. **Agrupar en el mínimo de personas** reasigna sin superar el 100 % diario. Incluye el texto del puesto para RR. HH. y el seguimiento de la búsqueda externa (Propuesta → Encargo → Candidatos → Entrevistas → Oferta → Incorporado).
-- **Subcontratación**: lo asignado a «Subcontratación». Cada paquete sigue Propuesto → Solicitud de oferta → Adjudicado → En curso → Entregado, con proveedores de la lista. No se registran importes, y lo subcontratado no cuenta como sobrecarga.
+- **Subcontratación**: lo asignado a «Subcontratación». Cada paquete sigue Propuesto → Solicitud de oferta → Adjudicado → En curso → Entregado, con los proveedores de la lista del proyecto (Ajustes › Proveedores y socios en la pantalla inicial). No se registran importes, y lo subcontratado no cuenta como sobrecarga.
 
 ### Informes, validación y asistente
 
