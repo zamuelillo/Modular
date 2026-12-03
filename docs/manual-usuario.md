@@ -123,7 +123,7 @@ Arriba aparece el proyecto activo (código, nombre y carpeta) y sus acciones:
 | **Nuevo proyecto…** | Crea un proyecto completo en una carpeta: la parte de cada módulo y el registro de usuarios, con quien lo crea como superusuario | Cualquiera |
 | **Importar proyecto completo…** | Trae un fichero `.vertice` (sección 12). Comprueba hashes e integridad antes de escribir nada | Cualquiera, en carpeta vacía; el superusuario, sobre un proyecto existente |
 | **Exportar proyecto completo** | Genera un único fichero `.vertice` con todos los módulos, usuarios, mensajes y trazas | Superusuario y Administrador de Requisitos (el botón explica quién si está desactivado) |
-| **Recientes** | Los últimos proyectos abiertos en este equipo, para cambiar con un clic | — |
+| **Recientes ▾** | Despliega los últimos 10 proyectos abiertos en este equipo: nombre y código, debajo el final de la ruta (la completa al pasar el ratón) y ✕ para quitarlo de la lista. Las carpetas que ya no tienen proyecto se ven atenuadas | — |
 
 ### Elegir módulo
 

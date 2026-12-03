@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+## 2.0.5 · 3 de diciembre de 2026
+
+| Tema | Cambio |
+| --- | --- |
+| Requisitos de DOORS: notas y propietario | Corregido: en un requisito de DOORS cuyo texto no estaba escrito como lo redacta Vértice (p. ej. en minúscula o sin punto), guardar las notas o el propietario regeneraba el texto y se rechazaba como cambio de contenido. Ahora su contenido se guarda tal cual vino de DOORS |
+| Pantalla inicial: recientes | Los proyectos recientes ya no se acumulan como etiquetas con la ruta completa: botón **Recientes ▾** que despliega una lista con nombre y código del proyecto, el final de la ruta (completa al pasar el ratón) y ✕ para quitarlo. Se guardan hasta 10 con su nombre y código; las carpetas que ya no tienen proyecto se ven atenuadas. Se siguen leyendo los recientes guardados por versiones anteriores |
+
 ## 2.0.4 · 3 de diciembre de 2026
 
 | Tema | Cambio |
