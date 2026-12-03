@@ -5,6 +5,7 @@
    ===================================================================== */
 
 import * as M from './modelo.js';
+import * as E from './ears.js';
 
 // ---------------------------------------------------------------- lectura
 
@@ -86,3 +87,107 @@ export function proponerMetodo(valor) {
   return m ? m[0] : '';
 }
 export const partirMetodos = celda => [...new Set(String(celda ?? '').split(/[\/,;\s]+/).map(x => x.trim()).filter(Boolean))];
+
+// ---------------------------------------------------------------- análisis
+
+const clave = (modulo, id) => `${modulo}\u0000${id}`;
+const tituloDe = texto => { const p = String(texto).replace(/\s+/g, ' ').trim().split(' ').slice(0, 8).join(' '); return p.length > 80 ? p.slice(0, 77) + '…' : p; };
+const COMPARADOS = ['titulo', 'texto', 'tipo', 'nivel', 'sistema', 'padre', 'justificacion'];
+
+/* Qué haría cada fila, sin tocar el documento. conf = { modulo, columnas, fijos: { sistema, nivel }, metodos: { valor: { metodo, fase, moc } } }. */
+export function analizar(d, filas, conf, { cuenta } = {}) {
+  const col = conf.columnas || {}, fijos = conf.fijos || {}, metodos = conf.metodos || {};
+  const celda = (f, c) => (col[c] ? f.celdas[col[c]] ?? '' : '').trim();
+  const existentes = new Map(Object.values(d.requisitos).filter(r => r.doors).map(r => [clave(r.doors.modulo, r.doors.id), r]));
+  const sistemas = Object.values(d.sistemas || {}), tipos = d.config?.tipos || M.TIPOS_DEF;
+  const enFichero = new Map(), vistos = new Set();
+  for (const f of filas) { const m = celda(f, 'modulo') || conf.modulo, id = celda(f, 'id'); if (id) { const k = clave(m, id); enFichero.set(k, (enFichero.get(k) || 0) + 1); } }
+  const out = filas.map(f => {
+    const modulo = celda(f, 'modulo') || conf.modulo || '', doorsId = celda(f, 'id'), errores = [], avisos = [], k = clave(modulo, doorsId);
+    const texto = celda(f, 'texto');
+    if (!modulo) errores.push('Falta el módulo de DOORS');
+    if (!doorsId) errores.push('Falta el ID de DOORS');
+    else if (enFichero.get(k) > 1) errores.push(`ID ${doorsId} repetido en el fichero`);
+    if (!texto) errores.push('Falta el texto');
+    const vSis = col.sistema ? celda(f, 'sistema') : null;
+    const sis = vSis === null ? sistemas.find(s => s.uid === fijos.sistema) : sistemas.find(s => norm(s.codigo) === norm(vSis) || norm(s.nombre) === norm(vSis));
+    if (!sis) errores.push(vSis ? `Sistema desconocido: ${vSis}` : 'Falta el sistema');
+    const vNiv = col.nivel ? celda(f, 'nivel').toUpperCase() : fijos.nivel;
+    if (!M.NIVELES.includes(vNiv)) errores.push(vNiv ? `Nivel desconocido: ${vNiv}` : 'Falta el nivel');
+    let tipo = '';
+    if (col.tipo && celda(f, 'tipo')) { const t = tipos.find(x => norm(x.codigo) === norm(celda(f, 'tipo')) || norm(x.nombre) === norm(celda(f, 'tipo'))); if (t) tipo = t.codigo; else avisos.push(`Tipo desconocido: ${celda(f, 'tipo')} (queda sin tipo)`); }
+    let padre = null; const vPad = celda(f, 'padre');
+    if (vPad) {
+      const kp = clave(modulo, vPad);
+      if (existentes.has(kp)) padre = existentes.get(kp).uid; else if (enFichero.has(kp)) padre = { fichero: kp }; else errores.push(`Padre inexistente en el módulo ${modulo}: ${vPad}`);
+    }
+    const planes = [];
+    if (col.metodo) for (const v of partirMetodos(celda(f, 'metodo'))) {
+      const m = metodos[v]; if (!m || !m.metodo) { if (!m) avisos.push(`Método sin correspondencia: ${v}`); continue; }
+      if (!planes.some(p => p.metodo === m.metodo)) planes.push({ metodo: m.metodo, fase: m.fase || d.config?.fases?.[0] || M.FASES_DEF[0], moc: Number.isInteger(+m.moc) ? +m.moc : 4 });
+    }
+    const cur = existentes.get(k);
+    const datos = { titulo: celda(f, 'titulo') || (cur && !col.titulo ? cur.titulo : tituloDe(texto)), texto, tipo: col.tipo ? tipo : (cur ? cur.tipo : ''), nivel: vNiv, sistema: sis?.uid,
+      padre: col.padre ? padre : (cur ? cur.padre : null), justificacion: col.justificacion ? celda(f, 'justificacion') : (cur ? cur.justificacion : ''), notas: celda(f, 'notas') };
+    if (errores.length) return { linea: f.linea, modulo, doorsId, accion: 'error', campos: [], errores, avisos, datos, planes: [] };
+    vistos.add(k);
+    if (!cur) return { linea: f.linea, modulo, doorsId, accion: 'nuevo', campos: [], errores, avisos, datos, planes };
+    const actuales = M.planesDe(d, cur.uid).filter(p => p.estadoVV !== 'Eliminado');
+    if (col.metodo) for (const p of actuales) if (!planes.some(x => x.metodo === p.metodo)) avisos.push(`El plan de ${M.METODOS[p.metodo] || p.metodo} ya no viene de DOORS: se conserva`);
+    const nuevos = planes.filter(p => !actuales.some(x => x.metodo === p.metodo));
+    const campos = COMPARADOS.filter(c => typeof datos[c] === 'object' && datos[c] ? true : !M.igual(cur[c] ?? null, datos[c] ?? null));
+    return { linea: f.linea, modulo, doorsId, uid: cur.uid, accion: campos.length ? 'cambia' : 'igual', campos, errores, avisos, datos, planes: nuevos };
+  });
+  const modulosImportados = new Set(out.filter(x => x.modulo).map(x => x.modulo));
+  const desaparecidos = [...existentes].filter(([k, r]) => modulosImportados.has(r.doors.modulo) && !enFichero.has(k) && r.estado !== 'Eliminado')
+    .map(([, r]) => ({ uid: r.uid, id: r.id, modulo: r.doors.modulo, doorsId: r.doors.id }));
+  const n = a => out.filter(x => x.accion === a).length;
+  return { filas: out, desaparecidos, resumen: { nuevos: n('nuevo'), cambian: n('cambia'), iguales: n('igual'), errores: n('error'), planes: out.reduce((s, x) => s + x.planes.length, 0) } };
+}
+
+// ---------------------------------------------------------------- aplicación
+
+/* Aplica el análisis sobre una copia del documento (para publicarDocumento). Todo o nada. */
+export function aplicarDoors(doc, analisis, conf, { cuenta, fichero = '', eliminarDesaparecidos = false } = {}) {
+  if (analisis.resumen.errores) throw new Error(`El fichero tiene ${analisis.resumen.errores} filas con error: no se importa nada`);
+  const t = M.ahora(), uidDe = new Map(), toca = (col, x) => { x.ver = (doc[col][x.uid]?.ver || 0) + 1; doc[col][x.uid] = x; };
+  const marca = f => ({ modulo: f.modulo, id: f.doorsId, importado: t, por: cuenta, fichero });
+  for (const f of analisis.filas) {
+    if (f.accion === 'nuevo') {
+      const { padre, ...resto } = f.datos;
+      const r = M.requisitoNuevo(doc, { ...resto, padre: null, cuenta, estado: 'Aprobado', doors: marca(f) });
+      r.ver = 0; toca('requisitos', r); uidDe.set(clave(f.modulo, f.doorsId), r.uid); f._uid = r.uid;
+    } else if (f.uid) uidDe.set(clave(f.modulo, f.doorsId), f.uid);
+  }
+  const resolver = p => (p && typeof p === 'object') ? uidDe.get(p.fichero) || null : p;
+  for (const f of analisis.filas) {
+    if (f.accion === 'nuevo') { const r = doc.requisitos[f._uid]; r.padre = resolver(f.datos.padre); delete f._uid; }
+    if (f.accion === 'cambia') {
+      const cur = doc.requisitos[f.uid], datos = { ...f.datos, padre: resolver(f.datos.padre) };
+      const campos = COMPARADOS.filter(c => !M.igual(cur[c] ?? null, datos[c] ?? null));
+      if (campos.length) {
+        doc.revisiones[`${cur.uid}@${cur.rev}`] = { requisito: cur.uid, rev: cur.rev, fecha: cur.modificado, cuenta: cur.modificadoPor, estado: cur.estado,
+          datos: Object.fromEntries(M.CAMPOS_CONTENIDO.map(k => [k, cur[k]])) };
+        const n = M.clone(cur);
+        for (const c of COMPARADOS) n[c] = datos[c];
+        if (campos.includes('texto')) { const e = E.parseEars(datos.texto); n.modo = e ? 'ears' : 'libre'; if (e) n.ears = Object.assign(E.earsVacio(), e); }
+        n.rev = cur.rev + 1; n.modificado = t; n.modificadoPor = cuenta; n.doors = marca(f);
+        toca('requisitos', n);
+      }
+    }
+    const req = uidDe.get(clave(f.modulo, f.doorsId));
+    if (req) for (const p of f.planes) toca('planesVV', Object.assign(M.planNuevo({ requisito: req, cuenta, metodo: p.metodo, fase: p.fase, moc: p.moc, estadoVV: 'No probado' }), { ver: 0 }));
+  }
+  if (eliminarDesaparecidos) for (const x of analisis.desaparecidos) { const r = M.clone(doc.requisitos[x.uid]); r.estado = 'Eliminado'; r.modificado = t; r.modificadoPor = cuenta; toca('requisitos', r); }
+  doc.config = doc.config || {}; doc.config.doors = doc.config.doors || { modulos: {} }; doc.config.doors.modulos = doc.config.doors.modulos || {};
+  doc.config.doors.modulos[conf.modulo] = M.clone({ columnas: conf.columnas || {}, fijos: conf.fijos || {}, metodos: conf.metodos || {} });
+  return doc;
+}
+
+export function informeCSV(analisis) {
+  const q = v => { v = String(v ?? ''); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const ACC = { nuevo: 'Nuevo', cambia: 'Cambia', igual: 'Sin cambios', error: 'Error' };
+  return '﻿' + [['linea', 'modulo', 'id_doors', 'accion', 'campos', 'errores', 'avisos'],
+    ...analisis.filas.map(f => [f.linea, f.modulo, f.doorsId, ACC[f.accion], f.campos.join(' '), f.errores.join(' | '), f.avisos.join(' | ')]),
+    ...analisis.desaparecidos.map(x => ['', x.modulo, x.doorsId, 'Desaparecido', '', '', x.id])].map(r => r.map(q).join(';')).join('\r\n');
+}
