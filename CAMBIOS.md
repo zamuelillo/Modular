@@ -1,6 +1,6 @@
 # Historial de cambios
 
-## Sin publicar
+## 2.5 · 3 de diciembre de 2026 (versión de validación)
 
 | Tema | Cambio |
 | --- | --- |
