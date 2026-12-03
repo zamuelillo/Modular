@@ -5,7 +5,7 @@ import { arrancar, pagina, erroresReales } from './entorno.mjs';
 
 let E; before(async () => { E = await arrancar(); }); after(async () => { await E?.cerrar(); });
 
-const CSV = 'Object Identifier;Object Text;Verification Method\nSRS-1;The UAV shall hover for 20 min.;Test\nSRS-2;"The UAV shall land\non a 2 m pad.";Test / Analysis\n';
+const CSV = 'Object Identifier;Object Text;Verification Method\nSRS-1;the UAV shall hover for 20 min;Test\nSRS-2;"The UAV shall land\non a 2 m pad.";Test / Analysis\n';
 
 test('Requisitos: importar de DOORS, vista previa, importación y ficha bloqueada', { timeout: 120000 }, async () => {
   const page = await pagina(E);
@@ -30,6 +30,16 @@ test('Requisitos: importar de DOORS, vista previa, importación y ficha bloquead
   assert.equal(await page.isDisabled('[data-c=titulo]'), true);
   assert.equal(await page.isDisabled('[data-c=notas]'), false);
   assert.equal(await page.locator('[data-dec]').count(), 0);
+  // Notas y propietario se guardan aunque el texto de DOORS no esté escrito como lo redactaría Vértice
+  await page.fill('#fq', 'SRS-1'); await page.waitForTimeout(400);
+  await page.locator('#arbol .node', { hasText: 'SRS:SRS-1' }).click(); await page.waitForTimeout(500);
+  await page.fill('[data-c=notas]', 'Revisar con el proveedor'); await page.waitForTimeout(200);
+  await page.click('#guardar'); await page.waitForTimeout(2500);
+  assert.equal(await page.locator('.note.err').count(), 0, 'sin conflicto');
+  assert.equal(await page.inputValue('[data-c=notas]'), 'Revisar con el proveedor');
+  const guardado = await page.evaluate(async () => { const PR = await import('/motor/proyecto.js'), RQ = await import('/modulos/requisitos/js/publico.js'), io = await PR.abrirIo(PR.identidadDemo());
+    const d = await RQ.leerOficial(io, PR.CARPETA_DEMO); const r = Object.values(d.requisitos).find(x => x.doors?.id === 'SRS-1'); return { notas: r.notas, texto: r.texto }; });
+  assert.deepEqual(guardado, { notas: 'Revisar con el proveedor', texto: 'the UAV shall hover for 20 min' });
   await page.selectOption('#fo', 'doors'); await page.fill('#fq', ''); await page.waitForTimeout(400);
   assert.equal(await page.locator('#arbol .node').count(), 2);
   assert.deepEqual(erroresReales(page), []);

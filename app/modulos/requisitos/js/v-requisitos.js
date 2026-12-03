@@ -17,6 +17,8 @@ const sucioDe = (b, r) => !!b && (b._src !== (r.fuenteExterna ? 'ext' : 'req') |
 /* Lo que se guarda: el texto se genera desde EARS y el origen es un requisito o un nodo externo (N:1). */
 function aGuardar(d, r, b) {
   const x = { ...r, ...Object.fromEntries(CAMPOS_EDIT.map(k => [k, b[k]])) };
+  // Requisito de DOORS: su contenido se guarda tal cual vino de DOORS (sin regenerar el texto EARS); aquí solo cambian notas y propietario
+  if (r.doors) { for (const k of M.CAMPOS_CONTENIDO) x[k] = r[k]; if (x.propietario && !x.propietario.id) x.propietario = null; return x; }
   if (x.modo === 'ears') x.texto = E.earsTexto(x.ears, M.sujetoDe(d, x));
   if (b._src === 'ext') x.padre = null; else x.fuenteExterna = '';
   x.fuenteExterna = String(x.fuenteExterna || '').trim();
