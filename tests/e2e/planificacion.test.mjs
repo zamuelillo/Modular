@@ -251,3 +251,20 @@ test('Planificación: los recursos que se quitan desaparecen del Gantt (ficha de
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Planificación: los proveedores de la PBS pasan a la lista del proyecto (motor) sin duplicarse', { timeout: 120000 }, async () => {
+  const page = await pagina(E);
+  await page.ir('inicio.html?elegir&usuario=' + encodeURIComponent('DEMO\\ana'), 1500);
+  await page.modulo(3);
+  const motor = () => page.evaluate(async () => { const PR = await import('/motor/proyecto.js'), PV = await import('/motor/proveedores.js'), io = await PR.abrirIo(PR.identidadDemo());
+    return (await PV.leerProveedores(io, PR.CARPETA_DEMO)).lista.map(p => p.nombre); });
+  await page.evaluate(async () => { cur().providers = [{ name: 'Acme Aero', area: 'Estructuras', contact: 'a@acme' }, { name: 'Beta Sistemas', area: 'Aviónica', contact: '' }]; await vxProveedores(); });
+  assert.deepEqual((await motor()).sort(), ['Acme Aero', 'Beta Sistemas']);
+  await page.evaluate(async () => { await vxProveedores(); });
+  assert.equal((await motor()).length, 2, 'no se duplican');
+  assert.deepEqual(await page.evaluate(() => provs().map(p => p.name).sort()), ['Acme Aero', 'Beta Sistemas']);
+  await page.evaluate(() => showTab('prov')); await page.waitForTimeout(300);
+  assert.match(await page.textContent('#panel-prov'), /Ajustes › Proveedores y socios/);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

@@ -1,5 +1,6 @@
         // ---------- Proveedores (configuración): lista cargada por CSV ----------
-        const provs = () => (cur().providers = cur().providers || []);
+        // Dentro de Vértice la lista es del proyecto (motor): la carga 22-vertice.js en window.VX_PROVS (solo lectura aquí).
+        const provs = () => window.VX_PROVS || (cur().providers = cur().providers || []);
         function parseProvCsv(txt) {
             const out = [];
             csvRows(txt).forEach((r, i) => {
@@ -11,6 +12,12 @@
         }
         const provCsvText = () => 'Name;Area;Contact\n' + provs().map(m => [m.name, m.area, m.contact].map(cellOut).join(';')).join('\n');
         function renderProv() {
+            if (window.PBS_VERTICE) {
+                const pn = document.getElementById('panel-prov');
+                if (pn && !document.getElementById('prov-vx')) pn.innerHTML = `<div id="prov-vx" class="text-sm text-slate-300 bg-slate-900 border border-slate-700 rounded p-3">La lista de proveedores y socios es del proyecto: se gestiona en la pantalla inicial (<b>Ajustes › Proveedores y socios</b>). <a class="text-cyan-400 underline" href="../../inicio.html?elegir&ajuste=proveedores">Abrir la lista del proyecto</a></div><div id="prov-body" class="space-y-2"></div><textarea id="prov-csv" hidden></textarea>`;
+                document.getElementById('prov-body').innerHTML = provs().map(m => `<div class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded p-2 text-xs"><span class="flex-1 min-w-0 truncate text-white font-bold">${esc(m.name)}</span><span class="text-slate-400">${m.tipo === 'socio' ? 'Socio' : 'Proveedor'}</span><span class="text-slate-400 truncate">${esc(m.area)}</span><span class="text-slate-500 truncate hidden md:inline">${esc(m.contact)}</span></div>`).join('') || '<div class="text-slate-500 text-xs italic">El proyecto aún no tiene proveedores.</div>';
+                return;
+            }
             document.getElementById('prov-csv').value = provCsvText();
             document.getElementById('prov-body').innerHTML = provs().length ? provs().map((m, i) => `
                 <div class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded p-2 text-xs">

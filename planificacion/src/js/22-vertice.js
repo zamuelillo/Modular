@@ -130,10 +130,31 @@
             if (VX.estado !== 'guardando') { VX.estado = 'pendiente'; vxPaint(); }
         }
         // Sondeo: cambios de otros, del registro de usuarios o pendientes propios
+        /* Proveedores y socios del proyecto (motor). La primera vez pasa al motor los que tenía la PBS (si el usuario puede editar la lista). */
+        async function vxProveedores() {
+            try {
+                const PV = VX.PV = VX.PV || await import('../../motor/proveedores.js');
+                let doc = await PV.leerProveedores(VX.io, VX.P);
+                const propios = ((cur() && cur().providers) || []).filter(m => m && m.name);
+                const norm = x => String(x || '').trim().toLowerCase();
+                const faltan = propios.filter(m => !doc.lista.some(p => norm(p.nombre) === norm(m.name)));
+                if (faltan.length && !VX.provMig && PV.puedeEditarProveedores(VX.R, VX.ident.cuenta)) {
+                    VX.provMig = true;
+                    doc = await PV.guardarProveedores(VX.io, VX.P, VX.ident, PV.fusionarProveedores(doc.lista, faltan.map(m => ({ nombre: m.name, tipo: 'proveedor', area: m.area || '', contacto: m.contact || '' })), { modo: 'añadir' }), { revisionBase: doc.revision });
+                    toast('Proveedores de la PBS pasados a la lista del proyecto');
+                }
+                const act = doc.lista.filter(p => p.activo !== false).map(p => ({ id: p.id, name: p.nombre, area: p.area, contact: p.contacto, tipo: p.tipo }));
+                // Sin permiso para migrar, se siguen viendo los de la PBS que aún no están en el motor
+                if (!PV.puedeEditarProveedores(VX.R, VX.ident.cuenta)) propios.filter(m => !act.some(p => norm(p.name) === norm(m.name))).forEach(m => act.push(m));
+                const cambio = JSON.stringify(act) !== JSON.stringify(window.VX_PROVS || null);
+                window.VX_PROVS = act;
+                if (cambio && typeof renderProv === 'function' && document.getElementById('prov-body')) renderProv();
+            } catch (e) { console.warn('Proveedores del proyecto:', e); }
+        }
         async function vxSync() {
             if (!VX.io || !VX.P || VX.busy) return;
             try {
-                await vxRegistro();
+                await vxRegistro(); await vxProveedores();
                 const off = await vxReadOfficial(), d = vxDash();
                 if (!off) { if (!d) { VX.estado = 'sin-pbs'; vxPaint(); } return; }
                 if (!d) { vxCreateLocal(off); return; }
@@ -404,7 +425,7 @@
                     const off = await vxReadOfficial(), d = vxDash();
                     if (off) { if (!d) vxCreateLocal(off); else { if (d !== cur()) loadDash(d.id); vxTeam(d); await vxSync(); } }
                     else { VX.estado = 'sin-pbs'; if (d) delete d.vertice; }
-                    vxPaint();
+                    await vxProveedores(); vxPaint();
                     // Trazas con Requisitos (panel en la ficha del nodo), resumen público y apertura directa (?ir=plan:<nodo>)
                     VX.ENL = ENL; VX.MOD = await import('../../motor/modulos.js'); VX.TRZ = await import('../../motor/interfaz/trazas.js');
                     await vxDemoTrazas(); vxIr(); vxResumenLuego();
