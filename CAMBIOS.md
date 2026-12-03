@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+## 2.0.4 · 3 de diciembre de 2026
+
+| Tema | Cambio |
+| --- | --- |
+| Requisitos: propietario externo | Casilla «Propietario externo» en la ficha para indicar el proveedor o socio del que es el requisito (de la lista del proyecto, agrupada por tipo). Solo informativo: no cambia la revisión ni el estado y vale también para los requisitos de DOORS. Etiqueta 🏢 en el árbol, búsqueda y filtro «Propietario» (incluido «Sin propietario»); el nombre se resuelve por el identificador del proveedor y, si ya no está en la lista, se conserva con un aviso |
+
 ## 2.0.3 · 3 de diciembre de 2026
 
 | Tema | Cambio |

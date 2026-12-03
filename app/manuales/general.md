@@ -138,6 +138,8 @@ Bajo el proyecto hay una fila **Ajustes** con un botón pequeño por cada ajuste
 
 **Proveedores y socios** es la lista del proyecto: nombre, tipo (Proveedor o Socio), área y contacto. La usan Planificación (Subcontratación) y Requisitos (propietario externo). La editan el superusuario y los administradores de cualquier módulo; el resto la ve en solo lectura. Se exporta e importa en CSV (`Nombre;Tipo;Área;Contacto`; también vale el antiguo `Name;Area;Contact` de Planificación), añadiendo o sustituyendo. Quitar un proveedor no lo borra: deja de ofrecerse, pero lo que lo usaba sigue mostrando quién era.
 
+En Requisitos, cada requisito puede tener un **propietario externo** de esta lista (casilla en su ficha, etiqueta 🏢 en el árbol y filtro Propietario); es solo informativo.
+
 ### Usuarios y roles
 
 El panel **Usuarios y roles** muestra la lista de personas del proyecto, con un buscador por nombre o cuenta.

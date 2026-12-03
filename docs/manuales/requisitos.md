@@ -44,6 +44,10 @@ Los requisitos se ordenan por sistema y por nivel: L0 → L1 → L2. Cada sistem
 - **Plan de verificación**: una o varias filas con fase, método (T Ensayo, A Análisis, I Inspección, D Demostración, S Similaridad), MOC 0 a 9, estrategia y estado VV (No probado, Preparado, Aprobado, Omitido, Eliminado).
 - **Justificación, notas, historial de versiones** y el panel de **trazas** con otros módulos (ver «Relación con los demás módulos»).
 
+## Propietario externo
+
+En la tarjeta Datos de la ficha, la casilla **Propietario externo** indica que el requisito es de un proveedor o socio. Al marcarla, se elige de la lista del proyecto (pantalla inicial › Ajustes › Proveedores y socios), agrupada en Proveedores y Socios, y se guarda con **Guardar cambios**. Es solo informativo: no cambia la revisión ni el estado, y también se puede poner en los requisitos de DOORS. En el árbol se ve `🏢 nombre`, la búsqueda lo encuentra y el filtro **Propietario** muestra los de un proveedor o los que no tienen. Si se renombra el proveedor, el requisito muestra el nombre nuevo; si se quita de la lista, conserva el nombre con «(ya no está en la lista)».
+
 ## Ciclo de vida
 
 | Estado | Quién lo pone | Siguiente paso |
