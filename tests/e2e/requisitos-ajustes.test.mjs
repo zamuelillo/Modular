@@ -10,7 +10,7 @@ test('Requisitos: cuatro pestañas y Ajustes con Registro, Copias, Usuarios, Con
   await page.modulo(1, 5000);
   assert.deepEqual((await page.locator('nav.tabs button').allInnerTexts()).map(t => t.replace(/\d+$/, '').trim()), ['Requisitos', 'Diagrama', 'Baselines', 'Conflictos', '⚙ Ajustes']);
   await page.click('nav.tabs [data-tab=ajustes]'); await page.waitForTimeout(500);
-  assert.deepEqual(await page.locator('nav.subtabs button').allInnerTexts(), ['Registro', 'Copias', 'Usuarios y roles', 'Configuración', 'Migración', 'Prueba técnica']);
+  assert.deepEqual(await page.locator('nav.subtabs button').allInnerTexts(), ['Registro', 'Copias', 'Usuarios y roles', 'Configuración', 'Migración', 'Importar de DOORS', 'Prueba técnica']);
   await page.click('nav.subtabs [data-tab=registro]'); await page.waitForTimeout(400);
   assert.equal(await page.getAttribute('nav.tabs [data-tab=ajustes]', 'aria-selected'), 'true');
   assert.equal(await page.getAttribute('nav.subtabs [data-tab=registro]', 'aria-selected'), 'true');

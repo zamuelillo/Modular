@@ -136,6 +136,7 @@ export function analizar(d, filas, conf, { cuenta } = {}) {
     if (col.metodo) for (const p of actuales) if (!planes.some(x => x.metodo === p.metodo)) avisos.push(`El plan de ${M.METODOS[p.metodo] || p.metodo} ya no viene de DOORS: se conserva`);
     const nuevos = planes.filter(p => !actuales.some(x => x.metodo === p.metodo));
     const campos = COMPARADOS.filter(c => typeof datos[c] === 'object' && datos[c] ? true : !M.igual(cur[c] ?? null, datos[c] ?? null));
+    if (cur.estado === 'Eliminado') campos.push('estado');
     return { linea: f.linea, modulo, doorsId, uid: cur.uid, accion: campos.length ? 'cambia' : 'igual', campos, errores, avisos, datos, planes: nuevos };
   });
   const modulosImportados = new Set(out.filter(x => x.modulo).map(x => x.modulo));
@@ -165,13 +166,18 @@ export function aplicarDoors(doc, analisis, conf, { cuenta, fichero = '', elimin
     if (f.accion === 'cambia') {
       const cur = doc.requisitos[f.uid], datos = { ...f.datos, padre: resolver(f.datos.padre) };
       const campos = COMPARADOS.filter(c => !M.igual(cur[c] ?? null, datos[c] ?? null));
-      if (campos.length) {
-        doc.revisiones[`${cur.uid}@${cur.rev}`] = { requisito: cur.uid, rev: cur.rev, fecha: cur.modificado, cuenta: cur.modificadoPor, estado: cur.estado,
-          datos: Object.fromEntries(M.CAMPOS_CONTENIDO.map(k => [k, cur[k]])) };
+      const restaurar = cur.estado === 'Eliminado';
+      if (campos.length || restaurar) {
         const n = M.clone(cur);
-        for (const c of COMPARADOS) n[c] = datos[c];
-        if (campos.includes('texto')) { const e = E.parseEars(datos.texto); n.modo = e ? 'ears' : 'libre'; if (e) n.ears = Object.assign(E.earsVacio(), e); }
-        n.rev = cur.rev + 1; n.modificado = t; n.modificadoPor = cuenta; n.doors = marca(f);
+        if (campos.length) {
+          doc.revisiones[`${cur.uid}@${cur.rev}`] = { requisito: cur.uid, rev: cur.rev, fecha: cur.modificado, cuenta: cur.modificadoPor, estado: cur.estado,
+            datos: Object.fromEntries(M.CAMPOS_CONTENIDO.map(k => [k, cur[k]])) };
+          for (const c of COMPARADOS) n[c] = datos[c];
+          if (campos.includes('texto')) { const e = E.parseEars(datos.texto); n.modo = e ? 'ears' : 'libre'; if (e) n.ears = Object.assign(E.earsVacio(), e); }
+          n.rev = cur.rev + 1;
+        }
+        if (restaurar) n.estado = 'Aprobado';
+        n.modificado = t; n.modificadoPor = cuenta; n.doors = marca(f);
         toca('requisitos', n);
       }
     }

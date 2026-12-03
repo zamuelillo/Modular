@@ -119,6 +119,7 @@ export const tieneRol = (d, cuenta, rol) => rolesDe(d, cuenta).includes(rol);
 
 /* Decisiones posibles para un usuario sobre un requisito. */
 export function transicionesPosibles(d, r, cuenta) {
+  if (r.doors) return [];
   const roles = rolesDe(d, cuenta);
   return TRANSICIONES.filter(([de, , rol]) => de === r.estado && roles.includes(rol)).map(([de, a, rol, etiqueta]) => {
     const motivo = bloqueoSeparacion(d, r, cuenta, rol, a);

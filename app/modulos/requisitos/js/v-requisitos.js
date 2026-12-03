@@ -47,14 +47,15 @@ const visible = C => r => {
   if (f.estado && r.estado !== f.estado) return false;
   if (f.tipo && r.tipo !== f.tipo) return false;
   if (f.nivel && r.nivel !== f.nivel) return false;
-  if (q && !`${r.id} ${r.titulo} ${r.texto}`.toLowerCase().includes(q)) return false;
+  if (f.origen && (f.origen === 'doors') !== !!r.doors) return false;
+  if (q && !`${r.id} ${r.doors ? r.doors.modulo + ':' + r.doors.id : ''} ${r.titulo} ${r.texto}`.toLowerCase().includes(q)) return false;
   return true;
 };
 
 function herramientas(C) {
   const d = C.d, f = C.filtros;
   return `<div class="tools"><div class="row"><input class="inp grow" id="fq" aria-label="Buscar requisitos" placeholder="Buscar id, título o texto…" value="${esc(f.q)}">${C.puede('autor') ? '<button class="btn primary sm" id="nuevo">+ Nuevo</button>' : ''}</div>
-    <div class="row"><select class="inp" id="fe" aria-label="Filtrar por estado" style="flex:1">${opciones(M.ESTADOS, f.estado, 'Todos los estados')}</select><select class="inp" id="ft" aria-label="Filtrar por tipo" style="flex:1">${opciones(d.config.tipos.map(t => [t.codigo, t.nombre]), f.tipo, 'Todos los tipos')}</select><select class="inp" id="fn" style="flex:0 0 92px" aria-label="Nivel">${opciones(M.NIVELES, f.nivel || '', 'Nivel')}</select></div>
+    <div class="row"><select class="inp" id="fe" aria-label="Filtrar por estado" style="flex:1">${opciones(M.ESTADOS, f.estado, 'Todos los estados')}</select><select class="inp" id="ft" aria-label="Filtrar por tipo" style="flex:1">${opciones(d.config.tipos.map(t => [t.codigo, t.nombre]), f.tipo, 'Todos los tipos')}</select><select class="inp" id="fn" style="flex:0 0 92px" aria-label="Nivel">${opciones(M.NIVELES, f.nivel || '', 'Nivel')}</select><select class="inp" id="fo" style="flex:0 0 110px" aria-label="Filtrar por origen">${opciones([['doors', 'DOORS'], ['vertice', 'Vértice']], f.origen || '', 'Origen')}</select></div>
     <div class="row"><label class="tog grow"><input type="checkbox" id="fel" ${f.eliminados ? 'checked' : ''}> Mostrar eliminados</label>
       <button class="btn sm ghost" id="expTodo" title="Expandir todo">⊞</button><button class="btn sm ghost" id="plgTodo" title="Plegar todo">⊟</button><button class="btn sm ghost" id="ocArbol" title="Ocultar el árbol">«</button></div></div>`;
 }
@@ -63,11 +64,11 @@ function arbol(C) {
   const d = C.d, vis = visible(C), pend = new Set(C.sync.pendientes.filter(o => o.tipo === 'guardar' && o.col === 'requisitos').map(o => o.uid));
   const conf = new Set(C.sync.conflictos.map(c => c.op.uid || c.op.requisito));
   const problemas = new Set(M.validar(d).map(p => p.uid));
-  const filtrando = !!(C.filtros.q || C.filtros.estado || C.filtros.tipo || C.filtros.nivel), P = filtrando ? new Set() : plegados();
+  const filtrando = !!(C.filtros.q || C.filtros.estado || C.filtros.tipo || C.filtros.nivel || C.filtros.origen), P = filtrando ? new Set() : plegados();
   const car = (k, tiene) => tiene ? `<button class="car" data-tog="${k}" aria-expanded="${!P.has(k)}" title="${P.has(k) ? 'Expandir' : 'Plegar'}">${P.has(k) ? '▸' : '▾'}</button>` : '<span class="car"></span>';
   const nodo = (r, n, nk) => { const sw = E.dimsActivas(r).map(k => E.DIMS[k].lbl[0]).join('');
     return `<div class="node" data-clic role="option" data-sel="${r.uid}" aria-selected="${r.uid === C.sel}" style="--d:${n}">
-      ${car(r.uid, nk)}<span class="id">${esc(r.id)}</span><span class="t">${esc(r.titulo || '(sin título)')} ${puntoVV(r)}</span>
+      ${car(r.uid, nk)}<span class="id">${esc(r.id)}${r.doors ? ` <span class="mono muted" title="Gestionado por DOORS">${esc(r.doors.modulo + ':' + r.doors.id)}</span>` : ''}</span><span class="t">${esc(r.titulo || '(sin título)')} ${puntoVV(r)}</span>
       <span>${conf.has(r.uid) ? '<i class="warnd" style="background:var(--fail)" title="Conflicto"></i>' : pend.has(r.uid) || borradores.has(r.uid) ? '<i class="pend" title="Cambios sin publicar"></i>' : problemas.has(r.uid) ? '<i class="warnd" title="Datos incompletos"></i>' : ''}</span>
       <span class="meta"><span class="lv">${r.nivel}</span><span style="color:${COLOR_ESTADO[r.estado]}">${esc(r.estado)}</span>${r.tipo ? `<span>${esc(r.tipo)}</span>` : ''}${r.fuenteExterna ? `<span class="mono ext" title="Origen externo">↑ ${esc(r.fuenteExterna)}*</span>` : r.padre && d.requisitos[r.padre] && d.requisitos[r.padre].sistema !== r.sistema ? `<span class="mono">↑ ${esc(d.requisitos[r.padre].id)}</span>` : ''}${sw ? `<span class="swp" title="Márgenes SWaP">${sw}</span>` : ''}</span></div>`; };
   let html = '';
@@ -101,12 +102,13 @@ function ficha(C, r) {
   const rels = M.relacionesDe(d, r.uid).filter(l => l.activa !== false);
   const hijos = Object.values(d.requisitos).filter(h => h.padre === r.uid).sort((a, b) => M.natural(a.id, b.id));
   const derivados = Object.values(d.requisitos).filter(h => h.origen?.uid === r.uid);
-  const ro = editable ? '' : 'disabled';
+  const ro = editable && !r.doors ? '' : 'disabled', roNotas = editable ? '' : 'disabled';
   return `<div class="dethead"><div class="grow"><div class="row"><span class="id">${esc(r.id)}</span>${chipEstado(r.estado)}<span class="chip">rev ${r.rev}</span>${chipVV(M.estadoVVDe(d, r.uid))}
       ${sucio ? '<span class="chip" style="--c:var(--pend)"><i></i>Sin guardar</span>' : pendiente ? '<span class="chip" style="--c:var(--pend)"><i></i>Sin publicar</span>' : ''}</div>
       <h2 style="margin-top:6px">${esc(x.titulo || '(sin título)')}</h2>
       <div class="muted small">${esc(sis ? sis.codigo + ' · ' + sis.nombre : 'Sin sistema')} · autor <span class="mono">${esc(r.autor)}</span> · creado ${fecha(r.creado)} · última revisión ${fecha(r.modificado)} por <span class="mono">${esc(r.modificadoPor)}</span></div></div>
       <div class="row"><button class="btn sm" id="verDiag">Ver en diagrama</button>${C.puede('autor') ? '<button class="btn sm" id="derivar">Derivar…</button>' : ''}</div></div>
+    ${r.doors ? `<div class="note" id="doors-aviso" style="--c:var(--accent)">Gestionado por DOORS · módulo ${esc(r.doors.modulo)} · ID ${esc(r.doors.id)} · importado el ${fecha(r.doors.importado)} por <span class="mono">${esc(r.doors.por)}</span>${r.doors.fichero ? ` (${esc(r.doors.fichero)})` : ''}. Para cambiarlo, cámbialo en DOORS y vuelve a importar.</div>` : ''}
     ${r.pendienteRevision ? `<div class="note" style="--c:var(--vio)">Copia derivada de <a href="#" data-sel="${esc(r.origen?.uid)}" class="mono">${esc(r.origen?.id)}</a> (rev ${r.origen?.rev}), pendiente de revisión: un revisor debe validarla antes de trabajar sobre ella.</div>` : ''}
     ${conflicto ? `<div class="note err">Hay un cambio tuyo sobre este requisito en conflicto: ${esc(conflicto.motivo)}. <a href="#" data-tab="conflictos">Resolver</a></div>` : ''}
     <div class="card"><h3>Datos<span class="sp"></span>${editable ? `<button class="btn sm" id="descartar" ${sucio ? '' : 'disabled'}>Descartar</button><button class="btn sm primary" id="guardar" ${sucio ? '' : 'disabled'}>Guardar cambios</button>` : '<span class="muted small">Solo lectura</span>'}</h3>
@@ -120,8 +122,8 @@ function ficha(C, r) {
       ${bloqueSwap(C, x, ro)}
       ${bloqueOrigen(C, r, x, b, padres, ro)}
       <div class="grid2" style="margin-top:10px"><label class="f"><span>Justificación</span><textarea class="inp" rows="2" data-c="justificacion" ${ro}>${esc(x.justificacion)}</textarea></label>
-        <label class="f"><span>Notas</span><textarea class="inp" rows="2" data-c="notas" ${ro}>${esc(x.notas)}</textarea></label></div>
-      ${editable && ['Propuesto', 'En revisión', 'Aceptado', 'Aprobado'].includes(r.estado) ? `<p class="muted small" style="margin:8px 0 0">Si cambias el contenido (texto EARS, criterio, SWaP, tipo, nivel, sistema, origen o justificación), el requisito pasa a la revisión ${r.rev + 1} y vuelve a «En progreso»: las decisiones anteriores quedan asociadas a la revisión ${r.rev}.</p>` : ''}</div>
+        <label class="f"><span>Notas</span><textarea class="inp" rows="2" data-c="notas" ${roNotas}>${esc(x.notas)}</textarea></label></div>
+      ${editable && !r.doors && ['Propuesto', 'En revisión', 'Aceptado', 'Aprobado'].includes(r.estado) ? `<p class="muted small" style="margin:8px 0 0">Si cambias el contenido (texto EARS, criterio, SWaP, tipo, nivel, sistema, origen o justificación), el requisito pasa a la revisión ${r.rev + 1} y vuelve a «En progreso»: las decisiones anteriores quedan asociadas a la revisión ${r.rev}.</p>` : ''}</div>
 
     <div class="card"><h3>Decisiones</h3>
       ${trans.length ? `<div class="dec">${trans.map((t, i) => `<button class="btn ${t.a === 'Rechazado' || t.a === 'Eliminado' ? 'danger' : t.a === 'Aprobado' || t.a === 'Aceptado' ? 'primary' : ''}" data-dec="${i}" ${t.motivo || sucio ? 'disabled' : ''} title="${esc(t.motivo || (sucio ? 'Guarda antes los cambios' : `${t.de} → ${t.a} como ${M.ROLES[t.rol]}`))}">${esc(t.etiqueta)}</button>`).join('')}</div>
@@ -268,6 +270,7 @@ function enlazar(main, C) {
     main.querySelector('#fe').onchange = e => { C.filtros.estado = e.target.value; C.render(); };
     main.querySelector('#ft').onchange = e => { C.filtros.tipo = e.target.value; C.render(); };
     main.querySelector('#fn').onchange = e => { C.filtros.nivel = e.target.value; C.render(); };
+    main.querySelector('#fo').onchange = e => { C.filtros.origen = e.target.value; C.render(); };
     main.querySelector('#fel').onchange = e => { C.filtros.eliminados = e.target.checked; C.render(); };
     main.querySelector('#expTodo').onclick = () => plegarTodo(C, false);
     main.querySelector('#plgTodo').onclick = () => plegarTodo(C, true);

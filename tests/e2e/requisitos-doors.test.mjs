@@ -1,0 +1,37 @@
+// Requisitos: importar de DOORS por CSV (asistente en Ajustes) y ficha bloqueada del requisito importado.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { arrancar, pagina, erroresReales } from './entorno.mjs';
+
+let E; before(async () => { E = await arrancar(); }); after(async () => { await E?.cerrar(); });
+
+const CSV = 'Object Identifier;Object Text;Verification Method\nSRS-1;The UAV shall hover for 20 min.;Test\nSRS-2;"The UAV shall land\non a 2 m pad.";Test / Analysis\n';
+
+test('Requisitos: importar de DOORS, vista previa, importación y ficha bloqueada', { timeout: 120000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(1, 5000);
+  await page.click('nav.tabs [data-tab=ajustes]'); await page.waitForTimeout(400);
+  await page.click('nav.subtabs [data-tab=doors]'); await page.waitForTimeout(400);
+  await page.locator('#dr-fich').setInputFiles({ name: 'srs.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV) });
+  await page.waitForSelector('#dr-modnuevo');
+  await page.fill('#dr-modnuevo', 'SRS'); await page.press('#dr-modnuevo', 'Enter'); await page.waitForTimeout(300);
+  await page.selectOption('#dr-sis', await page.$eval('#dr-sis', s => [...s.options].find(o => o.text.trim().startsWith('GNC')).value)); await page.waitForTimeout(200);
+  await page.selectOption('#dr-niv', 'L1'); await page.waitForTimeout(300);
+  assert.match(await page.textContent('#dr-resumen'), /2 nuevos/);
+  assert.equal(await page.isDisabled('#dr-imp'), false);
+  await page.click('#dr-imp');
+  await page.click('#ok');
+  await page.waitForSelector('nav.tabs [data-tab=requisitos][aria-selected=true]', { timeout: 10000 });
+  await page.fill('#fq', 'SRS-2'); await page.waitForTimeout(400);
+  const nodo = page.locator('#arbol .node', { hasText: 'SRS:SRS-2' });
+  assert.equal(await nodo.count(), 1);
+  await nodo.click(); await page.waitForTimeout(500);
+  assert.match(await page.textContent('#doors-aviso'), /Gestionado por DOORS · módulo SRS · ID SRS-2/);
+  assert.equal(await page.isDisabled('[data-c=titulo]'), true);
+  assert.equal(await page.isDisabled('[data-c=notas]'), false);
+  assert.equal(await page.locator('[data-dec]').count(), 0);
+  await page.selectOption('#fo', 'doors'); await page.fill('#fq', ''); await page.waitForTimeout(400);
+  assert.equal(await page.locator('#arbol .node').count(), 2);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

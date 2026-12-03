@@ -22,6 +22,7 @@ import { vistaBaselines } from './v-baselines.js';
 import { vistaConflictos } from './v-conflictos.js';
 import { vistaRegistro, vistaCopias, vistaUsuarios, vistaConfig } from './v-admin.js';
 import { vistaMigracion } from './v-migracion.js';
+import { vistaDoors } from './v-doors.js';
 import { vistaPrueba } from './v-prueba.js';
 
 const ESCRITORIO = !!(window.__TAURI__ && window.__TAURI__.core);
@@ -32,7 +33,7 @@ export const C = {
   ficha: null,
   nombreProyecto() { return this.ficha?.nombre || this.d?.proyecto?.nombre || ''; },
   codigoProyecto() { return this.ficha?.codigo || this.d?.proyecto?.codigo || ''; },
-  escritorio: ESCRITORIO, io: null, ident: null, sync: null, cfgApp: {}, proyecto: '', registro: null, buzon: null, tab: 'requisitos', sel: null, filtros: { q: '', estado: '', tipo: '', eliminados: false },
+  escritorio: ESCRITORIO, io: null, ident: null, sync: null, cfgApp: {}, proyecto: '', registro: null, buzon: null, tab: 'requisitos', sel: null, filtros: { q: '', estado: '', tipo: '', origen: '', eliminados: false },
   get d() { return this.sync?.vista; },
   roles() { return this.d ? M.rolesDe(this.d, this.ident.cuenta) : []; },
   nombre() { return PR.nombreDe(this.registro, this.ident?.cuenta, this.ident?.nombre || this.ident?.usuario); },
@@ -168,7 +169,7 @@ async function antesDeSalir() {
 }
 async function cambiarPerfil() { if (await antesDeSalir()) location.href = INICIO; }
 let CAB = null;
-const TABS = [['requisitos', 'Requisitos'], ['diagrama', 'Diagrama'], ['baselines', 'Baselines'], ['conflictos', 'Conflictos'], ['registro', 'Registro'], ['copias', 'Copias'], ['usuarios', 'Usuarios y roles'], ['config', 'Configuración'], ['migracion', 'Migración'], ['prueba', 'Prueba técnica']];
+const TABS = [['requisitos', 'Requisitos'], ['diagrama', 'Diagrama'], ['baselines', 'Baselines'], ['conflictos', 'Conflictos'], ['registro', 'Registro'], ['copias', 'Copias'], ['usuarios', 'Usuarios y roles'], ['config', 'Configuración'], ['migracion', 'Migración'], ['doors', 'Importar de DOORS'], ['prueba', 'Prueba técnica']];
 /* Las cuatro vistas de trabajo van en pestañas; el resto, dentro de «Ajustes» (con su propio menú). */
 const PRINCIPALES = ['requisitos', 'diagrama', 'baselines', 'conflictos'], AJUSTES = TABS.filter(([k]) => !PRINCIPALES.includes(k));
 const enAjustes = t => AJUSTES.some(([k]) => k === t);
@@ -176,7 +177,7 @@ let ultimoAjuste = 'config';
 function pestañas() {
   const n = C.sync?.conflictos.length || 0;
   return TABS.filter(([k]) => PRINCIPALES.includes(k)).map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${C.tab === k}">${l}${k === 'conflictos' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('')
-    + `<button role="tab" data-tab="ajustes" aria-selected="${enAjustes(C.tab)}" title="Registro, copias, usuarios y roles, configuración, migración y prueba técnica">⚙ Ajustes</button>`;
+    + `<button role="tab" data-tab="ajustes" aria-selected="${enAjustes(C.tab)}" title="Registro, copias, usuarios y roles, configuración, migración, importar de DOORS y prueba técnica">⚙ Ajustes</button>`;
 }
 const menuAjustes = () => `<nav class="subtabs" role="tablist" aria-label="Ajustes">${AJUSTES.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${C.tab === k}">${l}</button>`).join('')}</nav>`;
 function avisos() {
@@ -211,7 +212,7 @@ function pantallaInicio() {
 }
 
 // ------------------------------------------------ render
-const VISTAS = { requisitos: vistaRequisitos, diagrama: vistaDiagrama, baselines: vistaBaselines, conflictos: vistaConflictos, registro: vistaRegistro, copias: vistaCopias, usuarios: vistaUsuarios, config: vistaConfig, migracion: vistaMigracion, prueba: vistaPrueba };
+const VISTAS = { requisitos: vistaRequisitos, diagrama: vistaDiagrama, baselines: vistaBaselines, conflictos: vistaConflictos, registro: vistaRegistro, copias: vistaCopias, usuarios: vistaUsuarios, config: vistaConfig, migracion: vistaMigracion, doors: vistaDoors, prueba: vistaPrueba };
 /* Repintar sin perder el sitio: si sigues en la misma pestaña y el mismo requisito, se conserva el desplazamiento
    de la página y de los paneles con desplazamiento propio (árbol, ficha…). */
 let ultimaVista = '';

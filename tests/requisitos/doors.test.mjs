@@ -129,3 +129,13 @@ test('un requisito de DOORS no se edita ni se decide en Vértice; sus planes y n
   const p = M.aplicar(d, [M.op('guardar', { col: 'planesVV', uid: plan.uid, base: plan, datos: { ...plan, fase: 'Integración' } }, id)]);
   assert.equal(p.aplicadas.length, 1);
 });
+
+test('un requisito eliminado que vuelve a venir de DOORS se recupera como Aprobado', async () => {
+  const d0 = await demo(), c = conf('SRS', d0);
+  const { d: d1 } = importar(d0, CAB + '1;The system shall hover.;Test;\n7;The system shall beep.;Test;\n', c);
+  const { d: d2 } = importar(d1, CAB + '1;The system shall hover.;Test;\n', c, { eliminarDesaparecidos: true });
+  assert.equal(deDoors(d2, 'SRS', '7').estado, 'Eliminado');
+  const { a, d: d3 } = importar(d2, CAB + '1;The system shall hover.;Test;\n7;The system shall beep.;Test;\n', c);
+  assert.equal(a.filas[1].accion, 'cambia'); assert.ok(a.filas[1].campos.includes('estado'));
+  assert.equal(deDoors(d3, 'SRS', '7').estado, 'Aprobado');
+});
