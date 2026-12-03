@@ -34,3 +34,24 @@ test('Ajustes del motor: usuarios y proveedores en paneles laterales', { timeout
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Pantalla inicial: recientes en un desplegable con nombre, ruta corta y quitar', { timeout: 90000 }, async () => {
+  const page = await pagina(E);
+  await page.ir('inicio.html?elegir', 1500);
+  await page.evaluate(() => localStorage.setItem('vertice-recientes', JSON.stringify([
+    { carpeta: 'demo/UAV-X1', nombre: 'UAV-X1', codigo: 'UAV' }, { carpeta: 'red/proyectos/2026/Radar-Costa', nombre: 'Radar costero', codigo: 'RDC' }, 'red/proyectos/antiguo/Viejo'])));
+  await page.ir('inicio.html?elegir', 2000);
+  assert.equal(await page.locator('.proy .rec').count(), 0, 'sin la fila de chips antigua');
+  assert.equal(await page.isVisible('.recs'), false);
+  await page.click('#p-rec'); await page.waitForTimeout(800);
+  const items = await page.locator('.recs [data-rec]').allInnerTexts();
+  assert.equal(items.length, 2, 'el proyecto activo no se repite');
+  assert.match(items[0], /Radar costero/); assert.match(items[0], /RDC/); assert.match(items[0], /2026\/Radar-Costa/);
+  assert.equal(await page.getAttribute('.recs [data-rec]:first-child', 'title'), 'red/proyectos/2026/Radar-Costa');
+  assert.equal(await page.locator('.recs .falta').count(), 2, 'carpetas que no existen, atenuadas');
+  await page.click('.recs [data-quitar="red/proyectos/antiguo/Viejo"]'); await page.waitForTimeout(400);
+  assert.equal(await page.locator('.recs [data-rec]').count(), 1);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('vertice-recientes')).length), 2);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

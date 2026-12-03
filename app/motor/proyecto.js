@@ -68,15 +68,26 @@ export async function carpetaProyecto(io) {
   if (!ESCRITORIO) { try { return localStorage.getItem(K_P) || CARPETA_DEMO; } catch { return CARPETA_DEMO; } }
   return (await cfgLocal(io)).carpeta || '';
 }
+/* Recientes: [{ carpeta, nombre, codigo }] (las versiones anteriores guardaban solo la carpeta). */
+const N_RECIENTES = 10;
+const normRec = x => typeof x === 'string' ? { carpeta: x, nombre: '', codigo: '' } : { carpeta: x?.carpeta || '', nombre: x?.nombre || '', codigo: x?.codigo || '' };
 export async function recientes(io) {
-  if (!ESCRITORIO) { try { return JSON.parse(localStorage.getItem(K_R) || '[]'); } catch { return []; } }
-  return (await cfgLocal(io)).recientes || [];
+  let l;
+  if (!ESCRITORIO) { try { l = JSON.parse(localStorage.getItem(K_R) || '[]'); } catch { l = []; } }
+  else l = (await cfgLocal(io)).recientes || [];
+  return (Array.isArray(l) ? l : []).map(normRec).filter(x => x.carpeta);
 }
-export async function fijarProyecto(io, P) {
-  P = limpia(P); const rec = [P, ...(await recientes(io)).filter(x => x !== P)].slice(0, 8);
-  if (!ESCRITORIO) { try { localStorage.setItem(K_P, P); localStorage.setItem(K_R, JSON.stringify(rec)); } catch { } return; }
-  const c = await cfgLocal(io); c.carpeta = P; c.recientes = rec; await io.escribir((await io.dirLocal()) + '/config.json', JSON.stringify(c, null, 1));
+async function guardarRecientes(io, rec, P) {
+  if (!ESCRITORIO) { try { if (P) localStorage.setItem(K_P, P); localStorage.setItem(K_R, JSON.stringify(rec)); } catch { } return; }
+  const c = await cfgLocal(io); if (P) c.carpeta = P; c.recientes = rec; await io.escribir((await io.dirLocal()) + '/config.json', JSON.stringify(c, null, 1));
 }
+/* Fija el proyecto activo y lo pone el primero de los recientes (con su nombre y código, si se conocen). */
+export async function fijarProyecto(io, P, { nombre, codigo } = {}) {
+  P = limpia(P); const ant = await recientes(io), prev = ant.find(x => mismaCarpeta(x.carpeta, P));
+  const rec = [{ carpeta: P, nombre: nombre ?? prev?.nombre ?? '', codigo: codigo ?? prev?.codigo ?? '' }, ...ant.filter(x => !mismaCarpeta(x.carpeta, P))].slice(0, N_RECIENTES);
+  await guardarRecientes(io, rec, P);
+}
+export async function quitarReciente(io, carpeta) { await guardarRecientes(io, (await recientes(io)).filter(x => !mismaCarpeta(x.carpeta, carpeta))); }
 export const mismaCarpeta = (a, b) => limpia(a).toLowerCase() === limpia(b).toLowerCase();
 /* Qué hay en una carpeta de proyecto: el registro y lo que informa cada módulo (ganchos info).
    almacen: hay datos de algún módulo (la carpeta tiene proyecto aunque falte el registro). */

@@ -55,6 +55,8 @@ async function iniciar() {
   X.io = await PR.abrirIo(PR.ESCRITORIO ? null : PR.identidadDemo()); X.ident = await PR.identidad(X.io); X.P = await PR.carpetaProyecto(X.io);
   if (!PR.ESCRITORIO && X.P === PR.CARPETA_DEMO) await PR.asegurarDemo(X.io, X.P);
   X.inf = X.P ? await PR.infoProyecto(X.io, X.P) : null; X.R = X.inf?.registro || null;
+  // El proyecto activo, el primero de los recientes y con su nombre y código
+  if (X.P && X.inf) { const r0 = (await PR.recientes(X.io))[0]; if (!r0 || !PR.mismaCarpeta(r0.carpeta, X.P) || r0.nombre !== (X.inf.nombre || '') || r0.codigo !== (X.inf.codigo || '')) await PR.fijarProyecto(X.io, X.P, { nombre: X.inf.nombre || '', codigo: X.inf.codigo || '' }); }
   await pintarProyecto(); await pintarSesion(); await pintarAjustesMotor();
 }
 /* Ajustes del motor (usuarios y roles, proveedores y socios…): un botón pequeño por ajuste con su panel lateral. */
@@ -68,16 +70,29 @@ async function pintarAjustesMotor() {
 }
 
 async function pintarProyecto() {
-  const box = $('#proy'), inf = X.inf, rec = (await PR.recientes(X.io)).filter(r => !PR.mismaCarpeta(r, X.P)).slice(0, 6);
+  const box = $('#proy'), inf = X.inf, rec = (await PR.recientes(X.io)).filter(r => !PR.mismaCarpeta(r.carpeta, X.P));
   const puedeExp = !!inf && PR.puedeExportar(X.R, X.ident.cuenta);
   box.hidden = false;
   box.innerHTML = `<div class="pt"><span class="lbl">Proyecto</span>${inf && (inf.almacen || inf.registro) ? `<b>${esc(inf.nombre || inf.codigo || 'Sin nombre')}</b><span class="mono">${esc(inf.codigo)}</span>${!X.R || PR.esSuper(X.R, X.ident.cuenta) ? '<button class="pb" id="p-ren" style="padding:2px 9px;font-size:12.5px">Cambiar nombre…</button>' : ''}` : `<b>${X.P ? 'Carpeta sin proyecto' : 'Ningún proyecto abierto'}</b>`}<span class="mono">${esc(X.P || '')}</span></div>
-    <div class="acc"><button class="pb" id="p-abrir">Abrir proyecto…</button><button class="pb" id="p-nuevo">Nuevo proyecto…</button><button class="pb" id="p-imp">Importar proyecto completo…</button>
+    <div class="acc">${rec.length ? '<button class="pb" id="p-rec" aria-expanded="false" aria-controls="p-recs">Recientes ▾</button>' : ''}<button class="pb" id="p-abrir">Abrir proyecto…</button><button class="pb" id="p-nuevo">Nuevo proyecto…</button><button class="pb" id="p-imp">Importar proyecto completo…</button>
       <button class="pb" id="p-exp" ${puedeExp ? '' : `disabled title="Exportan el proyecto completo ${esc(PR.textoExportadores())}"`}>Exportar proyecto completo</button></div>
-    ${rec.length ? `<div class="rec">Recientes: ${rec.map(r => `<button data-rec="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}`;
+    ${rec.length ? `<div class="recs" id="p-recs" hidden>${rec.map(r => { const tramos = r.carpeta.split(/[\\/]/).filter(Boolean), corto = tramos.slice(-2).join('/');
+      return `<div class="rec-i"><button data-rec="${esc(r.carpeta)}" title="${esc(r.carpeta)}"><span><b>${esc(r.nombre || tramos.at(-1) || r.carpeta)}</b>${r.codigo ? ` <span class="mono">${esc(r.codigo)}</span>` : ''}</span><span class="ruta">${esc(corto)}</span></button><button class="quitar" data-quitar="${esc(r.carpeta)}" title="Quitar de recientes" aria-label="Quitar ${esc(r.nombre || r.carpeta)} de recientes">✕</button></div>`; }).join('')}</div>` : ''}`;
   const ren = $('#p-ren'); if (ren) ren.onclick = renombrar;
   $('#p-abrir').onclick = abrir; $('#p-nuevo').onclick = () => nuevo(); $('#p-imp').onclick = importar; $('#p-exp').onclick = exportar;
   box.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => activar(b.dataset.rec));
+  const pr = $('#p-rec'), recs = $('#p-recs');
+  if (pr) pr.onclick = async () => {
+    recs.hidden = !recs.hidden; pr.setAttribute('aria-expanded', String(!recs.hidden));
+    if (recs.hidden || recs.dataset.comprobado) return;
+    recs.dataset.comprobado = '1';
+    // Las carpetas que ya no tienen proyecto se atenúan
+    for (const b of recs.querySelectorAll('[data-rec]')) { const i = await PR.infoProyecto(X.io, b.dataset.rec).catch(() => null); if (!i || !(i.almacen || i.registro)) b.parentElement.classList.add('falta'); }
+  };
+  box.querySelectorAll('[data-quitar]').forEach(b => b.onclick = async () => {
+    await PR.quitarReciente(X.io, b.dataset.quitar); b.parentElement.remove();
+    if (!recs.querySelector('[data-rec]')) { recs.remove(); pr?.remove(); }
+  });
 }
 async function pintarSesion() {
   const box = $('#sesion'), R = X.R, ident = X.ident, u = PR.usuarioDe(R, ident.cuenta); box.hidden = false;
