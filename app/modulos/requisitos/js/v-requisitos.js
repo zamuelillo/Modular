@@ -7,7 +7,7 @@ import { esc, toast, modal, confirmar, chipEstado, chipVV, fecha, opciones, COLO
 import { montarTrazas } from '../../../motor/interfaz/trazas.js';
 
 const borradores = new Map();       // uid → datos editados sin guardar (se conservan al cambiar de requisito)
-const CAMPOS_EDIT = ['titulo', 'texto', 'modo', 'ears', 'criterio', 'swap', 'tipo', 'nivel', 'sistema', 'padre', 'fuenteExterna', 'justificacion', 'notas'];
+const CAMPOS_EDIT = ['titulo', 'texto', 'modo', 'ears', 'criterio', 'swap', 'tipo', 'nivel', 'sistema', 'padre', 'fuenteExterna', 'justificacion', 'notas', 'propietario'];
 const borradorDe = r => ({ ...M.clone(Object.fromEntries(CAMPOS_EDIT.map(k => [k, r[k]]))), _src: r.fuenteExterna ? 'ext' : 'req' });
 const getP = (o, p) => p.split('.').reduce((x, k) => x?.[k], o);
 const setP = (o, p, v) => { const k = p.split('.'), u = k.pop(); k.reduce((x, y) => x[y] ??= {}, o)[u] = v; };
@@ -20,6 +20,7 @@ function aGuardar(d, r, b) {
   if (x.modo === 'ears') x.texto = E.earsTexto(x.ears, M.sujetoDe(d, x));
   if (b._src === 'ext') x.padre = null; else x.fuenteExterna = '';
   x.fuenteExterna = String(x.fuenteExterna || '').trim();
+  if (x.propietario && !x.propietario.id) x.propietario = null;
   return x;
 }
 
@@ -48,14 +49,15 @@ const visible = C => r => {
   if (f.tipo && r.tipo !== f.tipo) return false;
   if (f.nivel && r.nivel !== f.nivel) return false;
   if (f.origen && (f.origen === 'doors') !== !!r.doors) return false;
-  if (q && !`${r.id} ${r.doors ? r.doors.modulo + ':' + r.doors.id : ''} ${r.titulo} ${r.texto}`.toLowerCase().includes(q)) return false;
+  if (f.propietario && (f.propietario === '-' ? !!r.propietario : r.propietario?.id !== f.propietario)) return false;
+  if (q && !`${r.id} ${r.doors ? r.doors.modulo + ':' + r.doors.id : ''} ${r.propietario ? nombreProp(C, r.propietario) : ''} ${r.titulo} ${r.texto}`.toLowerCase().includes(q)) return false;
   return true;
 };
 
 function herramientas(C) {
   const d = C.d, f = C.filtros;
   return `<div class="tools"><div class="row"><input class="inp grow" id="fq" aria-label="Buscar requisitos" placeholder="Buscar id, título o texto…" value="${esc(f.q)}">${C.puede('autor') ? '<button class="btn primary sm" id="nuevo">+ Nuevo</button>' : ''}</div>
-    <div class="row"><select class="inp" id="fe" aria-label="Filtrar por estado" style="flex:1">${opciones(M.ESTADOS, f.estado, 'Todos los estados')}</select><select class="inp" id="ft" aria-label="Filtrar por tipo" style="flex:1">${opciones(d.config.tipos.map(t => [t.codigo, t.nombre]), f.tipo, 'Todos los tipos')}</select><select class="inp" id="fn" style="flex:0 0 92px" aria-label="Nivel">${opciones(M.NIVELES, f.nivel || '', 'Nivel')}</select><select class="inp" id="fo" style="flex:0 0 110px" aria-label="Filtrar por origen">${opciones([['doors', 'DOORS'], ['vertice', 'Vértice']], f.origen || '', 'Origen')}</select></div>
+    <div class="row"><select class="inp" id="fe" aria-label="Filtrar por estado" style="flex:1">${opciones(M.ESTADOS, f.estado, 'Todos los estados')}</select><select class="inp" id="ft" aria-label="Filtrar por tipo" style="flex:1">${opciones(d.config.tipos.map(t => [t.codigo, t.nombre]), f.tipo, 'Todos los tipos')}</select><select class="inp" id="fn" style="flex:0 0 92px" aria-label="Nivel">${opciones(M.NIVELES, f.nivel || '', 'Nivel')}</select><select class="inp" id="fo" style="flex:0 0 110px" aria-label="Filtrar por origen">${opciones([['doors', 'DOORS'], ['vertice', 'Vértice']], f.origen || '', 'Origen')}</select><select class="inp" id="fp" style="flex:0 0 130px" aria-label="Filtrar por propietario">${opciones([['-', 'Sin propietario'], ...(C.proveedores || []).filter(p => p.activo !== false).map(p => [p.id, p.nombre])], f.propietario || '', 'Propietario')}</select></div>
     <div class="row"><label class="tog grow"><input type="checkbox" id="fel" ${f.eliminados ? 'checked' : ''}> Mostrar eliminados</label>
       <button class="btn sm ghost" id="expTodo" title="Expandir todo">⊞</button><button class="btn sm ghost" id="plgTodo" title="Plegar todo">⊟</button><button class="btn sm ghost" id="ocArbol" title="Ocultar el árbol">«</button></div></div>`;
 }
@@ -64,11 +66,11 @@ function arbol(C) {
   const d = C.d, vis = visible(C), pend = new Set(C.sync.pendientes.filter(o => o.tipo === 'guardar' && o.col === 'requisitos').map(o => o.uid));
   const conf = new Set(C.sync.conflictos.map(c => c.op.uid || c.op.requisito));
   const problemas = new Set(M.validar(d).map(p => p.uid));
-  const filtrando = !!(C.filtros.q || C.filtros.estado || C.filtros.tipo || C.filtros.nivel || C.filtros.origen), P = filtrando ? new Set() : plegados();
+  const filtrando = !!(C.filtros.q || C.filtros.estado || C.filtros.tipo || C.filtros.nivel || C.filtros.origen || C.filtros.propietario), P = filtrando ? new Set() : plegados();
   const car = (k, tiene) => tiene ? `<button class="car" data-tog="${k}" aria-expanded="${!P.has(k)}" title="${P.has(k) ? 'Expandir' : 'Plegar'}">${P.has(k) ? '▸' : '▾'}</button>` : '<span class="car"></span>';
   const nodo = (r, n, nk) => { const sw = E.dimsActivas(r).map(k => E.DIMS[k].lbl[0]).join('');
     return `<div class="node" data-clic role="option" data-sel="${r.uid}" aria-selected="${r.uid === C.sel}" style="--d:${n}">
-      ${car(r.uid, nk)}<span class="id">${esc(r.id)}${r.doors ? ` <span class="mono muted" title="Gestionado por DOORS">${esc(r.doors.modulo + ':' + r.doors.id)}</span>` : ''}</span><span class="t">${esc(r.titulo || '(sin título)')} ${puntoVV(r)}</span>
+      ${car(r.uid, nk)}<span class="id">${esc(r.id)}${r.doors ? ` <span class="mono muted" title="Gestionado por DOORS">${esc(r.doors.modulo + ':' + r.doors.id)}</span>` : ''}</span><span class="t">${esc(r.titulo || '(sin título)')} ${puntoVV(r)}${r.propietario ? ` <span class="prop muted small" title="Propietario externo">🏢 ${esc(nombreProp(C, r.propietario))}</span>` : ''}</span>
       <span>${conf.has(r.uid) ? '<i class="warnd" style="background:var(--fail)" title="Conflicto"></i>' : pend.has(r.uid) || borradores.has(r.uid) ? '<i class="pend" title="Cambios sin publicar"></i>' : problemas.has(r.uid) ? '<i class="warnd" title="Datos incompletos"></i>' : ''}</span>
       <span class="meta"><span class="lv">${r.nivel}</span><span style="color:${COLOR_ESTADO[r.estado]}">${esc(r.estado)}</span>${r.tipo ? `<span>${esc(r.tipo)}</span>` : ''}${r.fuenteExterna ? `<span class="mono ext" title="Origen externo">↑ ${esc(r.fuenteExterna)}*</span>` : r.padre && d.requisitos[r.padre] && d.requisitos[r.padre].sistema !== r.sistema ? `<span class="mono">↑ ${esc(d.requisitos[r.padre].id)}</span>` : ''}${sw ? `<span class="swp" title="Márgenes SWaP">${sw}</span>` : ''}</span></div>`; };
   let html = '';
@@ -123,6 +125,7 @@ function ficha(C, r) {
       ${bloqueOrigen(C, r, x, b, padres, ro)}
       <div class="grid2" style="margin-top:10px"><label class="f"><span>Justificación</span><textarea class="inp" rows="2" data-c="justificacion" ${ro}>${esc(x.justificacion)}</textarea></label>
         <label class="f"><span>Notas</span><textarea class="inp" rows="2" data-c="notas" ${roNotas}>${esc(x.notas)}</textarea></label></div>
+      ${bloquePropietario(C, x, roNotas)}
       ${editable && !r.doors && ['Propuesto', 'En revisión', 'Aceptado', 'Aprobado'].includes(r.estado) ? `<p class="muted small" style="margin:8px 0 0">Si cambias el contenido (texto EARS, criterio, SWaP, tipo, nivel, sistema, origen o justificación), el requisito pasa a la revisión ${r.rev + 1} y vuelve a «En progreso»: las decisiones anteriores quedan asociadas a la revisión ${r.rev}.</p>` : ''}</div>
 
     <div class="card"><h3>Decisiones</h3>
@@ -194,6 +197,16 @@ function bloqueSwap(C, x, ro) {
     <div class="grid3" ${x.swap.on ? '' : 'hidden'}>${Object.keys(E.DIMS).map(dim).join('')}</div></div>`;
 }
 
+/* Propietario externo: proveedor o socio de la lista del proyecto (motor). Solo informativo; no es contenido. */
+const nombreProp = (C, p) => (C.proveedores || []).find(x => x.id === p.id)?.nombre || p.nombre;
+function bloquePropietario(C, x, ro) {
+  const p = x.propietario, lista = (C.proveedores || []).filter(v => v.activo !== false), act = p ? (C.proveedores || []).find(v => v.id === p.id) : null;
+  const grupo = (t, n) => { const vs = lista.filter(v => v.tipo === t); return vs.length ? `<optgroup label="${n}">${vs.map(v => `<option value="${esc(v.id)}" ${p?.id === v.id ? 'selected' : ''}>${esc(v.nombre)}</option>`).join('')}</optgroup>` : ''; };
+  return `<div class="row" style="margin-top:10px;align-items:center;gap:10px"><label class="tog"><input type="checkbox" id="prop-on" ${p ? 'checked' : ''} ${ro}> Propietario externo</label>
+    ${p ? `<select class="inp" id="prop-sel" aria-label="Proveedor o socio propietario" style="flex:1" ${ro}><option value="">— elegir proveedor o socio —</option>${grupo('proveedor', 'Proveedores')}${grupo('socio', 'Socios')}</select>
+      ${p.id && (!act || act.activo === false) ? `<span class="muted small">${esc(p.nombre)} (ya no está en la lista)</span>` : ''}
+      ${!lista.length ? '<span class="muted small">El proyecto aún no tiene proveedores: se añaden en la pantalla inicial (Ajustes › Proveedores y socios).</span>' : ''}` : ''}</div>`;
+}
 function bloqueOrigen(C, r, x, b, padres, ro) {
   const d = C.d, src = b ? b._src : (r.fuenteExterna ? 'ext' : 'req');
   return `<div class="sub" id="c-origen"><div class="subh"><b>Source node</b><span class="muted small">de dónde deriva (N:1): normalmente un requisito; también un nodo externo</span></div>
@@ -271,6 +284,7 @@ function enlazar(main, C) {
     main.querySelector('#ft').onchange = e => { C.filtros.tipo = e.target.value; C.render(); };
     main.querySelector('#fn').onchange = e => { C.filtros.nivel = e.target.value; C.render(); };
     main.querySelector('#fo').onchange = e => { C.filtros.origen = e.target.value; C.render(); };
+    main.querySelector('#fp').onchange = e => { C.filtros.propietario = e.target.value; C.render(); };
     main.querySelector('#fel').onchange = e => { C.filtros.eliminados = e.target.checked; C.render(); };
     main.querySelector('#expTodo').onclick = () => plegarTodo(C, false);
     main.querySelector('#plgTodo').onclick = () => plegarTodo(C, true);
@@ -293,6 +307,9 @@ function enlazar(main, C) {
     refrescar(main, C, r);
   };
   det.addEventListener('input', alCambiar);
+  const pOn = main.querySelector('#prop-on'), pSel = main.querySelector('#prop-sel');
+  if (pOn) pOn.onchange = () => { borr().propietario = pOn.checked ? { id: '', nombre: '' } : null; C.render(); };
+  if (pSel) pSel.onchange = () => { const p = (C.proveedores || []).find(x => x.id === pSel.value); borr().propietario = p ? { id: p.id, nombre: p.nombre } : { id: '', nombre: '' }; refrescar(main, C, r); };
   main.querySelectorAll('[data-modo]').forEach(bt => bt.onclick = () => {
     const b = borr(), m = bt.dataset.modo; if (b.modo === m) return;
     if (m === 'libre') { const x = { ...r, ...b }; b.texto = E.earsTexto(b.ears, M.sujetoDe(d, x)); const c = E.criterioDe(x, M.redaccionDe(d)); if (c) Object.assign(b.criterio, { dir: c.dir, obj: E.fmt(c.obj), unidad: c.unidad }); }

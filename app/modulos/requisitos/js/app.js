@@ -13,6 +13,7 @@ import * as PR from '../../../motor/proyecto.js';
 import * as MOD from '../../../motor/modulos.js';
 import { carpetaAlmacen } from './publico.js';
 import { crearBuzon } from '../../../motor/buzon.js';
+import { leerProveedores } from '../../../motor/proveedores.js';
 import { resultados, ITINERARIOS } from './guia.js';
 import { montarCabecera } from '../../../motor/interfaz/cabecera.js';
 import { abrirBuscador } from '../../../motor/interfaz/buscador.js';
@@ -33,7 +34,7 @@ export const C = {
   ficha: null,
   nombreProyecto() { return this.ficha?.nombre || this.d?.proyecto?.nombre || ''; },
   codigoProyecto() { return this.ficha?.codigo || this.d?.proyecto?.codigo || ''; },
-  escritorio: ESCRITORIO, io: null, ident: null, sync: null, cfgApp: {}, proyecto: '', registro: null, buzon: null, tab: 'requisitos', sel: null, filtros: { q: '', estado: '', tipo: '', origen: '', eliminados: false },
+  escritorio: ESCRITORIO, io: null, ident: null, sync: null, cfgApp: {}, proyecto: '', registro: null, buzon: null, tab: 'requisitos', sel: null, filtros: { q: '', estado: '', tipo: '', origen: '', propietario: '', eliminados: false }, proveedores: [], provRev: -1,
   get d() { return this.sync?.vista; },
   roles() { return this.d ? M.rolesDe(this.d, this.ident.cuenta) : []; },
   nombre() { return PR.nombreDe(this.registro, this.ident?.cuenta, this.ident?.nombre || this.ident?.usuario); },
@@ -116,6 +117,8 @@ export async function cargarRegistro() {
   /* Código y nombre del proyecto: los gobierna el motor (ficha del proyecto); Requisitos solo los lee. */
   let fichaCambia = false; try { const f = await PR.leerFicha(C.io, C.proyecto); if (f && (f.revision !== C.ficha?.revision || f.nombre !== C.ficha?.nombre || f.codigo !== C.ficha?.codigo)) { C.ficha = f; fichaCambia = true; } } catch { }
   if (cambio && C.sync?.oficial) { C.sync.recalcular(); C.sync.actualizarFase(); }
+  /* Proveedores y socios del proyecto (motor), para el propietario externo. */
+  try { const pv = await leerProveedores(C.io, C.proyecto); if (pv.revision !== C.provRev) { C.proveedores = pv.lista; C.provRev = pv.revision; fichaCambia = true; } } catch { }
   return cambio || fichaCambia;
 }
 function accionesBuzon(m) {
