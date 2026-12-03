@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.1 · 3 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | V&V: uso | Panel de detalle más ancho (920 px) y ajustable arrastrando su borde; el ancho se recuerda en el equipo. **Nueva plantilla** de checklist desde cero (vacía) o como copia de la predeterminada del entorno. En un criterio cualitativo «Cumple con observaciones», las observaciones se escriben al registrar el resultado (obligatorias en ese caso), forman parte del contenido firmado y salen en los documentos |
