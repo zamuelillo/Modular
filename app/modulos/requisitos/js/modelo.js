@@ -61,6 +61,7 @@ export const CAMPOS_CONTENIDO = ['titulo', 'texto', 'modo', 'ears', 'criterio', 
 /* Campos que no se comparan al fusionar (los gestiona el almacén). */
 const CAMPOS_SISTEMA = new Set(['ver', 'rev', 'modificado', 'modificadoPor', 'estado']);
 
+export const GESTIONADO_DOORS = 'Requisito gestionado por DOORS: se cambia en DOORS y se vuelve a importar';
 export const COLECCIONES = ['sistemas', 'requisitos', 'relaciones', 'planesVV'];
 
 // ---------------------------------------------------------------- utilidades (del motor)
@@ -251,6 +252,8 @@ function aplicarUna(d, o, reg, avisos) {
     if (o.col === 'requisitos') {
       nuevo.estado = cur.estado; nuevo.id = cur.id; nuevo.autor = cur.autor; nuevo.creado = cur.creado; nuevo.origen = cur.origen;
       const cambioContenido = CAMPOS_CONTENIDO.some(k => !igual(cur[k], nuevo[k]));
+      if (cur.doors && cambioContenido) return { motivo: GESTIONADO_DOORS };
+      if (cur.doors) nuevo.doors = cur.doors; else delete nuevo.doors;
       nuevo.rev = cur.rev; nuevo.modificado = cur.modificado; nuevo.modificadoPor = cur.modificadoPor;
       if (cambioContenido) {
         d.revisiones[`${cur.uid}@${cur.rev}`] = { requisito: cur.uid, rev: cur.rev, fecha: cur.modificado, cuenta: cur.modificadoPor, estado: cur.estado,
@@ -267,6 +270,7 @@ function aplicarUna(d, o, reg, avisos) {
   }
   if (o.tipo === 'decision') {
     const r = d.requisitos[o.requisito]; if (!r) return { motivo: 'El requisito no existe' };
+    if (r.doors) return { motivo: GESTIONADO_DOORS };
     if (!tieneRol(d, o.cuenta, o.rol)) return { motivo: `${o.cuenta} ya no tiene el rol «${ROLES[o.rol] || o.rol}» en el almacén` };
     if (r.rev !== o.rev) return { motivo: `La decisión era sobre la revisión ${o.rev} y el requisito ya está en la revisión ${r.rev}` };
     if (r.estado !== o.de) return { motivo: `El requisito ya no está en «${o.de}», sino en «${r.estado}»` };

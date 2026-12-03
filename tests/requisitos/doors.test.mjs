@@ -113,3 +113,19 @@ test('reimportar añade planes de métodos nuevos y no toca los existentes', asy
   assert.deepEqual(planes.map(x => x.metodo).sort(), ['I', 'T']);
   assert.equal(planes.find(x => x.metodo === 'T').fase, 'Integración'); assert.equal(planes.find(x => x.metodo === 'T').estadoVV, 'Aprobado');
 });
+
+// ---------------------------------------------------------------- bloqueo en el modelo
+test('un requisito de DOORS no se edita ni se decide en Vértice; sus planes y notas sí', async () => {
+  const d0 = await demo();
+  const { d } = importar(d0, CAB + '1;The system shall hover.;Test;\n', conf('SRS', d0));
+  const r = deDoors(d, 'SRS', '1'), plan = M.planesDe(d, r.uid)[0], id = { cuenta: ana.cuenta };
+  const guardar = cambios => M.aplicar(d, [M.op('guardar', { col: 'requisitos', uid: r.uid, base: r, datos: { ...r, ...cambios } }, id)]);
+  const t = guardar({ texto: 'The system shall fly.' });
+  assert.equal(t.aplicadas.length, 0); assert.match(t.conflictos[0].motivo, /gestionado por DOORS/);
+  const n = guardar({ notas: 'Ver informe 12' });
+  assert.equal(n.aplicadas.length, 1); assert.equal(n.doc.requisitos[r.uid].notas, 'Ver informe 12');
+  const dec = M.aplicar(d, [M.op('decision', { requisito: r.uid, rev: r.rev, de: 'Aprobado', a: 'En progreso', rol: 'admin', comentario: 'x' }, id)]);
+  assert.equal(dec.aplicadas.length, 0); assert.match(dec.conflictos[0].motivo, /gestionado por DOORS/);
+  const p = M.aplicar(d, [M.op('guardar', { col: 'planesVV', uid: plan.uid, base: plan, datos: { ...plan, fase: 'Integración' } }, id)]);
+  assert.equal(p.aplicadas.length, 1);
+});
