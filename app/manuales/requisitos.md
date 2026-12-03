@@ -26,6 +26,7 @@ Requisitos es donde se escriben, revisan y aprueban los requisitos del proyecto,
 | Usuarios y roles | Acceso directo a la gestión común de usuarios |
 | Configuración | Sistemas, tipos, fases, tolerancias y unidades SWaP |
 | Migración | Importar datos de Vértice 1.x o del Redactor sin tocar el origen |
+| Importar de DOORS | Traer y reimportar requisitos de DOORS por CSV (ver más abajo) |
 | Prueba técnica | Comprobar que la carpeta de red bloquea bien entre equipos |
 
 ## El árbol y los filtros
@@ -79,12 +80,26 @@ Trabajas sobre tu copia; Vértice publica unos segundos después de cada cambio 
 
 ## Administración
 
-Registro, Copias, Usuarios y roles, Configuración, Migración y Prueba técnica están dentro de la pestaña **⚙ Ajustes**, con un menú lateral; al volver a Ajustes se abre la última sección usada.
+Registro, Copias, Usuarios y roles, Configuración, Migración, Importar de DOORS y Prueba técnica están dentro de la pestaña **⚙ Ajustes**, con un menú lateral; al volver a Ajustes se abre la última sección usada.
 
 
 - **Configuración**: sistemas y subsistemas, los 13 tipos (Funcional, Prestaciones, Interfaz…), fases de V&V, tolerancias del criterio y unidades y crecimiento SWaP por madurez.
 - **Migración**: lee datos de Vértice 1.x o del Redactor, permite elegir la correspondencia de niveles y muestra un informe de discrepancias antes de publicar. Los requisitos entran sin aprobación.
 - **Prueba técnica**: obligatoria antes de usar una carpeta de red nueva. Se ejecuta a la vez en varios equipos y la verificación debe dar CORRECTO; si no, esa carpeta no garantiza el bloqueo entre equipos y no debe usarse.
+
+## Importar de DOORS
+
+Los requisitos cerrados de DOORS se traen por CSV desde **⚙ Ajustes › Importar de DOORS** (solo el Administrador). DOORS sigue mandando sobre ellos; en Vértice se trabaja su validación.
+
+1. **Fichero**: el CSV exportado de DOORS (UTF-8 o Windows-1252; separador `;`, `,` o tabulador; textos con saltos de línea entre comillas).
+2. **Módulo de DOORS** (SRS, IRS…): cada requisito se reconoce por *módulo + ID*, así que el mismo ID en dos módulos son dos requisitos. Si el CSV mezcla módulos, asigna la columna «Módulo de DOORS».
+3. **Correspondencia de columnas**: para cada campo (ID de DOORS y texto, obligatorios; título, sistema, nivel, tipo, padre, método de verificación, justificación y notas) eliges la columna del CSV. Sistema y nivel pueden ser un valor fijo para todo el fichero. Si asignas el método de verificación, cada valor de DOORS («Test», «Analysis», «T/A»…) se asocia a un método de Vértice con su fase y MOC. Cada módulo recuerda su correspondencia para la siguiente importación.
+4. **Vista previa**: qué pasa con cada línea (nuevo, cambia y qué campos, sin cambios, error) y los requisitos del módulo que ya no vienen en el fichero; solo se marcan como Eliminado si lo eliges (el CSV puede ser una vista parcial). Se descarga como informe CSV.
+5. **Importar**: se publica todo de una vez como una revisión; con un error en cualquier fila no se importa nada.
+
+Los importados entran como **Aprobado**. Al reimportar, si su contenido cambió, pasan a una revisión nueva (siguen Aprobado) y la V&V enlazada queda por revisar. Los planes de V&V se crean por cada método; al reimportar se añaden los de métodos nuevos y **nunca se borran ni se cambian** los existentes.
+
+En la ficha, un requisito de DOORS muestra «Gestionado por DOORS» con su módulo e ID: su contenido no se edita ni pasa por decisiones en Vértice, pero sí sus planes de V&V, sus relaciones y sus notas. En el árbol se ve su `módulo:ID`, la búsqueda lo encuentra por él y el filtro **Origen** separa los de DOORS de los creados en Vértice, que conviven y se trabajan con normalidad.
 
 ## El Redactor
 

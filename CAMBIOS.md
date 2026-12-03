@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+## 2.0.2 · 3 de diciembre de 2026
+
+| Tema | Cambio |
+| --- | --- |
+| Requisitos: importar de DOORS | Nueva sección en ⚙ Ajustes para traer requisitos de DOORS por CSV (UTF-8 o Windows-1252, `;` `,` o tabulador). Varios módulos: cada requisito se reconoce por módulo + ID. Correspondencia de columnas y de métodos de verificación guardada por módulo, vista previa por línea con informe CSV y todo o nada. Los importados entran Aprobado, con revisión nueva si cambian al reimportar; los planes de V&V se crean por método y nunca se borran al reimportar; los que ya no vienen solo se eliminan si se elige. En Vértice su contenido no se edita (aviso «Gestionado por DOORS»): se trabajan su V&V, relaciones y notas. Filtro «Origen» y búsqueda por módulo:ID |
+
 ## 2.0.1 · 3 de diciembre de 2026
 
 | Tema | Cambio |
