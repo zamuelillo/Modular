@@ -465,7 +465,11 @@ export const MODULOS = [
    "objetos": {
     "familia": "Familia de producto, p. ej. road:F-SQUALL",
     "nodo": "Nodo tecnológico core, p. ej. road:N-INS",
-    "decision": "Decisión con punto de no retorno, p. ej. road:D-1"
+    "decision": "Decisión con punto de no retorno, p. ej. road:D-1",
+    "infraestructura": "Infraestructura de ensayo, p. ej. road:INF-SIL",
+    "ventana": "Ventana de oportunidad de una infraestructura, p. ej. road:INF-SJV/V1",
+    "hito": "Hito del roadmap (incremento o calificación), p. ej. road:Q-INS",
+    "ensayo": "Ensayo previsto en una ventana, p. ej. road:E-INS-Q"
    }
   },
   "resumen": null,
