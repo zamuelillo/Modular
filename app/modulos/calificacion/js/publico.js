@@ -35,14 +35,14 @@ export function resumir(progs, cat, estados = []) {
     const pendientes = base.filter(b => (b.aplicabilidad !== 'aplica' && !String(b.justificacion || '').trim()) || (b.aplicabilidad !== 'no_aplica' && !(b.mocs || []).length)).length;
     const cerrados = cerrado ? base.filter(b => b.estado === cerrado).length : 0, bl = (p.baselines || []).at(-1);
     programas.push({ id: p.id, nombre: p.nombre, elementos: (p.nodos || []).length, requisitos: base.length, cerrados, pendientes, ultimaBaseline: bl ? { nombre: bl.nombre, fecha: bl.fecha || bl.creada || null } : null });
-    for (const n of p.nodos || []) if (n.tipo !== 'rama') elementos.push({ ref: refElemento(p.id, n.id), programa: p.nombre, nombre: n.nombre, tipo: n.tipo, ruta: rutaNodo(p, n.id) });
+    for (const n of p.nodos || []) if (n.tipo !== 'rama') { const pa = n.parentId ?? n.padre; elementos.push({ ref: refElemento(p.id, n.id), programa: p.nombre, nombre: n.nombre, tipo: n.tipo, ruta: rutaNodo(p, n.id), padreRef: pa != null && pa !== '' ? refElemento(p.id, pa) : null }); }
     for (const b of base) {
       const n = normas.get(b.normaId), r = n && (n.requisitos || []).find(x => x.id === b.reqId);
-      items.push({ ref: refItem(p.id, b.id), programa: p.nombre, elemento: rutaNodo(p, b.nodoId), norma: n?.codigo || '', requisito: r?.ref || '', titulo: r?.titulo || n?.titulo || '',
+      items.push({ ref: refItem(p.id, b.id), elementoRef: refElemento(p.id, b.nodoId), programa: p.nombre, elemento: rutaNodo(p, b.nodoId), norma: n?.codigo || '', requisito: r?.ref || '', titulo: r?.titulo || n?.titulo || '',
         aplicabilidad: b.aplicabilidad, mocs: b.mocs || [], estado: b.estado || '', evidencia: b.evidencia || '' });
     }
   }
-  return { formato: FORMATO_RESUMEN, programas, items, elementos };
+  return { formato: FORMATO_RESUMEN, programas, items, elementos, estadoFinal: cerrado ?? null };
 }
 /* El resumen publicado (null si aún no hay). */
 export async function leerResumen(io, P) { const d = await leerJSON(io, rutaResumen(P)); return d && d.formato === FORMATO_RESUMEN ? d : null; }
