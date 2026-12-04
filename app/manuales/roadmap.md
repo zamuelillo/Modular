@@ -23,7 +23,10 @@ Roadmap es la estrategia de la cartera: qué familias de producto comparten qué
 | Infraestructura | Medios de ensayo con su fecha de disponibilidad y su duración |
 | Decisión | Una elección con punto de no retorno (PNR) y varias rutas posibles |
 | Capacidad | Un objetivo operativo de la familia que las rutas mejoran o empeoran |
-| Incremento | Una entrega del roadmap: demostrador, IOC, bloque, mejora o FOC |
+| Hito | Una entrega del roadmap: demostrador, IOC, bloque, mejora o FOC, o un hito de calificación |
+| Hito de calificación | *Componente calificado* (un nodo) o *calificación del sistema*: dependen de los ensayos que se hacen en las ventanas |
+| Ventana | Periodo en que una infraestructura está disponible para ensayar, con fecha planificada y fecha actual; se mueve cuando cambia la disponibilidad |
+| Ensayo previsto | Un ensayo que necesita una ventana de una infraestructura: empieza cuando su nodo está listo y ocupa la primera ventana en la que cabe |
 | COTS | Comprar un producto comercial en lugar de usar el nodo compartido |
 
 ## Vistas
@@ -34,14 +37,29 @@ Roadmap es la estrategia de la cartera: qué familias de producto comparten qué
 - **Decisiones**: cada PNR, su ruta activa, las alternativas y si están en riesgo o forzadas.
 - **Capacidades**: el efecto de las rutas elegidas en los objetivos operativos.
 - **Roadmap**: los incrementos de cada familia en el tiempo.
+- **Iteraciones**: si cada hito entra en su fecha, con sus causas, y las decisiones de iteración.
 - **Grafos**: la cadena de impacto de un nodo o de una familia.
 - **Datos**: las tablas del escenario, para editarlas a mano o cargarlas por CSV o JSON.
 
 Arriba están los indicadores, la **Fecha de situación** (el «hoy» de la simulación: las decisiones con PNR anterior quedan comprometidas), **Reiniciar simulación**, **Instrucciones** y la **Vista ejecutiva**. A la derecha, el **Registro de impacto** con cada acción y todo lo que provoca en cadena.
 
+## Iteraciones y decisiones
+
+La vista **Iteraciones** calcula, para cada hito, su **fecha posible** y la compara con su fecha objetivo:
+
+- La cadena es: el nodo está listo (por su fecha estimada o, si no la tiene, por el TRL que le falta) → su ensayo ocupa la primera ventana de su infraestructura en la que cabe → el hito se cumple cuando terminan sus ensayos, sus nodos están listos y se cumplen los hitos que requiere (por ejemplo, *SQUALL Bloque 1* requiere *SQUALL calificado*, que requiere *INS calificada*).
+- Un ensayo que no está listo a tiempo **pierde la ventana** y pasa a la siguiente; si la ventana está llena (cada una admite un número de ensayos a la vez), también.
+- **Estados**: *Entra* (con margen), *En riesgo* (dentro del margen de riesgo del escenario), *No entra* (llega tarde, un ensayo no cabe en ninguna ventana, una capacidad está bajo umbral o una decisión no tiene ruta viable) y *Cumplido*. Cada hito muestra sus causas.
+- **Novedades**: un hito que pasa a riesgo o deja de entrar, o cuyas causas cambian (por ejemplo, al mover una ventana), se marca como *Novedad* hasta que el Responsable lo revisa o decide. **Novedades · n** filtra la lista.
+- **Decisión de iteración** (Responsable o Administrador, con motivo obligatorio): **Pasar a otro hito** una capacidad, un nodo o un ensayo (a un hito posterior de la misma familia), **Mantener con riesgo**, **Sacar del plan** o **Replanificar** la fecha objetivo. Queda en el hito y en el registro de impacto.
+
+En **Infraestructura**, cada tarjeta muestra sus **ventanas**. **Mover** cambia sus fechas actuales o su estado (prevista, confirmada o cancelada) con un motivo; la fecha planificada se conserva y el movimiento queda en su historial. Mueven ventanas el Técnico, el Responsable y el Administrador. El deslizador de retraso sigue siendo una simulación.
+
+En esta versión todo sale de los datos de Roadmap (previstos); los datos reales de Planificación, V&V y Calificación llegarán en la siguiente.
+
 ## Guardado y permisos
 
-El escenario se guarda en la carpeta del proyecto (`roadmap/roadmap.json`), con bloqueo y revisión, a los pocos segundos de cada cambio. Editan el Técnico, el Responsable y el Administrador de Roadmap. El Revisor y quien tiene solo lectura pueden simular, pero no se guarda nada y la página lo avisa. Si otra persona guarda, la página se recarga con su versión.
+El escenario se guarda en la carpeta del proyecto (`roadmap/roadmap.json`), con bloqueo y revisión, a los pocos segundos de cada cambio. Editan el Técnico, el Responsable y el Administrador de Roadmap. El Revisor y quien tiene solo lectura pueden simular, pero no se guarda nada y la página lo avisa. Si otra persona guarda, la página se recarga con su versión. Las decisiones de iteración, lo revisado y los movimientos de ventana se guardan aparte del escenario: **Reiniciar simulación** no los borra.
 
 ## Relación con los demás módulos
 

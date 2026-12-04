@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Roadmap: iteraciones | Vista nueva **Iteraciones**: para cada hito, su fecha posible frente a la objetivo y si **entra**, está **en riesgo** o **no entra**, con la cadena de causas (nodo listo → ensayo en la primera ventana de su infraestructura en la que cabe → hitos requeridos). Hitos de calificación (*componente calificado* y *calificación del sistema*) y ensayos previstos. Los hitos que cambian de estado se marcan como **novedad** hasta revisarlos |
+| Roadmap: decisiones de iteración | Cuando un hito no entra, el Responsable decide con motivo: pasar una capacidad, un nodo o un ensayo al siguiente hito, mantener con riesgo, sacar del plan o replanificar |
+| Roadmap: ventanas de oportunidad | Cada infraestructura tiene varias ventanas (prevista, confirmada o cancelada). Se mueven con motivo desde Infraestructura, conservando la fecha planificada y con historial. Los escenarios guardados se convierten solos (cada infraestructura pasa a tener su ventana V1). Las decisiones y los movimientos no se borran al reiniciar la simulación |
+| Roadmap: trazas | Infraestructuras, ventanas, hitos y ensayos se pueden enlazar desde los demás módulos (`road:INF-SJV/V1`, `road:Q-INS`…) |
+
 ## 2.0.5 · 3 de diciembre de 2026
 
 | Tema | Cambio |
