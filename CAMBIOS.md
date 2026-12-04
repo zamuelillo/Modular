@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.9 · 4 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | V&V: avisos de Requisitos | Corregido: una petición enviada desde un requisito podía no avisar a V&V. El buzón solo se leía al final de la sincronización del vínculo, y si fallaba un paso anterior (p. ej. `requisitos.json` a medio sincronizar por OneDrive) no se leía. Ahora el buzón se lee siempre y por separado |
