@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.6 · 4 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Roadmap: iteraciones | Vista nueva **Iteraciones**: para cada hito, su fecha posible frente a la objetivo y si **entra**, está **en riesgo** o **no entra**, con la cadena de causas (nodo listo → ensayo en la primera ventana de su infraestructura en la que cabe → hitos requeridos). Hitos de calificación (*componente calificado* y *calificación del sistema*) y ensayos previstos. Los hitos que cambian de estado se marcan como **novedad** hasta revisarlos |
