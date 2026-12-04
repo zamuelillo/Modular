@@ -13,7 +13,7 @@ test('Roadmap: escenario en la carpeta del proyecto, sin costes, con vistas, tra
   const d = await doc(page);
   assert.ok(d.revision >= 1 && d.escenario.familias.length > 0, 'escenario guardado en roadmap/roadmap.json');
   // Sin costes: ni importes ni columnas de coste
-  for (const v of ['cartera', 'sinergias', 'decisiones', 'capacidades', 'roadmap', 'grafos', 'datos']) {
+  for (const v of ['cartera', 'sinergias', 'decisiones', 'capacidades', 'roadmap', 'iteraciones', 'grafos', 'datos']) {
     await page.evaluate(v => { location.hash = '#' + v; }, v); await page.waitForTimeout(500);
     const t = await page.locator('body').innerText();
     assert.ok(!/M€|Ahorro|Coste/i.test(t), `${v}: sin costes`);

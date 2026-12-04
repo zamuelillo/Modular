@@ -17,20 +17,21 @@ const roles = () => PR.rolesEn(X.R, X.ident.cuenta, ID);
 const puedeEditar = () => roles().some(r => ['admin', 'resp', 'tec'].includes(r));
 const puedeDecidir = () => roles().some(r => ['admin', 'resp'].includes(r));
 const IR_A = [{ titulo: 'Pantalla inicial', sub: 'Proyecto, usuario y módulos', href: INICIO }, { titulo: 'Usuarios y roles', sub: 'Registro de usuarios del proyecto', href: '../../usuarios.html?volver=modulos/' + ID + '/index.html' }];
-const VISTAS = [['cartera', 'Cartera'], ['sinergias', 'Sinergias'], ['calendario', 'Infraestructura'], ['decisiones', 'Decisiones'], ['capacidades', 'Capacidades'], ['roadmap', 'Roadmap'], ['grafos', 'Grafos'], ['datos', 'Datos']];
+const VISTAS = [['cartera', 'Cartera'], ['sinergias', 'Sinergias'], ['calendario', 'Infraestructura'], ['decisiones', 'Decisiones'], ['capacidades', 'Capacidades'], ['roadmap', 'Roadmap'], ['iteraciones', 'Iteraciones'], ['grafos', 'Grafos'], ['datos', 'Datos']];
 /* Buscador: familias, nodos y decisiones del escenario, y las vistas. */
 function buscar(q) {
   const d = window.SINERMAP?.S?.data || {}, t = String(q || '').toLowerCase(), ok = s => !t || String(s).toLowerCase().includes(t), ir = v => () => { location.hash = '#' + v; };
   return [...(d.familias || []).filter(f => ok(f.id + ' ' + f.alias + ' ' + f.nombre)).map(f => ({ id: 'f' + f.id, titulo: f.alias + ' · ' + f.nombre, sub: 'Familia', abrir: ir('cartera') })),
     ...(d.nodos || []).filter(n => ok(n.id + ' ' + (n.codigo || '') + ' ' + n.nombre)).map(n => ({ id: 'n' + n.id, titulo: (n.codigo || n.id) + ' · ' + n.nombre, sub: 'Nodo tecnológico', abrir: ir('sinergias') })),
     ...(d.decisiones || []).filter(x => ok(x.id + ' ' + x.nombre)).map(x => ({ id: 'd' + x.id, titulo: x.id + ' · ' + x.nombre, sub: 'Decisión (PNR ' + x.pnr + ')', abrir: ir('decisiones') })),
+    ...(d.incrementos || []).filter(h => ok(h.id + ' ' + h.nombre)).map(h => { const e = window.SINERMAP?.S?.m?.it?.hitos?.[h.id]; return { id: 'h' + h.id, titulo: h.id + ' · ' + h.nombre, sub: 'Hito' + (e ? ' · ' + ({ cumplido: 'cumplido', entra: 'entra', riesgo: 'en riesgo', 'no-entra': 'no entra' })[e.estado] : ''), abrir: ir('iteraciones') }; }),
     ...VISTAS.filter(([, n]) => ok(n)).map(([v, n]) => ({ id: 'v' + v, titulo: n, sub: 'Vista', abrir: ir(v) }))];
 }
 let tutorial = null;
 const ITINERARIOS = [{ id: 'basico', titulo: 'Primeros pasos', desc: 'Las vistas de Roadmap y dónde se guardan los datos.', pasos: [
   { t: 'Roadmap', x: 'Estrategia convergente de la cartera: familias de producto que comparten nodos tecnológicos, decisiones con punto de no retorno (PNR), capacidades e IOC.' },
   { t: 'Indicadores', x: 'Estado de las familias, decisiones, retraso de IOC acumulado, dependencias en COTS y nodos en fallo. Pulsa uno para ver el detalle.', sel: '#kpis' },
-  { t: 'Vistas', x: 'Cartera, Sinergias, Infraestructura, Decisiones, Capacidades, Roadmap, Grafos y Datos.', sel: '#tabs' },
+  { t: 'Vistas', x: 'Cartera, Sinergias, Infraestructura, Decisiones, Capacidades, Roadmap, Iteraciones, Grafos y Datos.', sel: '#tabs' },
   { t: 'Fecha de situación', x: 'El «hoy» de la simulación: las decisiones con PNR anterior quedan comprometidas.', sel: '#fecha' },
   { t: 'Registro de impacto', x: 'Cada acción y todo lo que provoca en cadena, del más reciente al más antiguo.', sel: '#log' }] }];
 

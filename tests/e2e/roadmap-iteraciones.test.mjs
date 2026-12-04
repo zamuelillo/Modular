@@ -1,0 +1,70 @@
+// Roadmap por iteraciones: vista Iteraciones (estado de cada hito por ventanas y ensayos), mover una ventana con motivo
+// e historial, decisión de iteración del Responsable, que «Reiniciar simulación» no las borre, escenarios guardados antes
+// de las ventanas y el Revisor sin botones de decisión ni de mover ventanas.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { arrancar, pagina, erroresReales } from './entorno.mjs';
+
+let E; before(async () => { E = await arrancar(); }); after(async () => { await E?.cerrar(); });
+const doc = page => page.evaluate(async () => { const P = await import('/modulos/roadmap/js/publico.js'), PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()); return P.leer(io, PR.CARPETA_DEMO); });
+const vista = async (page, v) => { await page.evaluate(v => { location.hash = '#' + v; }, v); await page.waitForTimeout(400); };
+const hito = (page, id) => page.locator(`article.hito[data-id="${id}"]`);
+
+test('Roadmap: iteraciones, ventanas movidas, decisiones y Revisor', { timeout: 240000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(5, 6000);
+  await vista(page, 'iteraciones');
+  assert.equal(await hito(page, 'Q-INS').locator('.estado').textContent(), 'Entra');
+
+  // Mover la ventana V1 del SIL más allá de la fecha de «INS calificada»
+  await vista(page, 'calendario');
+  await page.click('[data-act="vmovabrir"][data-i="INF-SIL"][data-v="V1"]');
+  await page.fill('#vm-ini', '2028-06-01'); await page.fill('#vm-fin', '2028-08-31'); await page.fill('#vm-mot', 'Mantenimiento del laboratorio');
+  await page.click('[data-act="vmov"]'); await page.waitForTimeout(500);
+  assert.match(await page.locator('.vhist').first().innerText(), /Mantenimiento del laboratorio/);
+  await vista(page, 'iteraciones');
+  const q = hito(page, 'Q-INS');
+  assert.equal(await q.locator('.estado').textContent(), 'No entra');
+  assert.equal(await q.locator('.novedad').count(), 1);
+  assert.match(await q.locator('.causas').innerText(), /E-INS-Q/);
+  await page.waitForTimeout(1500);
+  let d = await doc(page);
+  assert.equal(d.iteracion.movimientos.length, 1);
+  const v1 = d.escenario.ventanas.find(v => v.infra === 'INF-SIL' && v.id === 'V1');
+  assert.equal(v1.inicio, '2028-06-01'); assert.equal(v1.inicioPlan, '2027-01-15');
+
+  // Decisión de iteración: replanificar «INS calificada»
+  await page.selectOption('#itd-acc-Q-INS', 'replanificar');
+  await page.fill('#itd-fecha-Q-INS', '2028-12-31'); await page.fill('#itd-mot-Q-INS', 'Nueva ventana del SIL');
+  await page.click('[data-act="itdec"][data-id="Q-INS"]'); await page.waitForTimeout(500);
+  assert.equal(await hito(page, 'Q-INS').locator('.estado').textContent(), 'Entra');
+  assert.equal(await hito(page, 'Q-INS').locator('.novedad').count(), 0);
+  await page.waitForTimeout(1500);
+  d = await doc(page);
+  assert.equal(d.iteracion.decisiones[0].accion, 'replanificar'); assert.equal(d.iteracion.decisiones[0].motivo, 'Nueva ventana del SIL');
+
+  // Reiniciar simulación no deshace la ventana ni la decisión
+  await page.click('#resetBtn'); await page.click('#resetBtn'); await page.waitForTimeout(2000);
+  d = await doc(page);
+  assert.equal(d.escenario.ventanas.find(v => v.infra === 'INF-SIL' && v.id === 'V1').inicio, '2028-06-01');
+  assert.equal(d.iteracion.decisiones.length, 1); assert.equal(d.iteracion.movimientos.length, 1);
+
+  // Escenario guardado antes de las ventanas: se migra y no se rechaza
+  await page.evaluate(async () => {
+    const P = await import('/modulos/roadmap/js/publico.js'), PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), ident = await PR.identidad(io);
+    await P.guardar(io, PR.CARPETA_DEMO, ident, d => { const e = d.escenario; delete e.ventanas; delete e.ensayos;
+      e.incrementos = e.incrementos.filter(h => !/^Q-/.test(h.id)).map(({ nodo, requiere, ensayos, ...h }) => h); });
+  });
+  await page.ir('modulos/roadmap/index.html#iteraciones', 6000);
+  assert.ok(!/error\(es\) y se ha cargado la demostración/.test(await page.locator('#log').innerText()));
+  assert.match(await page.locator('#log').innerText(), /Añadidas las ventanas/);
+  assert.ok(await page.locator('article.hito').count() > 0);
+
+  // Revisor: sin decisiones ni movimientos de ventana
+  await page.ir('modulos/roadmap/index.html?usuario=' + encodeURIComponent('DEMO\\mcastillo') + '#iteraciones', 6000);
+  assert.equal(await page.locator('[data-act="itdec"]').count(), 0);
+  await vista(page, 'calendario');
+  assert.equal(await page.locator('[data-act="vmovabrir"]').count(), 0);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

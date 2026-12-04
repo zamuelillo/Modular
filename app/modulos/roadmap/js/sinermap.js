@@ -477,7 +477,7 @@ const CAPST={OK:['Operativa','ok'],DEGRADADA:['Degradada','warn'],CRITICA:['Crí
 const FAMST={'VIABLE':'ok','EN RIESGO':'warn','BLOQUEADA':'crit'};
 
 /* ---------- interfaz ---------- */
-const VIEWS=['cartera','sinergias','calendario','decisiones','capacidades','roadmap','grafos','datos'];
+const VIEWS=['cartera','sinergias','calendario','decisiones','capacidades','roadmap','iteraciones','grafos','datos'];
 const ui={view:'cartera',fam:null,gmode:'traza',gfam:'*',gonly:false,gfocus:null,sfocus:null,dtab:'familias',draft:null,dirty:false,errs:[],exp:'json',confirm:null,flash:null,impName:'',modal:null,htab:'inicio',open:new Set(),kpi:null,rfam:'*',rinc:null,rbase:true,rder:true,debug:false,dsev:'*',hlRow:null};
 try{ui.debug=localStorage.getItem('sinermap.debug')==='1';}catch(e){}
 let S;
@@ -500,7 +500,7 @@ function render(){if(!S)return;
     <div class="kpi" role="button" tabindex="0" data-act="kpi" data-k="ioc" title="Ver detalle"><span class="row between"><span class="lbl">Retraso IOC acumulado</span></span><span class="v ${t.slip?'warn':''}">${fmtNum(t.slip)} m</span><span class="s">suma de desplazamientos positivos</span></div>
     <div class="kpi" role="button" tabindex="0" data-act="kpi" data-k="cots" title="Ver detalle"><span class="row between"><span class="lbl">Dependencias COTS</span></span><span class="v ${t.cots?'cots':''}">${t.cots} / ${t.nDeps}</span><span class="s">desacopladas del núcleo compartido</span></div>`;
   ui._hl=null;
-  $('view').innerHTML=({cartera:vCartera,sinergias:vSinergias,calendario:vCalendario,decisiones:vDecisiones,capacidades:vCapacidades,roadmap:vRoadmap,grafos:vGrafos,datos:vDatos,debug:vDebug})[ui.view]();
+  $('view').innerHTML=({cartera:vCartera,sinergias:vSinergias,calendario:vCalendario,decisiones:vDecisiones,capacidades:vCapacidades,roadmap:vRoadmap,iteraciones:vIteraciones,grafos:vGrafos,datos:vDatos,debug:vDebug})[ui.view]();
   $('logn').textContent=S.log.length+' eventos';
   $('log').innerHTML=S.log.slice(0,80).map(e=>`<div class="ev ${e.level==='info'?'info':e.level}"><i></i><div><time>${new Date(e.t).toLocaleTimeString('es-ES')}</time><span style="color:var(--fg)">${esc(e.msg)}</span></div></div>`).join('')||'<p class="mute small">Sin eventos.</p>';
   if(ui.flash){const el=document.querySelector(`[data-node="${CSS.escape(ui.flash)}"]`);if(el)el.classList.add('flash');ui.flash=null;}
@@ -675,7 +675,90 @@ function infraCard(i){
     <dl class="dl3"><div><dt>Inicio (base → efectivo)</dt><dd>${i.retrasoMeses?`${D.fmt(i.fechaDisponible)} → ${D.fmt(i.inicio)}`:D.fmt(i.inicio)}</dd></div><div><dt>Fin efectivo</dt><dd><b>${D.fmt(i.fin)}</b></dd></div><div><dt>Retraso</dt><dd id="dv-${esc(i.id)}" class="${i.retrasoMeses>0?'crit':i.retrasoMeses<0?'ok':''}">${fmtSign(i.retrasoMeses)} m</dd></div></dl>
     <div class="ctrls">${b(-1,'−1 m','')}${b(1,'+1 m','warnb')}${b(3,'+3 m','danger')}<button class="btn sm" data-act="dly0" data-id="${esc(i.id)}">Reset</button>
       <label><span>−3</span><input type="range" id="dly-${esc(i.id)}" min="-3" max="12" step="1" value="${i.retrasoMeses}" data-delay="${esc(i.id)}" aria-label="Retraso en meses de ${esc(i.nombre)}"><span>+12</span></label></div>
-    <div><span class="lbl">Rutas dependientes · margen frente a PNR o plazo</span><ul class="flines">${deps||'<li class="small mute">Ninguna ruta depende de esta infraestructura.</li>'}</ul></div></article>`;
+    <div><span class="lbl">Rutas dependientes · margen frente a PNR o plazo</span><ul class="flines">${deps||'<li class="small mute">Ninguna ruta depende de esta infraestructura.</li>'}</ul></div>${ventanasInfra(i)}</article>`;
+}
+
+/* Ventanas de una infraestructura en su tarjeta: mover con motivo (Técnico, Responsable, Administrador) e historial. */
+function ventanasInfra(i){
+  const vs=(S.data.ventanas||[]).filter(v=>v.infra===i.id),ed=S.puedeEditar(),mov=(S.it.movimientos||[]).filter(x=>x.infra===i.id);
+  const tono=e=>e==='cancelada'?'crit':e==='prevista'?'mutec':'ok';
+  const form=v=>`<div class="vmov row" style="flex-basis:100%;gap:6px;align-items:flex-end">
+    <label class="small">Inicio <input type="date" id="vm-ini" value="${esc(v.inicio)}"></label><label class="small">Fin <input type="date" id="vm-fin" value="${esc(v.fin)}"></label>
+    <label class="small">Estado <select id="vm-est">${ESTADOS_VENTANA.map(e=>`<option ${e===v.estado?'selected':''}>${e}</option>`).join('')}</select></label>
+    <label class="small" style="flex:1 1 180px">Motivo <input id="vm-mot" style="width:100%" placeholder="Por qué cambia la disponibilidad"></label>
+    <button class="btn sm" data-act="vmov">Guardar</button></div>`;
+  const filas=vs.map(v=>{const ab=ui.vmov&&ui.vmov.i===i.id&&ui.vmov.v===v.id,movida=v.inicio!==v.inicioPlan||v.fin!==v.finPlan;
+    return`<li><b class="mono small">${esc(v.id)}</b><span class="small" style="flex:1 1 160px">${D.fmt(v.inicio)} → ${D.fmt(v.fin)}${movida?` <span class="mute">(plan ${D.fmt(v.inicioPlan)} → ${D.fmt(v.finPlan)})</span>`:''}</span>${pill(v.estado,tono(v.estado))}
+      ${ed?`<button class="btn sm" data-act="vmovabrir" data-i="${esc(i.id)}" data-v="${esc(v.id)}">${ab?'Cerrar':'Mover'}</button>`:''}${ab?form(v):''}</li>`;}).join('');
+  const hist=mov.slice().reverse().map(x=>`<li>${new Date(x.ts).toLocaleDateString('es-ES')} · ${esc(x.ventana)}: ${D.fmt(x.de.inicio)}–${D.fmt(x.de.fin)} → ${D.fmt(x.a.inicio)}–${D.fmt(x.a.fin)}${x.a.estado!==x.de.estado?' ('+esc(x.a.estado)+')':''} · ${esc(x.motivo)}${x.por?' · '+esc(x.por):''}</li>`).join('');
+  return`<div><span class="lbl">Ventanas de oportunidad</span><ul class="flines">${filas||'<li class="small mute">Sin ventanas.</li>'}</ul>${hist?`<span class="lbl">Movimientos</span><ul class="vhist small" style="margin:4px 0 0;padding-left:18px">${hist}</ul>`:''}</div>`;
+}
+
+/* Vista · Iteraciones: si cada hito entra en su fecha por ventanas, ensayos, nodos y hitos requeridos; decisiones. */
+const ITST={cumplido:['Cumplido','ok'],entra:['Entra','ok'],riesgo:['En riesgo','warn'],'no-entra':['No entra','crit']};
+const ACC_IT=[['pasar','Pasar a otro hito'],['mantener','Mantener con riesgo'],['sacar','Sacar del plan'],['replanificar','Replanificar']];
+function decForm(h){
+  ui.itacc=ui.itacc||{};const id=esc(h.id),acc=ui.itacc[h.id]||'pasar',els=window.ITERACIONES.elementosDe(h),oc=c=>c?'':' hidden';
+  const dest=S.data.incrementos.filter(x=>x.familia===h.familia&&x.fecha>h.fecha&&x.id!==h.id).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  return`<div class="itdec row" style="gap:6px;align-items:flex-end;margin-top:8px">
+    <label class="small">Acción <select id="itd-acc-${id}" data-itacc="${id}">${ACC_IT.map(([k,t])=>`<option value="${k}" ${k===acc?'selected':''}>${t}</option>`).join('')}</select></label>
+    <label class="small"${oc(acc==='pasar'||acc==='sacar')}>Elemento <select id="itd-elem-${id}">${els.map(e=>`<option value="${e.tipo}:${esc(e.id)}">${e.tipo} ${esc(e.id)}</option>`).join('')||'<option value="">(sin elementos)</option>'}</select></label>
+    <label class="small"${oc(acc==='pasar')}>Destino <select id="itd-dest-${id}">${dest.map(x=>`<option value="${esc(x.id)}">${esc(x.id)} · ${esc(x.nombre)} (${D.fmt(x.fecha)})</option>`).join('')||'<option value="">(no hay hitos posteriores)</option>'}</select></label>
+    <label class="small"${oc(acc==='replanificar')}>Fecha nueva <input type="date" id="itd-fecha-${id}" value="${esc(h.fecha)}"></label>
+    <label class="small" style="flex:1 1 200px">Motivo <input id="itd-mot-${id}" style="width:100%"></label>
+    <button class="btn sm" data-act="itdec" data-id="${id}">Registrar decisión</button></div>`;
+}
+function hitoCard(h,nov){
+  const e=S.m.it.hitos[h.id];if(!e)return'';const[l,t]=ITST[e.estado],esN=nov.has(h.id),dec=S.puedeDecidir();
+  const decs=(S.it.decisiones||[]).filter(d=>d.hito===h.id).slice().reverse();
+  const ACCT={pasar:d=>`${d.elemento?d.elemento.id:''} pasa a ${d.destino}`,mantener:()=>'Se mantiene con riesgo',sacar:d=>`${d.elemento?d.elemento.id:''} sale del plan`,replanificar:d=>`Replanificado al ${D.fmt(d.fecha)}`};
+  return`<article class="card icard hito" data-id="${esc(h.id)}" style="--c:${TV[t==='ok'?'ok':t]}">
+    <header class="row between" style="align-items:flex-start"><div style="min-width:0"><div class="row" style="gap:6px"><span class="mono small info">${esc(h.id)}</span><span class="small mute">${esc(famAlias(h.familia))} · ${esc(h.tipo)}</span></div><h3>${esc(h.nombre)}</h3></div>
+      <div class="row" style="gap:6px">${esN?'<span class="pill warn novedad">Novedad</span>':''}<span class="pill ${t} estado">${l}</span></div></header>
+    <dl class="dl3"><div><dt>Objetivo</dt><dd>${D.fmt(h.fecha)}</dd></div><div><dt>Posible</dt><dd><b class="${t}">${D.fmt(e.fechaPosible)}</b></dd></div><div><dt>Datos</dt><dd>Previstos</dd></div></dl>
+    <ul class="causas small" style="margin:0;padding-left:18px">${e.causas.map(c=>`<li>${esc(c.texto)}</li>`).join('')||'<li class="mute">Nada lo retrasa.</li>'}</ul>
+    ${dec&&(e.estado==='riesgo'||e.estado==='no-entra')?decForm(h):''}
+    ${dec&&esN?`<div><button class="btn sm" data-act="itrev" data-id="${esc(h.id)}">Marcar revisado</button></div>`:''}
+    ${decs.length?`<ul class="decisiones small" style="margin:0;padding-left:18px">${decs.map(d=>`<li><b>${esc(ACCT[d.accion](d))}</b> · ${esc(d.motivo)}${d.por?' · '+esc(d.por):''} · ${new Date(d.ts).toLocaleDateString('es-ES')}</li>`).join('')}</ul>`:''}
+  </article>`;
+}
+function vIteraciones(){
+  const it=S.m.it;if(!it)return`<section class="panel"><p class="mute">Las iteraciones solo están disponibles dentro de Vértice.</p></section>`;
+  const ds=S.data,hs=ds.incrementos.slice().sort((a,b)=>a.fecha.localeCompare(b.fecha)||a.id.localeCompare(b.id)),nov=new Set(S.novedades());
+  const vs=ds.ventanas||[],infras=ds.infraestructuras.filter(i=>vs.some(v=>v.infra===i.id));
+  const all=[S.m.hoy,...vs.flatMap(v=>[v.inicio,v.fin,v.inicioPlan,v.finPlan]),...hs.flatMap(h=>[h.fecha,it.hitos[h.id]&&it.hitos[h.id].fechaPosible]).filter(Boolean),...Object.values(it.ensayos).map(e=>e.fin).filter(Boolean)].sort();
+  const a=D.add(all[0].slice(0,8)+'01',-1),b=D.add(all[all.length-1].slice(0,8)+'01',2);
+  const L=210,W=1000,R=14,span=D.diff(a,b),X=d=>L+D.diff(a,d)/span*(W-L-R),RH=24;let y=34;const g=[];
+  const sec=t=>{g.push(`<text x="4" y="${y+14}" class="t-f" style="font-family:var(--f-disp);letter-spacing:.1em;font-size:11px">${esc(t)}</text>`);y+=22;};
+  sec('VENTANAS Y ENSAYOS');
+  for(const i of infras){
+    g.push(`<text x="4" y="${y+15}" class="t-f">${esc(i.id)}</text><text x="70" y="${y+15}" class="t-m">${esc(trunc(i.nombre,18))}</text>`);
+    for(const v of vs.filter(v=>v.infra===i.id)){
+      g.push(`<rect x="${X(v.inicioPlan)}" y="${y+5}" width="${Math.max(2,X(v.finPlan)-X(v.inicioPlan))}" height="14" rx="2" fill="none" stroke="var(--mute)" stroke-dasharray="3 2"/>`);
+      const st=v.estado==='cancelada'?'fill="none" stroke="var(--crit)"':v.estado==='prevista'?'fill="url(#it-rayas)" stroke="var(--accent)"':'fill="var(--accent)" fill-opacity=".45" stroke="var(--accent)"';
+      g.push(`<rect x="${X(v.inicio)}" y="${y+5}" width="${Math.max(2,X(v.fin)-X(v.inicio))}" height="14" rx="2" ${st}><title>${esc(i.id)} · ${esc(v.id)}: ${D.fmt(v.inicio)} → ${D.fmt(v.fin)} (${v.estado})</title></rect>`);
+      if(v.inicio!==v.inicioPlan)g.push(`<line x1="${X(v.inicioPlan)}" x2="${X(v.inicio)}" y1="${y+2}" y2="${y+2}" style="stroke:var(--warn)" stroke-width="1.5" marker-end="url(#mk-warn)"/>`);
+      g.push(`<text x="${X(v.inicio)+3}" y="${y+16}" class="t-m">${esc(v.id)}</text>`);}
+    for(const[eid,e]of Object.entries(it.ensayos))if(e.infra===i.id&&e.ventana)g.push(`<rect x="${X(e.inicio)}" y="${y+20}" width="${Math.max(2,X(e.fin)-X(e.inicio))}" height="3" style="fill:var(--fg)"><title>${esc(eid)}: ${D.fmt(e.inicio)} → ${D.fmt(e.fin)}</title></rect>`);
+    y+=RH+4;}
+  y+=6;sec('HITOS');
+  for(const h of hs){const e=it.hitos[h.id];if(!e)continue;const t=ITST[e.estado][1],x0=X(h.fecha),x1=X(e.fechaPosible);
+    g.push(`<text x="4" y="${y+15}" class="t-f">${esc(h.id)}</text><text x="70" y="${y+15}" class="t-m">${esc(trunc(h.nombre,18))}</text>`);
+    if(Math.abs(x1-x0)>1)g.push(`<line x1="${x0}" x2="${x1}" y1="${y+12}" y2="${y+12}" stroke="${TV[t]}" stroke-width="2"/>`);
+    g.push(`<path d="M${x0} ${y+5}l7 7-7 7-7-7z" style="fill:var(--panel);stroke:var(--mute)" stroke-width="1.5"><title>Objetivo ${D.fmt(h.fecha)}</title></path>`);
+    g.push(`<path d="M${x1} ${y+5}l7 7-7 7-7-7z" fill="${TV[t]}"><title>Posible ${D.fmt(e.fechaPosible)} · ${ITST[e.estado][0]}</title></path>`);y+=RH;}
+  const H=y+8,grid=[];
+  for(let d=a;d<=b;d=D.add(d,1)){const mo=+d.slice(5,7),xx=X(d.slice(0,8)+'01');
+    if(mo===1)grid.push(`<line x1="${xx}" x2="${xx}" y1="22" y2="${H}" stroke="var(--line)"/><text x="${xx+3}" y="14" class="t-f">${d.slice(0,4)}</text>`);
+    else if(mo%3===1)grid.push(`<line x1="${xx}" x2="${xx}" y1="22" y2="${H}" stroke="var(--line)" stroke-dasharray="1 4"/>`);}
+  const hx=X(S.m.hoy);grid.push(`<line x1="${hx}" x2="${hx}" y1="18" y2="${H}" stroke="var(--accent)" stroke-width="1.5"/><text x="${hx+3}" y="28" fill="var(--accent)">hoy</text>`);
+  const svg=`<svg class="gantt" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Ventanas, ensayos e hitos">${markers()}<defs><pattern id="it-rayas" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" style="fill:var(--accent)" fill-opacity=".5"/></pattern></defs>${grid.join('')}${g.join('')}</svg>`;
+  const vis=ui.itnov?hs.filter(h=>nov.has(h.id)):hs;
+  return`<section class="panel"><div class="row between"><h2>Iteraciones</h2><span class="small mute">Contorno discontinuo = ventana planificada · rayada = prevista · ◇ objetivo → ◆ fecha posible</span></div>
+    <div class="scroll">${svg}</div></section>
+    <section class="stack"><div class="row between"><h2>Hitos</h2><button class="btn sm ${nov.size?'warnb':''}" data-act="itnov" aria-pressed="${!!ui.itnov}">${ui.itnov?'Ver todos':'Novedades · '+nov.size}</button></div>
+    <p class="small mute" style="margin:0">Un hito entra si sus ensayos caben en una ventana, sus nodos están listos y los hitos que requiere se cumplen a tiempo. Si no entra, el Responsable decide: pasar un elemento al siguiente hito, mantenerlo con riesgo, sacarlo del plan o replanificar.</p>
+    <div class="icards" id="it-lista">${vis.map(h=>hitoCard(h,nov)).join('')||'<p class="small mute">Sin novedades.</p>'}</div></section>`;
 }
 
 /* Vista 4 · Decisiones */
@@ -1753,6 +1836,13 @@ document.addEventListener('click',e=>{
     case'lrm':{const t=b.dataset.t,i=+b.dataset.i,k=b.dataset.k;setList(t,i,k,(ui.draft[t][i][k]||[]).map(keyOf).filter(x=>x!==b.dataset.v));break;}
     case'dly':{const i=S.data.infraestructuras.find(x=>x.id===b.dataset.id);if(i)S.setDelay(i.id,(i.retrasoMeses||0)+(+b.dataset.d));break;}
     case'dly0':S.setDelay(b.dataset.id,0);break;
+    case'itnov':ui.itnov=!ui.itnov;render();break;
+    case'itrev':S.marcarRevisado(b.dataset.id);break;
+    case'vmovabrir':{const k={i:b.dataset.i,v:b.dataset.v};ui.vmov=ui.vmov&&ui.vmov.i===k.i&&ui.vmov.v===k.v?null:k;render();break;}
+    case'vmov':{const k=ui.vmov;if(!k)break;try{S.moverVentana(k.i,k.v,{inicio:$('vm-ini').value,fin:$('vm-fin').value,estado:$('vm-est').value,motivo:$('vm-mot').value});ui.vmov=null;render();toast('Ventana movida');}catch(err){toast(err.message);}break;}
+    case'itdec':{const id=b.dataset.id,acc=$('itd-acc-'+id).value,[tipo,...r]=(($('itd-elem-'+id)||{}).value||'').split(':'),dec={hito:id,accion:acc,motivo:$('itd-mot-'+id).value};
+      if(acc==='pasar'||acc==='sacar')dec.elemento={tipo,id:r.join(':')};if(acc==='pasar')dec.destino=$('itd-dest-'+id).value;if(acc==='replanificar')dec.fecha=$('itd-fecha-'+id).value;
+      try{S.decidir(dec);if(ui.itacc)delete ui.itacc[id];toast('Decisión registrada');}catch(err){toast(err.message);}break;}
     case'gmode':ui.gmode=b.dataset.m;render();break;
     case'gfam':ui.gfam=b.dataset.f;ui.gfocus=null;render();break;
     case'gnode':ui.gfocus=ui.gfocus===b.dataset.id?null:b.dataset.id;render();break;
@@ -1784,6 +1874,7 @@ document.addEventListener('click',e=>{if(e.target.id==='ov')closeModal();});
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='fecha')S.setFecha(t.value);
+  else if(t.dataset.itacc){ui.itacc=ui.itacc||{};ui.itacc[t.dataset.itacc]=t.value;render();}
   else if(t.id==='gonly'){ui.gonly=t.checked;ui.gfocus=null;render();}
   else if(t.id==='rbase'){ui.rbase=t.checked;render();}
   else if(t.id==='rder'){ui.rder=t.checked;render();}
