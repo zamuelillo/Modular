@@ -118,3 +118,41 @@ export const huella = h => h.estado + '|' + h.causas.map(c => c.clave).sort().jo
 export function novedades(ev, revisado = {}) {
   return Object.entries(ev?.hitos || {}).filter(([id, h]) => revisado[id] === undefined ? (h.estado === 'riesgo' || h.estado === 'no-entra') : revisado[id] !== huella(h)).map(([id]) => id);
 }
+
+// ---------------------------------------------------------------- decisiones de iteración
+const LISTA_DE = { capacidad: 'capacidades', nodo: 'nodos', ensayo: 'ensayos' };
+/* Lo que se puede pasar a otra iteración o sacar de un hito. */
+export const elementosDe = h => [...lista(h.capacidades).map(id => ({ tipo: 'capacidad', id })), ...lista(h.nodos).map(id => ({ tipo: 'nodo', id })), ...lista(h.ensayos).map(id => ({ tipo: 'ensayo', id }))];
+/* dec = { hito, accion, elemento?, destino?, fecha?, motivo }: cambia ds.incrementos o lanza un error legible. */
+export function aplicarDecision(ds, dec) {
+  const hs = lista(ds.incrementos), h = hs.find(x => x.id === dec.hito);
+  if (!h) throw new Error('El hito no existe');
+  if (!String(dec.motivo || '').trim()) throw new Error('Indica el motivo de la decisión');
+  if (!ACCIONES.includes(dec.accion)) throw new Error('Acción no válida');
+  if (dec.accion === 'mantener') return;
+  if (dec.accion === 'replanificar') {
+    if (!fechaValida(dec.fecha)) throw new Error('Indica una fecha válida');
+    if (dec.fecha === h.fecha) throw new Error('La fecha nueva es la misma que la actual');
+    h.fecha = dec.fecha; return;
+  }
+  const k = LISTA_DE[dec.elemento?.tipo], id = dec.elemento?.id;
+  if (!k || !lista(h[k]).includes(id)) throw new Error('Ese elemento no está en el hito');
+  if (dec.accion === 'pasar') {
+    const d = hs.find(x => x.id === dec.destino);
+    if (!d || d === h || d.familia !== h.familia || !(d.fecha > h.fecha)) throw new Error('El destino tiene que ser un hito posterior de la misma familia');
+    d[k] = lista(d[k]); if (!d[k].includes(id)) d[k].push(id);
+  }
+  h[k] = h[k].filter(x => x !== id);
+}
+
+// ---------------------------------------------------------------- ventanas
+/* Cambia las fechas actuales y el estado de una ventana (el plan no cambia). → { de, a } */
+export function moverVentana(ds, { infra, ventana, inicio, fin, estado }) {
+  const v = lista(ds.ventanas).find(x => x.infra === infra && x.id === ventana);
+  if (!v) throw new Error('La ventana no existe');
+  if (!fechaValida(inicio) || !fechaValida(fin)) throw new Error('Indica fechas válidas');
+  if (fin < inicio) throw new Error('El fin de la ventana no puede ser anterior al inicio');
+  if (!ESTADOS_VENTANA.includes(estado)) throw new Error('El estado de la ventana no es válido');
+  const de = { inicio: v.inicio, fin: v.fin, estado: v.estado }; Object.assign(v, { inicio, fin, estado });
+  return { de, a: { inicio, fin, estado } };
+}

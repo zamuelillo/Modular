@@ -104,3 +104,56 @@ test('huella y novedades', () => {
   assert.equal(ev.hitos['H-R'].estado, 'no-entra'); assert.deepEqual(I.novedades(ev, rev), ['H-R']);
   assert.deepEqual(I.iteracionVacia(), { decisiones: [], revisado: {}, movimientos: [] });
 });
+
+// ---------------------------------------------------------------- decisiones de iteración y ventanas
+const plan = () => esc({ ventanas: [V('V1', '2027-03-01', '2027-06-01')], ensayos: [{ id: 'E-1', nombre: 'E', infra: 'INF-1', nodo: 'N-A', duracionSemanas: 4, tipo: 'desarrollo' }],
+  incrementos: [H('H-1', '2028-01-01', { capacidades: ['CAP-1', 'CAP-2'], ensayos: ['E-1'], nodos: ['N-A'] }), H('H-2', '2029-01-01', { capacidades: [] }), H('H-0', '2027-06-01'), H('H-B', '2029-06-01', { familia: 'F-B' })] });
+
+test('elementosDe lista capacidades, nodos y ensayos', () => {
+  assert.deepEqual(I.elementosDe(plan().incrementos[0]), [{ tipo: 'capacidad', id: 'CAP-1' }, { tipo: 'capacidad', id: 'CAP-2' }, { tipo: 'nodo', id: 'N-A' }, { tipo: 'ensayo', id: 'E-1' }]);
+});
+
+test('pasar mueve la capacidad al hito posterior de la familia', () => {
+  const ds = plan(); I.aplicarDecision(ds, { hito: 'H-1', accion: 'pasar', elemento: { tipo: 'capacidad', id: 'CAP-2' }, destino: 'H-2', motivo: 'No llega' });
+  assert.deepEqual(ds.incrementos[0].capacidades, ['CAP-1']); assert.deepEqual(ds.incrementos[1].capacidades, ['CAP-2']);
+  I.aplicarDecision(ds, { hito: 'H-1', accion: 'pasar', elemento: { tipo: 'ensayo', id: 'E-1' }, destino: 'H-2', motivo: 'x' });
+  assert.deepEqual(ds.incrementos[1].ensayos, ['E-1']);
+});
+
+test('pasar a otra familia o a un hito anterior lanza error', () => {
+  const ds = plan(), d = destino => ({ hito: 'H-1', accion: 'pasar', elemento: { tipo: 'capacidad', id: 'CAP-1' }, destino, motivo: 'x' });
+  assert.throws(() => I.aplicarDecision(ds, d('H-B')), /hito posterior de la misma familia/);
+  assert.throws(() => I.aplicarDecision(ds, d('H-0')), /hito posterior de la misma familia/);
+  assert.throws(() => I.aplicarDecision(ds, { ...d('H-2'), elemento: { tipo: 'capacidad', id: 'CAP-9' } }), /no está en el hito/);
+});
+
+test('sacar quita el ensayo', () => {
+  const ds = plan(); I.aplicarDecision(ds, { hito: 'H-1', accion: 'sacar', elemento: { tipo: 'ensayo', id: 'E-1' }, motivo: 'Fuera de alcance' });
+  assert.deepEqual(ds.incrementos[0].ensayos, []);
+});
+
+test('mantener no cambia el escenario', () => {
+  const ds = plan(), antes = JSON.stringify(ds); I.aplicarDecision(ds, { hito: 'H-1', accion: 'mantener', motivo: 'Riesgo aceptado' });
+  assert.equal(JSON.stringify(ds), antes);
+});
+
+test('replanificar cambia la fecha y exige motivo', () => {
+  const ds = plan();
+  assert.throws(() => I.aplicarDecision(ds, { hito: 'H-1', accion: 'replanificar', fecha: '2028-06-30', motivo: '  ' }), /Indica el motivo/);
+  assert.throws(() => I.aplicarDecision(ds, { hito: 'H-1', accion: 'replanificar', fecha: '2028-02-30', motivo: 'x' }), /fecha/);
+  I.aplicarDecision(ds, { hito: 'H-1', accion: 'replanificar', fecha: '2028-06-30', motivo: 'Nueva ventana' });
+  assert.equal(ds.incrementos[0].fecha, '2028-06-30');
+});
+
+test('moverVentana devuelve de/a y conserva el plan', () => {
+  const ds = plan(), m = I.moverVentana(ds, { infra: 'INF-1', ventana: 'V1', inicio: '2027-05-01', fin: '2027-08-01', estado: 'prevista' });
+  assert.deepEqual(m, { de: { inicio: '2027-03-01', fin: '2027-06-01', estado: 'confirmada' }, a: { inicio: '2027-05-01', fin: '2027-08-01', estado: 'prevista' } });
+  assert.equal(ds.ventanas[0].inicioPlan, '2027-03-01'); assert.equal(ds.ventanas[0].inicio, '2027-05-01');
+});
+
+test('moverVentana con fin anterior al inicio lanza error', () => {
+  const ds = plan();
+  assert.throws(() => I.moverVentana(ds, { infra: 'INF-1', ventana: 'V1', inicio: '2027-05-01', fin: '2027-04-01', estado: 'confirmada' }), /no puede ser anterior al inicio/);
+  assert.throws(() => I.moverVentana(ds, { infra: 'INF-1', ventana: 'V9', inicio: '2027-05-01', fin: '2027-06-01', estado: 'confirmada' }), /no existe/);
+  assert.throws(() => I.moverVentana(ds, { infra: 'INF-1', ventana: 'V1', inicio: '2027-05-01', fin: '2027-06-01', estado: 'rara' }), /estado/);
+});
