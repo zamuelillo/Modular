@@ -400,7 +400,7 @@ class Store{
         if(b.length)bloqueosHito[inc.id]=b;}
       for(const n of N.values())if(n.retraso)retrasoNodo[n.id]=n.retraso;
       for(const i of ds.infraestructuras)if(i.retrasoMeses)retrasoInfra[i.id]=i.retrasoMeses;
-      it=window.ITERACIONES.evaluar(ds,{hoy,margenMeses:MR,mesesPorTRL:+M.mesesPorTRL||18,retrasoNodo,retrasoInfra,bloqueosHito});}
+      it=window.ITERACIONES.evaluar(ds,{hoy,margenMeses:MR,mesesPorTRL:+M.mesesPorTRL||18,retrasoNodo,retrasoInfra,bloqueosHito,reales:window.ROADMAP&&window.ROADMAP.reales});}
     const vals=[...res.values()];
     this.m={hoy,N,I,res,deps,econ,caps,fams,incs,it,tot:{
       ahorro:[...econ.values()].reduce((a,e)=>a+e.ahorro,0),
@@ -699,6 +699,7 @@ function ventanasInfra(i){
 }
 
 /* Vista · Iteraciones: si cada hito entra en su fecha por ventanas, ensayos, nodos y hitos requeridos; decisiones. */
+const ORIG={real:'Reales',previsto:'Previstos',mixto:'Mixtos'};
 const ITST={cumplido:['Cumplido','ok'],entra:['Entra','ok'],riesgo:['En riesgo','warn'],'no-entra':['No entra','crit']};
 const ACC_IT=[['pasar','Pasar a otro hito'],['mantener','Mantener con riesgo'],['sacar','Sacar del plan'],['replanificar','Replanificar']];
 function decForm(h){
@@ -719,7 +720,7 @@ function hitoCard(h,nov){
   return`<article class="card icard hito" data-id="${esc(h.id)}" style="--c:${TV[t==='ok'?'ok':t]}">
     <header class="row between" style="align-items:flex-start"><div style="min-width:0"><div class="row" style="gap:6px"><span class="mono small info">${esc(h.id)}</span><span class="small mute">${esc(famAlias(h.familia))} · ${esc(h.tipo)}</span></div><h3>${esc(h.nombre)}</h3></div>
       <div class="row" style="gap:6px">${esN?'<span class="pill warn novedad">Novedad</span>':''}<span class="pill ${t} estado">${l}</span></div></header>
-    <dl class="dl3"><div><dt>Objetivo</dt><dd>${D.fmt(h.fecha)}</dd></div><div><dt>Posible</dt><dd><b class="${t}">${D.fmt(e.fechaPosible)}</b></dd></div><div><dt>Datos</dt><dd>Previstos</dd></div></dl>
+    <dl class="dl3"><div><dt>Objetivo</dt><dd>${D.fmt(h.fecha)}</dd></div><div><dt>Posible</dt><dd><b class="${t}">${D.fmt(e.fechaPosible)}</b></dd></div><div><dt>Datos</dt><dd class="origen">${ORIG[e.origen]||'Previstos'}</dd></div></dl>
     <ul class="causas small" style="margin:0;padding-left:18px">${e.causas.map(c=>`<li>${esc(c.texto)}</li>`).join('')||'<li class="mute">Nada lo retrasa.</li>'}</ul>
     ${dec&&(e.estado==='riesgo'||e.estado==='no-entra')?decForm(h):''}
     ${dec&&esN?`<div><button class="btn sm" data-act="itrev" data-id="${esc(h.id)}">Marcar revisado</button></div>`:''}
@@ -748,7 +749,7 @@ function vIteraciones(){
   y+=6;sec('HITOS');
   for(const h of hs){const e=it.hitos[h.id];if(!e)continue;const t=ITST[e.estado][1],x0=X(h.fecha),x1=X(e.fechaPosible);
     g.push(`<text x="4" y="${y+15}" class="t-f">${esc(h.id)}</text><text x="70" y="${y+15}" class="t-m">${esc(trunc(h.nombre,18))}</text>`);
-    if(Math.abs(x1-x0)>1)g.push(`<line x1="${x0}" x2="${x1}" y1="${y+12}" y2="${y+12}" stroke="${TV[t]}" stroke-width="2"/>`);
+    if(Math.abs(x1-x0)>1)g.push(`<line x1="${x0}" x2="${x1}" y1="${y+12}" y2="${y+12}" stroke="${TV[t]}" stroke-width="2"${e.origen==='real'?'':' stroke-dasharray="5 3"'}/>`);
     g.push(`<path d="M${x0} ${y+5}l7 7-7 7-7-7z" style="fill:var(--panel);stroke:var(--mute)" stroke-width="1.5"><title>Objetivo ${D.fmt(h.fecha)}</title></path>`);
     g.push(`<path d="M${x1} ${y+5}l7 7-7 7-7-7z" fill="${TV[t]}"><title>Posible ${D.fmt(e.fechaPosible)} · ${ITST[e.estado][0]}</title></path>`);y+=RH;}
   const H=y+8,grid=[];
@@ -758,10 +759,10 @@ function vIteraciones(){
   const hx=X(S.m.hoy);grid.push(`<line x1="${hx}" x2="${hx}" y1="18" y2="${H}" stroke="var(--accent)" stroke-width="1.5"/><text x="${hx+3}" y="28" fill="var(--accent)">hoy</text>`);
   const svg=`<svg class="gantt" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Ventanas, ensayos e hitos">${markers()}<defs><pattern id="it-rayas" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" style="fill:var(--accent)" fill-opacity=".5"/></pattern></defs>${grid.join('')}${g.join('')}</svg>`;
   const vis=ui.itnov?hs.filter(h=>nov.has(h.id)):hs;
-  return`<section class="panel"><div class="row between"><h2>Iteraciones</h2><span class="small mute">Contorno discontinuo = ventana planificada · rayada = prevista · ◇ objetivo → ◆ fecha posible</span></div>
+  return`<section class="panel"><div class="row between"><h2>Iteraciones</h2><span class="small mute">Contorno discontinuo = ventana planificada · rayada = prevista · ◇ objetivo → ◆ fecha posible · línea continua = datos reales, discontinua = previstos</span></div>
     <div class="scroll">${svg}</div></section>
     <section class="stack"><div class="row between"><h2>Hitos</h2><button class="btn sm ${nov.size?'warnb':''}" data-act="itnov" aria-pressed="${!!ui.itnov}">${ui.itnov?'Ver todos':'Novedades · '+nov.size}</button></div>
-    <p class="small mute" style="margin:0">Un hito entra si sus ensayos caben en una ventana, sus nodos están listos y los hitos que requiere se cumplen a tiempo. Si no entra, el Responsable decide: pasar un elemento al siguiente hito, mantenerlo con riesgo, sacarlo del plan o replanificar.</p>
+    <p class="small mute" style="margin:0">Un hito entra si sus ensayos caben en una ventana, sus nodos están listos y los hitos que requiere se cumplen a tiempo. Si no entra, el Responsable decide: pasar un elemento al siguiente hito, mantenerlo con riesgo, sacarlo del plan o replanificar. Lo enlazado por traza con la PBS (fecha de fin y avance), con V&amp;V (resultado del ensayo) y con Calificación (requisitos cerrados) sustituye a lo previsto; «Datos» indica si el hito se evalúa con datos reales, previstos o mixtos.</p>
     <div class="icards" id="it-lista">${vis.map(h=>hitoCard(h,nov)).join('')||'<p class="small mute">Sin novedades.</p>'}</div></section>`;
 }
 
@@ -1929,4 +1930,10 @@ window.arrancarSinerMap=async()=>{
 };
 if(!window.ROADMAP_ESPERA)window.arrancarSinerMap();
 /* Acceso para el módulo de Vértice (js/app.js): escenario y estado del guardado. */
-window.SINERMAP={get S(){return S;},get Persist(){return Persist;}};
+/* Datos reales releídos (app.js): se recalcula y se anota qué hitos cambian de estado o de fecha posible. */
+function actualizarReales(){if(!S)return;const antes=S.m&&S.m.it?S.m.it.hitos:{};S.compute();const ahora=S.m.it?S.m.it.hitos:{},ord={cumplido:0,entra:1,riesgo:2,'no-entra':3};
+  const cam=Object.keys(ahora).filter(id=>antes[id]&&(antes[id].estado!==ahora[id].estado||antes[id].fechaPosible!==ahora[id].fechaPosible));
+  const peor=cam.filter(id=>ord[ahora[id].estado]>ord[antes[id].estado]||(ahora[id].estado===antes[id].estado&&ahora[id].fechaPosible>antes[id].fechaPosible));
+  S.push(peor.length?'warn':'info',`Datos reales actualizados${cam.length?': '+cam.map(id=>`${id} ${ITST[ahora[id].estado][0].toLowerCase()} (${D.fmt(ahora[id].fechaPosible)})`).join(', '):' sin cambios en los hitos'}${peor.length?'. Empeoran: '+peor.join(', '):''}.`);
+  render();}
+window.SINERMAP={get S(){return S;},get Persist(){return Persist;},render,actualizarReales};

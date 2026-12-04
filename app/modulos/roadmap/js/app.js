@@ -9,6 +9,10 @@ import { crearBuzon } from '../../../motor/buzon.js';
 import * as MEN from '../../../motor/mensajes.js';
 import { leer, guardar } from './publico.js';
 import * as ITER from './iteraciones.js';
+import * as PL from '../../planificacion/js/publico.js';
+import * as VV from '../../vv/js/publico.js';
+import * as CAL from '../../calificacion/js/publico.js';
+import { leerEnlaces } from '../../../motor/enlaces.js';
 
 const ID = 'roadmap', NOMBRE = 'Roadmap', INICIO = '../../inicio.html?elegir';
 const $ = s => document.querySelector(s);
@@ -67,8 +71,18 @@ async function iniciar() {
       X.rev = d.revision;
     },
   };
+  /* Datos reales de los otros módulos, enlazados por traza: fechas de la PBS, resultados de V&V y requisitos de Calificación.
+     Devuelve si han cambiado desde la última lectura. */
+  const cargarReales = async () => {
+    const [enlaces, pbs, vv, cal] = await Promise.all([leerEnlaces(X.io, X.P).catch(() => []), PL.leerResumen(X.io, X.P).catch(() => null),
+      VV.leerResumen(X.io, X.P).catch(() => null), CAL.leerResumen(X.io, X.P).catch(() => null)]);
+    const r = ITER.construirReales({ enlaces, pbs, vv, cal }), h = JSON.stringify(r), cambio = h !== X.huellaReales;
+    X.huellaReales = h; window.ROADMAP.reales = r; return cambio;
+  };
+  await cargarReales();
   await window.arrancarSinerMap();
-  // Cambios de otros: se recarga el escenario si cambia la revisión (sin cambios propios pendientes)
-  setInterval(async () => { if (document.hidden || window.SINERMAP?.Persist?.writing) return; const d = await leer(X.io, X.P).catch(() => null); if (d && d.revision !== X.rev) location.reload(); }, 8000);
+  // Cambios de otros: se recarga el escenario si cambia la revisión (sin cambios propios pendientes); los datos reales se releen sin recargar
+  setInterval(async () => { if (document.hidden || window.SINERMAP?.Persist?.writing) return; const d = await leer(X.io, X.P).catch(() => null); if (d && d.revision !== X.rev) return location.reload();
+    if (await cargarReales().catch(() => false)) window.SINERMAP?.actualizarReales(); }, 8000);
 }
 iniciar().catch(e => { console.error(e); const ro = $('#ro'); ro.hidden = false; ro.textContent = 'No se pudo iniciar Roadmap: ' + e.message; });
