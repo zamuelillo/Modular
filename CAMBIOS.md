@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Roadmap: datos reales | La vista **Iteraciones** usa los datos de los demás módulos enlazados por traza: la fecha de fin y el avance de la **PBS** para los nodos, el resultado de **V&V** para los ensayos (si falló se recoloca en una ventana posterior; si está correcto se da por hecho) y los requisitos cerrados de **Calificación** para los hitos (con todos cerrados, el hito queda cumplido). Se releen solos sin recargar; cada hito indica si se evalúa con datos reales, previstos o mixtos y el registro avisa de los hitos que empeoran |
+| Calificación: resumen | El resumen público incluye el elemento de cada requisito, la jerarquía de elementos y el estado final, para que otros módulos sepan qué está cerrado |
+
 ## 2.0.6 · 4 de diciembre de 2026
 
 | Tema | Cambio |
