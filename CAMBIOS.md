@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.8 · 4 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Roadmap: degradado | Un ensayo con resultado **degradado** en V&V cuenta como fallo (como en la sugerencia de V&V) y se recoloca en una ventana posterior |
