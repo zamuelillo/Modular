@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| V&V: avisos de Requisitos | Corregido: una petición enviada desde un requisito podía no avisar a V&V. El buzón solo se leía al final de la sincronización del vínculo, y si fallaba un paso anterior (p. ej. `requisitos.json` a medio sincronizar por OneDrive) no se leía. Ahora el buzón se lee siempre y por separado |
+| V&V: errores de sincronización | Si falla la sincronización con Requisitos se avisa al momento y queda un aviso visible con la causa, la hora de la última sincronización correcta y **Reintentar ahora**. Una lectura colgada de la carpeta ya no deja parada la sincronización |
+| Mensajes y trazas | Un fichero que no se puede leer (a medio sincronizar) se salta y no impide leer los demás. En Requisitos, si falla leer el resumen de V&V, las trazas y los mensajes llegan igual |
+
 ## 2.0.8 · 4 de diciembre de 2026
 
 | Tema | Cambio |

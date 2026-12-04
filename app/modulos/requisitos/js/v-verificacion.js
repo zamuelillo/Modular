@@ -13,7 +13,8 @@ export const VV = { resumen: null, enlaces: [], mensajes: [], firma: '', cargado
 export async function cargarVV(C) {
   if (!C.io || !C.proyecto) return false;
   try {
-    const P = C.proyecto, [resumen, enlaces, mensajes] = await Promise.all([V.leerResumen(C.io, P), V.leerEnlaces(C.io, P), V.leerMensajes(C.io, P)]);
+    // Cada lectura por separado: si falla una (p. ej. el resumen de V&V a medio sincronizar), las otras llegan igual
+    const P = C.proyecto, [resumen, enlaces, mensajes] = await Promise.all([V.leerResumen(C.io, P).catch(() => VV.resumen), V.leerEnlaces(C.io, P).catch(() => VV.enlaces), V.leerMensajes(C.io, P).catch(() => VV.mensajes)]);
     const firma = JSON.stringify([resumen?.generado, enlaces.map(e => e.uid + e.activo), mensajes.map(m => m.uid + (m.respuesta ? 1 : 0) + '.' + (m.comentarios || []).length)]);
     const cambio = firma !== VV.firma; Object.assign(VV, { resumen, enlaces, mensajes, firma, cargado: true, error: '' }); return cambio;
   } catch (e) { VV.error = e.message; return false; }

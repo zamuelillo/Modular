@@ -75,3 +75,15 @@ test('mapaNiveles: la columna «Requisitos L» de los niveles de la V manda sobr
   assert.deepEqual(V.mapaNiveles(nv), { L0: 'S', L1: 'SS', L2: 'C' });
   assert.deepEqual(V.mapaNiveles([{ req: 'N', nivelReq: 'L0' }, { req: 'S', nivelReq: 'L1' }, { req: 'SS', nivelReq: 'L2' }, { req: 'C' }]), { L0: 'N', L1: 'S', L2: 'SS' });
 });
+
+test('mensajes y enlaces: un fichero que no se puede leer no tapa los demás (2.0.9)', async () => {
+  const x = io();
+  const a = await V.enviarMensaje(x, P, { tipo: 'peticion', de: 'requisitos', requisito: 'r1', texto: 'Uno', por: 'Ana' });
+  const b = await V.enviarMensaje(x, P, { tipo: 'peticion', de: 'requisitos', requisito: 'r2', texto: 'Dos', por: 'Ana' });
+  const e1 = await V.crearEnlace(x, P, { ensayo: 'I-02', requisito: 'r1', por: 'Ana', perfil: 'requisitos' });
+  const e2 = await V.crearEnlace(x, P, { ensayo: 'I-03', requisito: 'r2', por: 'Ana', perfil: 'requisitos' });
+  // OneDrive: un fichero a medio bajar hace fallar la lectura
+  const leer = x.leer.bind(x); x.leer = async f => { if (f.endsWith(a.uid + '.json') || f.endsWith(e1.uid + '.json')) throw new Error('El fichero no está disponible'); return leer(f); };
+  assert.deepEqual((await V.leerMensajes(x, P)).map(m => m.uid), [b.uid]);
+  assert.deepEqual((await V.leerEnlaces(x, P)).map(e => e.uid), [e2.uid]);
+});

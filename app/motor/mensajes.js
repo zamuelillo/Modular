@@ -14,7 +14,8 @@ export const VERSION = 1;
 let seq = 0;
 export const nuevoUid = p => p + Date.now().toString(36) + (++seq).toString(36) + Math.random().toString(36).slice(2, 6);
 const ahora = () => new Date().toISOString();
-async function leerJSON(io, path) { const f = await io.leer(path); if (!f) return null; try { return JSON.parse(f.texto); } catch { return null; } }
+/* Un fichero que no se puede leer (p. ej. a medio sincronizar por OneDrive) se salta: no tapa los demás. */
+async function leerJSON(io, path) { try { const f = await io.leer(path); return f ? JSON.parse(f.texto) : null; } catch { return null; } }
 async function listar(io, dir) { try { return await io.listar(dir); } catch { return []; } }
 
 // ---------------------------------------------------------------- mensajes

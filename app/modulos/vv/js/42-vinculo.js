@@ -155,28 +155,32 @@ export async function vincSync(opts){
   opts=opts||{}; if(!vincOn()||VINC.ocupado||!vincV()) return; VINC.ocupado=true;
   try{
     const V=vincV(), io=await vincIo(), P=S.vinculo.carpeta; let cambio=false;
+    /* El buzón va primero y por separado: si falla otro paso (requisitos.json a medio sincronizar, el registro…), las
+       peticiones y los mensajes siguen llegando y avisando. */
+    try{VINC.mensajes=await conTiempo(V.leerMensajes(io,P)); vincBuzon(); if(VINC.buzon) VINC.buzon.actualizar();}catch(e){}
     try{const R=await V.PR.leerRegistro(io,P); if(!V.PR.exigirAcceso(R,vincCuenta(),'vv')) return; if((R&&R.revision)!==(VINC.reg&&VINC.reg.revision)){VINC.reg=R; opts.pintar=true;}}catch(e){}
     /* Código y nombre los gobierna el proyecto (ficha del motor): V&V los refleja para sus informes y exportaciones. */
     try{const F=await V.PR.leerFicha(io,P); if(F&&(F.nombre||F.codigo)&&(S.proyecto.nombre!==F.nombre||S.proyecto.codigo!==F.codigo||(S.vinculo.proyecto||{}).nombre!==F.nombre)){S.proyecto.nombre=F.nombre||S.proyecto.nombre; S.proyecto.codigo=F.codigo||""; S.vinculo.proyecto={codigo:F.codigo,nombre:F.nombre}; cambio=true;}}catch(e){}
     /* Sin personas propias en los roles de V&V no hay nada que adoptar: desde ya, los roles los gobierna el registro. */
     if(VINC.reg&&!VINC.reg.vvAdoptado&&!S.vinculo.rolesDelRegistro&&!(S.roles||[]).some(r=>(r.personas||[]).length)){S.vinculo.rolesDelRegistro=true; cambio=true;}
     if(vincRolesDelRegistro()&&vincRolesEspejo()) cambio=true;
-    const doc=await V.leerOficial(io,P);
-    if(!doc) throw new Error("No hay requisitos publicados en la carpeta del proyecto");
+    const doc=await conTiempo(V.leerOficial(io,P));
+    if(!doc) throw new Error("No se pueden leer los requisitos publicados (requisitos.json): puede que aún se esté sincronizando la carpeta");
     if(doc.revision!==S.vinculo.rev||opts.forzar||VINC.bl===undefined){try{VINC.bl=V.baselineVigente(await V.leerBaselines(io,P));}catch(e){VINC.bl=null;}}
     if(doc.revision!==S.vinculo.rev||opts.forzar){const r=vincEspejo(doc,false); S.vinculo.rev=doc.revision; cambio=true;
       if(r.nuevos||r.cambian||r.revisar) toast(`Requisitos (r${doc.revision}): ${[r.nuevos?pl(r.nuevos,"nuevo"):"",r.cambian?pl(r.cambian,"cambio","cambios"):"",r.revisar?r.revisar+" a revisar":""].filter(Boolean).join(", ")}.`);}
-    if(await vincEnlaces(io)) cambio=true;
-    VINC.mensajes=await V.leerMensajes(io,P); vincBuzon(); if(VINC.buzon) VINC.buzon.actualizar();
+    if(await conTiempo(vincEnlaces(io))) cambio=true;
     if(cambio){markDirty(); VINC.aplicando=true; try{persist();}finally{VINC.aplicando=false;}}
     vincFoto();
     const res=vincResumen(), h=sha256(JSON.stringify(res));
     if(h!==VINC.resumenHash){await V.escribirResumen(io,P,Object.assign({generado:new Date().toISOString()},res)); VINC.resumenHash=h;}
-    VINC.err=""; VINC.ultimo=new Date();
-    if(opts.pintar) renderAll(); else if(cambio) scheduleRender(); else vincPintarChip();
-  }catch(e){VINC.err=e.message||String(e); vincPintarChip();}
+    const habiaError=!!VINC.err; VINC.err=""; VINC.ultimo=new Date();
+    if(opts.pintar||habiaError) renderAll(); else if(cambio) scheduleRender(); else vincPintarChip();
+  }catch(e){const nuevo=!VINC.err; VINC.err=e.message||String(e); if(nuevo){toast("No se pudo sincronizar con Requisitos: "+VINC.err); renderAll();} else vincPintarChip();}
   finally{VINC.ocupado=false;}
 }
+/* Una lectura colgada (carpeta de red sin respuesta) no puede dejar parada la sincronización para siempre. */
+export const conTiempo=(pr,ms=30000)=>Promise.race([pr,new Promise((_,no)=>setTimeout(()=>no(new Error("La carpeta del proyecto no responde")),ms))]);
 export function vincProgramar(ms){if(!vincOn()||VINC.aplicando) return; clearTimeout(VINC.timer); VINC.timer=setTimeout(()=>vincSync(),ms??1200);}
 export function vincSondeo(){clearInterval(VINC.poll); VINC.poll=setInterval(()=>{if(vincOn()&&!document.hidden) vincSync();},5000);}
 
@@ -312,6 +316,8 @@ export function vincPintarChip(){
   const _persist=persist; set_persist(function(){if(vincSoloLectura()&&!VINC.aplicando){vincRevertir(); return;} _persist.apply(this,arguments); vincFoto(); vincProgramar();});
   const _render=renderAll; set_renderAll(function(){_render.apply(this,arguments); vincPintarChip(); vincTrazas();
     const m=document.getElementById("main"); if(m&&!document.getElementById("vinc-pa")){const a=vincAvisoProyecto(); if(a) m.insertAdjacentHTML("afterbegin",a);}
+    const ve=document.getElementById("vinc-err"); if(ve&&ve.remove) ve.remove();
+    if(m&&vincOn()&&VINC.err) m.insertAdjacentHTML("afterbegin",`<div class="note h-rojo" id="vinc-err"><b>No se pudo sincronizar con Requisitos.</b> ${esc(VINC.err)}. ${VINC.ultimo?"Última sincronización correcta: "+esc(fdt(VINC.ultimo.toISOString()))+". ":""}Se reintenta cada 5 s; los mensajes del buzón siguen llegando. <button class="btn sm" data-accion="vincSincronizar()">Reintentar ahora</button></div>`);
     if(m&&vincSoloLectura()&&!document.getElementById("vinc-ro")) m.insertAdjacentHTML("afterbegin",`<div class="note h-gris" id="vinc-ro"><b>Solo lectura.</b> ${esc(vincAutor())} no tiene rol en V&amp;V: puedes consultar todo y comentar en el buzón, pero no modificar. Los roles de V&amp;V los asigna el administrador de V&amp;V o un superusuario, en la pantalla inicial.</div>`);});
   if(typeof setRol==="function"){const _setRol=setRol; set_setRol(function(i,k,v){if(vincRolesDelRegistro()&&k==="personas"){toast("Las personas de cada rol vienen del registro de usuarios del proyecto."); renderAll(); return;} return _setRol.apply(this,arguments);});}
   if(typeof viewRoles==="function"){const _viewRoles=viewRoles; set_viewRoles(function(){if(!vincRolesDelRegistro()) return _viewRoles.apply(this,arguments); return vincVistaRoles();});}
