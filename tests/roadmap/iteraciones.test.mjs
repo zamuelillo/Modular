@@ -157,3 +157,11 @@ test('moverVentana con fin anterior al inicio lanza error', () => {
   assert.throws(() => I.moverVentana(ds, { infra: 'INF-1', ventana: 'V9', inicio: '2027-05-01', fin: '2027-06-01', estado: 'confirmada' }), /no existe/);
   assert.throws(() => I.moverVentana(ds, { infra: 'INF-1', ventana: 'V1', inicio: '2027-05-01', fin: '2027-06-01', estado: 'rara' }), /estado/);
 });
+
+test('un hito ya pasado con requisito y ensayo queda cumplido (revisión final)', () => {
+  const ds = esc({ ventanas: [V('V1', '2026-03-01', '2026-06-01')], ensayos: [{ id: 'E-1', nombre: 'E', infra: 'INF-1', nodo: 'N-A', duracionSemanas: 4, tipo: 'desarrollo' }],
+    incrementos: [H('A', '2026-01-01'), H('B', '2026-02-01', { requiere: ['A'] }), H('C', '2026-09-01', { ensayos: ['E-1'] }), H('D', '2028-01-01', { requiere: ['C'] })] });
+  const ev = I.evaluar(ds, CTX);
+  for (const id of ['A', 'B', 'C']) assert.equal(ev.hitos[id].estado, 'cumplido', id + ': ' + JSON.stringify(ev.hitos[id].causas));
+  assert.equal(ev.hitos.D.estado, 'entra');
+});

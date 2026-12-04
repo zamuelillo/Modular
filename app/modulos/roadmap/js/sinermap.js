@@ -678,6 +678,9 @@ function infraCard(i){
     <div><span class="lbl">Rutas dependientes · margen frente a PNR o plazo</span><ul class="flines">${deps||'<li class="small mute">Ninguna ruta depende de esta infraestructura.</li>'}</ul></div>${ventanasInfra(i)}</article>`;
 }
 
+/* Fecha legible de datos guardados que no se validan (iteracion): nunca HTML sin escapar ni excepción. */
+const fF=s=>D.valid(s)?D.fmt(s):esc(String(s??'—'));
+const fT=s=>D.valid(s)?D.fmt(s):String(s??'—');
 /* Ventanas de una infraestructura en su tarjeta: mover con motivo (Técnico, Responsable, Administrador) e historial. */
 function ventanasInfra(i){
   const vs=(S.data.ventanas||[]).filter(v=>v.infra===i.id),ed=S.puedeEditar(),mov=(S.it.movimientos||[]).filter(x=>x.infra===i.id);
@@ -690,7 +693,8 @@ function ventanasInfra(i){
   const filas=vs.map(v=>{const ab=ui.vmov&&ui.vmov.i===i.id&&ui.vmov.v===v.id,movida=v.inicio!==v.inicioPlan||v.fin!==v.finPlan;
     return`<li><b class="mono small">${esc(v.id)}</b><span class="small" style="flex:1 1 160px">${D.fmt(v.inicio)} → ${D.fmt(v.fin)}${movida?` <span class="mute">(plan ${D.fmt(v.inicioPlan)} → ${D.fmt(v.finPlan)})</span>`:''}</span>${pill(v.estado,tono(v.estado))}
       ${ed?`<button class="btn sm" data-act="vmovabrir" data-i="${esc(i.id)}" data-v="${esc(v.id)}">${ab?'Cerrar':'Mover'}</button>`:''}${ab?form(v):''}</li>`;}).join('');
-  const hist=mov.slice().reverse().map(x=>`<li>${new Date(x.ts).toLocaleDateString('es-ES')} · ${esc(x.ventana)}: ${D.fmt(x.de.inicio)}–${D.fmt(x.de.fin)} → ${D.fmt(x.a.inicio)}–${D.fmt(x.a.fin)}${x.a.estado!==x.de.estado?' ('+esc(x.a.estado)+')':''} · ${esc(x.motivo)}${x.por?' · '+esc(x.por):''}</li>`).join('');
+  const de=x=>x.de||{},aa=x=>x.a||{};
+  const hist=mov.slice().reverse().map(x=>`<li>${esc(new Date(x.ts).toLocaleDateString('es-ES'))} · ${esc(x.ventana)}: ${fF(de(x).inicio)}–${fF(de(x).fin)} → ${fF(aa(x).inicio)}–${fF(aa(x).fin)}${aa(x).estado!==de(x).estado?' ('+esc(aa(x).estado)+')':''} · ${esc(x.motivo)}${x.por?' · '+esc(x.por):''}</li>`).join('');
   return`<div><span class="lbl">Ventanas de oportunidad</span><ul class="flines">${filas||'<li class="small mute">Sin ventanas.</li>'}</ul>${hist?`<span class="lbl">Movimientos</span><ul class="vhist small" style="margin:4px 0 0;padding-left:18px">${hist}</ul>`:''}</div>`;
 }
 
@@ -711,7 +715,7 @@ function decForm(h){
 function hitoCard(h,nov){
   const e=S.m.it.hitos[h.id];if(!e)return'';const[l,t]=ITST[e.estado],esN=nov.has(h.id),dec=S.puedeDecidir();
   const decs=(S.it.decisiones||[]).filter(d=>d.hito===h.id).slice().reverse();
-  const ACCT={pasar:d=>`${d.elemento?d.elemento.id:''} pasa a ${d.destino}`,mantener:()=>'Se mantiene con riesgo',sacar:d=>`${d.elemento?d.elemento.id:''} sale del plan`,replanificar:d=>`Replanificado al ${D.fmt(d.fecha)}`};
+  const ACCT={pasar:d=>`${d.elemento?d.elemento.id:''} pasa a ${d.destino}`,mantener:()=>'Se mantiene con riesgo',sacar:d=>`${d.elemento?d.elemento.id:''} sale del plan`,replanificar:d=>`Replanificado al ${fT(d.fecha)}`};
   return`<article class="card icard hito" data-id="${esc(h.id)}" style="--c:${TV[t==='ok'?'ok':t]}">
     <header class="row between" style="align-items:flex-start"><div style="min-width:0"><div class="row" style="gap:6px"><span class="mono small info">${esc(h.id)}</span><span class="small mute">${esc(famAlias(h.familia))} · ${esc(h.tipo)}</span></div><h3>${esc(h.nombre)}</h3></div>
       <div class="row" style="gap:6px">${esN?'<span class="pill warn novedad">Novedad</span>':''}<span class="pill ${t} estado">${l}</span></div></header>
@@ -719,7 +723,7 @@ function hitoCard(h,nov){
     <ul class="causas small" style="margin:0;padding-left:18px">${e.causas.map(c=>`<li>${esc(c.texto)}</li>`).join('')||'<li class="mute">Nada lo retrasa.</li>'}</ul>
     ${dec&&(e.estado==='riesgo'||e.estado==='no-entra')?decForm(h):''}
     ${dec&&esN?`<div><button class="btn sm" data-act="itrev" data-id="${esc(h.id)}">Marcar revisado</button></div>`:''}
-    ${decs.length?`<ul class="decisiones small" style="margin:0;padding-left:18px">${decs.map(d=>`<li><b>${esc(ACCT[d.accion](d))}</b> · ${esc(d.motivo)}${d.por?' · '+esc(d.por):''} · ${new Date(d.ts).toLocaleDateString('es-ES')}</li>`).join('')}</ul>`:''}
+    ${decs.length?`<ul class="decisiones small" style="margin:0;padding-left:18px">${decs.map(d=>`<li><b>${esc((ACCT[d.accion]||(()=>String(d.accion)))(d))}</b> · ${esc(d.motivo)}${d.por?' · '+esc(d.por):''} · ${esc(new Date(d.ts).toLocaleDateString('es-ES'))}</li>`).join('')}</ul>`:''}
   </article>`;
 }
 function vIteraciones(){
@@ -1533,7 +1537,7 @@ const Persist={vertice:false,idb:false,cur:null,dir:null,dirName:'',perm:'none',
   pack(rec,extra){return{app:'SinerMap',formato:FORMATO,guardado:rec.guardado,escenario:rec.data,registro:rec.log||[],...(extra||{})};},
   unpack(o){if(!o||typeof o!=='object')throw new Error('El archivo no es un JSON de SinerMap.');
     const data=o.escenario||o.data||(o.familias?o:null);if(!data)throw new Error('El JSON no contiene un escenario (falta «escenario»).');
-    for(const t of TABLES)if(!Array.isArray(data[t]))data[t]=[];data.meta={...SEED.meta,...(data.meta||{})};
+    if(window.ITERACIONES)window.ITERACIONES.migrarEscenario(data);for(const t of TABLES)if(!Array.isArray(data[t]))data[t]=[];data.meta={...SEED.meta,...(data.meta||{})};
     return{v:1,data,log:o.registro||o.log||[],guardado:o.guardado||null};},
   /* arranque: devuelve el registro guardado más reciente (base local o carpeta) */
   async boot(){this.idb=await DB.open();let rec=null,rej=null;
@@ -1825,7 +1829,7 @@ document.addEventListener('click',e=>{
     case'dcopy':{const ta=$('dbgtxt');copyText(ta.value,ta);break;}
     case'doff':setDebug(false);break;
     case'drecalc':S.compute(true);render();toast(`Recalculado en ${fmtNum(S.lastMs,1)} ms`);break;
-    case'drej':if(S.rejected){ui.draft=clone(S.rejected.data);for(const t of TABLES)if(!Array.isArray(ui.draft[t]))ui.draft[t]=[];ui.draft.meta={...SEED.meta,...(ui.draft.meta||{})};ui.dirty=true;ui.errs=validate(ui.draft);render();toast('Cargados en el borrador: corrige y pulsa Aplicar en Datos');}break;
+    case'drej':if(S.rejected){ui.draft=clone(S.rejected.data);if(window.ITERACIONES)window.ITERACIONES.migrarEscenario(ui.draft);for(const t of TABLES)if(!Array.isArray(ui.draft[t]))ui.draft[t]=[];ui.draft.meta={...SEED.meta,...(ui.draft.meta||{})};ui.dirty=true;ui.errs=validate(ui.draft);render();toast('Cargados en el borrador: corrige y pulsa Aplicar en Datos');}break;
     case'drejdel':if(ui.confirm==='rejdel'){ui.confirm=null;S.rejected=null;try{localStorage.removeItem(REJ_KEY);}catch(e){}if(Persist.idb)DB.del('rechazado');render();toast('Datos rechazados descartados');}else{ui.confirm='rejdel';render();}break;
     case'dwipe':if(ui.confirm==='wipe'){ui.confirm=null;try{localStorage.removeItem(KEY);localStorage.removeItem(REJ_KEY);}catch(e){}if(Persist.idb){DB.del('estado');DB.del('rechazado');}S.rejected=null;S.log=[];S.loadDataset(SEED,'de demostración restaurados tras borrar el almacenamiento');ui.draft=null;ui.dirty=false;render();toast('Almacenamiento borrado');}else{ui.confirm='wipe';render();}break;
     case'rfam':ui.rfam=b.dataset.f;ui.rinc=null;render();break;

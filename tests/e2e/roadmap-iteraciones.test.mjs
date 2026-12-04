@@ -68,3 +68,27 @@ test('Roadmap: iteraciones, ventanas movidas, decisiones y Revisor', { timeout: 
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Roadmap: datos de iteracion manipulados no inyectan HTML y una copia JSON antigua se migra (revisión final)', { timeout: 180000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(5, 5000);
+  const malo = '<img src=x onerror="window.__xss=1">';
+  await page.evaluate(async malo => {
+    const P = await import('/modulos/roadmap/js/publico.js'), PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), ident = await PR.identidad(io);
+    await P.guardar(io, PR.CARPETA_DEMO, ident, d => { d.iteracion = { decisiones: [{ id: 'DI-x', hito: 'Q-INS', accion: 'replanificar', fecha: malo, motivo: 'm', ts: '2026-01-01T00:00:00Z' }],
+      revisado: {}, movimientos: [{ ts: '2026-01-01T00:00:00Z', infra: 'INF-SIL', ventana: 'V1', de: { inicio: malo, estado: 'confirmada' }, a: { inicio: '2027-01-01', fin: malo, estado: 'confirmada' }, motivo: 'm' }] }; });
+  }, malo);
+  await page.ir('modulos/roadmap/index.html#calendario', 6000);
+  assert.equal(await page.locator('img[src="x"]').count(), 0, 'Infraestructura sin HTML inyectado');
+  await page.evaluate(() => { location.hash = '#iteraciones'; }); await page.waitForTimeout(600);
+  assert.equal(await page.locator('img[src="x"]').count(), 0, 'Iteraciones sin HTML inyectado');
+  assert.equal(await page.evaluate(() => window.__xss), undefined);
+  assert.ok(await page.locator('article.hito[data-id="Q-INS"]').count() === 1);
+  // Copia JSON exportada antes de 2.0.6 (sin ventanas ni ensayos): al importarla se crean las ventanas V1
+  const n = await page.evaluate(() => { const e = JSON.parse(JSON.stringify(S.data)); delete e.ventanas; delete e.ensayos;
+    e.incrementos = e.incrementos.filter(h => !/^Q-/.test(h.id)).map(({ nodo, requiere, ensayos, ...h }) => h);
+    const r = Persist.unpack({ app: 'SinerMap', escenario: e }); return { v: r.data.ventanas.length, i: r.data.infraestructuras.length, errs: validate(r.data).length }; });
+  assert.equal(n.v, n.i); assert.equal(n.errs, 0);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

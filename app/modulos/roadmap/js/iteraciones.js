@@ -72,6 +72,9 @@ export function evaluar(ds, ctx) {
     .sort((a, b) => a.temprano.localeCompare(b.temprano) || a.uso.localeCompare(b.uso) || String(a.e.id).localeCompare(String(b.e.id)));
   const carriles = new Map(), resE = {};
   for (const { e, temprano } of cola) {
+    // Sin datos reales aún: el ensayo de hitos que ya han pasado se da por hecho
+    const usos = hitos.filter(h => lista(h.ensayos).includes(e.id));
+    if (usos.length && usos.every(h => h.fecha <= hoy)) { resE[e.id] = { infra: e.infra, ventana: null, inicio: null, fin: null, perdidas: [], hecho: true }; continue; }
     const dur = Math.max(1, +e.duracionSemanas || 1) * 7, r = +retrasoInfra[e.infra] || 0;
     const vs = lista(ds.ventanas).filter(v => v.infra === e.infra && v.estado !== 'cancelada')
       .map(v => ({ ...v, inicio: sumarMeses(v.inicio, r), fin: sumarMeses(v.fin, r) })).sort((a, b) => a.inicio.localeCompare(b.inicio));
@@ -92,13 +95,13 @@ export function evaluar(ds, ctx) {
     const trl = +fams.get(h.familia)?.trlRequerido || 6, fac = [], bloq = [];
     for (const nid of [...new Set([...lista(h.nodos), h.nodo].filter(Boolean))]) { const l = listo(nid, trl); if (l) fac.push({ clave: 'nodo:' + nid, texto: l.texto, fecha: l.fecha }); }
     for (const eid of lista(h.ensayos)) {
-      const e = resE[eid]; if (!e) continue;
+      const e = resE[eid]; if (!e || e.hecho) continue;
       const perd = e.perdidas.map(x => `; pierde ${x.ventana} (${x.motivo === 'llena' ? 'llena' : 'no está listo'})`).join('');
       if (!e.ventana) bloq.push({ clave: 'sinventana:' + eid, texto: `${eid} no cabe en ninguna ventana de ${e.infra}${perd}`, fecha: null });
       else fac.push({ clave: 'ensayo:' + eid, texto: `${eid} en la ventana ${e.ventana} de ${e.infra}, fin ${e.fin}${perd}`, fecha: e.fin });
     }
     for (const rid of lista(h.requiere)) {
-      const r = resH[rid]; if (!r) continue;
+      const r = resH[rid]; if (!r || r.estado === 'cumplido') continue;
       if (r.bloqueante || r.estado === 'no-entra') (r.bloqueante ? bloq : fac).push({ clave: 'requiere:' + rid, texto: `Requiere ${rid} (no entra)`, fecha: r.bloqueante ? null : r.fechaPosible });
       else fac.push({ clave: 'requiere:' + rid, texto: `Requiere ${rid}, posible el ${r.fechaPosible}`, fecha: r.fechaPosible });
     }
