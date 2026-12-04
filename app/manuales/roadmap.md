@@ -60,8 +60,8 @@ En **Infraestructura**, cada tarjeta muestra sus **ventanas**. **Mover** cambia 
 Lo que se enlaza por traza con los demás módulos sustituye a lo previsto en Roadmap y se relee solo cada pocos segundos, sin recargar la página:
 
 - **Planificación (PBS)**: un nodo enlazado con un nodo de la PBS (`road:N-EOIR` ↔ `plan:P-EOIR`) toma su fecha de fin y su avance. Si no está terminado, el nodo no está listo antes de esa fecha (o de hoy, si ya debía haber terminado); la causa dice «la PBS prevé el fin el …» o «en la PBS estaba previsto el … y va con retraso».
-- **V&V**: un ensayo enlazado con una actividad de V&V (`vv:ACT-12` → `road:E-INS-Q`) toma su resultado. Si la última ejecución **falló**, el ensayo se vuelve a colocar en una ventana posterior a esa ejecución; si está correcto (o con desviación, degradado o concedido), se da por **hecho** y deja de ocupar ventana; si aún no tiene resultado, sigue como previsto.
-- **Calificación**: un hito enlazado con un elemento de Calificación (`road:Q-INS` ↔ `cal:…/el/INS`) cuenta sus requisitos cerrados. Con todos cerrados el hito queda **Cumplido**; si faltan, la causa dice «Calificación: n de m requisitos cerrados» y el hito no puede darse por cumplido.
+- **V&V**: un ensayo enlazado con una actividad de V&V (`vv:ACT-12` → `road:E-INS-Q`) toma el estado de la actividad en V&V. Si la actividad está en **fallo**, el ensayo se vuelve a colocar en una ventana posterior a esa ejecución; si está correcto (o con desviación, degradado o concedido), se da por **hecho** y deja de ocupar ventana; si aún no tiene resultado, sigue como previsto.
+- **Calificación**: un hito enlazado con un elemento de Calificación (`road:Q-INS` ↔ `cal:…/el/INS`) cuenta los requisitos aplicables cerrados de ese elemento y de los que cuelgan de él. Con todos cerrados el hito queda **Cumplido**; si faltan, la causa dice «Calificación: n de m requisitos cerrados» y el hito no puede darse por cumplido. Si el elemento no tiene requisitos aplicables, la traza no cambia nada y el hito sigue con lo previsto.
 
 En cada hito, **Datos** indica si se ha evaluado con datos **Reales**, **Previstos** o **Mixtos**; en el cronograma, la línea hasta la fecha posible es continua con datos reales y discontinua con previstos. Cuando los datos reales cambian, el registro de impacto anota qué hitos cambian de estado o de fecha y avisa si alguno empeora. Retirar la traza devuelve el elemento a lo previsto.
 
@@ -84,10 +84,9 @@ el Administrador configura el escenario y asigna sus roles; el Responsable aprue
 | Con | Qué se intercambia | Cómo |
 | --- | --- | --- |
 | **Planificación** | Las familias y nodos tecnológicos se pueden enlazar con productos y nodos de la PBS; un nodo enlazado toma su fecha de fin y su avance. | Traza |
-| **Calificación** | Un hito se puede enlazar con un elemento de Calificación: se cumple cuando todos sus requisitos están cerrados. | Traza |
 | **V&V** | Un nodo tecnológico o una decisión se puede enlazar con actividades de V&V; un ensayo enlazado toma su resultado (fallo, hecho o pendiente) en la vista Iteraciones. | Traza |
 | **Requisitos** | Familias, nodos y decisiones se pueden enlazar con los requisitos que los motivan. | Traza |
-| **Calificación** | Los nodos y decisiones se pueden enlazar con elementos o requisitos normativos. | Traza |
+| **Calificación** | Los nodos y decisiones se pueden enlazar con elementos o requisitos normativos; un hito enlazado con un elemento se cumple cuando están cerrados todos los requisitos de ese elemento y de los que cuelgan de él. | Traza |
 
 Las familias, nodos y decisiones de Roadmap son objetos trazables (`road:<id>`): aparecen en el buscador común y en el panel **Trazas** de los demás módulos.
 

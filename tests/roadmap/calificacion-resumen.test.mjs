@@ -12,3 +12,9 @@ test('resumen de calificación con estadoFinal, elementoRef y padreRef', () => {
   assert.deepEqual(r.elementos.map(e => [e.ref, e.padreRef]), [['cal:PR/el/S', null], ['cal:PR/el/E', 'cal:PR/el/S']]);
   assert.equal(CAL.resumir([prog], null).estadoFinal, null);
 });
+
+test('padreRef salta las ramas: apunta al antecesor que no es rama (revisión final)', () => {
+  const prog = { id: 'PR', nombre: 'P', nodos: [{ id: 'S', nombre: 'S', tipo: 'sistema' }, { id: 'R', nombre: 'Segmento aire', tipo: 'rama', parentId: 'S' }, { id: 'SS', nombre: 'SS', tipo: 'subsistema', parentId: 'R' }], base: [] };
+  const r = CAL.resumir([prog], null, ['Cerrado']);
+  assert.deepEqual(r.elementos.map(e => [e.ref, e.padreRef]), [['cal:PR/el/S', null], ['cal:PR/el/SS', 'cal:PR/el/S']]);
+});

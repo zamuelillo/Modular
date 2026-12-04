@@ -33,9 +33,13 @@ test('Roadmap: datos reales de PBS, V&V y Calificación en las iteraciones', { t
   assert.notEqual((await page.locator('article.hito[data-id="Q-INS"] .origen').innerText()).trim(), 'Previstos');
   assert.match(await causas(page, 'INC-SQ-1'), /la PBS prevé/);
 
-  // Calificación cierra el segundo requisito: se relee en el sondeo
+  // Calificación cierra el segundo requisito: se relee en el sondeo, pero no se repinta mientras se escribe un motivo
+  const mot = page.locator('[id^="itd-mot-"]').first();
+  await mot.fill('Escribiendo el motivo'); await mot.focus();
   await escribirCal(page, true);
   await page.waitForTimeout(10000);
+  assert.equal(await page.locator('[id^="itd-mot-"]').first().inputValue(), 'Escribiendo el motivo');
+  await page.locator('h2').first().click(); await page.waitForTimeout(2500);
   c = await causas(page, 'Q-INS');
   assert.doesNotMatch(c, /1 de 2/); assert.match(c, /Calificación cerrada \(2 de 2\)/);
   assert.equal(await page.locator('article.hito[data-id="Q-INS"] .estado').textContent(), 'Cumplido');

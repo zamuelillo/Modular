@@ -1930,10 +1930,14 @@ window.arrancarSinerMap=async()=>{
 };
 if(!window.ROADMAP_ESPERA)window.arrancarSinerMap();
 /* Acceso para el módulo de Vértice (js/app.js): escenario y estado del guardado. */
-/* Datos reales releídos (app.js): se recalcula y se anota qué hitos cambian de estado o de fecha posible. */
+/* Datos reales releídos (app.js): se recalcula y se anota qué hitos cambian de estado o de fecha posible. No se repinta
+   mientras se escribe en un campo o hay un panel abierto, para no perder lo escrito: se repinta en cuanto se deja. */
+const editando=()=>{const a=document.activeElement;return!!ui.modal||!!(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName));};
+let pintarPend=null;
+function pintarCuandoSePueda(){if(pintarPend)return;pintarPend=setInterval(()=>{if(editando())return;clearInterval(pintarPend);pintarPend=null;render();},1000);}
 function actualizarReales(){if(!S)return;const antes=S.m&&S.m.it?S.m.it.hitos:{};S.compute();const ahora=S.m.it?S.m.it.hitos:{},ord={cumplido:0,entra:1,riesgo:2,'no-entra':3};
   const cam=Object.keys(ahora).filter(id=>antes[id]&&(antes[id].estado!==ahora[id].estado||antes[id].fechaPosible!==ahora[id].fechaPosible));
   const peor=cam.filter(id=>ord[ahora[id].estado]>ord[antes[id].estado]||(ahora[id].estado===antes[id].estado&&ahora[id].fechaPosible>antes[id].fechaPosible));
-  S.push(peor.length?'warn':'info',`Datos reales actualizados${cam.length?': '+cam.map(id=>`${id} ${ITST[ahora[id].estado][0].toLowerCase()} (${D.fmt(ahora[id].fechaPosible)})`).join(', '):' sin cambios en los hitos'}${peor.length?'. Empeoran: '+peor.join(', '):''}.`);
-  render();}
+  if(cam.length)S.push(peor.length?'warn':'info',`Datos reales actualizados: ${cam.map(id=>`${id} ${ITST[ahora[id].estado][0].toLowerCase()} (${D.fmt(ahora[id].fechaPosible)})`).join(', ')}${peor.length?'. Empeoran: '+peor.join(', '):''}.`);
+  if(editando())pintarCuandoSePueda();else render();}
 window.SINERMAP={get S(){return S;},get Persist(){return Persist;},render,actualizarReales};

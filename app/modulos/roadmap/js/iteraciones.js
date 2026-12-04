@@ -83,8 +83,10 @@ export function evaluar(ds, ctx) {
   const vvDe = id => {
     const xs = lista(RE[id]); if (!xs.length) return null;
     const ult = xs.map(x => x.ultima?.fecha).filter(fechaValida).sort().at(-1) || null;
-    if (xs.some(x => x.st === 'FALLO' || x.ultima?.lvl === 'FALLO')) return { tipo: 'fallo', fecha: ult };
-    if (xs.every(x => ['OK', 'DESV', 'DEG', 'CONC'].includes(x.st))) return { tipo: 'hecho', fecha: ult || hoy };
+    // El estado de la actividad (st) ya tiene en cuenta la validez y las concesiones; el nivel de la ejecución no
+    const fallo = xs.filter(x => x.st === 'FALLO');
+    if (fallo.length) return { tipo: 'fallo', fecha: fallo.map(x => x.ultima?.fecha).filter(fechaValida).sort().at(-1) || null };
+    if (xs.every(x => ['OK', 'DESV', 'DEG', 'CONC'].includes(x.st))) return { tipo: 'hecho', fecha: ult };
     return { tipo: 'pendiente' };
   };
   const cola = ensayos.map(e => { const v = vvDe(e.id); let temprano = (e.nodo && listo(e.nodo, trlEnsayo(e.nodo))?.fecha) || hoy;
@@ -119,7 +121,7 @@ export function evaluar(ds, ctx) {
     for (const eid of lista(h.ensayos)) {
       const e = resE[eid]; if (!e) continue;
       fuentes.push(!!e.real);
-      if (e.hecho) { if (e.real) fac.push({ clave: 'ensayo:' + eid, texto: `${eid} hecho en V&V el ${e.fecha}`, fecha: e.fecha }); continue; }
+      if (e.hecho) { if (e.real) (e.fecha ? fac : info).push({ clave: 'ensayo:' + eid, texto: e.fecha ? `${eid} hecho en V&V el ${e.fecha}` : `${eid} hecho en V&V`, fecha: e.fecha || null }); continue; }
       const perd = e.perdidas.map(x => `; pierde ${x.ventana} (${x.motivo === 'llena' ? 'llena' : 'no está listo'})`).join('');
       const vvt = e.vv === 'fallo' ? (e.fallo ? `; la última ejecución falló el ${e.fallo}` : '; falló en V&V') : e.vv === 'pendiente' ? '; sin resultado en V&V' : '';
       if (!e.ventana) bloq.push({ clave: 'sinventana:' + eid, texto: `${eid} no cabe en ninguna ventana de ${e.infra}${perd}${vvt}`, fecha: null });
@@ -148,7 +150,7 @@ export function evaluar(ds, ctx) {
 // ---------------------------------------------------------------- datos reales de los demás módulos
 /* Trazas activas road:<id> ↔ plan:/vv:/cal: (en cualquier sentido) y los resúmenes públicos → datos reales por id de Roadmap. */
 export function construirReales({ enlaces = [], pbs = null, vv = null, cal = null } = {}) {
-  const out = { nodos: {}, ensayos: {}, hitos: {} }, add = (k, id, x) => { (out[k][id] ||= []).push(x); };
+  const out = { nodos: {}, ensayos: {}, hitos: {} }, vistos = new Set(), add = (k, id, x) => { (out[k][id] ||= []).push(x); };
   const pbsN = new Map((pbs?.formato === 'vertice-pbs-resumen' ? lista(pbs.nodos) : []).map(n => [String(n.id), n]));
   const vvE = new Map(lista(vv?.ensayos).map(t => [String(t.id), t]));
   const calOk = cal?.formato === 'vertice-calificacion-resumen', calEl = new Map((calOk ? lista(cal.elementos) : []).map(e => [e.ref, e]));
@@ -156,6 +158,7 @@ export function construirReales({ enlaces = [], pbs = null, vv = null, cal = nul
     if (!l || l.activo === false) continue;
     const [r, o] = String(l.de || '').startsWith('road:') ? [l.de, String(l.a || '')] : String(l.a || '').startsWith('road:') ? [l.a, String(l.de || '')] : [null, ''];
     if (!r) continue; const id = r.slice(5);
+    if (vistos.has(id + '|' + o)) continue; vistos.add(id + '|' + o); // la misma pareja enlazada dos veces (desde cada módulo) cuenta una
     if (o.startsWith('plan:')) { const n = pbsN.get(o.slice(5)); if (n) add('nodos', id, { ref: o, nombre: n.nombre || n.id, fin: n.fin || '', avance: +n.avance || 0, estado: n.estado || '' }); }
     else if (o.startsWith('vv:')) { const t = vvE.get(o.slice(3)); if (!t) continue;
       const u = lista(vv.ejecuciones).filter(x => x.ensayo === t.id && fechaValida(x.fecha)).sort((a, b) => a.fecha.localeCompare(b.fecha)).at(-1);
@@ -163,6 +166,7 @@ export function construirReales({ enlaces = [], pbs = null, vv = null, cal = nul
     else if (o.startsWith('cal:')) { const e = calEl.get(o); if (!e) continue;
       const refs = new Set([o]); let crece = true; while (crece) { crece = false; for (const x of calEl.values()) if (x.padreRef && refs.has(x.padreRef) && !refs.has(x.ref)) { refs.add(x.ref); crece = true; } }
       const its = lista(cal.items).filter(i => refs.has(i.elementoRef) && i.aplicabilidad !== 'no_aplica'), cerrados = its.filter(i => cal.estadoFinal && i.estado === cal.estadoFinal).length;
+      if (!its.length || !cal.estadoFinal) continue; // sin requisitos aplicables o resumen sin estado final: no hay dato real
       add('hitos', id, { ref: o, nombre: e.nombre || o, total: its.length, cerrados, completo: its.length > 0 && cerrados === its.length }); }
   }
   return out;

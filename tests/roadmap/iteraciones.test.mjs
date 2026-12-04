@@ -245,3 +245,28 @@ test('sin reales evalúa igual que antes', () => {
   const ds = esc({ ventanas: [V('V1', '2027-03-01', '2027-06-01')], ensayos: [{ id: 'E-1', nombre: 'E', infra: 'INF-1', nodo: 'N-B', duracionSemanas: 4, tipo: 'desarrollo' }], incrementos: [H('H-1', '2028-01-31', { ensayos: ['E-1'], nodos: ['N-A'] })] });
   assert.deepEqual(I.evaluar(ds, { ...CTX, reales: { nodos: {}, ensayos: {}, hitos: {} } }), I.evaluar(ds, CTX));
 });
+
+// ---------------------------------------------------------------- 2.0.7: revisión final
+test('V&V: concesión, invalidada o pendiente con última ejecución en fallo no es un fallo (revisión final)', () => {
+  for (const [st, tipo] of [['CONC', true], ['INVAL', false], ['PEND', false]]) {
+    const { ds, ctx } = conEnsayo([V('V1', '2027-02-01', '2027-04-01')], st, { fecha: '2027-01-10', lvl: 'FALLO' }), ev = I.evaluar(ds, ctx);
+    assert.ok(!ev.hitos['H-1'].causas.some(c => /falló/.test(c.texto)), st + ': ' + JSON.stringify(ev.hitos['H-1'].causas));
+    assert.equal(!!ev.ensayos['E-1'].hecho, tipo, st);
+  }
+});
+
+test('V&V: hecho sin ejecución fechada no inventa la fecha de hoy (revisión final)', () => {
+  const { ds, ctx } = conEnsayo([], 'OK', null, '2026-10-01'), h = I.evaluar(ds, ctx).hitos['H-1'];
+  assert.equal(h.estado, 'cumplido', JSON.stringify(h.causas));
+  assert.ok(h.causas.some(c => /hecho en V&V$/.test(c.texto)));
+});
+
+test('Calificación sin requisitos aplicables o sin estado final no condiciona el hito (revisión final)', () => {
+  const sinItems = { ...CAL, items: [] }, sinFinal = { ...CAL, estadoFinal: null };
+  for (const cal of [sinItems, sinFinal]) assert.equal(I.construirReales({ enlaces: ENL, cal }).hitos['H-1'], undefined);
+});
+
+test('trazas duplicadas cuentan una vez (revisión final)', () => {
+  const R = I.construirReales({ enlaces: [...ENL, { de: 'cal:PR/el/X', a: 'road:H-1', activo: true }, { de: 'road:E-1', a: 'vv:ACT-1', activo: true }], vv: VV, cal: CAL });
+  assert.equal(R.hitos['H-1'].length, 1); assert.equal(R.ensayos['E-1'].length, 1);
+});
