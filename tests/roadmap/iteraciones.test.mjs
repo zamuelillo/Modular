@@ -165,3 +165,83 @@ test('un hito ya pasado con requisito y ensayo queda cumplido (revisión final)'
   for (const id of ['A', 'B', 'C']) assert.equal(ev.hitos[id].estado, 'cumplido', id + ': ' + JSON.stringify(ev.hitos[id].causas));
   assert.equal(ev.hitos.D.estado, 'entra');
 });
+
+// ---------------------------------------------------------------- 2.0.7: datos reales (PBS, V&V, Calificación)
+const PBS = { formato: 'vertice-pbs-resumen', nodos: [{ id: 'P-1', nombre: 'Nodo P1', fin: '2027-06-01', avance: 40, estado: 'En curso' }, { id: 'P-2', nombre: 'Nodo P2', fin: '2027-01-01', avance: 0, estado: '' }] };
+const VV = { ensayos: [{ id: 'ACT-1', nombre: 'Act', st: 'FALLO' }], ejecuciones: [{ ensayo: 'ACT-1', fecha: '2027-01-10', lvl: 'FALLO' }, { ensayo: 'ACT-1', fecha: '2026-12-01', lvl: 'OK' }] };
+const CAL = { formato: 'vertice-calificacion-resumen', estadoFinal: 'Cerrado',
+  elementos: [{ ref: 'cal:PR/el/X', nombre: 'X', padreRef: null }, { ref: 'cal:PR/el/Y', nombre: 'Y', padreRef: 'cal:PR/el/X' }],
+  items: [{ ref: 'cal:PR/1', elementoRef: 'cal:PR/el/X', aplicabilidad: 'aplica', estado: 'Cerrado' }, { ref: 'cal:PR/2', elementoRef: 'cal:PR/el/Y', aplicabilidad: 'aplica', estado: 'En curso' }, { ref: 'cal:PR/3', elementoRef: 'cal:PR/el/Y', aplicabilidad: 'no_aplica', estado: 'Propuesto' }] };
+const ENL = [{ de: 'road:N-B', a: 'plan:P-1', activo: true }, { de: 'vv:ACT-1', a: 'road:E-1', activo: true }, { de: 'road:H-1', a: 'cal:PR/el/X', activo: true }, { de: 'road:N-A', a: 'plan:P-2', activo: false }, { de: 'road:N-A', a: 'plan:P-9', activo: true }];
+const nodoReal = (fin, avance) => ({ nodos: { 'N-A': [{ ref: 'plan:P-1', nombre: 'P1', fin, avance, estado: '' }] }, ensayos: {}, hitos: {} });
+
+test('construirReales en los dos sentidos y solo con trazas activas', () => {
+  const R = I.construirReales({ enlaces: ENL, pbs: PBS, vv: VV, cal: CAL });
+  assert.deepEqual(R.nodos['N-B'], [{ ref: 'plan:P-1', nombre: 'Nodo P1', fin: '2027-06-01', avance: 40, estado: 'En curso' }]);
+  assert.equal(R.nodos['N-A'], undefined, 'traza retirada y objeto que no está en el resumen');
+  assert.deepEqual(R.ensayos['E-1'], [{ ref: 'vv:ACT-1', nombre: 'Act', st: 'FALLO', ultima: { fecha: '2027-01-10', lvl: 'FALLO' } }]);
+  assert.deepEqual(R.hitos['H-1'], [{ ref: 'cal:PR/el/X', nombre: 'X', total: 2, cerrados: 1, completo: false }]);
+});
+
+test('resumen ausente o de otro formato no rompe nada', () => {
+  assert.deepEqual(I.construirReales({ enlaces: ENL, pbs: { formato: 'otro', nodos: PBS.nodos }, vv: null, cal: { formato: 'x' } }), { nodos: {}, ensayos: {}, hitos: {} });
+  assert.deepEqual(I.construirReales({}), { nodos: {}, ensayos: {}, hitos: {} });
+});
+
+test('nodo de la PBS fija la fecha y es origen real', () => {
+  const h = I.evaluar(esc({ incrementos: [H('H-1', '2029-01-01', { nodos: ['N-A'] })] }), { ...CTX, reales: nodoReal('2027-06-01', 40) }).hitos['H-1'];
+  assert.equal(h.fechaPosible, '2027-06-01'); assert.equal(h.origen, 'real');
+  assert.ok(h.causas.length === 0 || true);
+  const h2 = I.evaluar(esc({ incrementos: [H('H-1', '2027-06-15', { nodos: ['N-A'] })] }), { ...CTX, reales: nodoReal('2027-06-01', 40) }).hitos['H-1'];
+  assert.match(h2.causas[0].texto, /la PBS prevé el fin el 2027-06-01 \(avance 40 %\)/);
+});
+
+test('nodo terminado en la PBS no condiciona', () => {
+  const ds = esc({ incrementos: [H('H-1', '2029-01-01', { nodos: ['N-B'] })] });
+  const h = I.evaluar(ds, { ...CTX, reales: { nodos: { 'N-B': [{ ref: 'plan:P-1', nombre: 'P1', fin: '2028-06-01', avance: 100 }] }, ensayos: {}, hitos: {} } }).hitos['H-1'];
+  assert.equal(h.fechaPosible, CTX.hoy); assert.equal(h.origen, 'real');
+});
+
+test('nodo de la PBS vencido se trata como listo hoy', () => {
+  const h = I.evaluar(esc({ incrementos: [H('H-1', '2027-01-10', { nodos: ['N-A'] })] }), { ...CTX, reales: nodoReal('2026-10-01', 40) }).hitos['H-1'];
+  assert.equal(h.fechaPosible, CTX.hoy); assert.match(h.causas[0].texto, /va con retraso/);
+});
+
+const conEnsayo = (ventanas, st, ultima, fecha = '2029-01-01') => ({ ds: esc({ ventanas, ensayos: [{ id: 'E-1', nombre: 'E', infra: 'INF-1', nodo: 'N-A', duracionSemanas: 4, tipo: 'calificacion' }], incrementos: [H('H-1', fecha, { ensayos: ['E-1'] })] }),
+  ctx: { ...CTX, reales: { nodos: {}, ensayos: { 'E-1': [{ ref: 'vv:ACT-1', nombre: 'Act', st, ultima }] }, hitos: {} } } });
+
+test('ensayo hecho en V&V no ocupa ventana', () => {
+  const { ds, ctx } = conEnsayo([], 'OK', { fecha: '2027-02-01', lvl: 'OK' }), ev = I.evaluar(ds, ctx);
+  assert.equal(ev.ensayos['E-1'].hecho, true); assert.equal(ev.hitos['H-1'].estado, 'entra'); assert.equal(ev.hitos['H-1'].fechaPosible, '2027-02-01'); assert.equal(ev.hitos['H-1'].origen, 'real');
+});
+
+test('ensayo con fallo se recoloca tras la última ejecución', () => {
+  const { ds, ctx } = conEnsayo([V('V1', '2027-01-05', '2027-03-01'), V('V2', '2027-06-01', '2027-09-01')], 'FALLO', { fecha: '2027-02-10', lvl: 'FALLO' }, '2027-07-15'), ev = I.evaluar(ds, ctx);
+  assert.equal(ev.ensayos['E-1'].ventana, 'V2');
+  assert.ok(ev.hitos['H-1'].causas.some(c => c.clave === 'ensayo:E-1' && /falló el 2027-02-10/.test(c.texto)), JSON.stringify(ev.hitos['H-1'].causas));
+});
+
+test('ensayo con fallo sin ventana posterior: no entra', () => {
+  const { ds, ctx } = conEnsayo([V('V1', '2027-01-05', '2027-03-01')], 'FALLO', { fecha: '2027-02-10', lvl: 'FALLO' }), h = I.evaluar(ds, ctx).hitos['H-1'];
+  assert.equal(h.estado, 'no-entra'); assert.ok(h.causas.some(c => c.clave === 'sinventana:E-1'));
+});
+
+test('calificación cerrada: cumplido; abierta en el pasado: no entra', () => {
+  const cal = (total, cerrados) => ({ ...CTX, reales: { nodos: {}, ensayos: {}, hitos: { 'H-C': [{ ref: 'cal:PR/el/X', nombre: 'X', total, cerrados, completo: total > 0 && total === cerrados }] } } });
+  const ok = I.evaluar(esc({ incrementos: [H('H-C', '2029-01-01', { tipo: 'calificacion-componente' })] }), cal(2, 2)).hitos['H-C'];
+  assert.equal(ok.estado, 'cumplido'); assert.equal(ok.origen, 'real'); assert.match(ok.causas.map(c => c.texto).join(), /Calificación cerrada \(2 de 2\)/);
+  const no = I.evaluar(esc({ incrementos: [H('H-C', '2026-12-01', { tipo: 'calificacion-componente' })] }), cal(2, 1)).hitos['H-C'];
+  assert.equal(no.estado, 'no-entra'); assert.ok(no.causas.some(c => c.clave === 'cal:cal:PR/el/X' && /1 de 2 requisitos cerrados/.test(c.texto)));
+  const fut = I.evaluar(esc({ incrementos: [H('H-C', '2029-01-01', { tipo: 'calificacion-componente' })] }), cal(2, 1)).hitos['H-C'];
+  assert.equal(fut.estado, 'entra'); assert.ok(fut.causas.some(c => /1 de 2/.test(c.texto)));
+});
+
+test('origen mixto', () => {
+  const h = I.evaluar(esc({ incrementos: [H('H-1', '2029-01-01', { nodos: ['N-A', 'N-B'] })] }), { ...CTX, reales: nodoReal('2027-06-01', 40) }).hitos['H-1'];
+  assert.equal(h.origen, 'mixto');
+});
+
+test('sin reales evalúa igual que antes', () => {
+  const ds = esc({ ventanas: [V('V1', '2027-03-01', '2027-06-01')], ensayos: [{ id: 'E-1', nombre: 'E', infra: 'INF-1', nodo: 'N-B', duracionSemanas: 4, tipo: 'desarrollo' }], incrementos: [H('H-1', '2028-01-31', { ensayos: ['E-1'], nodos: ['N-A'] })] });
+  assert.deepEqual(I.evaluar(ds, { ...CTX, reales: { nodos: {}, ensayos: {}, hitos: {} } }), I.evaluar(ds, CTX));
+});

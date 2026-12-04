@@ -52,14 +52,25 @@ function ordenHitos(hitos) {
 
 /* ctx = { hoy, margenMeses, mesesPorTRL, retrasoNodo, retrasoInfra, bloqueosHito } */
 export function evaluar(ds, ctx) {
-  const { hoy, margenMeses = 1, mesesPorTRL = 18, retrasoNodo = {}, retrasoInfra = {}, bloqueosHito = {} } = ctx;
+  const { hoy, margenMeses = 1, mesesPorTRL = 18, retrasoNodo = {}, retrasoInfra = {}, bloqueosHito = {}, reales = {} } = ctx;
+  const RN = reales.nodos || {}, RE = reales.ensayos || {}, RH = reales.hitos || {};
   const nodos = new Map(lista(ds.nodos).map(n => [n.id, n])), fams = new Map(lista(ds.familias).map(f => [f.id, f]));
   const hitos = lista(ds.incrementos), ensayos = lista(ds.ensayos);
   const trlEnsayo = nid => { const t = lista(ds.dependencias).filter(d => d.nodo === nid).map(d => +fams.get(d.familia)?.trlRequerido || 0); return t.length ? Math.max(...t) : 6; };
   /* Componente listo: { fecha, texto } o null si ya está listo (no condiciona). Nunca antes de hoy. */
+  /* Datos de la PBS del nodo (solo las entradas utilizables: terminadas o con fecha de fin válida). */
+  const pbsDe = nid => lista(RN[nid]).filter(x => +x.avance >= 100 || fechaValida(x.fin));
   const listo = (nid, trlObj) => {
     const n = nodos.get(nid); if (!n) return null;
     const r = +retrasoNodo[nid] || 0; let f = null, como = '';
+    const pb = pbsDe(nid);
+    if (pb.length) {
+      const pend = pb.filter(x => !(+x.avance >= 100)).sort((a, b) => a.fin.localeCompare(b.fin)), u = pend.at(-1), cod = n.codigo || n.id;
+      let txt = '';
+      if (u) { f = max(hoy, u.fin); txt = u.fin > hoy ? `${cod}: la PBS prevé el fin el ${u.fin} (avance ${+u.avance || 0} %)` : `${cod}: en la PBS estaba previsto el ${u.fin} y va con retraso (avance ${+u.avance || 0} %)`; }
+      if (r > 0) { f = sumarMeses(f || hoy, r); txt = (txt || `${cod}: terminado en la PBS`) + `; +${r} m por fallo simulado`; }
+      return f ? { fecha: f, texto: txt, real: true } : null;
+    }
     if (n.fechaLista && n.fechaLista > hoy) { f = n.fechaLista; como = 'fecha estimada'; }
     else if (!n.fechaLista) { const gap = Math.max(0, (+trlObj || 0) - (+n.trl || 0)); if (gap > 0) { f = sumarMeses(hoy, gap * mesesPorTRL); como = `TRL ${n.trl}→${trlObj}, estimación`; } }
     if (r > 0) { f = sumarMeses(f || hoy, r); como += (como ? '; ' : '') + `+${r} m por fallo simulado`; }
@@ -68,17 +79,28 @@ export function evaluar(ds, ctx) {
 
   // Ensayos: por inicio más temprano, luego por la fecha del primer hito que los usa, luego por id
   const fechaUso = id => hitos.filter(h => lista(h.ensayos).includes(id)).map(h => h.fecha).sort()[0] || '9999-12-31';
-  const cola = ensayos.map(e => ({ e, temprano: (e.nodo && listo(e.nodo, trlEnsayo(e.nodo))?.fecha) || hoy, uso: fechaUso(e.id) }))
+  /* Resultado en V&V de las actividades enlazadas: la peor manda (fallo > pendiente > hecho). */
+  const vvDe = id => {
+    const xs = lista(RE[id]); if (!xs.length) return null;
+    const ult = xs.map(x => x.ultima?.fecha).filter(fechaValida).sort().at(-1) || null;
+    if (xs.some(x => x.st === 'FALLO' || x.ultima?.lvl === 'FALLO')) return { tipo: 'fallo', fecha: ult };
+    if (xs.every(x => ['OK', 'DESV', 'DEG', 'CONC'].includes(x.st))) return { tipo: 'hecho', fecha: ult || hoy };
+    return { tipo: 'pendiente' };
+  };
+  const cola = ensayos.map(e => { const v = vvDe(e.id); let temprano = (e.nodo && listo(e.nodo, trlEnsayo(e.nodo))?.fecha) || hoy;
+    if (v?.tipo === 'fallo' && v.fecha) temprano = max(temprano, sumarDias(v.fecha, 1));
+    return { e, v, temprano, uso: fechaUso(e.id) }; })
     .sort((a, b) => a.temprano.localeCompare(b.temprano) || a.uso.localeCompare(b.uso) || String(a.e.id).localeCompare(String(b.e.id)));
   const carriles = new Map(), resE = {};
-  for (const { e, temprano } of cola) {
-    // Sin datos reales aún: el ensayo de hitos que ya han pasado se da por hecho
+  for (const { e, v: vv, temprano } of cola) {
+    if (vv?.tipo === 'hecho') { resE[e.id] = { infra: e.infra, ventana: null, inicio: null, fin: null, perdidas: [], hecho: true, real: true, fecha: vv.fecha }; continue; }
+    // Sin datos de V&V: el ensayo de hitos que ya han pasado se da por hecho
     const usos = hitos.filter(h => lista(h.ensayos).includes(e.id));
-    if (usos.length && usos.every(h => h.fecha <= hoy)) { resE[e.id] = { infra: e.infra, ventana: null, inicio: null, fin: null, perdidas: [], hecho: true }; continue; }
+    if (!vv && usos.length && usos.every(h => h.fecha <= hoy)) { resE[e.id] = { infra: e.infra, ventana: null, inicio: null, fin: null, perdidas: [], hecho: true }; continue; }
     const dur = Math.max(1, +e.duracionSemanas || 1) * 7, r = +retrasoInfra[e.infra] || 0;
     const vs = lista(ds.ventanas).filter(v => v.infra === e.infra && v.estado !== 'cancelada')
       .map(v => ({ ...v, inicio: sumarMeses(v.inicio, r), fin: sumarMeses(v.fin, r) })).sort((a, b) => a.inicio.localeCompare(b.inicio));
-    const out = { infra: e.infra, ventana: null, inicio: null, fin: null, perdidas: [] };
+    const out = { infra: e.infra, ventana: null, inicio: null, fin: null, perdidas: [], ...(vv ? { real: true, vv: vv.tipo, fallo: vv.fecha || null } : {}) };
     for (const v of vs) {
       const k = v.infra + '/' + v.id; if (!carriles.has(k)) carriles.set(k, Array.from({ length: Math.max(1, +v.paralelos || 1) }, () => v.inicio));
       const cs = carriles.get(k), i = cs.indexOf([...cs].sort()[0]), ini = max(temprano, v.inicio, cs[i]), fin = sumarDias(ini, dur);
@@ -92,14 +114,19 @@ export function evaluar(ds, ctx) {
   // Hitos en orden de requisitos
   const resH = {};
   for (const h of ordenHitos(hitos)) {
-    const trl = +fams.get(h.familia)?.trlRequerido || 6, fac = [], bloq = [];
-    for (const nid of [...new Set([...lista(h.nodos), h.nodo].filter(Boolean))]) { const l = listo(nid, trl); if (l) fac.push({ clave: 'nodo:' + nid, texto: l.texto, fecha: l.fecha }); }
+    const trl = +fams.get(h.familia)?.trlRequerido || 6, fac = [], bloq = [], info = [], fuentes = [];
+    for (const nid of [...new Set([...lista(h.nodos), h.nodo].filter(Boolean))]) { if (!nodos.has(nid)) continue; fuentes.push(pbsDe(nid).length > 0); const l = listo(nid, trl); if (l) fac.push({ clave: 'nodo:' + nid, texto: l.texto, fecha: l.fecha }); }
     for (const eid of lista(h.ensayos)) {
-      const e = resE[eid]; if (!e || e.hecho) continue;
+      const e = resE[eid]; if (!e) continue;
+      fuentes.push(!!e.real);
+      if (e.hecho) { if (e.real) fac.push({ clave: 'ensayo:' + eid, texto: `${eid} hecho en V&V el ${e.fecha}`, fecha: e.fecha }); continue; }
       const perd = e.perdidas.map(x => `; pierde ${x.ventana} (${x.motivo === 'llena' ? 'llena' : 'no está listo'})`).join('');
-      if (!e.ventana) bloq.push({ clave: 'sinventana:' + eid, texto: `${eid} no cabe en ninguna ventana de ${e.infra}${perd}`, fecha: null });
-      else fac.push({ clave: 'ensayo:' + eid, texto: `${eid} en la ventana ${e.ventana} de ${e.infra}, fin ${e.fin}${perd}`, fecha: e.fin });
+      const vvt = e.vv === 'fallo' ? (e.fallo ? `; la última ejecución falló el ${e.fallo}` : '; falló en V&V') : e.vv === 'pendiente' ? '; sin resultado en V&V' : '';
+      if (!e.ventana) bloq.push({ clave: 'sinventana:' + eid, texto: `${eid} no cabe en ninguna ventana de ${e.infra}${perd}${vvt}`, fecha: null });
+      else fac.push({ clave: 'ensayo:' + eid, texto: `${eid} en la ventana ${e.ventana} de ${e.infra}, fin ${e.fin}${perd}${vvt}`, fecha: e.fin });
     }
+    const cal = lista(RH[h.id]), calCompleta = cal.length > 0 && cal.every(c => c.completo);
+    for (const c of cal) { fuentes.push(true); info.push({ clave: 'cal:' + c.ref, texto: c.completo ? `Calificación cerrada (${c.cerrados} de ${c.total})` : `Calificación: ${c.cerrados} de ${c.total} requisitos cerrados`, fecha: null }); }
     for (const rid of lista(h.requiere)) {
       const r = resH[rid]; if (!r || r.estado === 'cumplido') continue;
       if (r.bloqueante || r.estado === 'no-entra') (r.bloqueante ? bloq : fac).push({ clave: 'requiere:' + rid, texto: `Requiere ${rid} (no entra)`, fecha: r.bloqueante ? null : r.fechaPosible });
@@ -107,13 +134,38 @@ export function evaluar(ds, ctx) {
     }
     lista(bloqueosHito[h.id]).forEach((t, i) => bloq.push({ clave: 'bloqueo:' + i, texto: t, fecha: null }));
     const crudo = max(...fac.map(f => f.fecha)), fechaPosible = max(hoy, crudo), bloqueante = bloq.length > 0;
-    const estado = h.fecha <= hoy && (!crudo || crudo <= h.fecha) && !bloqueante ? 'cumplido'
+    let estado = h.fecha <= hoy && (!crudo || crudo <= h.fecha) && !bloqueante ? 'cumplido'
       : bloqueante || fechaPosible > h.fecha ? 'no-entra' : meses(fechaPosible, h.fecha) < margenMeses ? 'riesgo' : 'entra';
+    if (calCompleta) estado = 'cumplido'; else if (cal.length && estado === 'cumplido') estado = 'no-entra';
     const umbral = sumarMeses(h.fecha, -margenMeses);
-    const causas = [...bloq, ...fac.filter(f => f.fecha > umbral).sort((a, b) => b.fecha.localeCompare(a.fecha))];
-    resH[h.id] = { estado, fechaPosible, causas, origen: 'previsto', bloqueante };
+    const causas = [...bloq, ...fac.filter(f => f.fecha > umbral).sort((a, b) => b.fecha.localeCompare(a.fecha)), ...info];
+    const origen = !fuentes.length || fuentes.every(x => !x) ? 'previsto' : fuentes.every(Boolean) ? 'real' : 'mixto';
+    resH[h.id] = { estado, fechaPosible, causas, origen, bloqueante };
   }
   return { hitos: resH, ensayos: resE };
+}
+
+// ---------------------------------------------------------------- datos reales de los demás módulos
+/* Trazas activas road:<id> ↔ plan:/vv:/cal: (en cualquier sentido) y los resúmenes públicos → datos reales por id de Roadmap. */
+export function construirReales({ enlaces = [], pbs = null, vv = null, cal = null } = {}) {
+  const out = { nodos: {}, ensayos: {}, hitos: {} }, add = (k, id, x) => { (out[k][id] ||= []).push(x); };
+  const pbsN = new Map((pbs?.formato === 'vertice-pbs-resumen' ? lista(pbs.nodos) : []).map(n => [String(n.id), n]));
+  const vvE = new Map(lista(vv?.ensayos).map(t => [String(t.id), t]));
+  const calOk = cal?.formato === 'vertice-calificacion-resumen', calEl = new Map((calOk ? lista(cal.elementos) : []).map(e => [e.ref, e]));
+  for (const l of lista(enlaces)) {
+    if (!l || l.activo === false) continue;
+    const [r, o] = String(l.de || '').startsWith('road:') ? [l.de, String(l.a || '')] : String(l.a || '').startsWith('road:') ? [l.a, String(l.de || '')] : [null, ''];
+    if (!r) continue; const id = r.slice(5);
+    if (o.startsWith('plan:')) { const n = pbsN.get(o.slice(5)); if (n) add('nodos', id, { ref: o, nombre: n.nombre || n.id, fin: n.fin || '', avance: +n.avance || 0, estado: n.estado || '' }); }
+    else if (o.startsWith('vv:')) { const t = vvE.get(o.slice(3)); if (!t) continue;
+      const u = lista(vv.ejecuciones).filter(x => x.ensayo === t.id && fechaValida(x.fecha)).sort((a, b) => a.fecha.localeCompare(b.fecha)).at(-1);
+      add('ensayos', id, { ref: o, nombre: t.nombre || t.id, st: t.st || '', ultima: u ? { fecha: u.fecha, lvl: u.lvl || null } : null }); }
+    else if (o.startsWith('cal:')) { const e = calEl.get(o); if (!e) continue;
+      const refs = new Set([o]); let crece = true; while (crece) { crece = false; for (const x of calEl.values()) if (x.padreRef && refs.has(x.padreRef) && !refs.has(x.ref)) { refs.add(x.ref); crece = true; } }
+      const its = lista(cal.items).filter(i => refs.has(i.elementoRef) && i.aplicabilidad !== 'no_aplica'), cerrados = its.filter(i => cal.estadoFinal && i.estado === cal.estadoFinal).length;
+      add('hitos', id, { ref: o, nombre: e.nombre || o, total: its.length, cerrados, completo: its.length > 0 && cerrados === its.length }); }
+  }
+  return out;
 }
 
 export const huella = h => h.estado + '|' + h.causas.map(c => c.clave).sort().join(',');
