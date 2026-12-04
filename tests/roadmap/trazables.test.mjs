@@ -1,0 +1,27 @@
+// Roadmap: objetos enlazables nuevos (infraestructuras, ventanas, hitos y ensayos) y documento vacío con «iteracion».
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as PR from '../../app/motor/proyecto.js';
+import * as PUB from '../../app/modulos/roadmap/js/publico.js';
+import * as MOT from '../../app/modulos/roadmap/js/motor.js';
+import { IoSimulado, KvMemoria } from '../../app/motor/almacen/io.js';
+
+globalThis.location = globalThis.location || { search: '' };
+const P = 'red/UAV-X1', [ana] = PR.DEMO_USUARIOS;
+
+test('documento vacío con iteracion', () => {
+  assert.deepEqual(PUB.documentoVacio().iteracion, { decisiones: [], revisado: {}, movimientos: [] });
+});
+
+test('objetosTrazables añade infraestructuras, ventanas (migradas), hitos y ensayos', async () => {
+  const io = new IoSimulado(new KvMemoria()); await PR.asegurarDemo(io, P, { cualquiera: true });
+  await PUB.guardar(io, P, ana, d => { d.escenario = {
+    familias: [{ id: 'F-A', alias: 'A', nombre: 'Fam A', iocBase: '2030-01-01' }], nodos: [], decisiones: [],
+    infraestructuras: [{ id: 'INF-1', nombre: 'Banco', ubicacion: 'Getafe', fechaDisponible: '2027-01-01', duracionMeses: 2 }],
+    incrementos: [{ id: 'Q-1', familia: 'F-A', nombre: 'Calificado', tipo: 'calificacion-componente', fecha: '2028-01-01' }],
+    ensayos: [{ id: 'E-1', nombre: 'Ensayo', infra: 'INF-1', duracionSemanas: 4, tipo: 'calificacion' }] }; });
+  const o = await MOT.objetosTrazables(io, P), tipo = t => o.filter(x => x.tipo === t);
+  assert.equal(tipo('infraestructura')[0].ref, 'road:INF-1');
+  assert.equal(tipo('ventana')[0].ref, 'road:INF-1/V1'); assert.match(tipo('ventana')[0].sub, /2027-01-01 → 2027-03-01/);
+  assert.equal(tipo('hito')[0].ref, 'road:Q-1'); assert.equal(tipo('ensayo')[0].ref, 'road:E-1');
+});

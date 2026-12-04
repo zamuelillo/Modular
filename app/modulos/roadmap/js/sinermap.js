@@ -104,7 +104,9 @@ const SEED={
   ].map(([decisionId,rutaId,capacidadId,pct])=>({decisionId,rutaId,capacidadId,pct})),
   incrementos:[
     ['INC-SQ-0','F-SQUALL','Demostrador de vuelo','demostrador','2027-10-01',['CAP-SQ-END'],['N-INS','N-RDL'],'Primer vuelo con navegación y enlace compartidos.'],
-    ['INC-SQ-1','F-SQUALL','Bloque 1 · ISR','IOC','2029-06-30',['CAP-SQ-ISR'],['N-MC','N-EOIR'],'Capacidad operativa inicial de vigilancia y reconocimiento.'],
+    ['Q-INS','F-SQUALL','INS calificada','calificacion-componente','2028-04-30',[],[],'Calificación ambiental del core de navegación en el laboratorio SIL/HIL.',{nodo:'N-INS',ensayos:['E-INS-Q']}],
+    ['Q-SQ','F-SQUALL','SQUALL calificado','calificacion-sistema','2029-03-31',[],[],'Calificación del sistema en la campaña de vuelo.',{requiere:['Q-INS'],ensayos:['E-SQ-VUELO']}],
+    ['INC-SQ-1','F-SQUALL','Bloque 1 · ISR','IOC','2029-06-30',['CAP-SQ-ISR'],['N-MC','N-EOIR'],'Capacidad operativa inicial de vigilancia y reconocimiento.',{requiere:['Q-SQ'],ensayos:['E-EOIR']}],
     ['INC-SQ-2','F-SQUALL','Bloque 2 · guerra electrónica','bloque','2031-03-01',['CAP-SQ-EW'],['N-CEW'],'Resiliencia frente a perturbación y spoofing.'],
     ['INC-LA-0','F-LANZA','Ensayo de vuelo cautivo','demostrador','2028-06-01',[],['N-INS','N-MC'],'Validación de guiado y computador en vuelo cautivo.'],
     ['INC-LA-1','F-LANZA','Bloque 1 · ataque a tierra','IOC','2030-12-31',['CAP-LA-RNG','CAP-LA-CEP'],['N-PROP','N-EOIR'],'Misil operativo contra blancos fijos.'],
@@ -118,8 +120,16 @@ const SEED={
     ['INC-HX-0','F-HALCONX','Demostrador tecnológico','demostrador','2028-06-01',['CAP-INT'],['N-MC'],'Demostrador de arquitectura de misión abierta.'],
     ['INC-HX-1','F-HALCONX','Bloque 1 · penetración','IOC','2030-06-30',['CAP-SRV','CAP-RNG','CAP-RCS','CAP-IR'],['N-INS','N-RDL'],'Penetración en entorno A2/AD con baja observabilidad.'],
     ['INC-HX-2','F-HALCONX','Bloque 2 · ataque','FOC','2032-06-30',['CAP-PAY','CAP-SOV'],['N-CEW'],'Capacidad operativa plena con carga interna y suite C-EW.']
-  ].map(([id,familia,nombre,tipo,fecha,capacidades,nodos,descripcion])=>({id,familia,nombre,tipo,fecha,capacidades,nodos,descripcion}))
+  ].map(([id,familia,nombre,tipo,fecha,capacidades,nodos,descripcion,x])=>({id,familia,nombre,tipo,fecha,capacidades,nodos,descripcion,nodo:'',requiere:[],ensayos:[],...(x||{})})),
+  ensayos:[
+    {id:'E-INS-Q',nombre:'Calificación ambiental INS',infra:'INF-SIL',nodo:'N-INS',duracionSemanas:8,tipo:'calificacion'},
+    {id:'E-EOIR',nombre:'Ensayo en vuelo del buscador EO/IR',infra:'INF-SJV',nodo:'N-EOIR',duracionSemanas:6,tipo:'desarrollo'},
+    {id:'E-SQ-VUELO',nombre:'Campaña de calificación SQUALL',infra:'INF-SJV',nodo:'',duracionSemanas:10,tipo:'sistema'}
+  ]
 };
+/* Ventanas de oportunidad: V1 sale de cada infraestructura (fecha disponible + duración); V2 de la campaña de vuelo, prevista. */
+SEED.ventanas=[...SEED.infraestructuras.map(i=>({infra:i.id,id:'V1',inicioPlan:i.fechaDisponible,finPlan:D.add(i.fechaDisponible,i.duracionMeses),inicio:i.fechaDisponible,fin:D.add(i.fechaDisponible,i.duracionMeses),estado:'confirmada',paralelos:1})),
+  {infra:'INF-SJV',id:'V2',inicioPlan:'2028-04-01',finPlan:'2028-08-01',inicio:'2028-04-01',fin:'2028-08-01',estado:'prevista',paralelos:1}];
 
 /* ---------- esquema único: editor, CSV, validación ---------- */
 const col=(k,t,req,ref,d)=>({k,t,req:!!req,ref,d});
@@ -133,7 +143,12 @@ const SCHEMA={
   capacidades:{t:'Capacidades',pk:['id'],cols:[col('id','text',1),col('familia','ref',1,'familias'),col('nombre','text',1),col('corto','text',1),col('unidad','text'),col('base','num',1),col('objetivo','num',1),col('umbral','num',1),col('mayorEsMejor','bool'),col('peso','num')]},
   efectos:{t:'Efectos',pk:['decisionId','rutaId','capacidadId'],cols:[col('decisionId','ref',1,'decisiones'),col('rutaId','text',1),col('capacidadId','ref',1,'capacidades'),col('pct','num',1,null,'% (−15 reduce)')]}
 };
-SCHEMA.incrementos={t:'Incrementos',pk:['id'],cols:[col('id','text',1),col('familia','ref',1,'familias'),col('nombre','text',1),col('tipo','enum',1,['demostrador','IOC','bloque','mejora','FOC']),col('fecha','date',1,null,'fecha planificada'),col('capacidades','list',0,'capacidades','que entran en servicio'),col('nodos','list',0,'nodos','que integra'),col('descripcion','text')]};
+SCHEMA.nodos.cols.push(col('evolucionaDe','ref',0,'nodos','evolución de otro nodo'),col('fechaLista','date',0,null,'estimación; vacío = por TRL'));
+/* Tipos de hito, de ventana y de ensayo: los mismos que js/iteraciones.js (SinerMap es un script clásico y no importa). */
+const TIPOS_HITO=['demostrador','IOC','bloque','mejora','FOC','calificacion-componente','calificacion-sistema'],ESTADOS_VENTANA=['prevista','confirmada','cancelada'],TIPOS_ENSAYO=['desarrollo','calificacion','sistema'];
+SCHEMA.ventanas={t:'Ventanas',pk:['infra','id'],cols:[col('infra','ref',1,'infraestructuras'),col('id','text',1),col('inicioPlan','date',1),col('finPlan','date',1),col('inicio','date',1,null,'actual'),col('fin','date',1,null,'actual'),col('estado','enum',1,ESTADOS_VENTANA),col('paralelos','int',0,null,'ensayos a la vez')]};
+SCHEMA.ensayos={t:'Ensayos previstos',pk:['id'],cols:[col('id','text',1),col('nombre','text',1),col('infra','ref',1,'infraestructuras'),col('nodo','ref',0,'nodos'),col('duracionSemanas','int',1),col('tipo','enum',1,TIPOS_ENSAYO)]};
+SCHEMA.incrementos={t:'Hitos (incrementos)',pk:['id'],cols:[col('id','text',1),col('familia','ref',1,'familias'),col('nombre','text',1),col('tipo','enum',1,TIPOS_HITO),col('fecha','date',1,null,'fecha objetivo'),col('capacidades','list',0,'capacidades','que entran en servicio'),col('nodos','list',0,'nodos','que integra'),col('nodo','ref',0,'nodos','componente que se califica'),col('requiere','list',0,'incrementos','hitos que tienen que cumplirse antes'),col('ensayos','list',0,'ensayos','ensayos necesarios'),col('descripcion','text')]};
 const TABLES=Object.keys(SCHEMA);
 const TL={text:'texto',num:'número',int:'entero',date:'AAAA-MM-DD',bool:'SI/NO',ref:'id',enum:'opción',list:'ids con |',deps:'DEC=RUTA'};
 const normKey=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -225,6 +240,13 @@ function validate(ds,out){
     if(c.mayorEsMejor?c.objetivo<c.umbral:c.objetivo>c.umbral)add('capacidades',i,`${c.id}: objetivo y umbral invertidos para el sentido de la métrica`);});
   ds.nodos.forEach((n,i)=>{if(n.trl<1||n.trl>9)add('nodos',i,'TRL entre 1 y 9');if(n.riesgo<0||n.riesgo>100)add('nodos',i,'riesgo entre 0 y 100');});
   ds.infraestructuras.forEach((x,i)=>{if(!(x.duracionMeses>=1))add('infraestructuras',i,'duración ≥ 1 mes');});
+  ds.ventanas.forEach((v,i)=>{if(v.fin<v.inicio)add('ventanas',i,`${v.infra}/${v.id}: el fin no puede ser anterior al inicio`);if(v.finPlan<v.inicioPlan)add('ventanas',i,`${v.infra}/${v.id}: el fin planificado no puede ser anterior al inicio planificado`);
+    if(v.paralelos<0)add('ventanas',i,'paralelos no puede ser negativo (vacío o 0 = 1)');});
+  ds.ensayos.forEach((x,i)=>{if(!(x.duracionSemanas>=1))add('ensayos',i,'duración ≥ 1 semana');});
+  ds.incrementos.forEach((x,i)=>{if((x.requiere||[]).includes(x.id))add('incrementos',i,`${x.id} no puede requerirse a sí mismo`);});
+  {const req=new Map(ds.incrementos.map(x=>[x.id,x.requiere||[]])),mk=new Map();let ciclo=null;
+    const vis=(id,path)=>{if(ciclo||mk.get(id)===2)return;if(mk.get(id)===1){if(path[path.length-1]!==id)ciclo=[...path.slice(path.indexOf(id)),id];return;}mk.set(id,1);for(const r of req.get(id)||[])if(req.has(r))vis(r,[...path,id]);mk.set(id,2);};
+    for(const id of req.keys())vis(id,[]);if(ciclo)add('incrementos',null,'Ciclo en los hitos requeridos: '+ciclo.join(' → '));}
   ds.incrementos.forEach((x,i)=>(x.capacidades||[]).forEach(cid=>{const c=ds.capacidades.find(y=>y.id===cid);if(c&&c.familia!==x.familia)add('incrementos',i,`${cid} pertenece a otra familia (${c.familia})`);}));
   if(!E.length)try{topo(ds);}catch(err){E.push(err.message);if(out)out.push({t:'decisiones',i:null,m:err.message});}
   return E;
@@ -242,6 +264,8 @@ class Store{
         const nIds=new Set((d.nodos||[]).map(n=>n.id)),cIds=new Set(d.capacidades.map(c=>c.id));
         d.incrementos=clone(SEED.incrementos).map(x=>({...x,nodos:x.nodos.filter(n=>nIds.has(n)),capacidades:x.capacidades.filter(c=>cIds.has(c))}));
         this.log=saved.log||[];this.push('info','Añadida la tabla Incrementos con el plan de ejemplo para la pestaña Roadmap.');}}
+    if(saved&&saved.data&&window.ITERACIONES&&window.ITERACIONES.migrarEscenario(saved.data)){if(!this.log.length)this.log=saved.log||[];this.push('info','Añadidas las ventanas de las infraestructuras (V1) y la tabla de ensayos.');}
+    this.it=(boot&&boot.rec&&boot.rec.it)||(window.ITERACIONES?window.ITERACIONES.iteracionVacia():{decisiones:[],revisado:{},movimientos:[]});
     if(saved&&saved.v===1&&saved.data&&!validate(saved.data).length){this.data=saved.data;if(!this.log.length)this.log=saved.log||[];
       if(rejSaved)this.rejected={data:rejSaved,errs:validate(rejSaved)};}
     else{if(saved&&saved.data){const errs=validate(saved.data);this.rejected={data:saved.data,errs};if(Persist.idb)DB.put('rechazado',saved.data).catch(()=>{});
@@ -367,8 +391,18 @@ class Store{
       ls.filter(z=>!z.l).forEach(z=>mot.push(['mutec',`${z.n.codigo||z.n.id} no está en dependencias`]));
       const estado=blk.length?'BLOQUEADO':(cps.some(c=>c.estado==='CRITICA')||rsk.length)?'EN RIESGO':shift>0?'RETRASADO':proj<=hoy?'ENTREGADO':'PLANIFICADO';
       return{...inc,fx,ls,cps,shift,proj,estado,mot};}).filter(Boolean).sort((a,b)=>a.proj.localeCompare(b.proj));
+    /* 8. iteraciones: fecha posible y estado de cada hito por ventanas, ensayos y nodos (js/iteraciones.js) */
+    let it=null;
+    if(window.ITERACIONES){const bloqueosHito={},retrasoNodo={},retrasoInfra={};
+      for(const inc of ds.incrementos||[]){const fx=fams.find(x=>x.f.id===inc.familia),b=[];
+        (inc.capacidades||[]).map(id=>caps.find(c=>c.id===id)).filter(c=>c&&c.estado==='CRITICA').forEach(c=>b.push(`${c.corto} bajo umbral`));
+        if(fx)fx.decs.filter(o=>o.estado==='INVIABLE'||o.estado==='CRITICA').forEach(o=>b.push(`${o.dec.id}: sin ruta viable`));
+        if(b.length)bloqueosHito[inc.id]=b;}
+      for(const n of N.values())if(n.retraso)retrasoNodo[n.id]=n.retraso;
+      for(const i of ds.infraestructuras)if(i.retrasoMeses)retrasoInfra[i.id]=i.retrasoMeses;
+      it=window.ITERACIONES.evaluar(ds,{hoy,margenMeses:MR,mesesPorTRL:+M.mesesPorTRL||18,retrasoNodo,retrasoInfra,bloqueosHito});}
     const vals=[...res.values()];
-    this.m={hoy,N,I,res,deps,econ,caps,fams,incs,tot:{
+    this.m={hoy,N,I,res,deps,econ,caps,fams,incs,it,tot:{
       ahorro:[...econ.values()].reduce((a,e)=>a+e.ahorro,0),
       coste:fams.reduce((a,x)=>a+x.coste,0),baseline:fams.reduce((a,x)=>a+x.baseline,0),
       viable:fams.filter(x=>x.estado==='VIABLE').length,riesgo:fams.filter(x=>x.estado==='EN RIESGO').length,bloq:fams.filter(x=>x.estado==='BLOQUEADA').length,
@@ -411,6 +445,32 @@ class Store{
   loadDataset(ds,label){this.data=clone(ds);this.alerts.clear();this.prevCaps=null;
     this.push('info',`Datos ${label}: ${ds.familias.length} familias, ${ds.nodos.length} nodos, ${ds.dependencias.length} dependencias, ${ds.infraestructuras.length} infraestructuras, ${ds.decisiones.length} decisiones, ${ds.capacidades.length} capacidades.`);
     this.compute(true);this.save();render();}
+
+  /* --- iteraciones: ventanas movidas, decisiones y revisado (se guardan fuera del escenario) --- */
+  puedeEditar(){return !window.ROADMAP||window.ROADMAP.puedeEditar();}
+  puedeDecidir(){return !window.ROADMAP||!!(window.ROADMAP.puedeDecidir&&window.ROADMAP.puedeDecidir());}
+  por(){return(window.ROADMAP&&window.ROADMAP.nombre&&window.ROADMAP.nombre())||'';}
+  novedades(){return window.ITERACIONES&&this.m.it?window.ITERACIONES.novedades(this.m.it,this.it.revisado):[];}
+  guardarIteracion(){const B=window.ROADMAP;if(!B||!B.puedeEditar()||!B.guardarIteracion)return;Persist.writing=true;
+    B.guardarIteracion(this.it).catch(e=>toast('No se pudo guardar: '+e.message)).finally(()=>{Persist.writing=false;});}
+  moverVentana(infra,vid,{inicio,fin,estado,motivo}){
+    if(!this.puedeEditar())throw new Error('Solo el Técnico, el Responsable o el Administrador mueven ventanas');
+    if(!String(motivo||'').trim())throw new Error('Indica el motivo del movimiento');
+    const mv=window.ITERACIONES.moverVentana(this.data,{infra,ventana:vid,inicio,fin,estado});
+    this.it.movimientos.push({ts:new Date().toISOString(),por:this.por(),infra,ventana:vid,de:mv.de,a:mv.a,motivo:motivo.trim()});
+    this.push('warn',`${infra} · ${vid} movida: ${D.fmt(mv.de.inicio)}–${D.fmt(mv.de.fin)} → ${D.fmt(inicio)}–${D.fmt(fin)}${mv.a.estado!==mv.de.estado?` (${mv.a.estado})`:''} · ${motivo.trim()}`);
+    this.commit();this.guardarIteracion();}
+  decidir(dec){
+    if(!this.puedeDecidir())throw new Error('Las decisiones de iteración las toma el Responsable');
+    const I=window.ITERACIONES;I.aplicarDecision(this.data,dec);this.compute();
+    const h=this.m.it&&this.m.it.hitos[dec.hito],hu=h?I.huella(h):'';
+    this.it.decisiones.push({id:'DI-'+Date.now().toString(36),...dec,motivo:String(dec.motivo).trim(),por:this.por(),ts:new Date().toISOString(),huella:hu});
+    this.it.revisado[dec.hito]=hu;
+    const ACC={pasar:'pasa a '+dec.destino,mantener:'se mantiene con riesgo',sacar:'sale del plan',replanificar:'se replanifica al '+(dec.fecha?D.fmt(dec.fecha):'')};
+    this.push('info',`Decisión de iteración en ${dec.hito}: ${dec.elemento?dec.elemento.id+' ':''}${ACC[dec.accion]} · ${String(dec.motivo).trim()}`);
+    this.save();render();this.guardarIteracion();}
+  marcarRevisado(id){if(!this.puedeDecidir())return;const h=this.m.it&&this.m.it.hitos[id];if(!h)return;
+    this.it.revisado[id]=window.ITERACIONES.huella(h);this.push('info',`${id} revisado.`);render();this.guardarIteracion();}
 }
 const DECST={NOMINAL:['Nominal','ok'],EN_RIESGO:['PNR en riesgo','warn'],FORZADA:['Ruta forzada','crit'],COMPROMETIDA:['Comprometida','info'],CRITICA:['Compromiso roto','crit'],INVIABLE:['Sin ruta viable','crit']};
 const CAPST={OK:['Operativa','ok'],DEGRADADA:['Degradada','warn'],CRITICA:['Crítica','crit']};
@@ -956,7 +1016,8 @@ const DOC={
     id:['Identificador único. Lo usan Dependencias y las rutas (usaNodos, cotsNodos).','N-INS'],codigo:['Código visible.','CN-01'],nombre:['Nombre del nodo.','Core de navegación inercial'],
     dominio:['Área técnica.','PNT'],descripcion:['Descripción técnica.','IMU FOG + fusión GNSS-denied'],trl:['Madurez tecnológica actual (1–9).','6'],
     riesgo:['Riesgo técnico 0–100. Igual o mayor que el umbral marca riesgo.','25'],costeBase:['Coste de desarrollo (NRE) en M€, se reparte entre consumidores.','42'],
-    cotsCoste:['Coste por familia si compra la alternativa COTS, en M€.','18'],cotsProveedor:['Proveedor o producto COTS alternativo.','INS táctica COTS']}},
+    cotsCoste:['Coste por familia si compra la alternativa COTS, en M€.','18'],cotsProveedor:['Proveedor o producto COTS alternativo.','INS táctica COTS'],
+    evolucionaDe:['Nodo del que es evolución futura (vacío si no lo es).','N-EOIR'],fechaLista:['Fecha estimada en que está listo para ensayar; vacío = se estima por TRL.','2028-11-30']}},
   dependencias:{f:'dependencias.csv',o:3,desc:'Tabla puente N:M. Una fila por cada familia que consume un nodo core.',c:{
     familia:['Familia consumidora (id de Familias).','F-SQUALL'],nodo:['Nodo consumido (id de Nodos core).','N-INS'],criticidad:['crítica, alta o media. Fija el grosor en la red de sinergia.','crítica']}},
   infraestructuras:{f:'infraestructuras.csv',o:4,desc:'Cuellos de botella: instalaciones o campañas de ensayo con una ventana de uso.',c:{
@@ -985,7 +1046,15 @@ const DOC={
     id:['Identificador único.','INC-HX-1'],familia:['Familia que evoluciona.','F-HALCONX'],nombre:['Nombre del incremento.','Bloque 1 · penetración'],
     tipo:['demostrador, IOC, bloque, mejora o FOC. Fija la forma del hito en el gráfico.','IOC'],fecha:['Fecha planificada. Se desplaza con el IOC de la familia si es posterior al iocBase, o con el retraso de sus nodos en fallo si es anterior.','2030-06-30'],
     capacidades:['Capacidades de la misma familia que entran en servicio con este incremento, separadas por |.','CAP-SRV|CAP-RNG'],
-    nodos:['Nodos core que integra; si uno falla, el incremento queda bloqueado.','N-INS|N-RDL'],descripcion:['Qué aporta.','Penetración en entorno A2/AD']}}
+    nodos:['Nodos core que integra; si uno falla, el incremento queda bloqueado.','N-INS|N-RDL'],
+    nodo:['Solo en la calificación de un componente: el nodo que se califica.','N-INS'],requiere:['Hitos que tienen que cumplirse antes, separados por |.','Q-SQ'],
+    ensayos:['Ensayos previstos que necesita, separados por |. Se colocan en la primera ventana de su infraestructura en la que caben.','E-EOIR'],descripcion:['Qué aporta.','Penetración en entorno A2/AD']}},
+  ventanas:{f:'ventanas.csv',o:10,desc:'Ventanas de oportunidad de cada infraestructura: cuándo se puede ensayar en ella. Se mueven cuando cambia la disponibilidad.',c:{
+    infra:['Infraestructura (id de Infraestructuras).','INF-SJV'],id:['Identificador dentro de la infraestructura.','V1'],inicioPlan:['Inicio planificado.','2027-09-01'],finPlan:['Fin planificado.','2028-01-01'],
+    inicio:['Inicio actual (cambia al mover la ventana).','2027-09-01'],fin:['Fin actual.','2028-01-01'],estado:['prevista, confirmada o cancelada.','confirmada'],paralelos:['Ensayos que caben a la vez (vacío = 1).','1']}},
+  ensayos:{f:'ensayos.csv',o:11,desc:'Ensayos de V&V o de calificación que necesitan una ventana de una infraestructura. Mientras no hay actividad de V&V enlazada, son previstos.',c:{
+    id:['Identificador único. Lo usan los hitos.','E-EOIR'],nombre:['Nombre del ensayo.','Ensayo en vuelo del buscador'],infra:['Infraestructura que necesita.','INF-SJV'],
+    nodo:['Componente que se ensaya; el ensayo empieza cuando está listo.','N-EOIR'],duracionSemanas:['Duración en semanas (≥ 1).','6'],tipo:['desarrollo, calificacion o sistema.','desarrollo']}}
 };
 const tplCSV=t=>{const cols=SCHEMA[t].cols;return cols.map(c=>c.k).join(';')+'\r\n'+cols.map(c=>CSV.cell(DOC[t].c[c.k][1])).join(';');};
 const tagOf=(t,c)=>SCHEMA[t].pk.includes(c.k)&&!c.ref?['PK','warn']:c.t==='ref'?['FK','info']:c.t==='list'&&c.ref?['FK*','cots']:c.t==='deps'?['FK*','cots']:null;
@@ -1039,7 +1108,11 @@ const REL=[
   ['Incrementos','Familias','familia','N:1','Cada incremento es un hito de evolución de una familia en el roadmap.'],
   ['Incrementos','Capacidades','capacidades','N:M (lista)','Capacidades que entran en servicio con el incremento. Su estado actual colorea el hito.'],
   ['Incrementos','Nodos core','nodos','N:M (lista)','Nodos que integra. Un fallo de ensayo bloquea el incremento y lo retrasa.'],
-  ['Efectos','Rutas · Capacidades','decisionId+rutaId, capacidadId','N:1 · N:1','Cuánto cambia cada capacidad (en %) cuando la ruta está activa.']
+  ['Efectos','Rutas · Capacidades','decisionId+rutaId, capacidadId','N:1 · N:1','Cuánto cambia cada capacidad (en %) cuando la ruta está activa.'],
+  ['Ventanas','Infraestructuras','infra','N:1','Cuándo se puede ensayar en cada infraestructura. Se mueven con motivo en la pestaña Infraestructura.'],
+  ['Ensayos previstos','Infraestructuras · Nodos core','infra, nodo','N:1 · N:1','El ensayo empieza cuando el nodo está listo y ocupa la primera ventana de la infraestructura en la que cabe.'],
+  ['Hitos','Ensayos previstos','ensayos','N:M (lista)','Ensayos que necesita el hito; su fin fija la fecha posible.'],
+  ['Hitos','Hitos','requiere','N:M (lista)','Hitos que tienen que cumplirse antes (p. ej. el Bloque 1 requiere el sistema calificado).']
 ];
 
 function helpBody(){

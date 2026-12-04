@@ -8,12 +8,14 @@ import { crearTutorial } from '../../../motor/interfaz/tutorial.js';
 import { crearBuzon } from '../../../motor/buzon.js';
 import * as MEN from '../../../motor/mensajes.js';
 import { leer, guardar } from './publico.js';
+import * as ITER from './iteraciones.js';
 
 const ID = 'roadmap', NOMBRE = 'Roadmap', INICIO = '../../inicio.html?elegir';
 const $ = s => document.querySelector(s);
 const X = { io: null, ident: null, P: '', R: null, rev: 0, mensajes: [] };
 const roles = () => PR.rolesEn(X.R, X.ident.cuenta, ID);
 const puedeEditar = () => roles().some(r => ['admin', 'resp', 'tec'].includes(r));
+const puedeDecidir = () => roles().some(r => ['admin', 'resp'].includes(r));
 const IR_A = [{ titulo: 'Pantalla inicial', sub: 'Proyecto, usuario y módulos', href: INICIO }, { titulo: 'Usuarios y roles', sub: 'Registro de usuarios del proyecto', href: '../../usuarios.html?volver=modulos/' + ID + '/index.html' }];
 const VISTAS = [['cartera', 'Cartera'], ['sinergias', 'Sinergias'], ['calendario', 'Infraestructura'], ['decisiones', 'Decisiones'], ['capacidades', 'Capacidades'], ['roadmap', 'Roadmap'], ['grafos', 'Grafos'], ['datos', 'Datos']];
 /* Buscador: familias, nodos y decisiones del escenario, y las vistas. */
@@ -51,10 +53,14 @@ async function iniciar() {
       usuario: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), roles: su ? ['Superusuario'] : roles().map(r => PR.nombreRol(X.R, ID, r)), modulo: NOMBRE })); };
   X.centro();
   if (!puedeEditar()) { const ro = $('#ro'); ro.hidden = false; ro.textContent = rs.length ? 'Solo lectura: como Revisor revisas el escenario; lo editan el Técnico, el Responsable y el Administrador de Roadmap. Puedes simular, pero no se guarda.' : 'Solo lectura: no tienes rol en Roadmap. Puedes simular, pero no se guarda.'; }
+  window.ITERACIONES = ITER;
   window.ROADMAP = {
-    puedeEditar,
+    puedeEditar, puedeDecidir,
+    nombre: () => PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario),
     /* El escenario guardado en la carpeta del proyecto, en el formato de registro de SinerMap (null: aún no hay). */
-    async leer() { const d = await leer(X.io, X.P); X.rev = d?.revision || 0; return d?.escenario ? { v: 1, data: d.escenario, log: d.registro || [], guardado: d.guardado || null } : null; },
+    async leer() { const d = await leer(X.io, X.P); X.rev = d?.revision || 0; return d?.escenario ? { v: 1, data: d.escenario, log: d.registro || [], guardado: d.guardado || null, it: d.iteracion || ITER.iteracionVacia() } : null; },
+    /* Decisiones de iteración, lo revisado y los movimientos de ventana: fuera del escenario (no los borra «Reiniciar simulación»). */
+    async guardarIteracion(it) { const d = await guardar(X.io, X.P, X.ident, d => { d.iteracion = it; }); X.rev = d.revision; },
     async guardar(rec) {
       const d = await guardar(X.io, X.P, X.ident, d => { d.escenario = rec.data; d.registro = (rec.log || []).slice(0, 60); d.guardado = rec.guardado; d.por = PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario); });
       X.rev = d.revision;

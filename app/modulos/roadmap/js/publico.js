@@ -8,7 +8,7 @@ import { conBloqueo } from '../../../motor/almacen/documento.js';
 export const FORMATO = 'vertice-roadmap';
 const F = 'roadmap.json', L = F + '.lock';
 const dir = P => carpetaDatos(P, 'roadmap');
-export const documentoVacio = () => ({ formato: FORMATO, version: 1, revision: 0, escenario: null, registro: [] });
+export const documentoVacio = () => ({ formato: FORMATO, version: 1, revision: 0, escenario: null, registro: [], iteracion: { decisiones: [], revisado: {}, movimientos: [] } });
 /* El documento oficial (null si el proyecto aún no tiene la parte de Roadmap). */
 export async function leer(io, P) { const l = await io.leer(dir(P) + '/' + F); if (!l) return null; try { const d = JSON.parse(l.texto); return d.formato === FORMATO ? d : null; } catch { return null; } }
 /* Solo Roadmap: cambia el documento con bloqueo y publicación condicionada a la revisión. */
