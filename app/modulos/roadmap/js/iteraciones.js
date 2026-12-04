@@ -10,6 +10,11 @@ export const ESTADOS_VENTANA = ['prevista', 'confirmada', 'cancelada'];
 export const TIPOS_ENSAYO = ['desarrollo', 'calificacion', 'sistema'];
 export const ACCIONES = ['pasar', 'mantener', 'sacar', 'replanificar'];
 export const iteracionVacia = () => ({ decisiones: [], revisado: {}, movimientos: [] });
+/* Iteración guardada con partes que faltan o con otro tipo: se completa para que las acciones no fallen. */
+export function normalizarIteracion(it) {
+  const obj = x => x && typeof x === 'object' && !Array.isArray(x), arr = v => Array.isArray(v) ? v.filter(obj) : [];
+  return obj(it) ? { ...it, decisiones: arr(it.decisiones), revisado: obj(it.revisado) ? it.revisado : {}, movimientos: arr(it.movimientos) } : iteracionVacia();
+}
 
 // ---------------------------------------------------------------- fechas (AAAA-MM-DD, UTC)
 const RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -80,13 +85,19 @@ export function evaluar(ds, ctx) {
   // Ensayos: por inicio más temprano, luego por la fecha del primer hito que los usa, luego por id
   const fechaUso = id => hitos.filter(h => lista(h.ensayos).includes(id)).map(h => h.fecha).sort()[0] || '9999-12-31';
   /* Resultado en V&V de las actividades enlazadas: la peor manda (fallo > pendiente > hecho). */
+  /* Actividades enlazadas con la infraestructura (o con una de sus ventanas) en vez de con el ensayo: valen para el
+     ensayo de esa infraestructura que no tiene actividad propia, si es solo uno; si son varios, no se sabe cuál es. */
+  const vvInfra = inf => Object.keys(RE).filter(k => k === inf || k.startsWith(inf + '/')).flatMap(k => lista(RE[k]));
+  const sinPropia = inf => ensayos.filter(e => e.infra === inf && !lista(RE[e.id]).length);
+  const actsDe = e => lista(RE[e.id]).length ? lista(RE[e.id]) : sinPropia(e.infra).length === 1 ? vvInfra(e.infra) : [];
   const vvDe = id => {
-    const xs = lista(RE[id]); if (!xs.length) return null;
+    const e = ensayos.find(x => x.id === id), xs = e ? actsDe(e) : []; if (!xs.length) return null;
     const ult = xs.map(x => x.ultima?.fecha).filter(fechaValida).sort().at(-1) || null;
     // El estado de la actividad (st) ya tiene en cuenta la validez y las concesiones; el nivel de la ejecución no
-    const fallo = xs.filter(x => x.st === 'FALLO');
-    if (fallo.length) return { tipo: 'fallo', fecha: fallo.map(x => x.ultima?.fecha).filter(fechaValida).sort().at(-1) || null };
-    if (xs.every(x => ['OK', 'DESV', 'DEG', 'CONC'].includes(x.st))) return { tipo: 'hecho', fecha: ult };
+    // Degradado cuenta como fallo (como en la sugerencia de V&V)
+    const fallo = xs.filter(x => x.st === 'FALLO' || x.st === 'DEG');
+    if (fallo.length) return { tipo: 'fallo', fecha: fallo.map(x => x.ultima?.fecha).filter(fechaValida).sort().at(-1) || null, deg: fallo.every(x => x.st === 'DEG') };
+    if (xs.every(x => ['OK', 'DESV', 'CONC'].includes(x.st))) return { tipo: 'hecho', fecha: ult };
     return { tipo: 'pendiente' };
   };
   const cola = ensayos.map(e => { const v = vvDe(e.id); let temprano = (e.nodo && listo(e.nodo, trlEnsayo(e.nodo))?.fecha) || hoy;
@@ -102,7 +113,7 @@ export function evaluar(ds, ctx) {
     const dur = Math.max(1, +e.duracionSemanas || 1) * 7, r = +retrasoInfra[e.infra] || 0;
     const vs = lista(ds.ventanas).filter(v => v.infra === e.infra && v.estado !== 'cancelada')
       .map(v => ({ ...v, inicio: sumarMeses(v.inicio, r), fin: sumarMeses(v.fin, r) })).sort((a, b) => a.inicio.localeCompare(b.inicio));
-    const out = { infra: e.infra, ventana: null, inicio: null, fin: null, perdidas: [], ...(vv ? { real: true, vv: vv.tipo, fallo: vv.fecha || null } : {}) };
+    const out = { infra: e.infra, ventana: null, inicio: null, fin: null, perdidas: [], ...(vv ? { real: true, vv: vv.tipo, fallo: vv.fecha || null, ...(vv.deg ? { deg: true } : {}) } : {}) };
     for (const v of vs) {
       const k = v.infra + '/' + v.id; if (!carriles.has(k)) carriles.set(k, Array.from({ length: Math.max(1, +v.paralelos || 1) }, () => v.inicio));
       const cs = carriles.get(k), i = cs.indexOf([...cs].sort()[0]), ini = max(temprano, v.inicio, cs[i]), fin = sumarDias(ini, dur);
@@ -123,9 +134,13 @@ export function evaluar(ds, ctx) {
       fuentes.push(!!e.real);
       if (e.hecho) { if (e.real) (e.fecha ? fac : info).push({ clave: 'ensayo:' + eid, texto: e.fecha ? `${eid} hecho en V&V el ${e.fecha}` : `${eid} hecho en V&V`, fecha: e.fecha || null }); continue; }
       const perd = e.perdidas.map(x => `; pierde ${x.ventana} (${x.motivo === 'llena' ? 'llena' : 'no está listo'})`).join('');
-      const vvt = e.vv === 'fallo' ? (e.fallo ? `; la última ejecución falló el ${e.fallo}` : '; falló en V&V') : e.vv === 'pendiente' ? '; sin resultado en V&V' : '';
+      const vvt = e.vv === 'fallo' ? (e.deg ? (e.fallo ? `; resultado degradado en V&V el ${e.fallo}` : '; resultado degradado en V&V') : e.fallo ? `; la última ejecución falló el ${e.fallo}` : '; falló en V&V') : e.vv === 'pendiente' ? '; sin resultado en V&V' : '';
       if (!e.ventana) bloq.push({ clave: 'sinventana:' + eid, texto: `${eid} no cabe en ninguna ventana de ${e.infra}${perd}${vvt}`, fecha: null });
       else fac.push({ clave: 'ensayo:' + eid, texto: `${eid} en la ventana ${e.ventana} de ${e.infra}, fin ${e.fin}${perd}${vvt}`, fecha: e.fin });
+    }
+    for (const inf of [...new Set(lista(h.ensayos).map(eid => ensayos.find(e => e.id === eid)?.infra).filter(Boolean))]) {
+      const acts = vvInfra(inf); if (!acts.length || sinPropia(inf).length < 2) continue;
+      info.push({ clave: 'vvinfra:' + inf, texto: `${acts.map(a => a.ref).join(', ')} está enlazada con ${inf}, que tiene varios ensayos: enlázala con el ensayo concreto para que cuente`, fecha: null });
     }
     const cal = lista(RH[h.id]), calCompleta = cal.length > 0 && cal.every(c => c.completo);
     for (const c of cal) { fuentes.push(true); info.push({ clave: 'cal:' + c.ref, texto: c.completo ? `Calificación cerrada (${c.cerrados} de ${c.total})` : `Calificación: ${c.cerrados} de ${c.total} requisitos cerrados`, fecha: null }); }
@@ -136,13 +151,14 @@ export function evaluar(ds, ctx) {
     }
     lista(bloqueosHito[h.id]).forEach((t, i) => bloq.push({ clave: 'bloqueo:' + i, texto: t, fecha: null }));
     const crudo = max(...fac.map(f => f.fecha)), fechaPosible = max(hoy, crudo), bloqueante = bloq.length > 0;
-    let estado = h.fecha <= hoy && (!crudo || crudo <= h.fecha) && !bloqueante ? 'cumplido'
-      : bloqueante || fechaPosible > h.fecha ? 'no-entra' : meses(fechaPosible, h.fecha) < margenMeses ? 'riesgo' : 'entra';
-    if (calCompleta) estado = 'cumplido'; else if (cal.length && estado === 'cumplido') estado = 'no-entra';
-    const umbral = sumarMeses(h.fecha, -margenMeses);
+    const umbral = sumarMeses(h.fecha, -margenMeses), hecho = h.fecha <= hoy && !bloqueante && (!crudo || crudo <= hoy);
+    // Cumplido con retraso: todo está hecho, pero terminó después de la fecha objetivo
+    let estado = hecho ? (!crudo || crudo <= h.fecha ? 'cumplido' : 'cumplido-tarde')
+      : bloqueante || fechaPosible > h.fecha ? 'no-entra' : fechaPosible > umbral ? 'riesgo' : 'entra';
+    if (calCompleta) { if (estado !== 'cumplido-tarde') estado = 'cumplido'; } else if (cal.length && estado.startsWith('cumplido')) estado = 'no-entra';
     const causas = [...bloq, ...fac.filter(f => f.fecha > umbral).sort((a, b) => b.fecha.localeCompare(a.fecha)), ...info];
     const origen = !fuentes.length || fuentes.every(x => !x) ? 'previsto' : fuentes.every(Boolean) ? 'real' : 'mixto';
-    resH[h.id] = { estado, fechaPosible, causas, origen, bloqueante };
+    resH[h.id] = { estado, fechaPosible: estado === 'cumplido-tarde' ? crudo : fechaPosible, causas, origen, bloqueante };
   }
   return { hitos: resH, ensayos: resE };
 }
@@ -163,11 +179,14 @@ export function construirReales({ enlaces = [], pbs = null, vv = null, cal = nul
     else if (o.startsWith('vv:')) { const t = vvE.get(o.slice(3)); if (!t) continue;
       const u = lista(vv.ejecuciones).filter(x => x.ensayo === t.id && fechaValida(x.fecha)).sort((a, b) => a.fecha.localeCompare(b.fecha)).at(-1);
       add('ensayos', id, { ref: o, nombre: t.nombre || t.id, st: t.st || '', ultima: u ? { fecha: u.fecha, lvl: u.lvl || null } : null }); }
-    else if (o.startsWith('cal:')) { const e = calEl.get(o); if (!e) continue;
-      const refs = new Set([o]); let crece = true; while (crece) { crece = false; for (const x of calEl.values()) if (x.padreRef && refs.has(x.padreRef) && !refs.has(x.ref)) { refs.add(x.ref); crece = true; } }
-      const its = lista(cal.items).filter(i => refs.has(i.elementoRef) && i.aplicabilidad !== 'no_aplica'), cerrados = its.filter(i => cal.estadoFinal && i.estado === cal.estadoFinal).length;
+    else if (o.startsWith('cal:') && calOk) {
+      // Un elemento (con lo que cuelga de él), un programa entero o un requisito suelto de la base
+      const e = calEl.get(o), prog = lista(cal.programas).find(x => (x.ref || 'cal:' + x.id) === o), item = lista(cal.items).find(i => i.ref === o);
+      if (!e && !prog && !item) continue;
+      const refs = new Set([o]); let crece = !!e; while (crece) { crece = false; for (const x of calEl.values()) if (x.padreRef && refs.has(x.padreRef) && !refs.has(x.ref)) { refs.add(x.ref); crece = true; } }
+      const its = lista(cal.items).filter(i => (e ? refs.has(i.elementoRef) : prog ? String(i.ref).startsWith(o + '/') : i === item) && i.aplicabilidad !== 'no_aplica'), cerrados = its.filter(i => cal.estadoFinal && i.estado === cal.estadoFinal).length;
       if (!its.length || !cal.estadoFinal) continue; // sin requisitos aplicables o resumen sin estado final: no hay dato real
-      add('hitos', id, { ref: o, nombre: e.nombre || o, total: its.length, cerrados, completo: its.length > 0 && cerrados === its.length }); }
+      add('hitos', id, { ref: o, nombre: (e || prog)?.nombre || o, total: its.length, cerrados, completo: its.length > 0 && cerrados === its.length }); }
   }
   return out;
 }

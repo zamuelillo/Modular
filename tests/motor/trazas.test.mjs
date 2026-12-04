@@ -37,6 +37,7 @@ test('objetos trazables: cada módulo dice qué se puede enlazar (con su tipo, e
   assert.deepEqual(o.planificacion.map(x => [x.ref, x.tipo]), [['plan:TAC', 'nodo'], ['plan:TAC-AIR', 'nodo']], 'las tareas de la PBS no son elementos');
   assert.match(o.planificacion[1].sub, /Sistema · Luis · At Risk/);
   assert.deepEqual(o.calificacion, [
+    { ref: 'cal:q1', tipo: 'programa', etiqueta: 'UAS', titulo: 'Programa', sub: '1 requisitos · 0 cerrados' },
     { ref: 'cal:q1/el/s', tipo: 'elemento', etiqueta: 'UAS', titulo: 'Sistema', sub: 'UAS · UAS' },
     { ref: 'cal:q1/el/e', tipo: 'elemento', etiqueta: 'Datalink', titulo: 'Equipo', sub: 'UAS · UAS › Datalink' },
     { ref: 'cal:q1/b1', tipo: 'requisito', estado: 'Propuesto', etiqueta: 'MIL-STD-461G RE102', titulo: 'Emisiones radiadas', sub: 'UAS · UAS › Datalink · Propuesto' }]);
@@ -79,7 +80,7 @@ test('trazas: se crean en un sentido y se ven en los dos; la retirada queda y no
 
 test('resumen público de Calificación y paquete con las trazas', async () => {
   const io = await proyecto(), progs = await CAL.leerProgramas(io, P), r = CAL.resumir(progs, await CAL.catalogo(io, P), ['Propuesto', 'Cerrado']);
-  assert.deepEqual(r.programas, [{ id: 'q1', nombre: 'UAS', elementos: 2, requisitos: 1, cerrados: 0, pendientes: 1, ultimaBaseline: null }]);
+  assert.deepEqual(r.programas, [{ id: 'q1', ref: 'cal:q1', nombre: 'UAS', elementos: 2, requisitos: 1, cerrados: 0, pendientes: 1, ultimaBaseline: null }]);
   assert.equal(r.items[0].ref, CAL.refItem('q1', 'b1')); assert.equal(r.items[0].elemento, 'UAS › Datalink');
   assert.deepEqual(r.elementos.map(e => e.ref), [CAL.refElemento('q1', 's'), CAL.refElemento('q1', 'e')]);
   await io.escribir(CAL.rutaResumen(P), JSON.stringify({ ...r, generado: 'x' }));

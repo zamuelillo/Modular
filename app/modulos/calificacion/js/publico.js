@@ -34,7 +34,7 @@ export function resumir(progs, cat, estados = []) {
     const base = p.base || [];
     const pendientes = base.filter(b => (b.aplicabilidad !== 'aplica' && !String(b.justificacion || '').trim()) || (b.aplicabilidad !== 'no_aplica' && !(b.mocs || []).length)).length;
     const cerrados = cerrado ? base.filter(b => b.estado === cerrado).length : 0, bl = (p.baselines || []).at(-1);
-    programas.push({ id: p.id, nombre: p.nombre, elementos: (p.nodos || []).length, requisitos: base.length, cerrados, pendientes, ultimaBaseline: bl ? { nombre: bl.nombre, fecha: bl.fecha || bl.creada || null } : null });
+    programas.push({ id: p.id, ref: 'cal:' + p.id, nombre: p.nombre, elementos: (p.nodos || []).length, requisitos: base.length, cerrados, pendientes, ultimaBaseline: bl ? { nombre: bl.nombre, fecha: bl.fecha || bl.creada || null } : null });
     const nodo = id => (p.nodos || []).find(x => x.id === id), padreDe = n => { let pa = n.parentId ?? n.padre, k = 0;
       while (pa != null && pa !== '' && nodo(pa)?.tipo === 'rama' && k++ < 50) { const r = nodo(pa); pa = r.parentId ?? r.padre; } return pa; };  // las ramas no se publican: salta al antecesor
     for (const n of p.nodos || []) if (n.tipo !== 'rama') { const pa = padreDe(n); elementos.push({ ref: refElemento(p.id, n.id), programa: p.nombre, nombre: n.nombre, tipo: n.tipo, ruta: rutaNodo(p, n.id), padreRef: pa != null && pa !== '' ? refElemento(p.id, pa) : null }); }

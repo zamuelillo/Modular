@@ -18,3 +18,8 @@ test('padreRef salta las ramas: apunta al antecesor que no es rama (revisión fi
   const r = CAL.resumir([prog], null, ['Cerrado']);
   assert.deepEqual(r.elementos.map(e => [e.ref, e.padreRef]), [['cal:PR/el/S', null], ['cal:PR/el/SS', 'cal:PR/el/S']]);
 });
+
+test('los programas del resumen llevan su referencia de traza', () => {
+  const r = CAL.resumir([{ id: 'PR', nombre: 'P', nodos: [], base: [] }], null, ['Cerrado']);
+  assert.equal(r.programas[0].ref, 'cal:PR');
+});

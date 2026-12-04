@@ -2,6 +2,15 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Roadmap: degradado | Un ensayo con resultado **degradado** en V&V cuenta como fallo (como en la sugerencia de V&V) y se recoloca en una ventana posterior |
+| Roadmap: cumplido con retraso | Estado nuevo **Cumplido con retraso**: el hito ya pasó y todo está hecho, pero terminó después de su fecha objetivo (antes se quedaba en «No entra») |
+| Roadmap: más trazas reales | Un hito cuenta también con un **programa** entero de Calificación o un **requisito** suelto de su base (los programas se pueden elegir en el panel de trazas). Una actividad de V&V enlazada con la **infraestructura** vale para su único ensayo; si tiene varios, el hito avisa de que hay que enlazarla con el ensayo |
+| Roadmap: guardado | Si otra persona guarda mientras cambias algo, tu cambio ya no pisa el suyo: se avisa y se recarga. Los escenarios antiguos se guardan convertidos al abrirlos. Una iteración guardada incompleta ya no rompe las decisiones ni los movimientos de ventana |
+| Roadmap: decisiones | Al cambiar la acción de una decisión se conservan el motivo y la fecha escritos |
+| Roadmap: margen y relectura | El margen de riesgo se cuenta en meses de calendario. La relectura de los datos reales solo vuelve a leer las trazas cuando cambia la carpeta de trazas |
+
 ## 2.0.7 · 4 de diciembre de 2026
 
 | Tema | Cambio |

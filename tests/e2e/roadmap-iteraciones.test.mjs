@@ -92,3 +92,40 @@ test('Roadmap: datos de iteracion manipulados no inyectan HTML y una copia JSON 
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Roadmap: motivo conservado, iteración incompleta, migración guardada y sin pisar el guardado de otro (2.0.8)', { timeout: 240000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(5, 5000);
+  const original = (await doc(page)).escenario;
+  const guardarOtro = (caso, esc0) => page.evaluate(async ([caso, esc0]) => { const P = await import('/modulos/roadmap/js/publico.js'), PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), ident = await PR.identidad(io);
+    await P.guardar(io, PR.CARPETA_DEMO, ident, d => { if (caso === 'antiguo') { const e = d.escenario; delete e.ventanas; delete e.ensayos; e.incrementos = e.incrementos.map(({ ensayos, ...h }) => h); d.iteracion = { decisiones: null }; } else if (caso === 'restaurar') { d.escenario = esc0; d.iteracion = { movimientos: 'x' }; } else d.escenario.meta.nombre = 'Cambiado por otro'; }); }, [caso, esc0 || null]);
+  // Escenario antiguo e iteración incompleta: al cargar se convierte y se guarda solo
+  await guardarOtro('antiguo');
+  await page.ir('modulos/roadmap/index.html#calendario', 6000);
+  await page.waitForTimeout(1500);
+  let d = await doc(page);
+  assert.ok(Array.isArray(d.escenario.ventanas) && d.escenario.ventanas.length > 0, 'migración guardada');
+  // Escenario completo otra vez, con otra iteración incompleta
+  await guardarOtro('restaurar', original);
+  await page.ir('modulos/roadmap/index.html#calendario', 6000);
+  // Mover la ventana del SIL con la iteración incompleta: no falla
+  await page.click('[data-act="vmovabrir"][data-i="INF-SIL"][data-v="V1"]');
+  await page.fill('#vm-ini', '2028-06-01'); await page.fill('#vm-fin', '2028-08-31'); await page.fill('#vm-mot', 'Mantenimiento');
+  await page.click('[data-act="vmov"]'); await page.waitForTimeout(1500);
+  d = await doc(page); assert.equal(d.iteracion.movimientos.length, 1);
+  // El motivo escrito se conserva al cambiar la acción
+  await vista(page, 'iteraciones');
+  await page.fill('#itd-mot-Q-INS', 'Motivo a medias');
+  await page.selectOption('#itd-acc-Q-INS', 'replanificar');
+  assert.equal(await page.inputValue('#itd-mot-Q-INS'), 'Motivo a medias');
+  // Otra persona guarda entretanto: la decisión no la pisa, se avisa y se recarga
+  await guardarOtro('otro');
+  await page.fill('#itd-fecha-Q-INS', '2028-12-31');
+  await page.click('[data-act="itdec"][data-id="Q-INS"]');
+  await page.waitForTimeout(5000);
+  d = await doc(page);
+  assert.equal(d.escenario.meta.nombre, 'Cambiado por otro');
+  assert.equal(d.iteracion.decisiones.length, 0);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

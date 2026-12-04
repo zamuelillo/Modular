@@ -264,14 +264,16 @@ class Store{
         const nIds=new Set((d.nodos||[]).map(n=>n.id)),cIds=new Set(d.capacidades.map(c=>c.id));
         d.incrementos=clone(SEED.incrementos).map(x=>({...x,nodos:x.nodos.filter(n=>nIds.has(n)),capacidades:x.capacidades.filter(c=>cIds.has(c))}));
         this.log=saved.log||[];this.push('info','Añadida la tabla Incrementos con el plan de ejemplo para la pestaña Roadmap.');}}
-    if(saved&&saved.data&&window.ITERACIONES&&window.ITERACIONES.migrarEscenario(saved.data)){if(!this.log.length)this.log=saved.log||[];this.push('info','Añadidas las ventanas de las infraestructuras (V1) y la tabla de ensayos.');}
-    this.it=(boot&&boot.rec&&boot.rec.it)||(window.ITERACIONES?window.ITERACIONES.iteracionVacia():{decisiones:[],revisado:{},movimientos:[]});
+    let migr=false;
+    if(saved&&saved.data&&window.ITERACIONES&&window.ITERACIONES.migrarEscenario(saved.data)){migr=true;if(!this.log.length)this.log=saved.log||[];this.push('info','Añadidas las ventanas de las infraestructuras (V1) y la tabla de ensayos.');}
+    this.it=window.ITERACIONES?window.ITERACIONES.normalizarIteracion(boot&&boot.rec&&boot.rec.it):{decisiones:[],revisado:{},movimientos:[]};
     if(saved&&saved.v===1&&saved.data&&!validate(saved.data).length){this.data=saved.data;if(!this.log.length)this.log=saved.log||[];
       if(rejSaved)this.rejected={data:rejSaved,errs:validate(rejSaved)};}
     else{if(saved&&saved.data){const errs=validate(saved.data);this.rejected={data:saved.data,errs};if(Persist.idb)DB.put('rechazado',saved.data).catch(()=>{});
         this.push('warn',`Los datos guardados tenían ${errs.length} error(es) y se ha cargado la demostración. Pulsa Ctrl+Mayús+D para abrir el modo debug y recuperarlos.`);}
       else if(rejSaved)this.rejected={data:rejSaved,errs:validate(rejSaved)};
       this.data=clone(SEED);this.push('info','Escenario de demostración cargado: 6 familias, 6 nodos core y 4 decisiones del programa HALCÓN-X.');}
+    this.migrado=migr&&this.data===saved.data;
     this.compute(true);
   }
   push(level,msg){this.log.unshift({t:Date.now(),level,msg});if(this.log.length>120)this.log.length=120;}
@@ -451,8 +453,8 @@ class Store{
   puedeDecidir(){return !window.ROADMAP||!!(window.ROADMAP.puedeDecidir&&window.ROADMAP.puedeDecidir());}
   por(){return(window.ROADMAP&&window.ROADMAP.nombre&&window.ROADMAP.nombre())||'';}
   novedades(){return window.ITERACIONES&&this.m.it?window.ITERACIONES.novedades(this.m.it,this.it.revisado):[];}
-  guardarIteracion(){const B=window.ROADMAP;if(!B||!B.puedeEditar()||!B.guardarIteracion)return;Persist.writing=true;
-    B.guardarIteracion(this.it).catch(e=>toast('No se pudo guardar: '+e.message)).finally(()=>{Persist.writing=false;});}
+  guardarIteracion(){const B=window.ROADMAP;if(!B||!B.puedeEditar()||!B.guardarIteracion)return;Persist.pend=(Persist.pend||0)+1;
+    B.guardarIteracion(this.it).catch(e=>toast('No se pudo guardar: '+e.message)).finally(()=>{Persist.pend--;});}
   moverVentana(infra,vid,{inicio,fin,estado,motivo}){
     if(!this.puedeEditar())throw new Error('Solo el Técnico, el Responsable o el Administrador mueven ventanas');
     if(!String(motivo||'').trim())throw new Error('Indica el motivo del movimiento');
@@ -700,7 +702,7 @@ function ventanasInfra(i){
 
 /* Vista · Iteraciones: si cada hito entra en su fecha por ventanas, ensayos, nodos y hitos requeridos; decisiones. */
 const ORIG={real:'Reales',previsto:'Previstos',mixto:'Mixtos'};
-const ITST={cumplido:['Cumplido','ok'],entra:['Entra','ok'],riesgo:['En riesgo','warn'],'no-entra':['No entra','crit']};
+const ITST={cumplido:['Cumplido','ok'],'cumplido-tarde':['Cumplido con retraso','warn'],entra:['Entra','ok'],riesgo:['En riesgo','warn'],'no-entra':['No entra','crit']};
 const ACC_IT=[['pasar','Pasar a otro hito'],['mantener','Mantener con riesgo'],['sacar','Sacar del plan'],['replanificar','Replanificar']];
 function decForm(h){
   ui.itacc=ui.itacc||{};const id=esc(h.id),acc=ui.itacc[h.id]||'pasar',els=window.ITERACIONES.elementosDe(h),oc=c=>c?'':' hidden';
@@ -709,8 +711,8 @@ function decForm(h){
     <label class="small">Acción <select id="itd-acc-${id}" data-itacc="${id}">${ACC_IT.map(([k,t])=>`<option value="${k}" ${k===acc?'selected':''}>${t}</option>`).join('')}</select></label>
     <label class="small"${oc(acc==='pasar'||acc==='sacar')}>Elemento <select id="itd-elem-${id}">${els.map(e=>`<option value="${e.tipo}:${esc(e.id)}">${e.tipo} ${esc(e.id)}</option>`).join('')||'<option value="">(sin elementos)</option>'}</select></label>
     <label class="small"${oc(acc==='pasar')}>Destino <select id="itd-dest-${id}">${dest.map(x=>`<option value="${esc(x.id)}">${esc(x.id)} · ${esc(x.nombre)} (${D.fmt(x.fecha)})</option>`).join('')||'<option value="">(no hay hitos posteriores)</option>'}</select></label>
-    <label class="small"${oc(acc==='replanificar')}>Fecha nueva <input type="date" id="itd-fecha-${id}" value="${esc(h.fecha)}"></label>
-    <label class="small" style="flex:1 1 200px">Motivo <input id="itd-mot-${id}" style="width:100%"></label>
+    <label class="small"${oc(acc==='replanificar')}>Fecha nueva <input type="date" id="itd-fecha-${id}" data-itfecha="${id}" value="${esc(ui.itfecha&&ui.itfecha[h.id]||h.fecha)}"></label>
+    <label class="small" style="flex:1 1 200px">Motivo <input id="itd-mot-${id}" data-itmot="${id}" value="${esc(ui.itmot&&ui.itmot[h.id]||'')}" style="width:100%"></label>
     <button class="btn sm" data-act="itdec" data-id="${id}">Registrar decisión</button></div>`;
 }
 function hitoCard(h,nov){
@@ -720,7 +722,7 @@ function hitoCard(h,nov){
   return`<article class="card icard hito" data-id="${esc(h.id)}" style="--c:${TV[t==='ok'?'ok':t]}">
     <header class="row between" style="align-items:flex-start"><div style="min-width:0"><div class="row" style="gap:6px"><span class="mono small info">${esc(h.id)}</span><span class="small mute">${esc(famAlias(h.familia))} · ${esc(h.tipo)}</span></div><h3>${esc(h.nombre)}</h3></div>
       <div class="row" style="gap:6px">${esN?'<span class="pill warn novedad">Novedad</span>':''}<span class="pill ${t} estado">${l}</span></div></header>
-    <dl class="dl3"><div><dt>Objetivo</dt><dd>${D.fmt(h.fecha)}</dd></div><div><dt>Posible</dt><dd><b class="${t}">${D.fmt(e.fechaPosible)}</b></dd></div><div><dt>Datos</dt><dd class="origen">${ORIG[e.origen]||'Previstos'}</dd></div></dl>
+    <dl class="dl3"><div><dt>Objetivo</dt><dd>${D.fmt(h.fecha)}</dd></div><div><dt>${e.estado==='cumplido-tarde'?'Terminado':'Posible'}</dt><dd><b class="${t}">${D.fmt(e.fechaPosible)}</b></dd></div><div><dt>Datos</dt><dd class="origen">${ORIG[e.origen]||'Previstos'}</dd></div></dl>
     <ul class="causas small" style="margin:0;padding-left:18px">${e.causas.map(c=>`<li>${esc(c.texto)}</li>`).join('')||'<li class="mute">Nada lo retrasa.</li>'}</ul>
     ${dec&&(e.estado==='riesgo'||e.estado==='no-entra')?decForm(h):''}
     ${dec&&esN?`<div><button class="btn sm" data-act="itrev" data-id="${esc(h.id)}">Marcar revisado</button></div>`:''}
@@ -1847,7 +1849,7 @@ document.addEventListener('click',e=>{
     case'vmov':{const k=ui.vmov;if(!k)break;try{S.moverVentana(k.i,k.v,{inicio:$('vm-ini').value,fin:$('vm-fin').value,estado:$('vm-est').value,motivo:$('vm-mot').value});ui.vmov=null;render();toast('Ventana movida');}catch(err){toast(err.message);}break;}
     case'itdec':{const id=b.dataset.id,acc=$('itd-acc-'+id).value,[tipo,...r]=(($('itd-elem-'+id)||{}).value||'').split(':'),dec={hito:id,accion:acc,motivo:$('itd-mot-'+id).value};
       if(acc==='pasar'||acc==='sacar')dec.elemento={tipo,id:r.join(':')};if(acc==='pasar')dec.destino=$('itd-dest-'+id).value;if(acc==='replanificar')dec.fecha=$('itd-fecha-'+id).value;
-      try{S.decidir(dec);if(ui.itacc)delete ui.itacc[id];toast('Decisión registrada');}catch(err){toast(err.message);}break;}
+      try{S.decidir(dec);for(const k of['itacc','itmot','itfecha'])if(ui[k])delete ui[k][id];toast('Decisión registrada');}catch(err){toast(err.message);}break;}
     case'gmode':ui.gmode=b.dataset.m;render();break;
     case'gfam':ui.gfam=b.dataset.f;ui.gfocus=null;render();break;
     case'gnode':ui.gfocus=ui.gfocus===b.dataset.id?null:b.dataset.id;render();break;
@@ -1880,6 +1882,7 @@ document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='fecha')S.setFecha(t.value);
   else if(t.dataset.itacc){ui.itacc=ui.itacc||{};ui.itacc[t.dataset.itacc]=t.value;render();}
+  else if(t.dataset.itfecha){ui.itfecha=ui.itfecha||{};ui.itfecha[t.dataset.itfecha]=t.value;}
   else if(t.id==='gonly'){ui.gonly=t.checked;ui.gfocus=null;render();}
   else if(t.id==='rbase'){ui.rbase=t.checked;render();}
   else if(t.id==='rder'){ui.rder=t.checked;render();}
@@ -1894,7 +1897,7 @@ document.addEventListener('change',e=>{
     const rd=(enc)=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsText(f,enc);});
     rd('utf-8').then(x=>x.includes(String.fromCharCode(0xFFFD))?rd('windows-1252'):x).then(x=>importText(x,f.name)).catch(()=>toast('No se pudo leer el archivo'));}
 });
-document.addEventListener('input',e=>{const t=e.target;if(t.dataset.delay){const o=$('dv-'+t.dataset.delay);if(o){o.textContent=fmtSign(+t.value)+' m';o.className=+t.value>0?'warn':'';}}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.itmot){ui.itmot=ui.itmot||{};ui.itmot[t.dataset.itmot]=t.value;}if(t.dataset.delay){const o=$('dv-'+t.dataset.delay);if(o){o.textContent=fmtSign(+t.value)+' m';o.className=+t.value>0?'warn':'';}}});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.shiftKey&&(e.key==='D'||e.key==='d')){e.preventDefault();setDebug(!ui.debug);return;}
   if(e.key==='Escape'&&ui.modal)closeModal();
   const el=e.target;if((e.key==='Enter'||e.key===' ')&&el.matches&&el.matches('div[role=button][data-act]')){e.preventDefault();el.click();}});
@@ -1913,9 +1916,12 @@ window.addEventListener('hashchange',setView);
 /* Dentro de Vértice el escenario se guarda en la carpeta del proyecto (roadmap/roadmap.json, documento con bloqueo del
    motor) a través del puente window.ROADMAP; sin rol de edición se ve en solo lectura y no se guarda nada. */
 function puenteVertice(){const B=window.ROADMAP;if(!B)return;Persist.vertice=true;Persist.idb=false;
+  /* Hay escritura en curso mientras quede un guardado pendiente o en marcha (del escenario o de la iteración): el
+     sondeo de app.js no recarga entonces la página. */
+  Persist.pend=0;Persist._tPend=false;Object.defineProperty(Persist,'writing',{configurable:true,get(){return this.pend>0||this._tPend;},set(){}});
   Persist.boot=async function(){const rec=await B.leer();this.cur=rec;this.boot_note='';this.versions=[];return{rec,rej:null};};
   Persist.save=function(rec){rec.guardado=this.stamp();this.cur=rec;if(!B.puedeEditar())return;clearTimeout(this._t);
-    this._t=setTimeout(()=>{this.writing=true;B.guardar(rec).then(()=>{this.lastWrite=this.stamp();this.lastErr='';}).catch(e=>{this.lastErr=e.message;toast('No se pudo guardar: '+e.message);}).finally(()=>{this.writing=false;});},700);};
+    this._tPend=true;this._t=setTimeout(()=>{this.pend++;this._tPend=false;B.guardar(rec).then(()=>{this.lastWrite=this.stamp();this.lastErr='';}).catch(e=>{this.lastErr=e.message;toast('No se pudo guardar: '+e.message);}).finally(()=>{this.pend--;});},700);};
   Persist.snapshot=async function(){};Persist.loadVersions=async function(){this.versions=[];};}
 window.arrancarSinerMap=async()=>{
   puenteVertice();
@@ -1924,7 +1930,7 @@ window.arrancarSinerMap=async()=>{
   if(Persist.boot_note)S.push('info',Persist.boot_note);
   if(boot.rec&&boot.rec.migrado)S.push('info','Datos trasladados de la caché del navegador a la base de datos local.');
   if(Persist.dir&&Persist.perm!=='granted')S.push('warn',`La carpeta de datos «${Persist.dirName}» está desconectada. Pulsa «Carpeta desconectada» en la cabecera y luego Reconectar.`);
-  if(!Persist.cur||boot.rec&&boot.rec.migrado)S.save();
+  if(!Persist.cur||boot.rec&&boot.rec.migrado||S.migrado)S.save();
   setView();updStorage();
   if(!Persist.vertice)try{if(localStorage.getItem('sinermap.ayuda')!=='1'){localStorage.setItem('sinermap.ayuda','1');openModal('help','inicio');}}catch(e){}
 };
@@ -1935,7 +1941,7 @@ if(!window.ROADMAP_ESPERA)window.arrancarSinerMap();
 const editando=()=>{const a=document.activeElement;return!!ui.modal||!!(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName));};
 let pintarPend=null;
 function pintarCuandoSePueda(){if(pintarPend)return;pintarPend=setInterval(()=>{if(editando())return;clearInterval(pintarPend);pintarPend=null;render();},1000);}
-function actualizarReales(){if(!S)return;const antes=S.m&&S.m.it?S.m.it.hitos:{};S.compute();const ahora=S.m.it?S.m.it.hitos:{},ord={cumplido:0,entra:1,riesgo:2,'no-entra':3};
+function actualizarReales(){if(!S)return;const antes=S.m&&S.m.it?S.m.it.hitos:{};S.compute();const ahora=S.m.it?S.m.it.hitos:{},ord={cumplido:0,'cumplido-tarde':1,entra:1,riesgo:2,'no-entra':3};
   const cam=Object.keys(ahora).filter(id=>antes[id]&&(antes[id].estado!==ahora[id].estado||antes[id].fechaPosible!==ahora[id].fechaPosible));
   const peor=cam.filter(id=>ord[ahora[id].estado]>ord[antes[id].estado]||(ahora[id].estado===antes[id].estado&&ahora[id].fechaPosible>antes[id].fechaPosible));
   if(cam.length)S.push(peor.length?'warn':'info',`Datos reales actualizados: ${cam.map(id=>`${id} ${ITST[ahora[id].estado][0].toLowerCase()} (${D.fmt(ahora[id].fechaPosible)})`).join(', ')}${peor.length?'. Empeoran: '+peor.join(', '):''}.`);

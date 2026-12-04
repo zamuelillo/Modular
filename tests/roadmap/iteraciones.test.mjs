@@ -270,3 +270,52 @@ test('trazas duplicadas cuentan una vez (revisión final)', () => {
   const R = I.construirReales({ enlaces: [...ENL, { de: 'cal:PR/el/X', a: 'road:H-1', activo: true }, { de: 'road:E-1', a: 'vv:ACT-1', activo: true }], vv: VV, cal: CAL });
   assert.equal(R.hitos['H-1'].length, 1); assert.equal(R.ensayos['E-1'].length, 1);
 });
+
+// ---------------------------------------------------------------- 2.0.8: mejoras aplazadas
+test('V&V degradado cuenta como fallo y se recoloca', () => {
+  const { ds, ctx } = conEnsayo([V('V1', '2027-01-05', '2027-03-01'), V('V2', '2027-06-01', '2027-09-01')], 'DEG', { fecha: '2027-02-10', lvl: 'DEG' }, '2027-07-15'), ev = I.evaluar(ds, ctx);
+  assert.equal(ev.ensayos['E-1'].hecho, undefined); assert.equal(ev.ensayos['E-1'].ventana, 'V2');
+  assert.ok(ev.hitos['H-1'].causas.some(c => /degradado en V&V el 2027-02-10/.test(c.texto)), JSON.stringify(ev.hitos['H-1'].causas));
+});
+
+test('cumplido con retraso: todo hecho, pero después de la fecha objetivo', () => {
+  const { ds, ctx } = conEnsayo([], 'OK', { fecha: '2026-11-15', lvl: 'OK' }, '2026-10-01'), h = I.evaluar(ds, ctx).hitos['H-1'];
+  assert.equal(h.estado, 'cumplido-tarde'); assert.equal(h.fechaPosible, '2026-11-15');
+  assert.deepEqual(I.novedades({ hitos: { 'H-1': h } }), []);
+  const { ds: d2, ctx: c2 } = conEnsayo([], 'OK', { fecha: '2026-09-15', lvl: 'OK' }, '2026-10-01');
+  assert.equal(I.evaluar(d2, c2).hitos['H-1'].estado, 'cumplido');
+});
+
+test('margen de riesgo en meses de calendario', () => {
+  // objetivo 2027-03-01, margen 1 mes: umbral 2027-02-01; fin del ensayo 2027-01-31 → entra (con meses de 30,4 días salía «en riesgo»)
+  const ds = esc({ ventanas: [V('V1', '2027-01-03', '2027-06-01')], ensayos: [{ id: 'E-1', nombre: 'E', infra: 'INF-1', nodo: 'N-A', duracionSemanas: 4, tipo: 'desarrollo' }], incrementos: [H('H-1', '2027-03-01', { ensayos: ['E-1'] })] });
+  const h = I.evaluar(ds, CTX).hitos['H-1'];
+  assert.equal(h.fechaPosible, '2027-01-31'); assert.equal(h.estado, 'entra');
+});
+
+test('Calificación enlazada con un programa o con un requisito suelto', () => {
+  const cal = { ...CAL, programas: [{ id: 'PR', ref: 'cal:PR', nombre: 'Programa' }] };
+  const R = I.construirReales({ enlaces: [{ de: 'road:H-P', a: 'cal:PR', activo: true }, { de: 'cal:PR/1', a: 'road:H-R', activo: true }], cal });
+  assert.deepEqual(R.hitos['H-P'], [{ ref: 'cal:PR', nombre: 'Programa', total: 2, cerrados: 1, completo: false }]);
+  assert.deepEqual(R.hitos['H-R'], [{ ref: 'cal:PR/1', nombre: 'cal:PR/1', total: 1, cerrados: 1, completo: true }]);
+});
+
+test('actividad de V&V enlazada con la infraestructura: vale para su único ensayo; con varios, avisa', () => {
+  const uno = esc({ ventanas: [V('V1', '2027-01-05', '2027-03-01'), V('V2', '2027-06-01', '2027-09-01')], ensayos: [{ id: 'E-1', nombre: 'E', infra: 'INF-1', nodo: 'N-A', duracionSemanas: 4, tipo: 'desarrollo' }], incrementos: [H('H-1', '2029-01-01', { ensayos: ['E-1'] })] });
+  const reales = { nodos: {}, ensayos: { 'INF-1': [{ ref: 'vv:ACT-1', nombre: 'Act', st: 'FALLO', ultima: { fecha: '2027-02-10', lvl: 'FALLO' } }] }, hitos: {} };
+  const ev = I.evaluar(uno, { ...CTX, reales });
+  assert.equal(ev.ensayos['E-1'].ventana, 'V2'); assert.equal(ev.hitos['H-1'].origen, 'real');
+  const dos = esc({ ...uno, ensayos: [...uno.ensayos, { id: 'E-2', nombre: 'E2', infra: 'INF-1', nodo: 'N-A', duracionSemanas: 4, tipo: 'desarrollo' }], incrementos: [H('H-1', '2029-01-01', { ensayos: ['E-1', 'E-2'] })] });
+  const ev2 = I.evaluar(dos, { ...CTX, reales });
+  assert.equal(ev2.ensayos['E-1'].ventana, 'V1'); assert.equal(ev2.ensayos['E-1'].real, undefined);
+  assert.ok(ev2.hitos['H-1'].causas.some(c => c.clave === 'vvinfra:INF-1' && /enlázala con el ensayo/.test(c.texto)));
+  // la ventana también vale como infraestructura (road:INF-1/V1)
+  const ev3 = I.evaluar(uno, { ...CTX, reales: { ...reales, ensayos: { 'INF-1/V1': reales.ensayos['INF-1'] } } });
+  assert.equal(ev3.ensayos['E-1'].ventana, 'V2');
+});
+
+test('normalizarIteracion repara una iteración incompleta', () => {
+  assert.deepEqual(I.normalizarIteracion(null), I.iteracionVacia());
+  assert.deepEqual(I.normalizarIteracion({ decisiones: 'x', revisado: [], movimientos: [null, { infra: 'A' }] }), { decisiones: [], revisado: {}, movimientos: [{ infra: 'A' }] });
+  const it = { decisiones: [{ id: 'D' }], revisado: { H: 'x' }, movimientos: [] }; assert.deepEqual(I.normalizarIteracion(it), it);
+});

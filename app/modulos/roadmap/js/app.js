@@ -59,22 +59,34 @@ async function iniciar() {
   X.centro();
   if (!puedeEditar()) { const ro = $('#ro'); ro.hidden = false; ro.textContent = rs.length ? 'Solo lectura: como Revisor revisas el escenario; lo editan el Técnico, el Responsable y el Administrador de Roadmap. Puedes simular, pero no se guarda.' : 'Solo lectura: no tienes rol en Roadmap. Puedes simular, pero no se guarda.'; }
   window.ITERACIONES = ITER;
+  /* Guardado sin pisar a otro: si alguien ha guardado desde que se cargó la página (otra revisión), no se escribe
+     (ganaría el último y se perdería lo del otro); se avisa y se recarga con su versión. */
+  const guardarSinPisar = cambio => guardar(X.io, X.P, X.ident, d => {
+    if ((d.revision || 0) !== (X.rev || 0)) { setTimeout(() => location.reload(), 2500); throw new Error('otra persona ha guardado cambios en Roadmap mientras tanto; se recarga la página con su versión y tendrás que repetir tu último cambio'); }
+    return cambio(d);
+  });
   window.ROADMAP = {
     puedeEditar, puedeDecidir,
     nombre: () => PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario),
     /* El escenario guardado en la carpeta del proyecto, en el formato de registro de SinerMap (null: aún no hay). */
-    async leer() { const d = await leer(X.io, X.P); X.rev = d?.revision || 0; return d?.escenario ? { v: 1, data: d.escenario, log: d.registro || [], guardado: d.guardado || null, it: d.iteracion || ITER.iteracionVacia() } : null; },
+    async leer() { const d = await leer(X.io, X.P); X.rev = d?.revision || 0; return d?.escenario ? { v: 1, data: d.escenario, log: d.registro || [], guardado: d.guardado || null, it: ITER.normalizarIteracion(d.iteracion) } : null; },
     /* Decisiones de iteración, lo revisado y los movimientos de ventana: fuera del escenario (no los borra «Reiniciar simulación»). */
-    async guardarIteracion(it) { const d = await guardar(X.io, X.P, X.ident, d => { d.iteracion = it; }); X.rev = d.revision; },
+    async guardarIteracion(it) { const d = await guardarSinPisar(d => { d.iteracion = it; }); X.rev = d.revision; },
     async guardar(rec) {
-      const d = await guardar(X.io, X.P, X.ident, d => { d.escenario = rec.data; d.registro = (rec.log || []).slice(0, 60); d.guardado = rec.guardado; d.por = PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario); });
+      const d = await guardarSinPisar(d => { d.escenario = rec.data; d.registro = (rec.log || []).slice(0, 60); d.guardado = rec.guardado; d.por = PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario); });
       X.rev = d.revision;
     },
   };
   /* Datos reales de los otros módulos, enlazados por traza: fechas de la PBS, resultados de V&V y requisitos de Calificación.
      Devuelve si han cambiado desde la última lectura. */
+  const enlacesDe = async () => {
+    // Las trazas no cambian una vez escritas (retirar añade un fichero .baja): si el listado es el mismo, no se releen
+    const ls = await X.io.listar(PR.rutas(X.P).enlaces).catch(() => []), firma = ls.map(f => f.n).sort().join('|');
+    if (firma !== X.firmaEnlaces || !X.enlaces) { X.enlaces = await leerEnlaces(X.io, X.P).catch(() => []); X.firmaEnlaces = firma; }
+    return X.enlaces;
+  };
   const cargarReales = async () => {
-    const [enlaces, pbs, vv, cal] = await Promise.all([leerEnlaces(X.io, X.P).catch(() => []), PL.leerResumen(X.io, X.P).catch(() => null),
+    const [enlaces, pbs, vv, cal] = await Promise.all([enlacesDe(), PL.leerResumen(X.io, X.P).catch(() => null),
       VV.leerResumen(X.io, X.P).catch(() => null), CAL.leerResumen(X.io, X.P).catch(() => null)]);
     const r = ITER.construirReales({ enlaces, pbs, vv, cal }), h = JSON.stringify(r), cambio = h !== X.huellaReales;
     X.huellaReales = h; window.ROADMAP.reales = r; return cambio;
