@@ -12,6 +12,7 @@ import * as ITER from './iteraciones.js';
 import * as PL from '../../planificacion/js/publico.js';
 import * as VV from '../../vv/js/publico.js';
 import * as CAL from '../../calificacion/js/publico.js';
+import * as RQ from '../../requisitos/js/publico.js';
 import { leerEnlaces } from '../../../motor/enlaces.js';
 import { crearSondeo } from '../../../motor/sondeo.js';
 
@@ -78,7 +79,8 @@ async function iniciar() {
       X.rev = d.revision;
     },
   };
-  /* Datos reales de los otros módulos, enlazados por traza: fechas de la PBS, resultados de V&V y requisitos de Calificación.
+  /* Datos reales de los otros módulos, enlazados por traza: fechas de la PBS, resultados de V&V, requisitos de Calificación y
+     verificación de los requisitos de cada capacidad (resumen de Requisitos).
      Devuelve si han cambiado desde la última lectura. */
   const enlacesDe = async () => {
     // Las trazas no cambian una vez escritas (retirar añade un fichero .baja): si el listado es el mismo, no se releen
@@ -87,12 +89,12 @@ async function iniciar() {
     return X.enlaces;
   };
   const cargarReales = async () => {
-    const [enlaces, pbs, vv, cal] = await Promise.all([enlacesDe(), PL.leerResumen(X.io, X.P).catch(() => null),
-      VV.leerResumen(X.io, X.P).catch(() => null), CAL.leerResumen(X.io, X.P).catch(() => null)]);
-    const r = ITER.construirReales({ enlaces, pbs, vv, cal });
+    const [enlaces, pbs, vv, cal, req] = await Promise.all([enlacesDe(), PL.leerResumen(X.io, X.P).catch(() => null),
+      VV.leerResumen(X.io, X.P).catch(() => null), CAL.leerResumen(X.io, X.P).catch(() => null), RQ.leerResumen(X.io, X.P).catch(() => null)]);
+    const r = ITER.construirReales({ enlaces, pbs, vv, cal, req });
     // De cuándo son los datos de cada módulo con trazas (los resúmenes se reescriben cuando cambian)
     const con = p => enlaces.some(e => e.activo !== false && [e.de, e.a].some(x => String(x || '').startsWith('road:')) && [e.de, e.a].some(x => String(x || '').startsWith(p)));
-    r.fuentes = [['PBS', 'plan:', pbs], ['V&V', 'vv:', vv], ['Calificación', 'cal:', cal]].filter(([, p]) => con(p)).map(([n, , d]) => ({ nombre: n, generado: d?.generado || null, falta: !d }));
+    r.fuentes = [['PBS', 'plan:', pbs], ['V&V', 'vv:', vv], ['Calificación', 'cal:', cal], ['Requisitos', 'req:', req]].filter(([, p]) => con(p)).map(([n, , d]) => ({ nombre: n, generado: d?.generado || null, falta: !d }));
     const h = JSON.stringify(r), cambio = h !== X.huellaReales;
     X.huellaReales = h; window.ROADMAP.reales = r; return cambio;
   };

@@ -12,12 +12,13 @@ export function comprobarPaquete(por) {
   if (f && (!d || d.formato !== FORMATO)) return { problemas: ['roadmap/roadmap.json no es un documento de Roadmap'] };
   return { problemas: [], texto: d?.escenario ? `${(d.escenario.familias || []).length} familias y ${(d.escenario.nodos || []).length} nodos de Roadmap` : '' };
 }
-/* Objetos que los demás módulos pueden enlazar: familias, nodos tecnológicos y decisiones del escenario. */
+/* Objetos que los demás módulos pueden enlazar: familias, nodos tecnológicos, capacidades, decisiones, infraestructuras, ventanas, hitos y ensayos del escenario. */
 export async function objetosTrazables(io, P) {
   let e = (await leer(io, P).catch(() => null))?.escenario; if (!e) return [];
   if (!Array.isArray(e.ventanas)) { e = JSON.parse(JSON.stringify(e)); migrarEscenario(e); }
   return [...(e.familias || []).map(f => ({ ref: 'road:' + f.id, tipo: 'familia', titulo: f.nombre, etiqueta: f.alias, sub: 'Familia · IOC ' + (f.iocBase || '') })),
     ...(e.nodos || []).map(n => ({ ref: 'road:' + n.id, tipo: 'nodo', titulo: n.nombre, etiqueta: n.codigo || n.id, sub: 'Nodo tecnológico · TRL ' + (n.trl ?? '') })),
+    ...(e.capacidades || []).map(c => ({ ref: 'road:' + c.id, tipo: 'capacidad', titulo: c.nombre, etiqueta: c.id, sub: 'Capacidad' + (c.familia ? ' · ' + c.familia : '') })),
     ...(e.decisiones || []).map(x => ({ ref: 'road:' + x.id, tipo: 'decision', titulo: x.nombre, etiqueta: x.id, sub: 'Decisión · PNR ' + (x.pnr || '') })),
     ...(e.infraestructuras || []).map(i => ({ ref: 'road:' + i.id, tipo: 'infraestructura', titulo: i.nombre, etiqueta: i.id, sub: 'Infraestructura' + (i.ubicacion ? ' · ' + i.ubicacion : '') })),
     ...(e.ventanas || []).map(v => ({ ref: `road:${v.infra}/${v.id}`, tipo: 'ventana', titulo: `${v.id} de ${v.infra}`, etiqueta: `${v.infra}/${v.id}`, sub: `Ventana · ${v.inicio} → ${v.fin} · ${v.estado}` })),

@@ -465,6 +465,7 @@ export const MODULOS = [
    "objetos": {
     "familia": "Familia de producto, p. ej. road:F-SQUALL",
     "nodo": "Nodo tecnológico core, p. ej. road:N-INS",
+    "capacidad": "Capacidad operativa, p. ej. road:CAP-RNG (se enlaza con los requisitos que la definen)",
     "decision": "Decisión con punto de no retorno, p. ej. road:D-1",
     "infraestructura": "Infraestructura de ensayo, p. ej. road:INF-SIL",
     "ventana": "Ventana de oportunidad de una infraestructura, p. ej. road:INF-SJV/V1",

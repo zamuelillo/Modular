@@ -58,7 +58,7 @@ function ordenHitos(hitos) {
 /* ctx = { hoy, margenMeses, mesesPorTRL, retrasoNodo, retrasoInfra, bloqueosHito } */
 export function evaluar(ds, ctx) {
   const { hoy, margenMeses = 1, mesesPorTRL = 18, retrasoNodo = {}, retrasoInfra = {}, bloqueosHito = {}, reales = {} } = ctx;
-  const RN = reales.nodos || {}, RE = reales.ensayos || {}, RH = reales.hitos || {};
+  const RN = reales.nodos || {}, RE = reales.ensayos || {}, RH = reales.hitos || {}, RC = reales.capacidades || {};
   const nodos = new Map(lista(ds.nodos).map(n => [n.id, n])), fams = new Map(lista(ds.familias).map(f => [f.id, f]));
   const hitos = lista(ds.incrementos), ensayos = lista(ds.ensayos);
   const trlEnsayo = nid => { const t = lista(ds.dependencias).filter(d => d.nodo === nid).map(d => +fams.get(d.familia)?.trlRequerido || 0); return t.length ? Math.max(...t) : 6; };
@@ -150,12 +150,30 @@ export function evaluar(ds, ctx) {
       else fac.push({ clave: 'requiere:' + rid, texto: `Requiere ${rid}, posible el ${r.fechaPosible}`, fecha: r.fechaPosible });
     }
     lista(bloqueosHito[h.id]).forEach((t, i) => bloq.push({ clave: 'bloqueo:' + i, texto: t, fecha: null }));
+    // Requisitos de las capacidades que pone en servicio (enlazadas por traza con Requisitos)
+    const rq = { total: 0, verificados: 0, fallidos: [], sinAprobar: [] };
+    for (const cid of lista(h.capacidades)) {
+      const rs = lista(RC[cid]); if (!rs.length) continue;
+      fuentes.push(true);
+      const ok = rs.filter(r => r.verificado).length, fa = rs.filter(r => r.fallido);
+      rq.total += rs.length; rq.verificados += ok;
+      info.push({ clave: 'cap:' + cid, texto: `${cid}: verificados ${ok} de ${rs.length}${fa.length ? `, ${fa.length} fallidos` : ''}`, fecha: null });
+      for (const r of fa) if (!rq.fallidos.includes(r.id)) { rq.fallidos.push(r.id); info.push({ clave: 'reqfallo:' + r.id, texto: `${r.id}: verificación fallida`, fecha: null }); }
+      for (const r of rs.filter(r => !r.aprobado)) if (!rq.sinAprobar.includes(r.id)) rq.sinAprobar.push(r.id);
+      for (const r of rs.filter(r => r.revBaseline != null && r.rev !== r.revBaseline)) info.push({ clave: `reqcambio:${r.id}:${r.rev}`, texto: `${r.id} ha cambiado desde la baseline (rev ${r.revBaseline} → ${r.rev})`, fecha: null, novedad: true });
+    }
     const crudo = max(...fac.map(f => f.fecha)), fechaPosible = max(hoy, crudo), bloqueante = bloq.length > 0;
     const umbral = sumarMeses(h.fecha, -margenMeses), hecho = h.fecha <= hoy && !bloqueante && (!crudo || crudo <= hoy);
     // Cumplido con retraso: todo está hecho, pero terminó después de la fecha objetivo
     let estado = hecho ? (!crudo || crudo <= h.fecha ? 'cumplido' : 'cumplido-tarde')
       : bloqueante || fechaPosible > h.fecha ? 'no-entra' : fechaPosible > umbral ? 'riesgo' : 'entra';
     if (calCompleta) { if (estado !== 'cumplido-tarde') estado = 'cumplido'; } else if (cal.length && estado.startsWith('cumplido')) estado = 'no-entra';
+    if (rq.total) {
+      const enMargen = h.fecha > hoy && hoy >= umbral;
+      if (h.fecha <= hoy && rq.verificados < rq.total) estado = 'no-entra';
+      else if (estado === 'entra' && (rq.fallidos.length || (enMargen && rq.sinAprobar.length))) estado = 'riesgo';
+      if (enMargen) rq.sinAprobar.forEach(id => info.push({ clave: 'reqsinaprobar:' + id, texto: `${id} sin aprobar`, fecha: null }));
+    }
     const causas = [...bloq, ...fac.filter(f => f.fecha > umbral).sort((a, b) => b.fecha.localeCompare(a.fecha)), ...info];
     const origen = !fuentes.length || fuentes.every(x => !x) ? 'previsto' : fuentes.every(Boolean) ? 'real' : 'mixto';
     resH[h.id] = { estado, fechaPosible: estado === 'cumplido-tarde' ? crudo : fechaPosible, causas, origen, bloqueante };
@@ -165,8 +183,12 @@ export function evaluar(ds, ctx) {
 
 // ---------------------------------------------------------------- datos reales de los demás módulos
 /* Trazas activas road:<id> ↔ plan:/vv:/cal: (en cualquier sentido) y los resúmenes públicos → datos reales por id de Roadmap. */
-export function construirReales({ enlaces = [], pbs = null, vv = null, cal = null } = {}) {
+export function construirReales({ enlaces = [], pbs = null, vv = null, cal = null, req = null } = {}) {
   const out = { nodos: {}, ensayos: {}, hitos: {} }, vistos = new Set(), add = (k, id, x) => { (out[k][id] ||= []).push(x); };
+  // Requisitos: el enlazado y todo lo que cuelga de él; los rechazados y eliminados no cuentan
+  const reqOk = req?.formato === 'vertice-requisitos-resumen', reqs = reqOk ? lista(req.requisitos) : [];
+  if (reqOk) out.capacidades = {};
+  const conHijos = id => { const ids = [id]; for (let i = 0; i < ids.length; i++) for (const r of reqs) if (r.padre === ids[i] && !ids.includes(r.id)) ids.push(r.id); return ids; };
   const pbsN = new Map((pbs?.formato === 'vertice-pbs-resumen' ? lista(pbs.nodos) : []).map(n => [String(n.id), n]));
   const vvE = new Map(lista(vv?.ensayos).map(t => [String(t.id), t]));
   const calOk = cal?.formato === 'vertice-calificacion-resumen', calEl = new Map((calOk ? lista(cal.elementos) : []).map(e => [e.ref, e]));
@@ -179,6 +201,10 @@ export function construirReales({ enlaces = [], pbs = null, vv = null, cal = nul
     else if (o.startsWith('vv:')) { const t = vvE.get(o.slice(3)); if (!t) continue;
       const u = lista(vv.ejecuciones).filter(x => x.ensayo === t.id && fechaValida(x.fecha)).sort((a, b) => a.fecha.localeCompare(b.fecha)).at(-1);
       add('ensayos', id, { ref: o, nombre: t.nombre || t.id, st: t.st || '', ultima: u ? { fecha: u.fecha, lvl: u.lvl || null } : null }); }
+    else if (o.startsWith('req:') && reqOk) {
+      for (const rid of conHijos(o.slice(4))) { const r = reqs.find(x => x.id === rid); if (!r || r.estado === 'Eliminado' || r.estado === 'Rechazado') continue;
+        if ((out.capacidades[id] ||= []).some(x => x.id === r.id)) continue;
+        out.capacidades[id].push({ id: r.id, verificado: !!r.verificado, fallido: !!r.fallido, aprobado: r.estado === 'Aprobado', rev: r.rev, revBaseline: r.revBaseline ?? null }); } }
     else if (o.startsWith('cal:') && calOk) {
       // Un elemento (con lo que cuelga de él), un programa entero o un requisito suelto de la base
       const e = calEl.get(o), prog = lista(cal.programas).find(x => (x.ref || 'cal:' + x.id) === o), item = lista(cal.items).find(i => i.ref === o);
@@ -194,7 +220,7 @@ export function construirReales({ enlaces = [], pbs = null, vv = null, cal = nul
 export const huella = h => h.estado + '|' + h.causas.map(c => c.clave).sort().join(',');
 /* Hitos con novedad: sin revisar y en riesgo o sin entrar, o con una huella distinta de la revisada. */
 export function novedades(ev, revisado = {}) {
-  return Object.entries(ev?.hitos || {}).filter(([id, h]) => revisado[id] === undefined ? (h.estado === 'riesgo' || h.estado === 'no-entra') : revisado[id] !== huella(h)).map(([id]) => id);
+  return Object.entries(ev?.hitos || {}).filter(([id, h]) => revisado[id] === undefined ? (h.estado === 'riesgo' || h.estado === 'no-entra' || h.causas.some(c => c.novedad)) : revisado[id] !== huella(h)).map(([id]) => id);
 }
 
 // ---------------------------------------------------------------- decisiones de iteración

@@ -62,6 +62,16 @@ Lo que se enlaza por traza con los demás módulos sustituye a lo previsto en Ro
 - **Planificación (PBS)**: un nodo enlazado con un nodo de la PBS (`road:N-EOIR` ↔ `plan:P-EOIR`) toma su fecha de fin y su avance. Si no está terminado, el nodo no está listo antes de esa fecha (o de hoy, si ya debía haber terminado); la causa dice «la PBS prevé el fin el …» o «en la PBS estaba previsto el … y va con retraso».
 - **V&V**: un ensayo enlazado con una actividad de V&V (`vv:ACT-12` → `road:E-INS-Q`) toma el estado de la actividad en V&V. También vale una actividad enlazada con la infraestructura o con una de sus ventanas (`road:INF-SIL`), si esa infraestructura tiene un solo ensayo sin actividad propia; si tiene varios, el hito avisa de que hay que enlazarla con el ensayo concreto. Si la actividad está en **fallo** o con resultado **degradado**, el ensayo se vuelve a colocar en una ventana posterior a esa ejecución; si está correcta (o con desviación o concesión), se da por **hecho** y deja de ocupar ventana; si aún no tiene resultado, sigue como previsto.
 - **Calificación**: un hito enlazado con un elemento de Calificación (`road:Q-INS` ↔ `cal:…/el/INS`), con un programa entero (`cal:<programa>`) o con un requisito suelto de la base cuenta los requisitos aplicables cerrados de ese elemento y de los que cuelgan de él (o del programa, o ese requisito). Con todos cerrados el hito queda **Cumplido**; si faltan, la causa dice «Calificación: n de m requisitos cerrados» y el hito no puede darse por cumplido. Si el elemento no tiene requisitos aplicables, la traza no cambia nada y el hito sigue con lo previsto.
+- **Requisitos**: una capacidad enlazada con un requisito (`road:CAP-RNG` ↔ `req:UAV-L0-001`) cuenta ese requisito y todos los que cuelgan de él (sin rechazados ni eliminados), según el resumen que publica Requisitos. En el hito que pone en servicio la capacidad:
+
+  | Situación | Efecto |
+  | --- | --- |
+  | Todo verificado | Solo la línea «CAP-x: verificados n de m» |
+  | Falta verificar, hito futuro | La misma línea, como aviso que no bloquea |
+  | Alguna verificación fallida | Como mínimo **En riesgo**; causa «<req>: verificación fallida» |
+  | Hito pasado sin todo verificado | **No entra** |
+  | Requisito sin aprobar a menos del margen de riesgo de la fecha | **En riesgo** («<req> sin aprobar») |
+  | Requisito cambiado desde la baseline vigente | Aviso y novedad: «<req> ha cambiado desde la baseline (rev a → b)» |
 
 En cada hito, **Datos** indica si se ha evaluado con datos **Reales**, **Previstos** o **Mixtos**; en el cronograma, la línea hasta la fecha posible es continua con datos reales y discontinua con previstos. Cuando los datos reales cambian, el registro de impacto anota qué hitos cambian de estado o de fecha y avisa si alguno empeora. Retirar la traza devuelve el elemento a lo previsto. Encima de la lista de hitos se indica de cuándo son los datos de cada módulo enlazado (sus resúmenes se reescriben cuando cambian) o que aún no ha publicado su resumen.
 
@@ -71,7 +81,7 @@ El escenario se guarda en la carpeta del proyecto (`roadmap/roadmap.json`), con 
 
 ## Relación con los demás módulos
 
-Las familias, los nodos y las decisiones se pueden enlazar desde el panel de trazas de los demás módulos (`road:<id>`): por ejemplo, una familia con su producto de la PBS o un nodo con la actividad de V&V que lo madura. Los nodos enlazados con la PBS, los ensayos enlazados con V&V y los hitos enlazados con Calificación toman sus datos reales (ver *Datos reales*).
+Las familias, los nodos, las capacidades y las decisiones se pueden enlazar desde el panel de trazas de los demás módulos (`road:<id>`): por ejemplo, una familia con su producto de la PBS o un nodo con la actividad de V&V que lo madura. Los nodos enlazados con la PBS, los ensayos enlazados con V&V los hitos enlazados con Calificación y las capacidades enlazadas con Requisitos toman sus datos reales (ver *Datos reales*).
 
 Roadmap usa la tipografía y la paleta de Vértice, en claro y en oscuro según el sistema.
 

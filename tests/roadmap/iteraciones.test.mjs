@@ -319,3 +319,53 @@ test('normalizarIteracion repara una iteración incompleta', () => {
   assert.deepEqual(I.normalizarIteracion({ decisiones: 'x', revisado: [], movimientos: [null, { infra: 'A' }] }), { decisiones: [], revisado: {}, movimientos: [{ infra: 'A' }] });
   const it = { decisiones: [{ id: 'D' }], revisado: { H: 'x' }, movimientos: [] }; assert.deepEqual(I.normalizarIteracion(it), it);
 });
+
+// ---------------------------------------------------------------- 2.0.12: Requisitos en Roadmap
+const RQ = (reqs) => ({ formato: 'vertice-requisitos-resumen', revision: 3, requisitos: reqs.map(([id, x = {}]) => ({ ref: 'req:' + id, uid: 'u' + id, id, titulo: id, estado: 'Aprobado', rev: 1, padre: null, revBaseline: null, verificado: true, fallido: false, planes: [], ...x })) });
+const TR = [{ de: 'road:CAP-1', a: 'req:R-1', activo: true }, { de: 'req:R-9', a: 'road:CAP-1', activo: false }];
+
+test('construirReales: requisitos de la capacidad con sus descendientes, sin rechazados ni eliminados', () => {
+  const req = RQ([['R-1'], ['R-2', { padre: 'R-1', verificado: false }], ['R-3', { padre: 'R-2', fallido: true, verificado: false }], ['R-4', { padre: 'R-1', estado: 'Eliminado' }], ['R-9']]);
+  const R = I.construirReales({ enlaces: TR, req });
+  assert.deepEqual(R.capacidades['CAP-1'].map(r => r.id), ['R-1', 'R-2', 'R-3']);
+  assert.deepEqual(R.capacidades['CAP-1'][2], { id: 'R-3', verificado: false, fallido: true, aprobado: true, rev: 1, revBaseline: null });
+  assert.equal(I.construirReales({ enlaces: TR }).capacidades, undefined, 'sin resumen de Requisitos no hay dato');
+});
+
+const conCap = (fecha, reqs, hoy = CTX.hoy) => I.evaluar(esc({ incrementos: [H('H-1', fecha, { capacidades: ['CAP-1'] })] }), { ...CTX, hoy, reales: I.construirReales({ enlaces: TR, req: RQ(reqs) }) }).hitos['H-1'];
+
+test('capacidad toda verificada: nada que añadir salvo la línea de la capacidad', () => {
+  const h = conCap('2029-01-01', [['R-1']]);
+  assert.equal(h.estado, 'entra'); assert.equal(h.origen, 'real');
+  assert.ok(h.causas.some(c => c.texto === 'CAP-1: verificados 1 de 1'));
+});
+
+test('falta verificar en un hito futuro: aviso que no bloquea', () => {
+  const h = conCap('2029-01-01', [['R-1', { verificado: false }]]);
+  assert.equal(h.estado, 'entra'); assert.ok(h.causas.some(c => c.texto === 'CAP-1: verificados 0 de 1'));
+});
+
+test('verificación fallida: como mínimo en riesgo', () => {
+  const h = conCap('2029-01-01', [['R-1', { verificado: false, fallido: true }]]);
+  assert.equal(h.estado, 'riesgo');
+  assert.ok(h.causas.some(c => c.texto === 'R-1: verificación fallida'));
+  assert.ok(h.causas.some(c => c.texto === 'CAP-1: verificados 0 de 1, 1 fallidos'));
+});
+
+test('hito pasado sin todo verificado: no entra', () => {
+  assert.equal(conCap('2026-12-01', [['R-1', { verificado: false }]]).estado, 'no-entra');
+  assert.equal(conCap('2026-12-01', [['R-1']]).estado, 'cumplido');
+});
+
+test('requisito sin aprobar dentro del margen de riesgo: en riesgo; fuera del margen, no', () => {
+  const h = conCap('2027-01-20', [['R-1', { estado: 'En revisión' }]]);
+  assert.equal(h.estado, 'riesgo'); assert.ok(h.causas.some(c => c.texto === 'R-1 sin aprobar'));
+  assert.equal(conCap('2029-01-01', [['R-1', { estado: 'En revisión' }]]).estado, 'entra');
+});
+
+test('requisito cambiado desde la baseline: aviso y novedad', () => {
+  const h = conCap('2029-01-01', [['R-1', { rev: 3, revBaseline: 2 }]]);
+  assert.equal(h.estado, 'entra');
+  assert.ok(h.causas.some(c => c.texto === 'R-1 ha cambiado desde la baseline (rev 2 → 3)'));
+  assert.deepEqual(I.novedades({ hitos: { 'H-1': h } }), ['H-1']);
+});

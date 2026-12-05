@@ -89,7 +89,7 @@ La matriz que piden las auditorías, siempre al día con lo que publican V&V y l
 - **Base**: la versión actual o una baseline cerrada. Con una baseline se ven el texto y los planes de la baseline, el estado de verificación actual, y se marca la revisión actual si el requisito ha cambiado.
 - **Solo huecos** y el filtro de texto acotan la tabla. **Exportar CSV** (para Excel: UTF-8, separador «;») e **Imprimir / PDF** salen con la cabecera de proyecto, base, fecha y autor.
 
-Requisitos publica además un **resumen** (`requisitos/resumen.json`) con el estado y la verificación de cada requisito, para los demás módulos (Roadmap). Se actualiza solo cuando cambia, mientras lo tiene abierto alguien con rol en Requisitos.
+Requisitos publica además un **resumen** (`requisitos/resumen.json`) con el estado y la verificación de cada requisito, para los demás módulos: Roadmap lo usa para las capacidades enlazadas. Se actualiza solo cuando cambia, mientras lo tiene abierto alguien con rol en Requisitos.
 
 ## Publicación, conflictos y copias
 
@@ -139,7 +139,7 @@ Requisitos es el punto de partida: lo que aquí se aprueba es lo que los demás 
 | **V&V** | V&V trabaja siempre sobre los requisitos de este módulo. Los nuevos o cambiados llegan solos; los cambiados aparecen en V&V como «por revisar» y sus resultados como **Re-verificar**. Los criterios definidos aquí se copian a las actividades. V&V sugiere el estado VV de cada plan y el Revisor de Requisitos lo confirma. | Vínculo automático, **Petición de verificación** (Requisitos → V&V) y **Solicitud de cambio** (V&V → Requisitos) por el buzón |
 | **Planificación** | Cada requisito se puede enlazar con el nodo de la PBS que lo implementa. | Traza desde la ficha del requisito o del nodo |
 | **Calificación** | Un requisito puede respaldar un requisito normativo de la base de calificación. | Traza desde cualquiera de las dos fichas |
-| **Roadmap** | Un requisito se puede enlazar con una familia, un nodo tecnológico o una decisión del roadmap. | Traza |
+| **Roadmap** | Un requisito se puede enlazar con una familia, un nodo tecnológico, una capacidad o una decisión del roadmap. Enlazado con una capacidad, su verificación (y la de los que cuelgan de él) cuenta en el hito que la pone en servicio. | Traza y resumen publicado |
 
 El panel **Trazas** de la ficha del requisito muestra todo lo enlazado, con su estado en su módulo y un enlace directo para abrirlo. Si el objeto enlazado cambia de versión, la traza queda **por revisar**.
 
