@@ -30,7 +30,7 @@ export async function recordEvents(P,base,items){
     bk.eventos.push(ev); SYNC.lastEvH=ev.h;
   }
   const bk=SYNC.evBucket, path=base+"/eventos/"+bk.id, body={id:bk.id,sesion:SYNC.sess,eventos:bk.eventos};
-  SYNC.q.set(path,{body,j:stable(body)}); drain();
+  if(SYNC.cola){SYNC.cola.poner(path,body,stable(body)); drain();}
 }
 export async function verifyAudit(){
   UI.audBusy=true; renderAll();

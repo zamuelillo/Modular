@@ -19,11 +19,11 @@ export function backupProject(P,motivo){
   if(P&&P._tut) return null;
   const json=JSON.stringify(P);
   const rec={id:new Date().toISOString().replace(/[:.]/g,"-")+"-"+Math.random().toString(36).slice(2,5),pid:P.id||"",nombre:(P.proyecto||{}).nombre||"",fecha:new Date().toISOString(),motivo,esquema:P.schema||0,sha256:sha256(json),bytes:json.length};
-  if(SYNC.mode==="db"&&P.id&&P.id!=="__loading"){
+  if(SYNC.mode==="db"&&SYNC.cola&&P.id&&P.id!=="__loading"){
     const base=projBase(P)+"/copias", parts=[];
     for(let i=0;i<json.length;i+=COPIA_CHUNK) parts.push(json.slice(i,i+COPIA_CHUNK));
-    parts.forEach((d,i)=>SYNC.q.set(base+"/"+rec.id+"-p"+i,{body:{i,data:d},j:"copia"}));
-    SYNC.q.set(base+"/"+rec.id,{body:Object.assign({},rec,{partes:parts.length}),j:"copia"});
+    parts.forEach((d,i)=>SYNC.cola.poner(base+"/"+rec.id+"-p"+i,{i,data:d},"copia"));
+    SYNC.cola.poner(base+"/"+rec.id,Object.assign({},rec,{partes:parts.length}),"copia");
     drain(); setTimeout(()=>pruneBackups(P),4000); return rec;
   }
   try{

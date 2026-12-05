@@ -9,7 +9,7 @@ import {
   clone, demoRoles, // 05-esquema.js
   backupProject, // 06-copias.js
   markDirty, // 08-indices.js
-  askConfirm, closeModal, renderModal, // 09-gestion.js
+  askConfirm, closeModal, renderModal, syncLog, // 09-gestion.js
   renderAll, // 10-render.js
   toast, // 30-cripto.js
   fmtFecha, fmtHora, idbGet, newPid, // 38-persistencia.js
@@ -61,12 +61,17 @@ export async function conectarCarpeta(){
   if(!DESK.who){ DESK.err="No se ha podido leer tu cuenta: vuelve a abrir Vértice."; setSt(); renderAll(); return; }
   const root=sepJoin(P,"vv");
   DESK.root=root; DESK.carpeta=true; DESK.sinProyecto=false;
-  const db=V.abrirColeccion(io,root,{quien:()=>DESK.who,cliente:DESK.client,sondeoMs:DESK.pollMs,pendiente:p=>SYNC.q.has(p),
+  /* Almacén común del motor colección (2.0.16): la cola de escritura es la del motor y los conflictos van a vertice/conflictos/. */
+  if(DESK.alm) try{DESK.alm.parar();}catch(e){}   // al volver a conectar no quedan dos almacenes leyendo
+  const alm=V.abrirAlmacen({io,P,modulo:"vv",ident:{cuenta:DESK.who,equipo:DESK.client},motor:"coleccion",carpeta:root,sondeoExterno:true,
     alConflicto:r=>{DESK.conflicts.unshift(r); deskConflictToast(r);},
-    alCambioEstado:()=>{DESK.err=db.estado.error?deskErrText(db.estado.error):""; DESK.copies=db.estado.copias; setSt();}});
-  DESK.db=db;
+    alEscribir:x=>syncLog(x.op,x.ruta,x.ok,x.error)});
+  const db=alm.coleccion;
+  alm.on("estado",()=>{DESK.err=db.estado.error?deskErrText(db.estado.error):""; DESK.copies=db.estado.copias; setSt();});
+  await alm.iniciar();
+  DESK.alm=alm; DESK.db=db; SYNC.cola=alm.cola; SYNC.sent=alm.cola.enviados;
   SYNC.user={id:async()=>"pc:"+DESK.who,profiles:async ids=>Object.fromEntries(ids.map(i=>[i,{name:V.PR.nombreDe(VINC.reg,String(i).replace(/^pc:/,""),String(i).replace(/^pc:/,""))}]))};
-  await useDB(db,"pc:"+DESK.who);
+  await useDB(alm.leer(),"pc:"+DESK.who);
   try{const old=await db.collection("conflictos").get(); DESK.conflicts=old.docs.map(d=>Object.assign({id:d.id},d.data())).filter(x=>x&&x.k).sort((a,b)=>a.ts<b.ts?1:-1);}catch(e){}
   await deskMigrarSiVacia(io,P);
 }
@@ -126,7 +131,7 @@ export async function deskApplyMine(id){const r=DESK.conflicts.find(x=>x.id===id
   if(a.length===2){ if(r.mia) META_KEYS.forEach(k=>{if(k in r.mia) P[k]=r.mia[k];}); }
   else if(COLLS.includes(a[2])){ const arr=P[a[2]]=P[a[2]]||[]; const i=arr.findIndex(x=>encId(x.id)===a[3]); if(r.mia){const o=JSON.parse(JSON.stringify(r.mia)); delete o.orden; if(i>=0) arr[i]=o; else arr.push(o);} else if(i>=0) arr.splice(i,1); }
   await deskDismiss(id,true); markDirty(); if(P===S) persist(); else syncProject(P); renderAll(); renderModal(); toast("Versión aplicada.");}
-export async function deskDismiss(id,quiet){const i=DESK.conflicts.findIndex(x=>x.id===id); if(i<0) return; try{await VINC.io.borrar(DESK.db.base+"/conflictos/"+fname(id));}catch(e){} DESK.conflicts.splice(i,1); if(!quiet){renderModal(); setSt();}}
+export async function deskDismiss(id,quiet){const i=DESK.conflicts.findIndex(x=>x.id===id); if(i<0) return; try{await DESK.alm.resolver(id);}catch(e){} DESK.conflicts.splice(i,1); if(!quiet){renderModal(); setSt();}}
 export function deskPanel(){ if(!DESK.carpeta) return ""; DESK.lastScan=DESK.db&&DESK.db.estado.ultimaLectura;
   const cf=DESK.conflicts.map(r=>`<div class="row" style="cursor:default;display:block"><b>${esc(deskLabel(r.k))}</b> <span class="muted" style="font-size:12px">· ${esc(r.accion==="borrar"?"intentaste borrarlo":"tu cambio")} ${esc(fmtFecha(r.ts))}${r.suyaPor?` · versión vigente de ${esc(r.suyaPor)}`:""}</span>
     <div class="toolbar" style="margin-top:6px"><button class="btn sm" data-accion="deskApplyMine('${esc(r.id)}')">${r.mia?"Aplicar mi versión":"Borrarlo igualmente"}</button><button class="btn sm" data-accion="deskDismiss('${esc(r.id)}')">Descartar la mía</button></div></div>`).join("");

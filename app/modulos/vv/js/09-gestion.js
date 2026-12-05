@@ -13,7 +13,7 @@ import {
   chkDialog, // 37-configuracion.js
   persPanel, // 38-persistencia.js
   deskDialog, deskPanel, // 41-escritorio.js
-  COLLS, SYNC, loadFull, projBase, syncProject, // 40-sync.js
+  COLLS, SYNC, loadFull, projBase, syncProject, vvEstado, // 40-sync.js
   bandejaDialog, identidadDialog, pedirCambioDialog, vinculoDialog, // 42-vinculo.js
 } from './vv.js';
 exponer(__este);
@@ -35,19 +35,19 @@ export function syncDialog(){
   if(SYNC.mode!=="db"){
     return `<div class="note h-gris"><b>Guardado en este equipo.</b> No hay un proyecto activo con carpeta: elígelo en la pantalla inicial. Los cambios se guardan en la base de datos local del navegador (IndexedDB) y, si vinculas una carpeta, también en disco; no los ve nadie más.</div>
       <dl class="meta"><dt>Proyectos locales</dt><dd>${DB.proyectos.length}</dd><dt>Tamaño aproximado</dt><dd>${Math.round(JSON.stringify(DB).length/1024)} KB</dd><dt>Descargas</dt><dd>${SYNC.downloads?"Disponibles":"Del navegador"}</dd></dl>${persPanel()}`;}
-  const base=S.id!=="__loading"?projBase(S):null, pend=[...SYNC.q.entries()];
-  const groups={}; pend.forEach(([p,op])=>{const parts=p.split("/"); const proj=parts[1]; const coll=parts[2]||"datos generales"; const k=(proj===(base||"").split("/")[1]?"":"otro proyecto · ")+coll+(op.del?" (borrar)":""); groups[k]=(groups[k]||0)+1;});
+  const base=S.id!=="__loading"?projBase(S):null, cola=SYNC.cola, pend=cola?cola.rutas().map(p=>[p,cola.pendiente(p)]):[];
+  const groups={}; pend.forEach(([p,op])=>{const parts=p.split("/"); const proj=parts[1]; const coll=parts[2]||"datos generales"; const k=(proj===(base||"").split("/")[1]?"":"otro proyecto · ")+coll+(op&&op.borrar?" (borrar)":""); groups[k]=(groups[k]||0)+1;});
   const synced=base?Object.keys(SYNC.sent).filter(p=>p===base||p.startsWith(base+"/")).length:0;
   const counts=base?COLLS.map(k=>`${k}: ${(S[k]||[]).length}${SYNC.loaded[k]?" ✓":SYNC.loading?" (cargando)":""}`).join(" · "):"—";
-  let st,h; if(SYNC.err){st=SYNC.err; h="rojo";} else if(SYNC.loading){st="Cargando el proyecto desde la carpeta"; h="azul";} else if(SYNC.busy||pend.length||SYNC.timer){st=`Guardando: ${pl(pend.length,"documento","documentos")} pendientes`; h="azul";} else {st="Sincronizado: todos los cambios están guardados"; h="verde";}
+  const E=vvEstado(), st=E.texto+(E.error&&E.error!==E.texto?": "+E.error:""), h=E.h;
   const log=(SYNC.log||[]).slice(-15).reverse();
   return `<div class="note h-${h}"><b>${esc(st)}</b></div>
     <dl class="meta"><dt>Modo</dt><dd>Base de datos compartida (documentos JSON del artefacto)</dd>
       <dt>Proyecto activo</dt><dd>${esc(S.proyecto.nombre)} <span class="mono muted" style="font-size:11.5px">${esc(S.id)}</span></dd>
       <dt>Contenido cargado</dt><dd>${esc(counts)}</dd>
       <dt>Documentos sincronizados</dt><dd>${synced}</dd>
-      <dt>Pendientes de guardar</dt><dd>${pend.length?Object.entries(groups).map(([k,n])=>`${esc(k)}: ${n}`).join(" · "):"Ninguno"}${SYNC.busy?" · escribiendo ahora":""}</dd>
-      <dt>Último guardado correcto</dt><dd>${ago(SYNC.lastOk)}</dd>
+      <dt>Pendientes de guardar</dt><dd>${pend.length?Object.entries(groups).map(([k,n])=>`${esc(k)}: ${n}`).join(" · "):"Ninguno"}${cola&&cola.ocupada?" · escribiendo ahora":""}</dd>
+      <dt>Último guardado correcto</dt><dd>${ago(cola&&cola.ultimoOk||SYNC.lastOk)}</dd>
       <dt>Último cambio recibido</dt><dd>${ago(SYNC.lastRemote)}</dd>
       ${liveRow()}
       <dt>Firmante en esta sesión</dt><dd>${SYNC.sessKey?esc(SYNC.sessKey.nombre):"Ninguno (cambios sin identificar en la auditoría)"}</dd>
@@ -85,7 +85,7 @@ export async function projDelete(pid){
    desaparece de la lista (documento general) y por último se borran sus colecciones, con un repaso final. */
 export async function deleteProjectDB(P){
   SYNC.deleting=SYNC.deleting||new Set(); SYNC.deleting.add(P.id); const base=projBase(P);
-  [...SYNC.q.keys()].forEach(p=>{if(p===base||p.startsWith(base+"/")) SYNC.q.delete(p);});
+  if(SYNC.cola) SYNC.cola.rutas().forEach(p=>{if(p===base||p.startsWith(base+"/")) SYNC.cola.quitar(p);});
   DB.proyectos=DB.proyectos.filter(x=>x!==P); DB.activo=Math.max(0,DB.proyectos.indexOf(S)); renderAll();
   UI.pmProg={pid:P.id,nombre:P.proyecto.nombre,done:0,total:0}; renderModal();
   const del=async p=>{try{await SYNC.db.doc(p).delete();}catch(e){} delete SYNC.sent[p]; UI.pmProg.done++; if(UI.pmProg.done%25===0) renderModal();};

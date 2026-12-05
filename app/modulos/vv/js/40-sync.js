@@ -12,11 +12,12 @@ import {
   allEvents, auditFromChanges, // 34-auditoria.js
   PERS, // 38-persistencia.js
   DESK, connectFolder, // 41-escritorio.js
+  VINCULO, // enlace-motor.js
   TUT, // 29-tutorial.js
 } from './vv.js';
 exponer(__este);
 /* ---------- Datos compartidos de V&V (carpeta del proyecto, colección de sobres del motor) ---------- */
-export const SYNC={sess:Math.random().toString(36).slice(2,8),events:{},sessKey:null,downloads:null,assets:null,mode:"local",db:null,user:null,uid:null,st:"",err:"",sent:{},ord:{},q:new Map(),busy:false,timer:null,unsub:[],listUnsub:null,loading:false,empty:false,deferred:false,pid:null,loaded:{},names:{},localDB:null,down:new Set()};
+export const SYNC={sess:Math.random().toString(36).slice(2,8),events:{},sessKey:null,downloads:null,assets:null,mode:"local",db:null,cola:null,user:null,uid:null,st:"",err:"",sent:{},ord:{},timer:null,unsub:[],listUnsub:null,loading:false,empty:false,deferred:false,pid:null,loaded:{},names:{},localDB:null,down:new Set()};
 export function stable(o){if(Array.isArray(o)) return "["+o.map(stable).join(",")+"]"; if(o&&typeof o==="object") return "{"+Object.keys(o).filter(k=>o[k]!==undefined).sort().map(k=>JSON.stringify(k)+":"+stable(o[k])).join(",")+"}"; return JSON.stringify(o===undefined?null:o);}
 export function encId(id){let x=String(id).replace(/[^A-Za-z0-9_\-.~:@+]/g,c=>"~"+c.charCodeAt(0).toString(16).padStart(2,"0")); if(!x||x==="."||x==="..") x="~"+x; return x;}
 export const COLLS=["requisitos","ensayos","ejecuciones","firmantes","ncs"];
@@ -26,43 +27,41 @@ export function projDocs(P){const base=projBase(P), out={};
   out[base]={id:P.id,proyecto:P.proyecto,niveles:P.niveles,params:P.params,plantillas:P.plantillas,roles:P.roles,aeronaves:P.aeronaves,subsistemas:P.subsistemas,rolesFirma:P.rolesFirma||null,schema:P.schema||0,archivado:P.archivado||null,campanas:P.campanas||[],tierra:P.tierra||null,vinculo:P.vinculo||null,listas:P.listas||[]};
   COLLS.forEach(k=>(P[k]||[]).forEach((x,i)=>{out[base+"/"+k+"/"+encId(x.id)]=Object.assign({},x,{orden:i});}));
   return out;}
-export function setSt(){const el=document.getElementById("syncst"); if(!el) return;
+/* Estado de los datos de V&V con el indicador común del motor (motor/interfaz/estado.js): chip #syncst y ventana de
+   sincronización. Sin carpeta (modo local) conserva sus textos propios. → { fase, texto, h, error } */
+const COLOR_FASE={ok:"verde",inicio:"azul",guardando:"azul",pendiente:"azul",conflicto:"ambar","sin-conexion":"rojo",error:"rojo","sin-datos":"gris","solo-lectura":"gris"};
+export function vvEstado(){
   if(SYNC.err&&SYNC.down&&!SYNC.down.size&&/^Conexión con la carpeta del proyecto interrumpida/.test(SYNC.err)) SYNC.err="";
-  let t, h;
-  if(SYNC.mode!=="db"){const lk=typeof PERS!=="undefined"&&PERS.dir&&PERS.dirPerm==="granted"; t=lk?`Guardado en este equipo y en la carpeta ${PERS.dirName}`:(typeof PERS!=="undefined"&&PERS.dir?"Guardado en este equipo · carpeta pendiente de permiso":"Guardado en este equipo (sin copia en disco)"); h=lk?"verde":"gris";}
-  else if(typeof DESK!=="undefined"&&DESK.carpeta&&DESK.err){t="Carpeta del proyecto · no se puede leer"; h="rojo";}
-  else if(SYNC.err){t=SYNC.err; h="rojo";}
-  else if(SYNC.loading){t="Carpeta del proyecto"+" · cargando…"; h="azul";}
-  else if(SYNC.busy||SYNC.q.size||SYNC.timer){t="Carpeta del proyecto"+" · guardando…"+(SYNC.q.size>20?` (${SYNC.q.size} pendientes)`:""); h="azul";}
-  else if(typeof DESK!=="undefined"&&DESK.carpeta&&DESK.conflicts.length){t=`Carpeta del proyecto · ${DESK.conflicts.length} conflicto${DESK.conflicts.length>1?"s":""}`; h="ambar";}
-  else {t="Carpeta del proyecto"+" · sincronizado"; h="verde";}
-  el.className="chip syncbtn h-"+h; el.textContent=t; el.title=t+" · pulsa para ver el estado"; if(UI.modal==="sync") renderModal();}
+  if(SYNC.mode!=="db"){const lk=typeof PERS!=="undefined"&&PERS.dir&&PERS.dirPerm==="granted";
+    return {fase:"local",texto:lk?`Guardado en este equipo y en la carpeta ${PERS.dirName}`:(typeof PERS!=="undefined"&&PERS.dir?"Guardado en este equipo · carpeta pendiente de permiso":"Guardado en este equipo (sin copia en disco)"),h:lk?"verde":"gris",error:""};}
+  const alm=typeof DESK!=="undefined"&&DESK.alm, conflictos=typeof DESK!=="undefined"?DESK.conflicts.length:0;
+  let e;
+  if(typeof DESK!=="undefined"&&DESK.carpeta&&DESK.err) e={fase:"sin-conexion",error:DESK.err};
+  else if(SYNC.err) e={fase:"error",texto:SYNC.err,error:SYNC.err};
+  else if(SYNC.loading) e={fase:"inicio",texto:"Cargando…"};
+  else if(alm){e={...alm.estado,conflictos}; if(e.fase==="ok"&&SYNC.timer) e.fase="guardando"; if(e.fase==="ok"&&conflictos) e.fase="conflicto";}
+  else e={fase:"inicio"};
+  return {fase:e.fase,texto:V_TXT(e),h:COLOR_FASE[e.fase]||"gris",error:e.error||""};
+}
+const V_TXT=e=>VINCULO.textoEstado(e);
+export function setSt(){const el=document.getElementById("syncst"); if(!el) return;
+  const e=vvEstado(), t=e.texto;
+  el.className="chip syncbtn h-"+e.h; el.textContent=t; el.title=t+(e.error&&e.error!==t?" · "+e.error:"")+" · pulsa para ver el estado"; if(UI.modal==="sync") renderModal();}
 export function syncProject(P){
   if(P&&P._tut) return;
   if(SYNC.mode!=="db"||!P||P.id==="__loading") return;
   const docs=projDocs(P), base=projBase(P);
-  const prevJ=p=>{const q=SYNC.q.get(p); return q?(q.del?null:q.j):(SYNC.sent[p]??null);}; const evs=[];
-  Object.entries(docs).forEach(([p,b])=>{const j=stable(b); const pj=prevJ(p); if(pj!==j){evs.push({p,old:pj,neu:j}); SYNC.q.set(p,{body:b,j});}});
-  Object.keys(SYNC.sent).forEach(p=>{if(p.startsWith(base+"/")&&COLLS.includes(p.slice(base.length+1).split("/")[0])&&!(p in docs)&&!(SYNC.q.has(p)&&SYNC.q.get(p).del)){evs.push({p,old:prevJ(p),neu:null}); SYNC.q.set(p,{del:true});}});
+  const cola=SYNC.cola; if(!cola) return;
+  const prevJ=p=>{const q=cola.pendiente(p); return q?(q.borrar?null:q.j):(SYNC.sent[p]??null);}; const evs=[];
+  Object.entries(docs).forEach(([p,b])=>{const j=stable(b); const pj=prevJ(p); if(pj!==j){evs.push({p,old:pj,neu:j}); cola.poner(p,b,j);}});
+  Object.keys(SYNC.sent).forEach(p=>{if(p.startsWith(base+"/")&&COLLS.includes(p.slice(base.length+1).split("/")[0])&&!(p in docs)&&!(cola.pendiente(p)&&cola.pendiente(p).borrar)){evs.push({p,old:prevJ(p),neu:null}); cola.borrar(p);}});
   auditFromChanges(P,base,evs);
   COLLS.forEach(k=>(P[k]||[]).forEach((x,i)=>{(SYNC.ord[k]=SYNC.ord[k]||{})[x.id]=i;}));
   drain();
 }
-export async function drain(){
-  if(SYNC.busy) return; SYNC.busy=true; setSt();
-  while(SYNC.q.size){
-    const [p,op]=SYNC.q.entries().next().value;
-    try{ if(op.del) await SYNC.db.doc(p).delete(); else await SYNC.db.doc(p).set(JSON.parse(JSON.stringify(op.body)));
-      if(SYNC.q.get(p)===op) SYNC.q.delete(p); if(op.del) delete SYNC.sent[p]; else SYNC.sent[p]=op.j; SYNC.err=""; syncLog(op.del?"borrar":"guardar",p,true);
-    }catch(err){ const c=err&&err.code;
-      if(c==="unavailable"&&!op.retried){op.retried=true; await new Promise(r=>setTimeout(r,700+Math.random()*900)); continue;}
-      if(c==="resource_exhausted"&&(op.tries||0)<6){op.tries=(op.tries||0)+1; await new Promise(r=>setTimeout(r,1500*op.tries)); continue;}
-      if(SYNC.q.get(p)===op) SYNC.q.delete(p); syncLog(op.del?"borrar":"guardar",p,false,c);
-      SYNC.err=c==="invalid_argument"?"No se pudo guardar: sin permiso de escritura o documento demasiado grande":c==="quota_exceeded"?"Base de datos llena: "+(err.message||""):c==="revoked"?"Acceso a la base de datos retirado":"No se pudo guardar ("+(c||"error")+")";
-    }
-  }
-  SYNC.busy=false; setSt();
-}
+/* La cola de escritura es la del motor colección (2.0.16): si la carpeta falla, lo pendiente se conserva y se reintenta en
+   la siguiente lectura del sondeo común (antes se descartaba tras un reintento). */
+export function drain(){ if(!SYNC.cola) return Promise.resolve(); setSt(); return SYNC.cola.vaciar().then(setSt); }
 export function isEditing(){const a=document.activeElement; return a&&["INPUT","TEXTAREA","SELECT"].includes(a.tagName)&&a.type!=="checkbox"&&a.type!=="radio";}
 export function scheduleRender(){if(isEditing()){SYNC.deferred=true; return;} renderAll();}
 document.addEventListener("focusout",()=>{if(SYNC.deferred) setTimeout(()=>{if(SYNC.deferred&&!isEditing()){SYNC.deferred=false; renderAll();}},60);});
@@ -76,12 +75,12 @@ export function listenProject(P){
   COLLS.forEach(k=>{
     const u=SYNC.db.collection(base+"/"+k).onSnapshot(snap=>{ if(!P[k]) P[k]=[];
       if(SYNC.pid!==P.id) return; if(SYNC.down.delete(k)) setSt(); let changed=false; const ord=SYNC.ord[k]=SYNC.ord[k]||{};
-      snap.docChanges().forEach(ch=>{const p=base+"/"+k+"/"+ch.doc.id; const q=SYNC.q.get(p);
+      snap.docChanges().forEach(ch=>{const p=base+"/"+k+"/"+ch.doc.id; const q=SYNC.cola&&SYNC.cola.pendiente(p);
         if(ch.type==="removed"){ if(q) return; if(p in SYNC.sent){delete SYNC.sent[p]; const n=P[k].length; P[k]=P[k].filter(x=>encId(x.id)!==ch.doc.id); if(P[k].length!==n) changed=true;} return; }
         const d=ch.doc.data(); if(!d) return; const j=stable(d); const i=P[k].findIndex(x=>encId(x.id)===ch.doc.id);
         /* Pendiente de guardar: se ignora, salvo que sea nuestra propia escritura llegando a un proyecto que aún no la tiene
            (al sembrar o copiar un proyecto, el aviso puede llegar antes de que la cola lo dé por guardado y no se repite). */
-        if(q&&(q.del||q.j!==j||i>=0)) return;
+        if(q&&(q.borrar||q.j!==j||i>=0)) return;
         if(SYNC.sent[p]===j&&i>=0) return; SYNC.sent[p]=j;
         const obj=JSON.parse(JSON.stringify(d)); ord[obj.id]=typeof obj.orden==="number"?obj.orden:1e9; delete obj.orden;
         if(i>=0) P[k][i]=obj; else P[k].push(obj); changed=true;});
@@ -117,9 +116,9 @@ export async function useDB(db,uid){
     snap.docs.forEach(d=>{const p="proyectos/"+d.id; const m=JSON.parse(JSON.stringify(d.data()||{})); if(!m.id) return; if(SYNC.deleting&&SYNC.deleting.has(m.id)){SYNC.db.doc(p).delete().catch(()=>{}); return;} const j=stable(m);
       let P=DB.proyectos.find(x=>x.id===m.id);
       if(!P){P=Object.assign({requisitos:[],ensayos:[],ejecuciones:[],firmantes:[],_partial:true},m);}
-      else if(!SYNC.q.has(p)&&SYNC.sent[p]!==j){markDirty(); META_KEYS.forEach(k=>{if(k in m) P[k]=m[k]; else delete P[k];}); if(P===S&&!SYNC.loading&&(P.schema||0)<SCHEMA_VERSION){SYNC.sent[p]=j; migrateP(P); persist();}}
-      if(!SYNC.q.has(p)) SYNC.sent[p]=j; list.push(P);});
-    DB.proyectos.forEach(P=>{if(!list.includes(P)&&SYNC.q.has(projBase(P))) list.push(P);});
+      else if(!SYNC.cola.pendiente(p)&&SYNC.sent[p]!==j){markDirty(); META_KEYS.forEach(k=>{if(k in m) P[k]=m[k]; else delete P[k];}); if(P===S&&!SYNC.loading&&(P.schema||0)<SCHEMA_VERSION){SYNC.sent[p]=j; migrateP(P); persist();}}
+      if(!SYNC.cola.pendiente(p)) SYNC.sent[p]=j; list.push(P);});
+    DB.proyectos.forEach(P=>{if(!list.includes(P)&&SYNC.cola.pendiente(projBase(P))) list.push(P);});
     list.sort((a,b)=>String(a.proyecto&&a.proyecto.nombre).localeCompare(String(b.proyecto&&b.proyecto.nombre)));
     DB.proyectos=list;
     SYNC.empty=!list.length&&!snap.metadata.fromCache; SYNC.primeraLista=true;
