@@ -137,7 +137,8 @@ function dialogo(html) {
   m.querySelectorAll('[data-x]').forEach(b => b.onclick = cerrar);
   return { m, cerrar, q: s => m.querySelector(s) };
 }
-/* Diagnóstico de la sincronización del proyecto: resúmenes publicados, peticiones sin atender y copias de OneDrive. */
+/* Diagnóstico de la sincronización del proyecto: resúmenes publicados, peticiones sin atender, conflictos de datos y
+   copias de OneDrive. */
 async function diagnostico() {
   const d = dialogo('<h2>Diagnóstico de sincronización</h2><p class="mono">Leyendo la carpeta del proyecto…</p>');
   const r = await DG.diagnosticoProyecto(X.io, X.P).catch(e => ({ error: e.message }));
@@ -146,6 +147,7 @@ async function diagnostico() {
   d.m.querySelector('[role=dialog]').innerHTML = `<h2>Diagnóstico de sincronización</h2>
     <h3>Lo que publica cada módulo</h3><ul class="diag-mod">${r.modulos.filter(m => m.resumen).map(m => `<li><b>${esc(m.nombre)}</b>: ${m.publicado ? 'actualizado el ' + esc(f(m.generado)) : '<span class="err">sin publicar</span> (se publica al abrir el módulo con permiso de edición)'}</li>`).join('')}</ul>
     <h3>Peticiones y solicitudes sin atender (${r.pendientes.length})</h3>${r.pendientes.length ? `<ul class="diag-pend">${r.pendientes.map(p => `<li>${esc(p.tipo === 'peticion' ? 'Petición' : p.tipo === 'cambio' ? 'Solicitud de cambio' : p.tipo)} de ${esc(MOD.modulo(p.de)?.nombre || p.de)} para ${esc(MOD.modulo(p.para)?.nombre || p.para)}${p.requisito ? ' · <span class="mono">' + esc(p.requisito) + '</span>' : ''} · ${esc(p.por)} · hace ${p.dias} día${p.dias === 1 ? '' : 's'}</li>`).join('')}</ul>` : '<p>Ninguna.</p>'}
+    <h3>Conflictos de datos (últimos 30 días)</h3>${(r.conflictosDatos || []).length ? `<p>Dos personas cambiaron lo mismo a la vez; cada módulo los muestra para resolverlos.</p><ul class="diag-cdat">${r.conflictosDatos.map(c => `<li><b>${esc(MOD.modulo(c.modulo)?.nombre || c.modulo)}</b>: ${c.n} · el último el ${esc(f(c.ultimo))}</li>`).join('')}</ul>` : '<p>Ninguno.</p>'}
     <h3>Copias en conflicto de OneDrive (${r.conflictos.length})</h3>${r.conflictos.length ? `<p>OneDrive las crea al sincronizar cambios simultáneos; Vértice no las usa. Revísalas y bórralas desde el Explorador.</p><ul class="mono diag-conf">${r.conflictos.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : '<p>Ninguna.</p>'}
     <label>Para soporte<textarea id="diag-txt" rows="6" readonly style="width:100%">${esc(DG.texto(r))}</textarea></label>
     <div class="row"><button class="pb" id="diag-cp">Copiar</button><button class="pb p" data-x>Cerrar</button></div>`;

@@ -1,11 +1,12 @@
 /* =====================================================================
    Diagnóstico de la sincronización del proyecto (sin DOM): de cuándo es lo publicado por cada módulo, peticiones y
-   mensajes sin atender con su antigüedad, y copias en conflicto que crea OneDrive al sincronizar cambios simultáneos
+   mensajes sin atender con su antigüedad, conflictos de datos de los últimos 30 días y copias en conflicto que crea OneDrive al sincronizar cambios simultáneos
    («nombre-EQUIPO.json» junto a «nombre.json»). texto() lo deja listo para copiar y enviar a soporte.
    ===================================================================== */
 import * as MOD from './modulos.js';
 import * as MEN from './mensajes.js';
 import { leerEnlaces } from './enlaces.js';
+import { leerConflictos } from './almacen/conflictos.js';
 
 async function leerJSON(io, f) { try { const l = await io.leer(f); return l ? JSON.parse(l.texto) : null; } catch { return null; } }
 async function listar(io, d) { try { return await io.listar(d); } catch { return []; } }
@@ -37,7 +38,9 @@ export async function diagnosticoProyecto(io, P, { hoy = new Date().toISOString(
   const pendientes = ms.filter(m => m.tipo !== MOD.TIPO_NOTA && MEN.destinoDe(m) && !MEN.atendida(m, enl))
     .map(m => ({ uid: m.uid, tipo: m.tipo, de: MEN.moduloDe(m), para: MEN.destinoDe(m), requisito: m.requisitoId || '', por: m.por || '', ts: m.ts, dias: dias(m.ts, hoy) }))
     .sort((a, b) => b.dias - a.dias);
-  return { proyecto: P, hoy, modulos, pendientes, conflictos: await copiasConflicto(io, String(P).replace(/[\\/]+$/, '')), mensajes: ms.length, trazas: enl.length };
+  const desde = new Date(Date.parse(hoy) - 30 * 86400000).toISOString(), porModulo = new Map();
+  for (const c of await leerConflictos(io, P, { desde })) { const m = porModulo.get(c.modulo); if (m) m.n++; else porModulo.set(c.modulo, { modulo: c.modulo, n: 1, ultimo: c.fecha }); }
+  return { proyecto: P, hoy, modulos, pendientes, conflictosDatos: [...porModulo.values()], conflictos: await copiasConflicto(io, String(P).replace(/[\\/]+$/, '')), mensajes: ms.length, trazas: enl.length };
 }
 
 export function texto(d) {
@@ -45,6 +48,8 @@ export function texto(d) {
   L.push('Resúmenes publicados:'); for (const m of d.modulos.filter(x => x.resumen)) L.push(`  ${m.nombre}: ${m.publicado ? 'actualizado ' + (m.generado || 'sin fecha') : 'sin publicar'}`);
   L.push('', `Mensajes: ${d.mensajes} · trazas: ${d.trazas}`, `Peticiones y solicitudes sin atender: ${d.pendientes.length}`);
   for (const p of d.pendientes) L.push(`  ${p.tipo} de ${p.de} para ${p.para}${p.requisito ? ' · ' + p.requisito : ''} · ${p.por} · hace ${p.dias} día(s)`);
+  const cd = d.conflictosDatos || [];
+  L.push('', `Conflictos de datos (últimos 30 días): ${cd.reduce((n, c) => n + c.n, 0)}`); for (const c of cd) L.push(`  ${c.modulo}: ${c.n} · último ${c.ultimo}`);
   L.push('', `Copias en conflicto de OneDrive: ${d.conflictos.length}`); for (const c of d.conflictos) L.push('  ' + c);
   return L.join('\n');
 }

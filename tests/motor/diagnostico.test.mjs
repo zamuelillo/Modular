@@ -29,3 +29,29 @@ test('copias en conflicto: las partes de las copias de V&V (X-p0.json) y la carp
   await io.escribir(P + '/requisitos/requisitos.json', '{}'); await io.escribir(P + '/requisitos/requisitos-MacBook-de-Ana.json', '{}');
   assert.deepEqual(await copiasConflicto(io, P), [P + '/requisitos/requisitos-MacBook-de-Ana.json']);
 });
+
+// Conflictos de datos con la misma forma (2.0.14)
+import { normalizarConflicto, leerConflictos } from '../../app/motor/almacen/conflictos.js';
+
+test('normalizarConflicto: V&V y Requisitos con la misma forma', () => {
+  const vv = normalizarConflicto('vv', { id: 'c1', k: 'ensayos/U-01', accion: 'escribir', por: 'Ana', ts: '2026-12-01T10:00:00Z', mia: { a: 1 }, suya: { a: 2 }, suyaPor: 'Luis' });
+  assert.deepEqual(vv, { id: 'c1', modulo: 'vv', que: 'ensayos/U-01', mia: { a: 1 }, suya: { a: 2 }, por: 'Ana', fecha: '2026-12-01T10:00:00Z' });
+  const rq = normalizarConflicto('requisitos', { op: { id: 'o1', tipo: 'editar', campos: { uid: 'u7' }, por: 'Ana', ts: '2026-12-02T10:00:00Z' }, mia: { t: 'x' }, red: { t: 'y' } });
+  assert.deepEqual(rq, { id: 'o1', modulo: 'requisitos', que: 'editar u7', mia: { t: 'x' }, suya: { t: 'y' }, por: 'Ana', fecha: '2026-12-02T10:00:00Z' });
+});
+
+test('leerConflictos: salta los ilegibles, ordena por fecha y filtra con desde', async () => {
+  const io = new IoSimulado(new KvMemoria()), P = 'red/X', c = P + '/vv/vertice/conflictos/';
+  const hoy = Date.parse('2026-12-05T12:00:00Z'), hace = d => new Date(hoy - d * 86400000).toISOString();
+  await io.escribir(c + 'a.json', JSON.stringify({ k: 'ensayos/A', por: 'Ana', ts: hace(40), mia: 1, suya: 2 }));
+  await io.escribir(c + 'b.json', JSON.stringify({ k: 'ensayos/B', por: 'Luis', ts: hace(2), mia: 1, suya: 2 }));
+  await io.escribir(c + 'c.json', '{ roto');
+  const todos = await leerConflictos(io, P);
+  assert.deepEqual(todos.map(x => x.que), ['ensayos/B', 'ensayos/A']);
+  assert.equal(todos[0].id, 'b'); assert.equal(todos[0].modulo, 'vv');
+  assert.deepEqual((await leerConflictos(io, P, { desde: hace(30) })).map(x => x.que), ['ensayos/B']);
+  assert.deepEqual(await leerConflictos(io, 'red/VACIO'), []);
+  const d = await diagnosticoProyecto(io, P, { hoy: new Date(hoy).toISOString() });
+  assert.deepEqual(d.conflictosDatos, [{ modulo: 'vv', n: 1, ultimo: hace(2) }]);
+  assert.match(texto(d), /Conflictos de datos \(últimos 30 días\): 1/);
+});
