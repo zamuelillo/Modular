@@ -37,6 +37,7 @@
             };
             (scope ? [scope] : treeRoots).forEach(n => walk(n, 0, true));
             const sItems = allI;
+            const LB = lineaBaseActiva();   // con línea base activa: mitad superior la barra actual, inferior la línea base
             const sp = {};
             const span = n => {
                 let a = Infinity, b = -Infinity;
@@ -61,6 +62,8 @@
                 <button onclick="planCollapseAll(${sc},true)" class="${tb()}" title="Pliega el árbol de la planificación">▸ COLAPSAR</button>
                 <button onclick="planCollapseAll(${sc},false)" class="${tb()}" title="Despliega todo el árbol">▾ EXPANDIR</button>
                 <label class="flex items-center gap-1">Escala <select id="plan-escala" onchange="setPlanEscala(this.value)" title="Escala de tiempos" class="${INP} text-xs">${Object.entries(ESCALAS).map(([k, x]) => `<option value="${k}" ${planEscala() === k ? 'selected' : ''}>${x.n}</option>`).join('')}</select></label><button onclick="planIrHoy()" class="${tb()}" title="Desplazar hasta hoy">HOY</button>
+                <span class="flex items-center gap-1" title="${LB ? esc(`«${LB.nombre}» · ${LB.fecha} · ${LB.por}`) : 'Compara la planificación con una foto guardada (la elección es de este equipo)'}">Línea base <select id="plan-lb" onchange="elegirLineaBase(this.value)" class="${INP} text-xs"><option value="">Ninguna</option>${(cur().lineasBase || []).map(l => `<option value="${esc(l.id)}" ${LB && LB.id === l.id ? 'selected' : ''}>${esc(l.nombre)} · ${esc(l.fecha)}</option>`).join('')}</select>${puedeLineaBase() ? `<button onclick="pedirNombreLineaBase()" class="${tb()}" title="Guarda las fechas calculadas ahora como línea base del proyecto">GUARDAR…</button>${LB ? `<button onclick="confirmarBorrarLineaBase('${esc(LB.id)}')" class="${tb()}" title="Borrar la línea base elegida (para todo el proyecto)">🗑</button>` : ''}` : ''}</span>
+                <span id="plan-lb-nuevo" class="hidden items-center gap-1"><input id="plan-lb-nombre" placeholder="Nombre (p. ej. Aprobada CDR)" onkeydown="if(event.key==='Enter')guardarLineaBaseUI();if(event.key==='Escape')pedirNombreLineaBase(false)" class="${INP} text-xs w-48"><button onclick="guardarLineaBaseUI()" class="${tb('border-cyan-600 text-cyan-300')}">GUARDAR</button><button onclick="pedirNombreLineaBase(false)" class="${tb()}">✕</button></span>
                 <button onclick="exportPlanCsv(${sc})" class="${tb()}">EXPORTAR CSV</button>
                 <button onclick="exportPlanPdf(${sc})" class="${tb()}" title="Gantt en PDF (A3 apaisado)">EXPORTAR PDF</button>
                 <button onclick="exportPlanProject(${sc})" class="${tb()}" title="Fichero XML de Microsoft Project (Archivo › Abrir en Project): EDT, fechas, avance, dependencias, recursos y festivos">EXPORTAR A PROJECT</button>
@@ -86,7 +89,7 @@
             const pos = d => ((d - t0) / (t1 - t0)) * 100;
             const ticks = escalaTicks(esc_, t0, t1);
             const k = ppd ? 1 : ticks.length > 14 ? 3 : ticks.length > 7 ? 2 : 1, now = todayDay(), RH = 32;
-            const lw = Math.ceil(Math.max(...rows.map(x => (x.n ? x.n.name.length + 3 : x.i.name.length + 2) + x.d * 1.7)) + 4);
+            const lw = Math.ceil(Math.max(...rows.map(x => (x.n ? x.n.name.length + 3 : x.i.name.length + 2) + x.d * 1.7)) + 4 + (LB ? 6 : 0));
             let shade = '';
             if (ppd ? ppd >= 4 : t1 - t0 <= 110) for (let x = Math.floor(t0); x < t1; x++) if (!isWork(x)) shade += `<div class="absolute top-0 bottom-0 bg-slate-800/50" style="left:${pos(x)}%;width:${100 / (t1 - t0)}%"></div>`;
             const grid = shade + ticks.map(x => `<div class="absolute top-0 bottom-0 w-px bg-slate-800" style="left:${pos(x.t)}%"></div>`).join('')
@@ -112,7 +115,7 @@
             const pctLbl = (left, width, pr) => {
                 if (!(pr > 0) || width < 3) return '';   // barras muy cortas: el % ya figura en el tooltip
                 const end = left + width * Math.min(100, pr) / 100, narrow = width * pr / 100 < 3.5;
-                return `<span class="absolute top-2 h-4 flex items-center text-[9px] font-bold pointer-events-none whitespace-nowrap" style="left:${end}%;${narrow ? 'padding-left:3px;color:rgb(var(--c-slate-300))' : 'transform:translateX(-100%);padding-right:3px;color:#fff;text-shadow:0 0 2px #000'}">${Math.round(pr)}%</span>`;
+                return `<span class="absolute top-2 ${LB ? 'h-2' : 'h-4'} flex items-center text-[9px] font-bold pointer-events-none whitespace-nowrap" style="left:${end}%;${narrow ? 'padding-left:3px;color:rgb(var(--c-slate-300))' : 'transform:translateX(-100%);padding-right:3px;color:#fff;text-shadow:0 0 2px #000'}">${Math.round(pr)}%</span>`;
             };
             // Tramos dentro de la barra: un bloque por tramo (posición relativa a la barra), una raya fina por los huecos y el avance
             // repartido sobre los días de tramo, en orden.
@@ -123,6 +126,18 @@
                     const d = t.ef - t.es, f = Math.max(0, Math.min(d, hecho)); hecho -= f;
                     return `<div data-tramo="${esc(t.id)}" class="absolute top-0 bottom-0 rounded border ${r.crit ? 'bg-red-500/30 border-red-400' : 'bg-cyan-500/30 border-slate-600'} overflow-hidden" style="left:${rel(t.s)}%;width:${Math.max(rel(t.e) - rel(t.s), 0.6)}%" title="${esc(t.nombre)} · ${esc(fromDay(t.s))} → ${esc(fromDay(t.e - 1))} · ${d} d háb."><div class="absolute inset-y-0 left-0 ${r.crit ? 'bg-red-500' : 'bg-cyan-500'} pointer-events-none" style="width:${d ? f / d * 100 : 0}%"></div><span class="relative block px-1 text-[9px] leading-4 text-white/80 truncate pointer-events-none">${esc(t.nombre)}</span></div>`;
                 }).join('');
+            };
+            // Línea base: barra gris en la mitad inferior (por tramos si los tenía); desvío del fin en la columna del nombre
+            const barraLb = i => {
+                const e = LB.items[i.id], s = e && toDay(e.s), f = e && toDay(e.e); if (s == null || f == null) return '';
+                const tip = `Línea base «${esc(LB.nombre)}»: ${esc(e.s)} → ${esc(e.e)}`;
+                if (i.type === 'ms') return `<div data-lb="${esc(LB.id)}" class="absolute top-4 h-2 w-2 rotate-45 bg-slate-400 border border-slate-500 pointer-events-auto" style="left:calc(${pos(s)}% - 4px)" title="${tip}"></div>`;
+                const w = Math.max(pos(f + 1) - pos(s), 0.6), T = (e.tramos || []).map(([a, b]) => [toDay(a), toDay(b)]).filter(([a, b]) => a !== null && b !== null);
+                return `<div data-lb="${esc(LB.id)}" class="absolute top-4 h-2 ${T.length ? '' : 'rounded-sm bg-slate-400/60 border border-slate-500'}" style="left:${pos(s)}%;width:${w}%" title="${tip}">${T.map(([a, b]) => `<div class="absolute top-0 bottom-0 rounded-sm bg-slate-400/60 border border-slate-500" style="left:${(pos(a) - pos(s)) / w * 100}%;width:${Math.max((pos(b + 1) - pos(a)) / w * 100, 0.6)}%"></div>`).join('')}</div>`;
+            };
+            const celdaDesvio = i => {
+                const v = desvioDe(i.id, sch), cls = v === 'nueva' ? 'text-slate-500 italic' : v > 0 ? 'text-red-400 font-bold' : 'text-green-400';
+                return `<span data-desvio="${v}" class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-mono ${cls}" title="${v === 'nueva' ? 'No estaba en la línea base' : 'Fin respecto a la línea base, en días hábiles'}">${v === 'nueva' ? 'nueva' : v > 0 ? '+' + v : v}</span>`;
             };
             // Asas para crear dependencias arrastrando (modo edición): una a cada extremo de la barra, visibles al pasar por la fila
             const asas = (i, r) => ['inicio', 'fin'].map(x => `<div data-asa="${x}" data-id="${esc(i.id)}" onclick="event.stopPropagation()" class="absolute top-[11px] w-2.5 h-2.5 rounded-full border border-cyan-300 bg-slate-900 opacity-0 group-hover:opacity-100 hover:bg-cyan-400 cursor-crosshair z-20" style="left:calc(${pos(x === 'inicio' ? r.s : r.e)}% ${x === 'inicio' ? '- 13px' : '+ 3px'});touch-action:none" title="Arrastra hasta el inicio o el fin de otra actividad para crear una dependencia"></div>`).join('');
@@ -152,11 +167,11 @@
                 const dateTxt = ms ? esc(fromDay(r.s)) + (r.late ? ` ⚠ +${r.lateDays} d háb.` : '') : '';
                 const label = dateTxt || who ? `<span class="absolute top-2.5 text-[9px] ${r.late ? 'text-red-400' : 'text-slate-400'} whitespace-nowrap" style="${pos(ms ? r.s + 1 : r.e) > 76 && pos(r.s) > 38 ? `right:calc(${100 - pos(r.s)}% + ${ms ? 12 : E ? 14 : 5}px)` : `left:calc(${pos(ms ? r.s + 1 : r.e)}% + ${ms ? 12 : E ? 14 : 5}px)`}">${dateTxt}${dateTxt && who ? ' · ' : ''}${who ? '👤 ' + who : ''}</span>` : '';
                 const bar = ms
-                    ? `<div ${E ? `data-msdrag="plan" data-id="${esc(i.id)}" data-d="${r.s}" ` : ''}class="absolute top-2.5 w-3 h-3 rotate-45 ${r.late ? 'bg-red-500' : r.crit ? 'bg-amber-400' : 'bg-cyan-400'} border ${ancla(i) ? 'border-white ring-1 ring-cyan-300' : 'border-slate-900'} ${E ? 'cursor-grab' : ''}" style="left:calc(${pos(r.s)}% - 6px);touch-action:none" title="${esc(i.name)} · ${esc(fromDay(r.s))}${ancla(i) ? ` · anclado a ${esc(anclaTxt(i))}` : ''}"></div>`
-                    : `<div class="absolute top-2 h-4 ${r.tramos ? '' : `rounded border ${r.crit ? 'bg-red-500/30 border-red-400' : 'bg-cyan-500/30 border-slate-600'} overflow-hidden`} cursor-grab" data-drag="move" data-id="${esc(i.id)}" data-s="${r.s}" data-e="${r.e}" style="left:${pos(r.s)}%;width:${Math.max(pos(r.e) - pos(r.s), 0.6)}%;touch-action:none" title="${esc(i.name)} · ${esc(fromDay(r.s))} → ${esc(fromDay(r.e - 1))} · ${r.ef - r.es} d háb. · peso ${i.w ?? 1} · holgura ${r.slack} d · arrastra para mover; tira de los bordes para alargar o acortar">${r.tramos ? bloquesTramos(i, r) : `<div class="h-full ${r.crit ? 'bg-red-500' : 'bg-cyan-500'} pointer-events-none" style="width:${i.pr || 0}%"></div>`}<div data-drag="l" class="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div><div data-drag="r" class="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div></div>${r.tramos ? '' : pctLbl(pos(r.s), Math.max(pos(r.e) - pos(r.s), 0.6), i.pr || 0)}`;
+                    ? `<div ${E ? `data-msdrag="plan" data-id="${esc(i.id)}" data-d="${r.s}" ` : ''}class="absolute ${LB ? 'top-1 w-2.5 h-2.5' : 'top-2.5 w-3 h-3'} rotate-45 ${r.late ? 'bg-red-500' : r.crit ? 'bg-amber-400' : 'bg-cyan-400'} border ${ancla(i) ? 'border-white ring-1 ring-cyan-300' : 'border-slate-900'} ${E ? 'cursor-grab' : ''}" style="left:calc(${pos(r.s)}% - 6px);touch-action:none" title="${esc(i.name)} · ${esc(fromDay(r.s))}${ancla(i) ? ` · anclado a ${esc(anclaTxt(i))}` : ''}"></div>`
+                    : `<div class="absolute top-2 ${LB ? 'h-2' : 'h-4'} ${r.tramos ? '' : `rounded border ${r.crit ? 'bg-red-500/30 border-red-400' : 'bg-cyan-500/30 border-slate-600'} overflow-hidden`} cursor-grab" data-drag="move" data-id="${esc(i.id)}" data-s="${r.s}" data-e="${r.e}" style="left:${pos(r.s)}%;width:${Math.max(pos(r.e) - pos(r.s), 0.6)}%;touch-action:none" title="${esc(i.name)} · ${esc(fromDay(r.s))} → ${esc(fromDay(r.e - 1))} · ${r.ef - r.es} d háb. · peso ${i.w ?? 1} · holgura ${r.slack} d · arrastra para mover; tira de los bordes para alargar o acortar">${r.tramos ? bloquesTramos(i, r) : `<div class="h-full ${r.crit ? 'bg-red-500' : 'bg-cyan-500'} pointer-events-none" style="width:${i.pr || 0}%"></div>`}<div data-drag="l" class="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div><div data-drag="r" class="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div></div>${r.tramos ? '' : pctLbl(pos(r.s), Math.max(pos(r.e) - pos(r.s), 0.6), i.pr || 0)}`;
                 return `<div ${E ? `onclick="if(!window.__pdrag)openAct('${esc(i.id)}')"` : ''} class="group relative flex items-center border-b border-slate-800/60 h-8 ${E ? 'cursor-pointer hover:bg-slate-800/40' : ''}" data-fila="a:${esc(i.id)}">
-                    <div class="shrink-0 whitespace-nowrap text-xs ${ms ? 'text-cyan-300' : 'text-slate-300'} sticky left-0 z-10 bg-slate-900" style="width:${lw}ch;padding-left:${x.d * 10 + 12}px">${E ? `<span data-actdrag="${esc(i.id)}" class="cursor-grab select-none text-slate-500 hover:text-cyan-300 mr-1" title="Arrastra arriba o abajo para reordenar, o sobre otro nodo para llevarla allí">⠿</span>` : ''}${ms ? '◆ ' : ''}<span onclick="event.stopPropagation();goNode('${esc(i.nodeId)}')" class="cursor-pointer hover:underline" title="Ir al nodo: ${esc((globalNodes[i.nodeId] || {}).name || '')}">${esc(i.name)}</span></div>
-                    <div class="relative flex-1 h-full" data-t0="${t0}" data-tn="${t1 - t0}">${bar}${E && !ms ? asas(i, r) : ''}${marcaLimite(i, r)}${label}</div></div>`;
+                    <div class="shrink-0 whitespace-nowrap text-xs ${ms ? 'text-cyan-300' : 'text-slate-300'} sticky left-0 z-10 bg-slate-900" style="width:${lw}ch;padding-left:${x.d * 10 + 12}px">${E ? `<span data-actdrag="${esc(i.id)}" class="cursor-grab select-none text-slate-500 hover:text-cyan-300 mr-1" title="Arrastra arriba o abajo para reordenar, o sobre otro nodo para llevarla allí">⠿</span>` : ''}${ms ? '◆ ' : ''}<span onclick="event.stopPropagation();goNode('${esc(i.nodeId)}')" class="cursor-pointer hover:underline" title="Ir al nodo: ${esc((globalNodes[i.nodeId] || {}).name || '')}">${esc(i.name)}</span>${LB ? celdaDesvio(i) : ''}</div>
+                    <div class="relative flex-1 h-full" data-t0="${t0}" data-tn="${t1 - t0}">${LB ? barraLb(i) : ''}${bar}${E && !ms ? asas(i, r) : ''}${marcaLimite(i, r)}${label}</div></div>`;
             }).join('');
             const names = new Set(sItems.flatMap(i => i.res || [])), nOver = [...names].reduce((s, n) => s + (ri[n] ? ri[n].over : 0), 0);
             const resRows = Object.entries(ri).filter(([n]) => names.has(n)).sort((a, b) => b[1].effort - a[1].effort).map(([n, o]) => `<tr class="border-t border-slate-700"><td class="py-1 pr-2 ${o.over ? 'text-red-400 font-bold' : isHire(n) ? 'text-amber-300' : isSub(n) ? 'text-violet-300' : 'text-white'}">${esc(n)}</td><td class="text-right font-mono">${o.n}</td><td class="text-right font-mono">${+o.effort.toFixed(1)} d·p</td><td class="text-right font-mono ${o.peak > 100.001 ? 'text-red-400' : ''}">${o.peak}%</td><td class="pl-3 ${o.over ? 'text-red-400' : 'text-green-400'}">${o.over ? o.over + ' día(s) en sobrecarga' : 'sin sobrecarga'}</td></tr>`).join('');
@@ -164,7 +179,7 @@
             return tools + kpis + `
                 <div id="gantt-scroll" class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-lg py-3 pr-3" data-hoy="${now > t0 && now < t1 ? (now - t0) / (t1 - t0) : ''}" data-lw="${lw}">
                     <div style="${ppd ? `width:calc(${lw}ch + ${Math.round((t1 - t0) * ppd)}px)` : `min-width:${Math.max(680, lw * 8 + 480)}px`}">
-                        <div class="relative flex h-6 text-[10px] text-slate-500"><div class="shrink-0 sticky left-0 z-10 bg-slate-900 text-xs" style="width:${lw}ch"></div><div class="relative flex-1">${ticks.map((t, n) => n % k ? '' : `<span class="absolute whitespace-nowrap ${t.fuerte ? 'text-slate-300 font-bold' : ''}" style="left:${pos(t.t)}%;padding-left:2px">${t.l}</span>`).join('')}</div></div>
+                        <div class="relative flex h-6 text-[10px] text-slate-500"><div class="shrink-0 sticky left-0 z-10 bg-slate-900 text-xs" style="width:${lw}ch">${LB ? '<span class="absolute right-2 bottom-1 text-[10px] text-slate-500" title="Retraso del fin respecto a la línea base, en días hábiles">Desvío</span>' : ''}</div><div class="relative flex-1">${ticks.map((t, n) => n % k ? '' : `<span class="absolute whitespace-nowrap ${t.fuerte ? 'text-slate-300 font-bold' : ''}" style="left:${pos(t.t)}%;padding-left:2px">${t.l}</span>`).join('')}</div></div>
                         <div class="relative">
                             <div class="absolute inset-y-0 right-0 pointer-events-none" style="left:${lw}ch">${grid}</div>
                             <svg class="absolute pointer-events-none" style="left:${lw}ch;top:0;height:${rows.length * RH}px;width:calc(100% - ${lw}ch)">${lines}</svg>
@@ -209,4 +224,19 @@
                     <div class="text-[11px] text-slate-400 mt-1">${n ? 'Nodo: ' + esc(n.name) + ' · ' : ''}${i.type === 'ms' ? 'hito' : (r.ef - r.es) + ' d háb.'}${(i.res || []).length ? ' · 👤 ' + esc(i.res.join(', ')) : ''}</div></div>`;
             }).join('') : '<div class="text-slate-500 text-xs italic">No hay actividades en la ruta crítica.</div>';
             document.getElementById('list-modal').classList.remove('hidden');
+        }
+
+        // ----- Línea base: guardar con nombre (en la barra del Gantt) y borrar con confirmación
+        function pedirNombreLineaBase(abrir = true) {
+            const b = document.getElementById('plan-lb-nuevo'); if (!b) return;
+            b.classList.toggle('hidden', !abrir); b.classList.toggle('flex', abrir);
+            if (abrir) { const x = document.getElementById('plan-lb-nombre'); x.value = ''; x.focus(); }
+        }
+        function guardarLineaBaseUI() {
+            const x = document.getElementById('plan-lb-nombre'), id = guardarLineaBase(x ? x.value : '');
+            if (id) { elegirLineaBase(id); toast('Línea base guardada: ' + lineaBaseActiva().nombre); }
+        }
+        function confirmarBorrarLineaBase(id) {
+            const l = (cur().lineasBase || []).find(x => x.id === id); if (!l) return;
+            uiConfirm(`¿Borrar la línea base «${l.nombre}» (${l.fecha})? Se borra para todo el proyecto.`, () => borrarLineaBase(id));
         }

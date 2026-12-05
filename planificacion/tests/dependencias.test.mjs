@@ -239,3 +239,44 @@ test('arrastrar del asa de fin a la barra de otra actividad crea FI', async () =
   const r = await ev(() => { const p = (planItems().find(i => i.id === 'C2-T1').pred || []).find(x => x.id === 'C1-T1'); const out = [p, document.getElementById('act-modal').classList.contains('hidden')]; if (editMode) toggleMode(); return out; });
   assert.deepEqual(r, [{ id: 'C1-T1', lag: 0 }, true]);
 });
+
+// ---------- Task 7: línea base
+const barra = id => ev(id => { const b = document.querySelector(`[data-fila="a:${id}"] [data-drag="move"]`), lb = document.querySelector(`[data-fila="a:${id}"] [data-lb]`), f = document.querySelector(`[data-fila="a:${id}"]`);
+  return { bar: b && b.className.match(/\b(top|h)-\S+/g).join(' '), lb: lb && lb.className.match(/\b(top|h)-\S+/g).join(' '), fila: f.classList.contains('h-8'), desvio: (document.querySelector(`[data-fila="a:${id}"] [data-desvio]`) || {}).textContent }; }, id);
+test('guardar una línea base y verla a media altura', async () => {
+  await fresh(); await gantt();
+  assert.deepEqual(await barra('C2-T1'), { bar: 'top-2 h-4', lb: null, fila: true, desvio: undefined });
+  const lb = await ev(() => { const id = guardarLineaBase('Aprobada'); elegirLineaBase(id); const x = cur().lineasBase.find(l => l.id === id); return [x.nombre, !!x.fecha, !!x.por, x.items['C2-T1']]; });
+  assert.deepEqual(lb.slice(0, 3), ['Aprobada', true, true]);
+  assert.deepEqual(lb[3], { s: '2027-03-01', e: '2027-03-12' });
+  assert.deepEqual(await barra('C2-T1'), { bar: 'top-2 h-2', lb: 'top-4 h-2', fila: true, desvio: '0' });
+});
+test('el desvío cuenta días hábiles de retraso', async () => {
+  await fresh(); await gantt();
+  await ev(() => { elegirLineaBase(guardarLineaBase('Aprobada')); planItems().find(i => i.id === 'C2-T1').start = '2027-03-04'; refreshPlanView(); });
+  assert.equal(await ev(() => desvioDe('C2-T1')), 3);
+  assert.equal((await barra('C2-T1')).desvio, '+3');
+});
+test('actividades nuevas o borradas tras la línea base', async () => {
+  await fresh(); await gantt();
+  const r = await ev(() => {
+    elegirLineaBase(guardarLineaBase('Aprobada'));
+    nodeItems('C3').push({ id: 'NUEVA', type: 'task', name: 'Nueva', start: '', dur: 2, pred: [], res: [] });
+    Object.keys(nodePlans()).forEach(k => { nodePlans()[k] = nodePlans()[k].filter(i => i.id !== 'C1-T1'); });
+    refreshPlanView();
+    return [desvioDe('NUEVA'), !!document.querySelector('[data-fila="a:NUEVA"] [data-lb]'), (document.querySelector('[data-fila="a:NUEVA"] [data-desvio]') || {}).textContent];
+  });
+  assert.deepEqual(r, ['nueva', false, 'nueva']);
+});
+test('borrar la línea base activa vuelve a la barra entera', async () => {
+  await fresh(); await gantt();
+  await ev(() => { const id = guardarLineaBase('Aprobada'); elegirLineaBase(id); borrarLineaBase(id); });
+  assert.deepEqual(await barra('C2-T1'), { bar: 'top-2 h-4', lb: null, fila: true, desvio: undefined });
+  assert.deepEqual(await ev(() => [cur().lineasBase.length, cur().lineaBaseActiva]), [0, undefined]);
+});
+test('la línea base guarda los tramos', async () => {
+  await fresh();
+  await conTramos('2027-03-01', T2);
+  const r = await ev(() => { const id = guardarLineaBase('Con tramos'); return cur().lineasBase.find(l => l.id === id).items['C2-T1']; });
+  assert.deepEqual(r, { s: '2027-03-01', e: '2027-03-12', tramos: [['2027-03-01', '2027-03-03'], ['2027-03-11', '2027-03-12']] });
+});

@@ -180,3 +180,30 @@ test('proyecto: mientras el almacén publica lo pendiente al leer, el chip dice 
   await page.waitForFunction(() => !vxPending(cur()));
   assert.deepEqual(page.errors, []); await ctx.close();
 });
+
+test('proyecto: las líneas base viajan con la PBS; la elegida no', { skip }, async () => {
+  const ctx = await equipo(), page = await conPbs(ctx);
+  const r0 = (await oficial(page)).revision;
+  await page.evaluate(() => elegirLineaBase(guardarLineaBase('Aprobada')));
+  await page.waitForFunction(r => VX.rev > r && !vxPending(cur()), r0, { timeout: 10000 });
+  const d = (await oficial(page)).dash;
+  assert.deepEqual(d.lineasBase.map(l => l.nombre), ['Aprobada']);
+  assert.equal('lineaBaseActiva' in d, false);
+  assert.ok(await page.evaluate(() => !!cur().lineaBaseActiva));
+  assert.deepEqual(page.errors, []); await ctx.close();
+});
+
+test('proyecto: dos equipos guardan cada uno una línea base a la vez: quedan las dos', { skip }, async () => {
+  const ctx = await equipo(), page = await conPbs(ctx);
+  await page.evaluate(() => { clearTimeout(VX.timer); VX.applying = true; guardarLineaBase('Mía'); VX.applying = false; clearTimeout(VX.timer); });
+  await page.evaluate(async () => {
+    const off = JSON.parse((await VX.io.leer(VX.P + '/pbs/pbs.json')).texto), b = await VX.io.bloquear(VX.P + '/pbs', 'pbs.json.lock', 'DEMO\\luis', 'OTRO', 30000, 5, 50);
+    off.dash.lineasBase = [{ id: 'lb-otro', nombre: 'Suya', fecha: '2026-12-05', por: 'Luis Gómez', items: {} }]; off.revision++; off.publicadoPor = { cuenta: 'DEMO\\luis', nombre: 'Luis Gómez' };
+    await VX.io.publicar(VX.P + '/pbs', 'pbs.json', 'pbs.json.lock', b.token, off.revision - 1, JSON.stringify(off), 5); await VX.io.liberar(VX.P + '/pbs', 'pbs.json.lock', b.token);
+  });
+  await page.evaluate(() => vxSync());
+  await page.waitForFunction(() => !vxPending(cur()) && (cur().lineasBase || []).length === 2, null, { timeout: 10000 });
+  assert.deepEqual((await oficial(page)).dash.lineasBase.map(l => l.nombre).sort(), ['Mía', 'Suya']);
+  assert.deepEqual(await page.evaluate(() => VX.conflictos.length), 0);
+  assert.deepEqual(page.errors, []); await ctx.close();
+});

@@ -35,7 +35,7 @@
             return vxCanWrite() || vxOwner(currentRoot);
         }
         // Lo que se comparte de un dashboard (sin lo propio de este equipo)
-        const VX_LOCAL = ['id', 'vertice', 'lastGood', 'rejected', 'plans', 'planId'];
+        const VX_LOCAL = ['id', 'vertice', 'lastGood', 'rejected', 'plans', 'planId', 'lineaBaseActiva'];   // la línea base que se compara es de cada equipo
         function vxShared(d) { const o = {}; Object.keys(d).sort().forEach(k => { if (!VX_LOCAL.includes(k) && d[k] !== undefined) o[k] = JSON.parse(vxJ(d[k])); }); return o; }
 
         // ---------- Fusión a tres bandas (base = última versión común, l = local, r = publicada) ----------
@@ -49,6 +49,9 @@
             nodePlans: { nombre: id => 'actividad ' + id.split('\u0001')[1],
                 aMapa: np => { const m = new Map(); Object.entries(np || {}).forEach(([nid, arr]) => (arr || []).forEach(i => m.set(nid + '\u0001' + i.id, i))); return m; },
                 deMapa: (o, rm, lm) => { const np = {}; vxOrden(o, rm, lm).forEach(x => { const nid = x.split('\u0001')[0]; (np[nid] = np[nid] || []).push(o.get(x)); }); return np; } },
+            lineasBase: { nombre: id => 'línea base ' + id,
+                aMapa: a => new Map((a || []).map(x => [x.id, x])),
+                deMapa: (o, rm, lm) => vxOrden(o, rm, lm).map(k => o.get(k)) },
         };
         const vxMerge = (b, l, r) => VX.FU.fusionar3(b, l, r, VX_REGLAS);
 

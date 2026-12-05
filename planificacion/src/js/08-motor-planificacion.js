@@ -294,6 +294,44 @@
         }
         document.addEventListener('pointerup', endDrag);
         document.addEventListener('pointercancel', () => { if (planDrag) { planDrag.moved = true; planDrag.delta = 0; endDrag(); } });
+        // ----- Líneas base (2.0.18): fotos de las fechas calculadas, compartidas en la PBS (cur().lineasBase). La que se compara
+        // (cur().lineaBaseActiva) es de cada equipo. Guardar y borrar: quien puede publicar la PBS (fuera de Vértice, siempre).
+        const puedeLineaBase = () => { try { return !(typeof VX !== 'undefined' && VX.R) || vxCanPublish(); } catch (e) { return true; } };
+        const lineaBaseActiva = () => (cur().lineasBase || []).find(l => l.id === cur().lineaBaseActiva) || null;
+        function quienSoy() { try { const m = vxMe(); if (m && m.nombre) return m.nombre; if (VX.ident && (VX.ident.nombre || VX.ident.cuenta)) return VX.ident.nombre || VX.ident.cuenta; } catch (e) { } return 'este equipo'; }
+        function guardarLineaBase(nombre) {
+            if (!puedeLineaBase()) { toast('Solo quien puede publicar la PBS guarda líneas base.'); return null; }
+            const p = gplan(), sch = schedule(p), items = {};
+            p.items.forEach(i => {
+                const r = sch.res[i.id]; if (!r) return;
+                const e = { s: fromDay(r.s), e: fromDay(i.type === 'ms' ? r.s : r.e - 1) };
+                if (r.tramos) e.tramos = r.tramos.map(t => [fromDay(t.s), fromDay(t.e - 1)]);
+                items[i.id] = e;
+            });
+            const lista = cur().lineasBase = cur().lineasBase || [];
+            let id = 'lb-' + Date.now().toString(36); while (lista.some(l => l.id === id)) id += 'x';
+            lista.push({ id, nombre: cleanText(nombre || '') || 'Línea base ' + (lista.length + 1), fecha: fromDay(todayDay()), por: quienSoy(), items });
+            dbSave(); if (planMode) refreshPlanView();
+            return id;
+        }
+        function elegirLineaBase(id) {
+            if (id && (cur().lineasBase || []).some(l => l.id === id)) cur().lineaBaseActiva = id; else delete cur().lineaBaseActiva;
+            dbSave(); if (planMode) refreshPlanView();
+        }
+        function borrarLineaBase(id) {
+            if (!puedeLineaBase()) { toast('Solo quien puede publicar la PBS borra líneas base.'); return; }
+            cur().lineasBase = (cur().lineasBase || []).filter(l => l.id !== id);
+            if (cur().lineaBaseActiva === id) delete cur().lineaBaseActiva;
+            dbSave(); if (planMode) refreshPlanView();
+        }
+        // Retraso del fin respecto a la línea base activa, en días hábiles (negativo = adelanto); 'nueva' si no estaba
+        function desvioDe(itemId, sch = schedule(gplan())) {
+            const lb = lineaBaseActiva(), e = lb && lb.items[itemId], r = sch.res[itemId], it = planItems().find(x => x.id === itemId);
+            if (!lb || !r || !it) return null;
+            if (!e || toDay(e.e) === null) return 'nueva';
+            const a = it.type === 'ms' ? r.s : r.e - 1, b = toDay(e.e);
+            return a >= b ? countWork(b + 1, a) : -countWork(a + 1, b);
+        }
         // ----- Crear dependencias arrastrando (modo edición): de un asa (inicio/fin de una barra) al inicio o el fin de otra
         // actividad. El tipo sale de los extremos: fin→inicio FI, inicio→inicio II, fin→fin FF, inicio→fin IF. Si ya hay una
         // dependencia entre las dos, cambia de tipo (conserva el desfase).
