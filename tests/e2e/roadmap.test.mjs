@@ -35,3 +35,23 @@ test('Roadmap: escenario en la carpeta del proyecto, sin costes, con vistas, tra
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Roadmap: estado común y, si otro guarda mientras tanto, no se pisa y se recarga con su versión', { timeout: 180000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(5, 6000);
+  assert.match(await page.locator('#cab').innerText(), /Sincronizado · r\d+/);
+  // Otra sesión guarda y, enseguida (antes de que el sondeo lo vea), la página intenta guardar sobre su versión anterior
+  const r = await page.evaluate(async () => {
+    const RM = await import('/modulos/roadmap/js/publico.js'), PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo());
+    await RM.guardar(io, PR.CARPETA_DEMO, { cuenta: 'DEMO\\otro', usuario: 'otro', equipo: 'PC-otro' }, d => { d.escenario.familias[0].nombre = 'Cambiada por otro'; });
+    const antes = (await RM.leer(io, PR.CARPETA_DEMO)).revision;
+    const msg = await window.ROADMAP.guardarIteracion({ decisiones: [], revisado: {}, movimientos: [{ x: 1 }] }).then(() => 'guardado', e => e.message);
+    return { msg, antes, despues: (await RM.leer(io, PR.CARPETA_DEMO)).revision };
+  });
+  assert.match(r.msg, /otra persona ha guardado cambios en Roadmap/);
+  assert.equal(r.despues, r.antes, 'no se escribe');
+  await page.waitForTimeout(6000);   // recarga a los 2,5 s
+  assert.equal(await page.evaluate(() => window.SINERMAP.S.data.familias[0].nombre), 'Cambiada por otro');
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

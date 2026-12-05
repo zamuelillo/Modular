@@ -7,7 +7,9 @@ import { abrirBuscador } from '../../../motor/interfaz/buscador.js';
 import { crearTutorial } from '../../../motor/interfaz/tutorial.js';
 import { crearBuzon } from '../../../motor/buzon.js';
 import * as MEN from '../../../motor/mensajes.js';
-import { leer, guardar } from './publico.js';
+import { leer, documentoVacio } from './publico.js';
+import { abrirAlmacen } from '../../../motor/almacen/almacen.js';
+import { textoEstado } from '../../../motor/interfaz/estado.js';
 import * as ITER from './iteraciones.js';
 import * as PL from '../../planificacion/js/publico.js';
 import * as VV from '../../vv/js/publico.js';
@@ -57,18 +59,24 @@ async function iniciar() {
   cab.ponerBuzon(buzon.boton); buzon.actualizar();
   const rs = roles();
   X.ficha = await PR.leerFicha(X.io, X.P).catch(() => null);
-  X.centro = () => { const su = X.R && PR.esSuper(X.R, X.ident.cuenta), ed = puedeEditar();
-    cab.ponerCentro(centroComun({ ficha: X.ficha, P: X.P, dir: X.P + '/roadmap', estado: !X.P ? 'error' : ed ? 'ok' : 'solo-lectura', texto: !X.P ? 'Sin proyecto abierto' : ed ? 'Carpeta del proyecto · conectado' : 'Carpeta del proyecto · solo lectura',
+  /* roadmap/roadmap.json con el almacén común (modo directo); su lectura va en el sondeo de la página. */
+  X.alm = abrirAlmacen({ io: X.io, P: X.P, modulo: ID, ident: X.ident, motor: 'documento', modo: 'directo', carpeta: X.P + '/roadmap', fichero: 'roadmap.json', vacio: documentoVacio, copias: 50, sondeoExterno: true });
+  await X.alm.iniciar();
+  const ST = { ok: 'ok', 'sin-conexion': 'error', error: 'error', conflicto: 'error' };
+  X.centro = () => { const su = X.R && PR.esSuper(X.R, X.ident.cuenta), ed = puedeEditar(), e = X.alm.estado;
+    cab.ponerCentro(centroComun({ ficha: X.ficha, P: X.P, dir: X.P + '/roadmap', estado: !X.P ? 'error' : ed ? ST[e.fase] || 'solo-lectura' : 'solo-lectura',
+      texto: !X.P ? 'Sin proyecto abierto' : ed ? textoEstado(e) : textoEstado({ ...e, fase: 'solo-lectura' }),
       usuario: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), roles: su ? ['Superusuario'] : roles().map(r => PR.nombreRol(X.R, ID, r)), modulo: NOMBRE })); };
-  X.centro();
+  X.centro(); X.alm.on('estado', () => X.centro());
   if (!puedeEditar()) { const ro = $('#ro'); ro.hidden = false; ro.textContent = rs.length ? 'Solo lectura: como Revisor revisas el escenario; lo editan el Técnico, el Responsable y el Administrador de Roadmap. Puedes simular, pero no se guarda.' : 'Solo lectura: no tienes rol en Roadmap. Puedes simular, pero no se guarda.'; }
   window.ITERACIONES = ITER;
   /* Guardado sin pisar a otro: si alguien ha guardado desde que se cargó la página (otra revisión), no se escribe
      (ganaría el último y se perdería lo del otro); se avisa y se recarga con su versión. */
-  const guardarSinPisar = cambio => guardar(X.io, X.P, X.ident, d => {
-    if ((d.revision || 0) !== (X.rev || 0)) { setTimeout(() => location.reload(), 2500); throw new Error('otra persona ha guardado cambios en Roadmap mientras tanto; se recarga la página con su versión y tendrás que repetir tu último cambio'); }
-    return cambio(d);
-  });
+  const guardarSinPisar = async cambio => {
+    const r = await X.alm.cambiar(cambio, { base: X.rev });
+    if (!r.escrito) { setTimeout(() => location.reload(), 2500); throw new Error('otra persona ha guardado cambios en Roadmap mientras tanto; se recarga la página con su versión y tendrás que repetir tu último cambio'); }
+    return r.doc;
+  };
   window.ROADMAP = {
     puedeEditar, puedeDecidir,
     /* Panel «Datos reales» de un hito: trazas de sus objetos con los demás módulos (de ahí salen los datos reales).
@@ -124,7 +132,7 @@ async function iniciar() {
   await window.arrancarSinerMap();
   // Cambios de otros: se recarga el escenario si cambia la revisión (sin cambios propios pendientes); los datos reales se releen sin recargar
   sondeo = crearSondeo({ intervalo: 8000, tareas: [
-    { id: 'escenario', leer: async () => { if (window.SINERMAP?.Persist?.writing) return; const d = await leer(X.io, X.P); if (d && d.revision !== X.rev) location.reload(); } },
+    { id: 'escenario', leer: async () => { if (window.SINERMAP?.Persist?.writing) return; await X.alm.tareaSondeo().leer(); const r = X.alm.estado.revision; if (r && r !== X.rev) location.reload(); } },
     { id: 'reales', leer: async () => { if (await cargarReales()) window.SINERMAP?.actualizarReales(); } }] });
   sondeo.iniciar();
 }
