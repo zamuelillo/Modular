@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.16 · 5 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Motor de datos común (fase 3) | V&V guarda con el motor común: su cola de escritura pasa al motor colección. No cambia ningún fichero de la carpeta del proyecto: un equipo con la 2.0.15 sigue trabajando con uno con la 2.0.16. Con esto, todos los módulos leen, guardan y detectan los cambios de otros de la misma forma |
