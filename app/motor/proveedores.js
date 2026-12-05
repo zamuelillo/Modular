@@ -6,7 +6,7 @@
    ===================================================================== */
 import * as M from './util.js';
 import * as MOD from './modulos.js';
-import { conBloqueo } from './almacen/documento.js';
+import { escribirDirecto } from './almacen/directo.js';
 import { leerRegistro, esSuper, rolesEn, nombreDe } from './proyecto.js';
 
 export const FORMATO_PROVEEDORES = 'vertice-proveedores';
@@ -39,13 +39,10 @@ export async function guardarProveedores(io, P, ident, lista, { revisionBase } =
   const R = await leerRegistro(io, P).catch(() => null);
   if (!puedeEditarProveedores(R, ident.cuenta)) throw new Error('La lista de proveedores la editan el superusuario y los administradores');
   const limpia = validar(lista);
-  return conBloqueo(io, dir(P), L, ident, async token => {
-    const antes = await leerProveedores(io, P);
-    if (revisionBase != null && revisionBase !== antes.revision) throw new Error('Otro usuario cambió la lista de proveedores; vuelve a abrirla');
-    const d = { formato: FORMATO_PROVEEDORES, revision: antes.revision + 1, lista: limpia, actualizado: M.ahora(), por: { cuenta: ident.cuenta, nombre: nombreDe(R, ident.cuenta, ident.nombre) } };
-    await io.publicar(dir(P), F, L, token, antes.revision, JSON.stringify(d, null, 1), 20);
-    return d;
-  }, { mensaje: t => `La lista de proveedores está ocupada por ${t?.cuenta || 'otro equipo'}; inténtalo de nuevo` });
+  const r = await escribirDirecto(io, { carpeta: dir(P), fichero: F, bloqueo: L, ident, base: revisionBase ?? null, copias: 20,
+    mensaje: t => `La lista de proveedores está ocupada por ${t?.cuenta || 'otro equipo'}; inténtalo de nuevo`, mensajeConflicto: 'Otro usuario cambió la lista de proveedores; vuelve a abrirla' },
+    (antes, { revision }) => ({ formato: FORMATO_PROVEEDORES, revision, lista: limpia, actualizado: M.ahora(), por: { cuenta: ident.cuenta, nombre: nombreDe(R, ident.cuenta, ident.nombre) } }));
+  return r.doc;
 }
 
 /* Empareja por nombre (sin mayúsculas ni tildes). añadir: actualiza lo no vacío, reactiva y añade; sustituir: además da de baja lo que no viene. */
