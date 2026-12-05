@@ -32,3 +32,11 @@ test('firma de carpeta: cambia al añadir o quitar ficheros', async () => {
   await io.escribir('P/enlaces/a.json', '{}'); const f1 = await firmaCarpeta(io, 'P/enlaces');
   assert.notEqual(f0, f1); assert.equal(f1, await firmaCarpeta(io, 'P/enlaces'));
 });
+
+test('sondeo: una tarea puede tener su propio intervalo', async () => {
+  const { crearSondeo } = await import('../../app/motor/sondeo.js');
+  let t = 0; const n = { a: 0, b: 0 };
+  const so = crearSondeo({ intervalo: 5000, ahora: () => t, oculto: () => false, tareas: [{ id: 'a', leer: () => n.a++ }, { id: 'b', intervalo: 15000, leer: () => n.b++ }] });
+  for (t = 0; t <= 30000; t += 5000) await so.tick();
+  assert.deepEqual(n, { a: 7, b: 3 });
+});

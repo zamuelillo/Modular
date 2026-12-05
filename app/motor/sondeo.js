@@ -16,7 +16,7 @@ const conTiempo = (pr, ms) => new Promise((ok, no) => {
   Promise.resolve(pr).then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); no(e); });
 });
 
-/* tareas: [{ id, leer: async () => …, tiempo? (ms, 30 s por defecto) }]. Devuelve { iniciar, parar, tick, estado }. */
+/* tareas: [{ id, leer: async () => …, tiempo? (ms, 30 s por defecto), intervalo? (el suyo, si lee menos a menudo) }]. Devuelve { iniciar, parar, tick, estado }. */
 export function crearSondeo({ intervalo = 8000, tareas = [], ahora = () => Date.now(), oculto = () => typeof document !== 'undefined' && document.hidden } = {}) {
   const st = new Map(tareas.map(t => [t.id, { tarea: t, siguiente: 0, espera: intervalo, error: '', ultimaLectura: null, enCurso: false }]));
   let timer = null;
@@ -24,7 +24,7 @@ export function crearSondeo({ intervalo = 8000, tareas = [], ahora = () => Date.
     x.enCurso = true;
     try { await conTiempo(Promise.resolve().then(() => x.tarea.leer()), x.tarea.tiempo || 30000); x.error = ''; x.fallos = 0; x.ultimaLectura = ahora(); }
     catch (e) { x.error = e?.message || String(e); x.fallos = (x.fallos || 0) + 1; }
-    finally { x.espera = Math.min(ESPERA_MAX, intervalo * 2 ** (x.fallos || 0)); x.siguiente = ahora() + x.espera; x.enCurso = false; }
+    finally { x.espera = Math.min(ESPERA_MAX, (x.tarea.intervalo || intervalo) * 2 ** (x.fallos || 0)); x.siguiente = ahora() + x.espera; x.enCurso = false; }
   }
   /* Una pasada: lee las tareas a las que les toca (todas a la vez, cada una por su lado). */
   async function tick() {

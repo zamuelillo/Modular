@@ -13,7 +13,8 @@ import { vistaRequisitos, hayBorradores } from './v-requisitos.js';
 import { cargarVV, VV, responderCambio } from './v-verificacion.js';
 import * as PR from '../../../motor/proyecto.js';
 import * as MOD from '../../../motor/modulos.js';
-import { carpetaAlmacen, resumenRequisitos, escribirResumen, leerBaselines, baselineVigente } from './publico.js';
+import { carpetaAlmacen, resumenRequisitos, rutaResumen, leerBaselines, baselineVigente } from './publico.js';
+import { abrirAlmacen } from '../../../motor/almacen/almacen.js';
 import { crearBuzon } from '../../../motor/buzon.js';
 import { leerProveedores } from '../../../motor/proveedores.js';
 import { resultados, ITINERARIOS } from './guia.js';
@@ -91,7 +92,7 @@ async function leerCfgAppDemo() { try { return JSON.parse(localStorage.getItem('
 
 /* carpeta: la del proyecto. El almacén está en su subcarpeta requisitos/ (o en la raíz si es antiguo). */
 export async function abrirCarpeta(carpeta, { silencioso } = {}) {
-  C.sync?.pararSondeo();
+  C.sync?.pararSondeo(); C.alm?.parar();
   M.fijarRoles(null); C.registro = null; C.proyecto = carpeta;
   if (!ESCRITORIO) { try { await PR.asegurarDemo(C.io, carpeta); } catch (e) { console.error(e); toast('No se pudo preparar el proyecto de ejemplo: ' + e.message, 'err'); } }
   const almacen = await carpetaAlmacen(C.io, carpeta);
@@ -99,13 +100,14 @@ export async function abrirCarpeta(carpeta, { silencioso } = {}) {
   const local = ESCRITORIO ? new LocalFichero(C.io, (await C.io.dirLocal()) + `/copia-${hash(almacen + '|' + C.ident.cuenta)}.json`) : new LocalIdb(`copia|${almacen}|${C.ident.cuenta}`);
   const s = new Sincronizador({ io: C.io, local, ident: C.ident, carpeta: almacen });
   if (!ESCRITORIO) await PR.fijarProyecto(C.io, carpeta);
+  /* El sincronizador de Requisitos a través del contrato común de almacén (modo operaciones); su lectura va en el sondeo de la página. */
+  C.alm = abrirAlmacen({ io: C.io, P: carpeta, modulo: 'requisitos', ident: C.ident, motor: 'documento', modo: 'operaciones', sincronizador: s, sondeoExterno: true, rutaResumen: rutaResumen(carpeta) });
   C.sync = s; C.cfgApp.carpeta = carpeta; C.cfgApp.recientes = [carpeta, ...(C.cfgApp.recientes || []).filter(x => x !== carpeta)].slice(0, 6); await guardarCfgApp();
   let t; const sched = () => { clearTimeout(t); t = setTimeout(renderSiNoEscribe, 60); };
   s.addEventListener('cambio', sched);
   s.addEventListener('oficial', e => { if (e.detail.por && e.detail.por.cuenta !== C.ident.cuenta) toast(`Nueva revisión ${e.detail.revision} publicada por ${PR.nombreDe(C.registro, e.detail.por.cuenta)}`); });
   s.addEventListener('publicado', e => { const x = e.detail; if (x.aplicadas) toast(`Publicado: revisión ${x.revision} (${x.aplicadas} cambio${x.aplicadas > 1 ? 's' : ''})`); if (x.conflictos) toast(`${x.conflictos} cambio(s) en conflicto: revísalos en Conflictos`, 'err'); (x.avisos || []).forEach(a => toast(a)); });
-  await s.iniciar();
-  s.arrancarSondeo();
+  await C.alm.iniciar();
   await cargarVV(C); C.buzon.actualizar();
   irPedido();
   render();
@@ -143,7 +145,9 @@ function sondearVV() {
   // Sondeo común: lo de V&V y el registro de usuarios fallan por separado y esperan más tras un error
   vvTimer = crearSondeo({ intervalo: 5000, tareas: [
     { id: 'vv', leer: async () => { if (await cargarVV(C)) { vvPend = true; C.buzon.actualizar(); } if (VV.error) throw new Error(VV.error); pintarPend(); await publicarResumen(); } },
-    { id: 'registro', leer: async () => { if (await cargarRegistro()) vvPend = true; pintarPend(); } }] });
+    { id: 'registro', leer: async () => { if (await cargarRegistro()) vvPend = true; pintarPend(); } },
+    // El documento de Requisitos (cambios de otros), cada 15 s como antes
+    ...(C.alm ? [{ ...C.alm.tareaSondeo(), intervalo: 15000 }] : [])] });
   vvTimer.iniciar();
 }
 /* Resumen para los demás módulos (requisitos/resumen.json), sobre lo publicado y lo que publica V&V. Lo escribe quien tiene
@@ -154,19 +158,18 @@ async function publicarResumen() {
   if (blCache.rev !== d.revision) { try { blCache = { rev: d.revision, b: baselineVigente(await leerBaselines(C.io, C.proyecto)) }; } catch { blCache = { rev: d.revision, b: null }; } }
   const r = resumenRequisitos(d, { enlaces: VV.enlaces, resumenVV: VV.resumen, baseline: blCache.b }), t = JSON.stringify(r);
   if (t === resumenHecho) return;
-  await escribirResumen(C.io, C.proyecto, r); resumenHecho = t;
+  await C.alm.publicarResumen(r); resumenHecho = t;
 }
 const pintarPend = () => { if (vvPend && !escribiendo()) { vvPend = false; render(); } };
 export function cambiarUsuarioDemo(cuenta) { PR.fijarIdentidadDemo(cuenta); location.href = location.pathname; }
 
 // ------------------------------------------------ cabecera, pestañas, avisos
-/* Estado del sincronizador en las fases comunes del motor (motor/interfaz/estado.js) */
-const FASE_COMUN = { sincronizado: ['ok'], pendientes: ['pendiente'], 'sin-conexion': ['sin-conexion'], conflictos: ['conflicto'], 'sin-almacen': ['sin-datos', 'Sin almacén'], 'sin-oficial': ['sin-datos', 'Falta el JSON oficial'], inicio: ['inicio'] };
+/* Estado de sincronización: el del almacén común (motor/interfaz/estado.js), con el detalle de Requisitos cuando falta el almacén */
+const DETALLE = { 'sin-almacen': 'Sin almacén', 'sin-oficial': 'Falta el JSON oficial' };
 function cabecera() {
   const s = C.sync, d = C.d, est = s?.estado;
   const fase = est?.publicando ? 'publicando' : est?.fase;
-  const [fc, texto] = est?.publicando ? ['guardando'] : FASE_COMUN[est?.fase] || [est?.fase];
-  const txt = !s ? '' : textoEstado({ fase: fc, texto, revision: s.oficial?.revision, pendientes: s.pendientes.length, conflictos: s.conflictos.length });
+  const txt = !s || !C.alm ? '' : textoEstado({ ...C.alm.estado, texto: DETALLE[est.fase], conflictos: C.alm.conflictos.length });
   const roles = C.esSuper() ? 'Superusuario' : C.roles().map(r => M.ROLES[r]).join(', ') || 'solo lectura';
   return `${d ? `<span class="proj">${esc(C.codigoProyecto())} · ${esc(C.nombreProyecto())}</span>` : ''}
     ${s ? `<span class="chip sync" data-clic data-f="${fase}" id="chipSync" title="Estado de sincronización (independiente del estado de los requisitos)"><i></i>${esc(txt)}</span>` : ''}

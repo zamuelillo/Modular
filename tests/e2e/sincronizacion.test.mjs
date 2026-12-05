@@ -50,3 +50,21 @@ test('Diagnóstico de sincronización en la pantalla inicial', { timeout: 120000
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Requisitos: sincroniza por el contrato común; el cambio de otra sesión llega con el sondeo de la página', { timeout: 120000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(1, 5000);
+  assert.ok(await page.evaluate(() => !!window.__C.alm && !window.__C.sync.sondeo$), 'almacén común y sin sondeo propio del sincronizador');
+  assert.match(await page.locator('#chipSync').innerText(), /Sincronizado · r\d+/);
+  const rev = await page.evaluate(async () => {
+    const PR = await import('/motor/proyecto.js'), SY = await import('/modulos/requisitos/js/sync.js'), M = await import('/modulos/requisitos/js/modelo.js');
+    const io = await PR.abrirIo(PR.identidadDemo()), ident = window.__C.ident;
+    const s = new SY.Sincronizador({ io, local: new SY.LocalMemoria(), ident, carpeta: window.__C.sync.carpeta }); s.programar = () => {};
+    await s.iniciar(); await s.guardar('sistemas', M.sistemaNuevo({ codigo: 'OTRO', nombre: 'Sistema de otra sesión' })); const r = await s.publicar();
+    return r.revision;
+  });
+  await page.waitForFunction(r => window.__C.sync.oficial?.revision === r, rev, { timeout: 20000 });
+  await page.waitForFunction(r => document.querySelector('#chipSync')?.textContent.includes('· r' + r), rev, { timeout: 5000 });   // repinta al poco
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
