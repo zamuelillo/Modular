@@ -98,3 +98,11 @@ test('alCambiar se llama al empezar y al terminar', async () => {
   c.poner('a', { x: 1 }); await c.vaciar();
   assert.ok(n >= 2);
 });
+
+test('vaciar con la cola vacía no la deja ocupada', async () => {
+  const e = escritor(), c = crearCola({ escribir: e.escribir });
+  await c.vaciar();
+  assert.equal(c.ocupada, false);
+  c.poner('a', { x: 1 }); await c.vaciar();
+  assert.deepEqual(e.llamadas.map(x => x[0]), ['a']);
+});

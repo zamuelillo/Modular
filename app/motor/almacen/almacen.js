@@ -8,8 +8,10 @@
      motor 'documento', modo 'directo': bloqueo → leer → fn(copia) → publicar condicionado a la revisión
         opciones: fichero, bloqueo?, vacio(), copias  ·   cambiar(fn, { base }): con base (revisión sobre la que se editó),
         si otro guardó entre medias no se escribe: queda un conflicto y se recarga. Sin base, fn se aplica a lo actual.
-     motor 'coleccion': abrirColeccion (un sobre por elemento)
-        opciones: colecciones (las que se vigilan)   ·   cambiar({ ruta, datos } | { ruta, borrar: true })
+     motor 'coleccion': abrirColeccion (un sobre por elemento) con la cola de escritura del motor (cola.js, 2.0.16)
+        opciones: colecciones (las que se vigilan), alConflicto(registro) y alEscribir({ op, ruta, ok, error? }) del módulo
+        cambiar({ ruta, datos } | { ruta, borrar: true }) encola y vacía; si la carpeta falla queda pendiente (estado.pendientes)
+        y se reintenta en cada lectura del sondeo · cola (poner, borrar, pendiente, enviados…) · resolver(id) borra su registro
    Común: iniciar() · parar() · leer() · sincronizar() · estado { fase, revision, ultimaLectura, error, pendientes } ·
    conflictos [{ id, modulo, que, mia, suya, por, fecha }] · resolver(id, eleccion) · on('cambio'|'estado'|'conflicto', cb) ·
    publicarResumen(r) · sondeo (el del motor común: tick, pronto…).
@@ -22,7 +24,8 @@
    ===================================================================== */
 import { SincronizadorDocumento, LocalMemoria, conBloqueo, unir } from './documento.js';
 import { escribirDirecto, ConflictoDatos } from './directo.js';
-import { abrirColeccion, estable } from './coleccion.js';
+import { abrirColeccion, estable, nombreFichero } from './coleccion.js';
+import { crearCola } from './cola.js';
 import { crearSondeo } from '../sondeo.js';
 import { publicarResumen } from './resumen.js';
 import { normalizarConflicto } from './conflictos.js';
@@ -194,28 +197,45 @@ function copia(o) {
 
 function coleccion(o) {
   const a = base(o);
-  const avisar = () => { a.estado.fase = a.conflictos.length ? 'conflicto' : c.estado.errorLectura ? 'sin-conexion' : 'ok'; a.estado.error = c.estado.error || null; a.estado.ultimaLectura = c.estado.ultimaLectura; a.emitir('estado', a.estado); };
+  const avisar = () => {
+    const errL = c.estado.errorLectura ? c.estado.error : '', errE = cola.error;
+    a.estado.fase = a.conflictos.length ? 'conflicto' : errL || errE ? 'sin-conexion' : cola.ocupada || cola.tamano ? 'guardando' : 'ok';
+    a.estado.error = errL || errE || null; a.estado.pendientes = cola.tamano; a.estado.ultimaLectura = c.estado.ultimaLectura;
+    a.emitir('estado', a.estado);
+  };
+  /* La cola escribe con la colección: un conflicto lo registra la colección (no lanza); un fallo de la carpeta deja
+     la operación pendiente en la cola. */
+  const cola = crearCola({
+    escribir: (ruta, op) => op.borrar ? c.doc(ruta).delete() : c.doc(ruta).set(op.datos),
+    alEscribir: x => o.alEscribir?.(x),
+    alCambiar: () => { if (c) avisar(); },
+  });
   const c = abrirColeccion(o.io, o.carpeta, {
     quien: () => o.ident.cuenta, cliente: o.ident.equipo || '', sondeoMs: 2 ** 30,   // el sondeo es el común, no el propio
-    alConflicto: r => { const n = normalizarConflicto(o.modulo, r); a.conflictos.push(n); avisar(); a.emitir('conflicto', n); },
+    pendiente: p => !!cola.pendiente(p),
+    alConflicto: r => { o.alConflicto?.(r); const n = normalizarConflicto(o.modulo, r); a.conflictos.push(n); avisar(); a.emitir('conflicto', n); },
     alCambioEstado: () => avisar(),
   });
   const quitar = [];
   return Object.assign(a, {
-    coleccion: c,
+    coleccion: c, cola,
     async iniciar() {
       for (const col of o.colecciones || []) quitar.push(c.collection(col).onSnapshot(s => { if (s.docChanges().length) a.emitir('cambio', { coleccion: col, cambios: s.docChanges() }); }, () => avisar()));
       if (!o.sondeoExterno) { a.sondeo = crearSondeo({ intervalo: 3000, ...o.sondeo, tareas: [a.tareaSondeo()] }); await a.sondeo.iniciar(); }
       return a;
     },
     tareaSondeo: () => ({ id: o.modulo, leer: async () => {
-      await c.pollNow(); avisar(); if (c.estado.errorLectura) throw new Error(c.estado.error || 'Sin conexión con la carpeta');
+      await cola.vaciar(); await c.pollNow(); avisar();
+      if (c.estado.errorLectura || cola.error) throw new Error(a.estado.error || 'Sin conexión con la carpeta');
     } }),
     parar() { a.sondeo?.parar(); quitar.splice(0).forEach(f => f()); c.parar(); },
     leer: () => c,
-    async sincronizar() { await c.pollNow(); avisar(); },
-    async cambiar({ ruta, datos, borrar }) { const d = c.doc(ruta); await (borrar ? d.delete() : d.set(datos)); avisar(); },
-    async resolver(id) { a.conflictos = a.conflictos.filter(x => x.id !== id); avisar(); },
+    async sincronizar() { await cola.vaciar(); await c.pollNow(); avisar(); },
+    async cambiar({ ruta, datos, borrar }) { if (borrar) cola.borrar(ruta); else cola.poner(ruta, datos); await cola.vaciar(); avisar(); },
+    async resolver(id) {
+      try { await o.io.borrar(c.base + '/conflictos/' + nombreFichero(id)); } catch { }
+      a.conflictos = a.conflictos.filter(x => x.id !== id); avisar();
+    },
   });
 }
 

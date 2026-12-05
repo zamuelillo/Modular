@@ -171,3 +171,59 @@ test('compatibilidad: directo escribe el mismo fichero que guardar() de Roadmap,
   const fin = await RM.leer(io, Q);
   assert.deepEqual(fin.escenario.nodos, ['n1', 'n2', 'n3']); assert.equal(fin.revision, 4);
 });
+
+/* ---- Motor colección con la cola de escritura dentro (2.0.16) ---- */
+const sobre = async (kv, ruta) => { const l = await new IoSimulado(kv, { ident: ID('x') }).leer(P + '/vv/vertice/' + ruta + '.json'); return l && JSON.parse(l.texto); };
+/* Escrituras caídas con la lectura disponible. */
+function cortarEscritura(a) {
+  const io = a.io, esc = io.escribir.bind(io), bor = io.borrar.bind(io), s = { caida: true };
+  io.escribir = async (...x) => { if (s.caida) throw new Error('No se puede escribir en la carpeta (simulado)'); return esc(...x); };
+  io.borrar = async (...x) => { if (s.caida) throw new Error('No se puede escribir en la carpeta (simulado)'); return bor(...x); };
+  return s;
+}
+test('colección: un cambio con la carpeta caída queda pendiente y se guarda al volver', async () => {
+  const { kv, abrir } = await entorno(MOTORES.coleccion), a = await abrir('ana', { sondeoExterno: true });
+  a.io.caida = true;
+  await a.cambiar({ ruta: 'cosas/a', datos: { n: 1 } });
+  assert.equal(a.estado.pendientes, 1); assert.equal(a.estado.fase, 'sin-conexion'); assert.ok(a.estado.error);
+  a.io.caida = false; await a.tareaSondeo().leer();
+  assert.equal(a.estado.pendientes, 0); assert.equal(a.estado.fase, 'ok'); assert.equal(a.estado.error, null);
+  assert.equal((await sobre(kv, 'cosas/a')).d.n, 1);
+});
+test('colección: lo pendiente no lo pisa el cambio de otro', async () => {
+  const { abrir } = await entorno(MOTORES.coleccion), a = await abrir('ana', { sondeoExterno: true }), b = await abrir('bea', { sondeoExterno: true });
+  await a.tareaSondeo().leer(); await b.tareaSondeo().leer();   // los dos han leído la versión de partida
+  const corte = cortarEscritura(a), vistos = [];
+  a.on('cambio', e => (e?.cambios || []).forEach(c => vistos.push([c.doc.id, c.doc.data()])));
+  await a.cambiar({ ruta: 'cosas/x', datos: { valor: 'mio' } });
+  assert.equal(a.estado.pendientes, 1);
+  await b.cambiar({ ruta: 'cosas/x', datos: { valor: 'suyo' } });
+  await a.coleccion.pollNow();   // la lectura del sondeo, con lo mío aún sin escribir
+  assert.deepEqual(vistos.filter(([id, d]) => id === 'x' && d.valor === 'suyo'), [], 'no llega el valor del otro sobre lo pendiente');
+  assert.equal(a.cola.pendiente('cosas/x').datos.valor, 'mio');
+  corte.caida = false; await a.tareaSondeo().leer();
+  assert.equal(a.estado.pendientes, 0); assert.equal(a.estado.fase, 'conflicto', 'al escribir, lo mío va a conflictos: no pisa al otro');
+  assert.equal((await a.leer().doc('cosas/x').get()).data().valor, 'suyo');
+});
+test('colección: alEscribir y alConflicto reciben lo del módulo', async () => {
+  const esc = [], conf = [];
+  const { abrir } = await entorno(MOTORES.coleccion);
+  const a = await abrir('ana', { sondeoExterno: true }), b = await abrir('bea', { sondeoExterno: true, alEscribir: x => esc.push(x), alConflicto: r => conf.push(r) });
+  await a.tareaSondeo().leer(); await b.leer().doc('cosas/x').get();
+  await b.cambiar({ ruta: 'cosas/a', datos: { n: 1 } });
+  assert.deepEqual(esc[0], { op: 'guardar', ruta: 'cosas/a', ok: true });
+  await a.cambiar({ ruta: 'cosas/x', datos: { valor: 'A' } }); await b.cambiar({ ruta: 'cosas/x', datos: { valor: 'B' } });
+  assert.equal(conf.length, 1);
+  assert.equal(conf[0].k, 'cosas/x'); assert.equal(conf[0].accion, 'guardar'); assert.equal(conf[0].suyaPor, 'DOM\\ana');
+  assert.equal(b.conflictos[0].que, 'cosas/x');
+});
+test('colección: resolver borra el registro de conflictos/', async () => {
+  const { kv, abrir } = await entorno(MOTORES.coleccion), a = await abrir('ana'), b = await abrir('bea');
+  await b.leer().doc('cosas/x').get();
+  await a.cambiar({ ruta: 'cosas/x', datos: { valor: 'A' } }); await b.cambiar({ ruta: 'cosas/x', datos: { valor: 'B' } });
+  const dir = P + '/vv/vertice/conflictos', io = new IoSimulado(kv, { ident: ID('x') });
+  assert.equal((await io.listar(dir)).length, 1);
+  await b.resolver(b.conflictos[0].id);
+  assert.equal(b.conflictos.length, 0);
+  assert.equal((await io.listar(dir)).length, 0);
+});

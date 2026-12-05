@@ -28,7 +28,9 @@ export function crearCola({ escribir, alEscribir = () => {}, alCambiar = () => {
     rutas: () => [...q.keys()],
     vaciar() {
       if (pasada) return pasada;
-      pasada = (async () => {
+      let fin; const esta = new Promise(r => { fin = r; });
+      pasada = esta;   // ocupada desde ya, aunque la cola esté vacía y la pasada acabe enseguida
+      (async () => {
         avisar();
         try {
           while (q.size) {
@@ -45,9 +47,9 @@ export function crearCola({ escribir, alEscribir = () => {}, alCambiar = () => {
             try { alEscribir({ op: tipo, ruta, ok: true }); } catch (x) { console.error(x); }
             avisar();
           }
-        } finally { pasada = null; avisar(); }
+        } finally { pasada = null; avisar(); fin(); }
       })();
-      return pasada;
+      return esta;
     },
   };
   return cola;
