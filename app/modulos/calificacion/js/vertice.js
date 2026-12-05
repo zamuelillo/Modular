@@ -54,8 +54,8 @@ window.verticeMontar = async function (st) {
     try {
       const P = await pub(), r = P.resumir(S.programas || [], S.catalogo, S.config?.estados || []), t = JSON.stringify(r);
       if (t === ultimo) return;
-      const prev = await P.leerResumen(st.io, st.P); if (prev) { const { generado, ...resto } = prev; if (JSON.stringify(resto) === t) { ultimo = t; return; } }
-      await st.io.escribir(P.rutaResumen(st.P), JSON.stringify({ ...r, generado: new Date().toISOString() }, null, 1)); ultimo = t;
+      const { publicarResumen } = await import('../../../motor/almacen/resumen.js');
+      await publicarResumen(st.io, P.rutaResumen(st.P), r); ultimo = t;
     } catch (e) { console.warn('Resumen de Calificación:', e); }
   };
   /* Panel de trazas (motor) en cada requisito normativo abierto: trazas con Requisitos. */

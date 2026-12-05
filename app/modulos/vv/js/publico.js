@@ -4,6 +4,7 @@
    Sin dependencias del DOM.
    ===================================================================== */
 import { carpetaDatos } from '../../../motor/modulos.js';
+import { publicarResumen } from '../../../motor/almacen/resumen.js';
 
 export const VERSION = 1;
 const ruta = P => carpetaDatos(P, 'vv') + '/resumen.json';
@@ -11,8 +12,8 @@ async function leerJSON(io, path) { const f = await io.leer(path); if (!f) retur
 
 // ---------------------------------------------------------------- resumen de V&V
 export async function leerResumen(io, P) { return await leerJSON(io, ruta(P)); }
-/* Solo V&V. */
-export async function escribirResumen(io, P, r) { await io.escribir(ruta(P), JSON.stringify({ v: VERSION, ...r }, null, 1)); }
+/* Solo V&V. Se escribe solo si cambia el contenido (motor/almacen/resumen.js). */
+export const escribirResumen = (io, P, r) => publicarResumen(io, ruta(P), { v: VERSION, ...r });
 
 // ---------------------------------------------------------------- de V&V a Requisitos
 const TIPO_METODO = { ensayo: ['T', 'D'], analisis: ['A', 'S'], inspeccion: ['I'], demostracion: ['D'] };

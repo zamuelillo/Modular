@@ -9,6 +9,7 @@ import * as M from './modelo.js';
 import * as E from './ears.js';
 import * as BL from './baselines.js';
 import { carpetaDatos } from '../../../motor/modulos.js';
+import { publicarResumen } from '../../../motor/almacen/resumen.js';
 import { FORMATO_RESUMEN } from './matriz.js';
 
 const limpia = p => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
@@ -71,8 +72,4 @@ export { estadoPlan, matrizTrazabilidad, csvMatriz, resumenRequisitos, HUECOS, F
 export const rutaResumen = P => carpetaDatos(P, 'requisitos') + '/resumen.json';
 export async function leerResumen(io, P) { let d = null; try { d = await leerJSON(io, rutaResumen(P)); } catch { } return d && d.formato === FORMATO_RESUMEN ? d : null; }
 /* Solo Requisitos. Se escribe solo si cambia el contenido (generado es la fecha del último cambio). Devuelve si escribió. */
-export async function escribirResumen(io, P, r) {
-  const t = JSON.stringify(r), prev = await leerResumen(io, P);
-  if (prev) { const { generado, ...resto } = prev; if (JSON.stringify(resto) === t) return false; }
-  await io.escribir(rutaResumen(P), JSON.stringify({ ...r, generado: new Date().toISOString() }, null, 1)); return true;
-}
+export const escribirResumen = (io, P, r) => publicarResumen(io, rutaResumen(P), r);

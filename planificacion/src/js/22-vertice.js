@@ -297,7 +297,7 @@
             const r = { formato: 'vertice-pbs-resumen', nodos, productos: prods.length, enRiesgo: nodos.filter(n => /risk|riesgo/i.test(n.estado)).length,
                 avance: prods.length ? Math.round(prods.reduce((s, n) => s + n.avance, 0) / prods.length) : null };
             const t = JSON.stringify(r); if (t === vxResUlt) return;
-            try { await VX.io.escribir(vxDir() + '/resumen.json', JSON.stringify({ ...r, generado: new Date().toISOString() }, null, 1)); vxResUlt = t; } catch (e) { console.warn('Resumen de Planificación:', e); }
+            try { const { publicarResumen } = await import('../../motor/almacen/resumen.js'); await publicarResumen(VX.io, vxDir() + '/resumen.json', r); vxResUlt = t; } catch (e) { console.warn('Resumen de Planificación:', e); }
         }
         /* Demostración: trazas de ejemplo entre nodos de la PBS de ejemplo y requisitos de la demo. */
         async function vxDemoTrazas() {

@@ -180,7 +180,7 @@ export async function vincSync(opts){
     if(cambio){markDirty(); VINC.aplicando=true; try{persist();}finally{VINC.aplicando=false;}}
     vincFoto();
     const res=vincResumen(), h=sha256(JSON.stringify(res));
-    if(h!==VINC.resumenHash){await V.escribirResumen(io,P,Object.assign({generado:new Date().toISOString()},res)); VINC.resumenHash=h;}
+    if(h!==VINC.resumenHash){await V.escribirResumen(io,P,res); VINC.resumenHash=h;}
     const habiaError=!!VINC.err; VINC.err=""; VINC.ultimo=new Date();
     if(opts.pintar||habiaError) renderAll(); else if(cambio) scheduleRender(); else vincPintarChip();
   }catch(e){const nuevo=!VINC.err; VINC.err=e.message||String(e); if(nuevo){toast("No se pudo sincronizar con Requisitos: "+VINC.err); renderAll();} else vincPintarChip();}
