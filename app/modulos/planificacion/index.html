@@ -4578,41 +4578,18 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
         function vxShared(d) { const o = {}; Object.keys(d).sort().forEach(k => { if (!VX_LOCAL.includes(k) && d[k] !== undefined) o[k] = JSON.parse(vxJ(d[k])); }); return o; }
 
         // ---------- Fusión a tres bandas (base = última versión común, l = local, r = publicada) ----------
-        function vxMerge(b, l, r) {
-            const conflicts = [];
-            const pick = (bv, lv, rv, what) => {
-                const sb = vxJ(bv), sl = vxJ(lv), sr = vxJ(rv);
-                if (sl === sb) return rv; if (sr === sb || sl === sr) return lv;
-                conflicts.push({ what, local: lv }); return rv;
-            };
-            const byKey = (bm, lm, rm, what, order) => {
-                const out = new Map(), keys = [...new Set([...rm.keys(), ...lm.keys(), ...bm.keys()])];
-                keys.forEach(k => { const v = pick(bm.get(k), lm.get(k), rm.get(k), what(k)); if (v !== undefined && v !== null) out.set(k, v); });
-                return order(out, rm, lm);
-            };
-            const keep = (out, rm, lm) => [...rm.keys(), ...lm.keys()].filter((k, i, a) => a.indexOf(k) === i && out.has(k)).map(k => out.get(k));
-            const csvMap = t => { const m = new Map(); if (!t) return m; csvRows(t).slice(1).forEach(x => { const id = x.cells[0]; if (id) m.set(id, x.cells.map(cellOut).join(SEP)); }); return m; };
-            const planMap = np => { const m = new Map(); Object.entries(np || {}).forEach(([nid, arr]) => (arr || []).forEach(i => m.set(nid + '\u0001' + i.id, i))); return m; };
-            const out = {}, keys = [...new Set([...Object.keys(r || {}), ...Object.keys(l || {}), ...Object.keys(b || {})])];
-            keys.forEach(k => {
-                const bv = (b || {})[k], lv = (l || {})[k], rv = (r || {})[k];
-                if (k === 'csv') {
-                    const rows = byKey(csvMap(bv), csvMap(lv), csvMap(rv), id => 'fila ' + id + ' del CSV', keep);
-                    out.csv = rows.length ? PBS_HEADER + '\n' + rows.join('\n') : '';
-                } else if (k === 'nodePlans') {
-                    const items = byKey(planMap(bv), planMap(lv), planMap(rv), id => 'actividad ' + id.split('\u0001')[1], (o, rm, lm) => {
-                        const np = {}; [...rm.keys(), ...lm.keys()].filter((x, i, a) => a.indexOf(x) === i && o.has(x)).forEach(x => { const nid = x.split('\u0001')[0]; (np[nid] = np[nid] || []).push(o.get(x)); });
-                        return np;
-                    });
-                    out.nodePlans = items;
-                } else if ([bv, lv, rv].every(v => v === undefined || (v && typeof v === 'object' && !Array.isArray(v)))) {
-                    const m = x => new Map(Object.entries(x || {}));
-                    const o = {}; byKey(m(bv), m(lv), m(rv), s => k + ' · ' + s, (res) => { res.forEach((v, s) => { o[s] = v; }); return o; });
-                    if (Object.keys(o).length || lv !== undefined || rv !== undefined) out[k] = o;
-                } else { const v = pick(bv, lv, rv, k); if (v !== undefined) out[k] = v; }
-            });
-            return { out, conflicts };
-        }
+        // La del motor común (motor/almacen/fusion.js); aquí solo las reglas de la PBS: filas del CSV por su ID y
+        // actividades de cada nodo por su id. Lo que choca se resuelve con la versión publicada (queda en «Conflictos»).
+        const vxOrden = (o, rm, lm) => [...rm.keys(), ...lm.keys()].filter((k, i, a) => a.indexOf(k) === i && o.has(k));
+        const VX_REGLAS = {
+            csv: { nombre: id => 'fila ' + id + ' del CSV',
+                aMapa: t => { const m = new Map(); if (!t) return m; csvRows(t).slice(1).forEach(x => { const id = x.cells[0]; if (id) m.set(id, x.cells.map(cellOut).join(SEP)); }); return m; },
+                deMapa: (o, rm, lm) => { const rows = vxOrden(o, rm, lm).map(k => o.get(k)); return rows.length ? PBS_HEADER + '\n' + rows.join('\n') : ''; } },
+            nodePlans: { nombre: id => 'actividad ' + id.split('\u0001')[1],
+                aMapa: np => { const m = new Map(); Object.entries(np || {}).forEach(([nid, arr]) => (arr || []).forEach(i => m.set(nid + '\u0001' + i.id, i))); return m; },
+                deMapa: (o, rm, lm) => { const np = {}; vxOrden(o, rm, lm).forEach(x => { const nid = x.split('\u0001')[0]; (np[nid] = np[nid] || []).push(o.get(x)); }); return np; } },
+        };
+        const vxMerge = (b, l, r) => VX.FU.fusionar3(b, l, r, VX_REGLAS);
 
         // ---------- Lectura y publicación en la carpeta del proyecto ----------
         async function vxReadOfficial() {
@@ -4639,28 +4616,30 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                 dbSave();
             } finally { VX.applying = false; }
         }
+        // Publicación con el almacén común en modo copia (motor/almacen/almacen.js): bloqueo, fusión con lo publicado por
+        // otros y nueva revisión solo si cambia algo. La copia local es el dashboard de este equipo.
         async function vxPublish() {
-            const d = vxDash(); if (!d || VX.busy || !vxCanPublish()) return;
+            const d = vxDash(); if (!d || VX.busy || !vxCanPublish() || !VX.alm) return;
             VX.busy = true; VX.estado = 'guardando'; vxPaint();
-            let b = null;
             try {
-                b = await VX.io.bloquear(vxDir(), VX_LOCK, VX.ident.cuenta, VX.ident.equipo || '', 30000, 40, 150);
-                if (!b.obtenido) throw new Error('La PBS está ocupada por ' + ((b.titular && b.titular.cuenta) || 'otro equipo') + '; se reintentará');
-                const off = await vxReadOfficial(), local = vxShared(d);
-                let next = local, conflicts = [];
-                if (off && off.revision !== d.vertice.rev) { const m = vxMerge(d.vertice.base ? JSON.parse(d.vertice.base) : {}, local, off.dash); next = m.out; conflicts = m.conflicts; }
-                // Nada nuevo que publicar (mismo contenido que la versión publicada): no se crea otra revisión
-                if (off && vxJ(next) === vxJ(off.dash)) { d.vertice.rev = off.revision; d.vertice.base = vxJ(local); VX.applying = true; try { dbSave(); } finally { VX.applying = false; } VX.rev = off.revision; VX.err = ''; VX.estado = 'ok'; VX.ultimo = new Date(); return; }
-                const me = vxMe(), t = new Date().toISOString(), rev = (off ? off.revision : 0) + 1;
-                const doc = { formato: VX_FORMATO, version: 1, revision: rev, actualizado: t, proyecto: VX.proyecto,
-                    publicadoPor: { cuenta: VX.ident.cuenta, nombre: (me && me.nombre) || VX.ident.nombre || VX.ident.cuenta, equipo: VX.ident.equipo || '', fecha: t }, dash: next };
-                await VX.io.publicar(vxDir(), 'pbs.json', VX_LOCK, b.token, off ? off.revision : 0, JSON.stringify(doc), 50);
-                if (vxJ(next) !== vxJ(local)) vxApply(d, next, rev); else { d.vertice.rev = rev; d.vertice.base = vxJ(local); VX.applying = true; try { dbSave(); } finally { VX.applying = false; } }
-                if (conflicts.length) { VX.conflictos.unshift(...conflicts.map(c => Object.assign(c, { fecha: t, por: off.publicadoPor && off.publicadoPor.nombre }))); toast(conflicts.length + ' cambio(s) tuyos coincidían con otros ya publicados: se ha mantenido la versión publicada (ver Conflictos).'); }
-                VX.rev = rev; VX.err = ''; VX.estado = 'ok'; VX.ultimo = new Date();
+                const n0 = VX.alm.conflictos.length, r = await VX.alm.cambiar(), nuevos = VX.alm.conflictos.length - n0;
+                if (nuevos > 0) toast(nuevos + ' cambio(s) tuyos coincidían con otros ya publicados: se ha mantenido la versión publicada (ver Conflictos).');
+                if (r && r.revision) VX.rev = r.revision;
+                VX.err = ''; VX.estado = 'ok'; VX.ultimo = new Date();
             } catch (e) { VX.err = (e && e.message) || String(e); VX.estado = 'error'; }
-            finally { if (b && b.obtenido) { try { await VX.io.liberar(vxDir(), VX_LOCK, b.token); } catch (e) { } } VX.busy = false; vxPaint(); }
+            finally { VX.busy = false; vxPaint(); }
         }
+        // Copia local para el almacén: lo compartido del dashboard, la versión común (base) y su revisión
+        const vxCopia = {
+            leer() { const d = vxDash(); return d && d.vertice ? { contenido: vxShared(d), base: d.vertice.base ? JSON.parse(d.vertice.base) : {}, revision: d.vertice.rev } : null; },
+            escribir({ contenido, base, revision, soloBase }) {
+                const d = vxDash(); if (!d) return; VX.rev = revision;
+                if (!soloBase) { vxApply(d, contenido, revision); return; }
+                // Publicado tal cual: la base pasa a ser lo publicado; lo editado mientras tanto sigue pendiente
+                d.vertice.rev = revision; d.vertice.base = vxJ(base); VX.applying = true; try { dbSave(); } finally { VX.applying = false; }
+            },
+        };
+        function vxVaciarConflictos() { if (VX.alm) VX.alm.conflictos.slice().forEach(c => VX.alm.resolver(c.id)); vxPaint(); }
         // Tras cada guardado local (dbSave): publica a los pocos segundos si es la PBS del proyecto
         function vxChanged() {
             if (!VX.on || VX.applying || !VX.io || !vxLinked()) return;
@@ -4691,19 +4670,25 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             } catch (e) { console.warn('Proveedores del proyecto:', e); }
         }
         async function vxSync() {
-            if (!VX.io || !VX.P || VX.busy) return;
+            if (!VX.io || !VX.P || VX.busy || !VX.alm) return;
             try {
                 await vxRegistro(); await vxProveedores();
-                const off = await vxReadOfficial(), d = vxDash();
-                if (!off) { if (!d) { VX.estado = 'sin-pbs'; vxPaint(); } return; }
-                if (!d) { vxCreateLocal(off); return; }
-                VX.rev = off.revision;
+                const d = vxDash();
+                if (!d) { const off = await vxReadOfficial(); if (!off) { VX.estado = 'sin-pbs'; vxPaint(); } else vxCreateLocal(off); return; }
                 if (!vxCanPublish()) {
+                    // Solo lectura: se toma lo publicado (lo propio no se publica)
+                    const off = await vxReadOfficial(); if (!off) return;
+                    VX.rev = off.revision;
                     if (off.revision !== d.vertice.rev || vxPending(d)) { if (vxPending(d)) toast('Solo lectura: no tienes rol en Planificación. Tus cambios no se publican.'); vxApply(d, off.dash, off.revision); }
                     VX.estado = 'solo-lectura';
-                } else if (off.revision !== d.vertice.rev) { if (vxPending(d)) await vxPublish(); else vxApply(d, off.dash, off.revision); VX.estado = 'ok'; }
-                else if (vxPending(d) && !VX.timer) await vxPublish();
-                else if (VX.estado !== 'guardando') VX.estado = 'ok';
+                } else {
+                    // Lo publicado por otros: se toma, o se fusiona con lo pendiente (almacén común)
+                    const n0 = VX.alm.conflictos.length;
+                    await VX.alm.tareaSondeo().leer();
+                    if (VX.alm.conflictos.length > n0) toast((VX.alm.conflictos.length - n0) + ' cambio(s) tuyos coincidían con otros ya publicados: se ha mantenido la versión publicada (ver Conflictos).');
+                    if (vxPending(d) && !VX.timer) await vxPublish();
+                    if (VX.estado !== 'guardando' && VX.estado !== 'error') VX.estado = vxPending(d) ? 'pendiente' : 'ok';
+                }
                 VX.err = ''; VX.ultimo = new Date();
             } catch (e) { VX.err = (e && e.message) || String(e); VX.estado = 'error'; }
             vxPaint();
@@ -4909,7 +4894,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             document.getElementById('list-body').innerHTML = `<div class="text-xs">${rows.map(([k, v]) => `<div class="flex justify-between gap-3 border-t border-slate-800 py-1"><span class="text-slate-500">${k}</span><span class="text-right">${esc(String(v))}</span></div>`).join('')}</div>
                 <div class="flex flex-wrap gap-2"><button onclick="vxSync()" class="${ADD_BTN}">COMPROBAR AHORA</button><button onclick="vxUsuarios()" class="${ADD_BTN}">USUARIOS Y ROLES</button></div>
                 <div class="text-sm font-bold mt-2">Conflictos (${VX.conflictos.length})</div>
-                ${VX.conflictos.length ? `<div class="text-xs text-slate-400">Tus cambios en estos elementos coincidían con otros publicados antes; se ha mantenido la versión publicada.</div>${VX.conflictos.slice(0, 50).map(c => `<div class="text-xs border-t border-slate-800 py-1">${esc(c.what)} · ${esc(c.por || '')} · ${esc(String(c.fecha).slice(11, 16))}</div>`).join('')}<button onclick="VX.conflictos = []; vxPaint(); closeList()" class="${ADD_BTN} self-start">VACIAR LA LISTA</button>` : '<div class="text-xs text-slate-400">Ninguno.</div>'}`;
+                ${VX.conflictos.length ? `<div class="text-xs text-slate-400">Tus cambios en estos elementos coincidían con otros publicados antes; se ha mantenido la versión publicada.</div>${VX.conflictos.slice(0, 50).map(c => `<div class="text-xs border-t border-slate-800 py-1">${esc(c.what)} · ${esc(c.por || '')} · ${esc(String(c.fecha).slice(11, 16))}</div>`).join('')}<button onclick="vxVaciarConflictos(); closeList()" class="${ADD_BTN} self-start">VACIAR LA LISTA</button>` : '<div class="text-xs text-slate-400">Ninguno.</div>'}`;
             document.getElementById('list-modal').classList.remove('hidden');
         }
 
@@ -4961,6 +4946,14 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                     VX.acc.ponerBuzon(VX.buzon.boton);
                     const leerBuzon = async () => { VX.mensajes = await MEN.leerMensajes(VX.io, VX.P).catch(() => []); VX.enlaces = await ENL.leerEnlaces(VX.io, VX.P).catch(() => []); VX.buzon.actualizar(); };
                     await leerBuzon(); VX.leerBuzon = leerBuzon;
+                    // Almacén común en modo copia para pbs/pbs.json (mismo fichero, bloqueo y formato); lo lee el sondeo de la página
+                    const AL = await import('../../motor/almacen/almacen.js'); VX.FU = await import('../../motor/almacen/fusion.js');
+                    VX.alm = AL.abrirAlmacen({ io: VX.io, P: VX.P, modulo: VX_MOD, ident: VX.ident, motor: 'documento', modo: 'copia', carpeta: vxDir(), fichero: 'pbs.json', bloqueo: VX_LOCK, copias: 50, sondeoExterno: true,
+                        copia: vxCopia, fusionar: vxMerge, extraer: o => o.dash,
+                        mensajeOcupado: t => 'La PBS está ocupada por ' + ((t && t.cuenta) || 'otro equipo') + '; se reintentará',
+                        envolver: (dash, { revision, ident }) => { const me = vxMe(), t = new Date().toISOString();
+                            return { formato: VX_FORMATO, version: 1, revision, actualizado: t, proyecto: VX.proyecto, publicadoPor: { cuenta: ident.cuenta, nombre: (me && me.nombre) || ident.nombre || ident.cuenta, equipo: ident.equipo || '', fecha: t }, dash }; } });
+                    Object.defineProperty(VX, 'conflictos', { configurable: true, get: () => VX.alm.conflictos.map(c => Object.assign({}, c, { what: c.que })) });
                     await vxPrepararPBS();
                     const off = await vxReadOfficial(), d = vxDash();
                     if (off) { if (!d) vxCreateLocal(off); else { if (d !== cur()) loadDash(d.id); vxTeam(d); await vxSync(); } }

@@ -16,7 +16,8 @@
    Con sondeoExterno: true no se crea sondeo: tareaSondeo() → { id, leer } se añade al sondeo de la página.
    Modo operaciones: opción sincronizador para usar uno ya creado (p. ej. el de Requisitos).
      motor 'documento', modo 'copia': copia local del módulo + publicación del documento entero con fusión a tres bandas
-        opciones: fichero, bloqueo?, copias, copia { leer, escribir }, fusionar, extraer, envolver  ·  cambiar() publica
+        opciones: fichero, bloqueo?, copias, copia { leer, escribir }, fusionar, extraer, envolver, mensajeOcupado?  ·  cambiar() publica
+        copia.escribir({ contenido, base, revision, soloBase }): con soloBase solo cambian la base y la revisión (la copia local se conserva)
    opciones.sondeo: { intervalo, ahora, oculto } (pruebas).
    ===================================================================== */
 import { SincronizadorDocumento, LocalMemoria, conBloqueo, unir } from './documento.js';
@@ -165,9 +166,9 @@ function copia(o) {
         const revision = (off?.revision || 0) + 1, doc = o.envolver(next, { revision, actual: off, ident: o.ident });
         await o.io.publicar(o.carpeta, fichero, bloqueo, token, off ? off.revision : 0, JSON.stringify(doc), o.copias ?? 50);
         oficial = doc; return { revision, next, conflicts, publicado: true };
-      }, { mensaje: t => `${o.modulo} está ocupado por ${t?.cuenta || 'otro equipo'}; se reintentará` });
+      }, { mensaje: o.mensajeOcupado || (t => `${o.modulo} está ocupado por ${t?.cuenta || 'otro equipo'}; se reintentará`) });
       if (estable(r.next) !== estable(c.contenido)) tomar(r.next, r.revision);
-      else C.escribir({ contenido: c.contenido, base: c.contenido, revision: r.revision });
+      else C.escribir({ contenido: c.contenido, base: c.contenido, revision: r.revision, soloBase: true });   // soloBase: lo que se edite mientras tanto sigue pendiente
       bien(); a.estado.ultimaLectura = ahora();
       if (r.conflicts.length) a.emitir('conflicto', a.conflictos.at(-1));
       return r;

@@ -98,6 +98,10 @@ test('proyecto: los cambios propios se publican solos; los de otros se fusionan 
   assert.equal(await page.evaluate(() => globalNodes.P1.tasks[0].text), 'Suyo');
   assert.match(await page.evaluate(() => VX.conflictos[0].what), /fila T1 del CSV/);
   assert.match(await page.textContent('#vx-chip'), /1 conflicto/);
+  // «Vaciar la lista» los quita
+  await page.evaluate(() => vxVaciarConflictos());
+  assert.equal(await page.evaluate(() => VX.conflictos.length), 0);
+  assert.doesNotMatch(await page.textContent('#vx-chip'), /conflicto/);
   assert.deepEqual(page.errors, []); await ctx.close();
 });
 
