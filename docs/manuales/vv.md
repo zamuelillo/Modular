@@ -107,6 +107,10 @@ Una campaña agrupa ejecuciones de un periodo (por ejemplo, «Ensayos en vuelo d
 
 V&V se vincula solo con el módulo Requisitos del mismo proyecto: un proyecto de V&V por carpeta. Los requisitos llegan de Requisitos y no se editan en V&V. Para pedir un cambio, **Pedir cambio** envía una solicitud al buzón de Requisitos. V&V sugiere el estado VV de cada plan y el Revisor de Requisitos lo confirma (ver «Relación con los demás módulos»).
 
+- **Peticiones de Requisitos**: llegan al buzón aunque falle otro paso de la sincronización. Se atienden en la **Bandeja** creando o asignando una actividad. La asignación deja una traza con la petición, así que cuenta como atendida aunque fallara escribir la respuesta. Si el requisito aún no está en la copia de V&V (Requisitos no lo ha publicado o se ha retirado), la Bandeja lo indica y se podrá atender en cuanto se publique.
+- **Asignaciones**: las trazas de la carpeta mandan. Lo que añades o quitas en V&V se escribe como traza; nunca se retira la asignación de otra persona porque tu copia vaya por detrás.
+- **Errores**: si no se puede sincronizar con Requisitos (p. ej. `requisitos.json` a medio sincronizar), aparece un aviso con la causa, la hora de la última sincronización correcta y **Reintentar ahora**.
+
 ## Roles en V&V
 
 | Administrador | Responsable | Técnico | Revisor |

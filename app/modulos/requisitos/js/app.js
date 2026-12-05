@@ -4,6 +4,7 @@
    demostración con una carpeta simulada (IndexedDB) y usuarios de ejemplo, para probar el flujo.
    ===================================================================== */
 import * as M from './modelo.js';
+import { crearSondeo } from '../../../motor/sondeo.js';
 import { Sincronizador } from './sync.js';
 import { IoTauri, IoSimulado, KvIdb, KvMemoria } from '../../../motor/almacen/io.js';
 import { esc, $, toast, modal, confirmar, opciones } from './ui.js';
@@ -136,14 +137,14 @@ document.addEventListener('focusout', () => setTimeout(() => { if (renderPend &&
 /* Lo que publica el perfil V&V (resultados, asignaciones, mensajes). No se repinta mientras escribes. */
 let vvPend = false, vvTimer = null;
 function sondearVV() {
-  clearInterval(vvTimer);
-  vvTimer = setInterval(async () => {
-    if (document.hidden) return;
-    if (await cargarVV(C)) { vvPend = true; C.buzon.actualizar(); }
-    if (await cargarRegistro()) vvPend = true;
-    if (vvPend && !escribiendo()) { vvPend = false; render(); }
-  }, 5000);
+  vvTimer?.parar();
+  // Sondeo común: lo de V&V y el registro de usuarios fallan por separado y esperan más tras un error
+  vvTimer = crearSondeo({ intervalo: 5000, tareas: [
+    { id: 'vv', leer: async () => { if (await cargarVV(C)) { vvPend = true; C.buzon.actualizar(); } if (VV.error) throw new Error(VV.error); pintarPend(); } },
+    { id: 'registro', leer: async () => { if (await cargarRegistro()) vvPend = true; pintarPend(); } }] });
+  vvTimer.iniciar();
 }
+const pintarPend = () => { if (vvPend && !escribiendo()) { vvPend = false; render(); } };
 export function cambiarUsuarioDemo(cuenta) { PR.fijarIdentidadDemo(cuenta); location.href = location.pathname; }
 
 // ------------------------------------------------ cabecera, pestañas, avisos

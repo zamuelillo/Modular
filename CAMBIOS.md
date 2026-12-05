@@ -2,6 +2,16 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Peticiones a V&V | **Pedir a V&V** solo se envía sobre lo publicado: si el requisito o su plan tienen cambios sin publicar, se publican antes. La petición lleva una copia del plan pedido. En la Bandeja de V&V, una petición sobre un requisito que V&V aún no tiene lo explica, en vez de quedarse sin botones |
+| Peticiones atendidas | Al atender una petición, la traza de la asignación lleva la petición: cuenta como atendida (en V&V, Requisitos, el buzón y la pantalla inicial) aunque fallara escribir la respuesta |
+| V&V: asignaciones | Las trazas de la carpeta mandan: lo que se añade o quita en V&V se escribe como traza. Una copia de V&V que va por detrás ya no puede retirar la asignación que hizo otra persona |
+| Estado VV declarado | En la ficha del requisito, el estado VV de un plan sin actividades de V&V asignadas se marca como *declarado* |
+| Sondeo común | Roadmap y Requisitos leen lo de los demás módulos con un sondeo común: cada lectura falla por separado, con tiempo máximo y esperas crecientes tras un error |
+| Roadmap: fecha de los datos | La vista Iteraciones indica de cuándo son los datos de la PBS, V&V y Calificación enlazados, o que falta su resumen |
+| Diagnóstico de sincronización | Nuevo en la pantalla inicial: de cuándo es lo publicado por cada módulo, peticiones sin atender con su antigüedad y copias en conflicto de OneDrive, con texto para soporte |
+
 ## 2.0.9 · 4 de diciembre de 2026
 
 | Tema | Cambio |

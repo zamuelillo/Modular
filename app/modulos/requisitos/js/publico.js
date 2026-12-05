@@ -9,6 +9,7 @@ import * as M from './modelo.js';
 import * as E from './ears.js';
 import * as BL from './baselines.js';
 import { carpetaDatos } from '../../../motor/modulos.js';
+import { sugerenciaVV } from '../../vv/js/publico.js';
 
 const limpia = p => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
 async function leerJSON(io, path) { const f = await io.leer(path); if (!f) return null; try { return JSON.parse(f.texto); } catch { return null; } }
@@ -61,3 +62,11 @@ export function sistemasParaVV(doc) {
   return M.arbolSistemas(doc).map(({ s }) => ({ id: s.codigo, nombre: s.nombre, padre: doc.sistemas[s.padre] ? doc.sistemas[s.padre].codigo : null }));
 }
 
+/* Estado de verificación de un plan VV (lo usan la matriz y Roadmap): con actividades de V&V asignadas, el que sale de
+   sus resultados (origen «vv»); sin ellas, el que se puso a mano (origen «declarado»). confirmado: el validador ya lo
+   tiene puesto en el plan. items: los de ensayosDePlan de V&V ({ enlace, ensayo }). null si el plan está eliminado. */
+export function estadoPlan(plan, items = []) {
+  if (!plan || plan.estadoVV === 'Eliminado') return null;
+  const s = items.length ? sugerenciaVV(items) : null, estado = s ? s.estado : (plan.estadoVV || 'No probado');
+  return { estado, origen: s ? 'vv' : 'declarado', confirmado: plan.estadoVV === estado };
+}

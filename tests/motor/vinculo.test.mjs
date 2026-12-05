@@ -87,3 +87,23 @@ test('mensajes y enlaces: un fichero que no se puede leer no tapa los demás (2.
   assert.deepEqual((await V.leerMensajes(x, P)).map(m => m.uid), [b.uid]);
   assert.deepEqual((await V.leerEnlaces(x, P)).map(e => e.uid), [e2.uid]);
 });
+
+test('petición atendida por su traza aunque falte la respuesta (2.0.10)', async () => {
+  const x = io();
+  const m = await V.enviarMensaje(x, P, { tipo: 'peticion', de: 'requisitos', requisito: 'r1', texto: 'Uno', por: 'Ana' });
+  let L = await V.leerMensajes(x, P), E = await V.leerEnlaces(x, P);
+  assert.ok(V.pendienteDe(L[0], 'vv', E));
+  await V.crearEnlace(x, P, { ensayo: 'I-02', requisito: 'r1', peticion: m.uid, por: 'Luis', perfil: 'vv' });
+  E = await V.leerEnlaces(x, P);
+  assert.ok(V.atendida(L[0], E)); assert.ok(!V.pendienteDe(L[0], 'vv', E));
+  assert.ok(V.pendienteDe(L[0], 'vv'), 'sin las trazas se sigue viendo pendiente');
+});
+
+test('estado de un plan: según V&V con actividades asignadas, declarado sin ellas (2.0.10)', () => {
+  const p = { uid: 'v1', requisito: 'r1', metodo: 'T', estadoVV: 'Aprobado' };
+  assert.deepEqual(V.estadoPlan(p, []), { estado: 'Aprobado', origen: 'declarado', confirmado: true });
+  const it = st => st.map(s => ({ enlace: {}, ensayo: { st: s } }));
+  assert.deepEqual(V.estadoPlan(p, it(['OK', 'CONC'])), { estado: 'Aprobado', origen: 'vv', confirmado: true });
+  assert.deepEqual(V.estadoPlan(p, it(['OK', 'DEG'])), { estado: 'Fallido', origen: 'vv', confirmado: false });
+  assert.equal(V.estadoPlan({ ...p, estadoVV: 'Eliminado' }, it(['OK'])), null);
+});

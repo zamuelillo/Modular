@@ -700,6 +700,9 @@ function ventanasInfra(i){
   return`<div><span class="lbl">Ventanas de oportunidad</span><ul class="flines">${filas||'<li class="small mute">Sin ventanas.</li>'}</ul>${hist?`<span class="lbl">Movimientos</span><ul class="vhist small" style="margin:4px 0 0;padding-left:18px">${hist}</ul>`:''}</div>`;
 }
 
+/* De cuándo son los datos reales de cada módulo enlazado (o que falta su resumen). */
+function fuentesReales(){const f=(window.ROADMAP&&window.ROADMAP.reales&&window.ROADMAP.reales.fuentes)||[];if(!f.length)return'';
+  return`<p class="small mute fuentes" style="margin:0">Datos reales: ${f.map(x=>x.falta?`<b class="warn">${esc(x.nombre)}: sin resumen publicado</b> (se publica al abrir ese módulo con permiso de edición)`:`${esc(x.nombre)} ${x.generado&&!isNaN(new Date(x.generado))?'actualizado el '+esc(new Date(x.generado).toLocaleString('es-ES')):'(sin fecha)'}`).join(' · ')}</p>`;}
 /* Vista · Iteraciones: si cada hito entra en su fecha por ventanas, ensayos, nodos y hitos requeridos; decisiones. */
 const ORIG={real:'Reales',previsto:'Previstos',mixto:'Mixtos'};
 const ITST={cumplido:['Cumplido','ok'],'cumplido-tarde':['Cumplido con retraso','warn'],entra:['Entra','ok'],riesgo:['En riesgo','warn'],'no-entra':['No entra','crit']};
@@ -765,6 +768,7 @@ function vIteraciones(){
     <div class="scroll">${svg}</div></section>
     <section class="stack"><div class="row between"><h2>Hitos</h2><button class="btn sm ${nov.size?'warnb':''}" data-act="itnov" aria-pressed="${!!ui.itnov}">${ui.itnov?'Ver todos':'Novedades · '+nov.size}</button></div>
     <p class="small mute" style="margin:0">Un hito entra si sus ensayos caben en una ventana, sus nodos están listos y los hitos que requiere se cumplen a tiempo. Si no entra, el Responsable decide: pasar un elemento al siguiente hito, mantenerlo con riesgo, sacarlo del plan o replanificar. Lo enlazado por traza con la PBS (fecha de fin y avance), con V&amp;V (resultado del ensayo) y con Calificación (requisitos cerrados) sustituye a lo previsto; «Datos» indica si el hito se evalúa con datos reales, previstos o mixtos.</p>
+    ${fuentesReales()}
     <div class="icards" id="it-lista">${vis.map(h=>hitoCard(h,nov)).join('')||'<p class="small mute">Sin novedades.</p>'}</div></section>`;
 }
 

@@ -4,6 +4,8 @@
 import * as PR from './proyecto.js';
 import { VERSION_VERTICE } from './version.js';
 import * as V from './mensajes.js';
+import { leerEnlaces } from './enlaces.js';
+import * as DG from './diagnostico.js';
 import * as MOD from './modulos.js';
 import { contar } from './buzon.js';
 import { icono } from './interfaz/iconos.js';
@@ -75,11 +77,11 @@ async function pintarProyecto() {
   box.hidden = false;
   box.innerHTML = `<div class="pt"><span class="lbl">Proyecto</span>${inf && (inf.almacen || inf.registro) ? `<b>${esc(inf.nombre || inf.codigo || 'Sin nombre')}</b><span class="mono">${esc(inf.codigo)}</span>${!X.R || PR.esSuper(X.R, X.ident.cuenta) ? '<button class="pb" id="p-ren" style="padding:2px 9px;font-size:12.5px">Cambiar nombre…</button>' : ''}` : `<b>${X.P ? 'Carpeta sin proyecto' : 'Ningún proyecto abierto'}</b>`}<span class="mono">${esc(X.P || '')}</span></div>
     <div class="acc">${rec.length ? '<button class="pb" id="p-rec" aria-expanded="false" aria-controls="p-recs">Recientes ▾</button>' : ''}<button class="pb" id="p-abrir">Abrir proyecto…</button><button class="pb" id="p-nuevo">Nuevo proyecto…</button><button class="pb" id="p-imp">Importar proyecto completo…</button>
-      <button class="pb" id="p-exp" ${puedeExp ? '' : `disabled title="Exportan el proyecto completo ${esc(PR.textoExportadores())}"`}>Exportar proyecto completo</button></div>
+      <button class="pb" id="p-exp" ${puedeExp ? '' : `disabled title="Exportan el proyecto completo ${esc(PR.textoExportadores())}"`}>Exportar proyecto completo</button>${X.P && inf && (inf.almacen || inf.registro) ? '<button class="pb" id="p-diag">Diagnóstico de sincronización</button>' : ''}</div>
     ${rec.length ? `<div class="recs" id="p-recs" hidden>${rec.map(r => { const tramos = r.carpeta.split(/[\\/]/).filter(Boolean), corto = tramos.slice(-2).join('/');
       return `<div class="rec-i"><button data-rec="${esc(r.carpeta)}" title="${esc(r.carpeta)}"><span><b>${esc(r.nombre || tramos.at(-1) || r.carpeta)}</b>${r.codigo ? ` <span class="mono">${esc(r.codigo)}</span>` : ''}</span><span class="ruta">${esc(corto)}</span></button><button class="quitar" data-quitar="${esc(r.carpeta)}" title="Quitar de recientes" aria-label="Quitar ${esc(r.nombre || r.carpeta)} de recientes">✕</button></div>`; }).join('')}</div>` : ''}`;
   const ren = $('#p-ren'); if (ren) ren.onclick = renombrar;
-  $('#p-abrir').onclick = abrir; $('#p-nuevo').onclick = () => nuevo(); $('#p-imp').onclick = importar; $('#p-exp').onclick = exportar;
+  $('#p-abrir').onclick = abrir; $('#p-nuevo').onclick = () => nuevo(); $('#p-imp').onclick = importar; $('#p-exp').onclick = exportar; const pd = $('#p-diag'); if (pd) pd.onclick = diagnostico;
   box.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => activar(b.dataset.rec));
   const pr = $('#p-rec'), recs = $('#p-recs');
   if (pr) pr.onclick = async () => {
@@ -99,11 +101,11 @@ async function pintarSesion() {
   const sel = !PR.ESCRITORIO ? `<label>Usuario de demostración <select id="quien">${PR.DEMO_USUARIOS.map(d => `<option value="${esc(d.cuenta)}" ${d.cuenta === ident.cuenta ? 'selected' : ''}>${esc(d.nombre)} · ${esc(d.nota)}</option>`).join('')}</select></label>` : `<span><b>${esc(u?.nombre || ident.cuenta)}</b> <span class="mono">${esc(ident.cuenta)}</span></span>`;
   box.innerHTML = `${sel}<span class="sp"></span>`;
   const q = $('#quien'); if (q) q.onchange = () => { PR.fijarIdentidadDemo(q.value); location.reload(); };
-  const ms = X.P ? await V.leerMensajes(X.io, X.P).catch(() => []) : [];
+  const ms = X.P ? await V.leerMensajes(X.io, X.P).catch(() => []) : [], enl = X.P ? await leerEnlaces(X.io, X.P).catch(() => []) : [];
   const pinta = (perfil, roles, nombres) => {
     const el = document.querySelector(`[data-mis="${perfil}"]`); if (!el) return;
     if (!X.P) { el.innerHTML = '<span class="ro">Sin proyecto</span>'; return; }
-    const c = contar(ms, perfil), sup = PR.esSuper(R, ident.cuenta);
+    const c = contar(ms, perfil, enl), sup = PR.esSuper(R, ident.cuenta);
     // Tu rol principal en el módulo (Responsable > Técnico > Revisor > Administrador) y, si hay más, cuántos
     const orden = ['resp', 'tec', 'rev', 'admin'].map(e => MOD.idRol(perfil, e)), rs = roles.slice().sort((a, b) => orden.indexOf(a) - orden.indexOf(b));
     const chips = !R ? '<span class="ro">Sin registro</span>' : sup ? '<span class="r su">Superusuario</span>'
@@ -134,6 +136,21 @@ function dialogo(html) {
   document.addEventListener('keydown', k); m.onclick = e => { if (e.target === m) cerrar(); };
   m.querySelectorAll('[data-x]').forEach(b => b.onclick = cerrar);
   return { m, cerrar, q: s => m.querySelector(s) };
+}
+/* Diagnóstico de la sincronización del proyecto: resúmenes publicados, peticiones sin atender y copias de OneDrive. */
+async function diagnostico() {
+  const d = dialogo('<h2>Diagnóstico de sincronización</h2><p class="mono">Leyendo la carpeta del proyecto…</p>');
+  const r = await DG.diagnosticoProyecto(X.io, X.P).catch(e => ({ error: e.message }));
+  if (r.error) { d.m.querySelector('[role=dialog]').innerHTML = `<h2>Diagnóstico de sincronización</h2><p class="err">${esc(r.error)}</p><div class="row"><button class="pb" data-x>Cerrar</button></div>`; d.m.querySelector('[data-x]').onclick = d.cerrar; return; }
+  const f = t => t ? new Date(t).toLocaleString('es-ES') : 'sin fecha';
+  d.m.querySelector('[role=dialog]').innerHTML = `<h2>Diagnóstico de sincronización</h2>
+    <h3>Lo que publica cada módulo</h3><ul class="diag-mod">${r.modulos.filter(m => m.resumen).map(m => `<li><b>${esc(m.nombre)}</b>: ${m.publicado ? 'actualizado el ' + esc(f(m.generado)) : '<span class="err">sin publicar</span> (se publica al abrir el módulo con permiso de edición)'}</li>`).join('')}</ul>
+    <h3>Peticiones y solicitudes sin atender (${r.pendientes.length})</h3>${r.pendientes.length ? `<ul class="diag-pend">${r.pendientes.map(p => `<li>${esc(p.tipo === 'peticion' ? 'Petición' : p.tipo === 'cambio' ? 'Solicitud de cambio' : p.tipo)} de ${esc(MOD.modulo(p.de)?.nombre || p.de)} para ${esc(MOD.modulo(p.para)?.nombre || p.para)}${p.requisito ? ' · <span class="mono">' + esc(p.requisito) + '</span>' : ''} · ${esc(p.por)} · hace ${p.dias} día${p.dias === 1 ? '' : 's'}</li>`).join('')}</ul>` : '<p>Ninguna.</p>'}
+    <h3>Copias en conflicto de OneDrive (${r.conflictos.length})</h3>${r.conflictos.length ? `<p>OneDrive las crea al sincronizar cambios simultáneos; Vértice no las usa. Revísalas y bórralas desde el Explorador.</p><ul class="mono diag-conf">${r.conflictos.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : '<p>Ninguna.</p>'}
+    <label>Para soporte<textarea id="diag-txt" rows="6" readonly style="width:100%">${esc(DG.texto(r))}</textarea></label>
+    <div class="row"><button class="pb" id="diag-cp">Copiar</button><button class="pb p" data-x>Cerrar</button></div>`;
+  d.m.querySelector('[data-x]').onclick = d.cerrar;
+  d.q('#diag-cp').onclick = async () => { try { await navigator.clipboard.writeText(DG.texto(r)); } catch { d.q('#diag-txt').select(); } };
 }
 const err = (d, t) => { const e = d.q('.err'); if (e) e.textContent = t; };
 async function elegirCarpeta(titulo) { try { return await window.__TAURI__.dialog.open({ directory: true, multiple: false, title: titulo }); } catch { return null; } }

@@ -13,6 +13,7 @@ import * as PL from '../../planificacion/js/publico.js';
 import * as VV from '../../vv/js/publico.js';
 import * as CAL from '../../calificacion/js/publico.js';
 import { leerEnlaces } from '../../../motor/enlaces.js';
+import { crearSondeo } from '../../../motor/sondeo.js';
 
 const ID = 'roadmap', NOMBRE = 'Roadmap', INICIO = '../../inicio.html?elegir';
 const $ = s => document.querySelector(s);
@@ -88,13 +89,18 @@ async function iniciar() {
   const cargarReales = async () => {
     const [enlaces, pbs, vv, cal] = await Promise.all([enlacesDe(), PL.leerResumen(X.io, X.P).catch(() => null),
       VV.leerResumen(X.io, X.P).catch(() => null), CAL.leerResumen(X.io, X.P).catch(() => null)]);
-    const r = ITER.construirReales({ enlaces, pbs, vv, cal }), h = JSON.stringify(r), cambio = h !== X.huellaReales;
+    const r = ITER.construirReales({ enlaces, pbs, vv, cal });
+    // De cuándo son los datos de cada módulo con trazas (los resúmenes se reescriben cuando cambian)
+    const con = p => enlaces.some(e => e.activo !== false && [e.de, e.a].some(x => String(x || '').startsWith('road:')) && [e.de, e.a].some(x => String(x || '').startsWith(p)));
+    r.fuentes = [['PBS', 'plan:', pbs], ['V&V', 'vv:', vv], ['Calificación', 'cal:', cal]].filter(([, p]) => con(p)).map(([n, , d]) => ({ nombre: n, generado: d?.generado || null, falta: !d }));
+    const h = JSON.stringify(r), cambio = h !== X.huellaReales;
     X.huellaReales = h; window.ROADMAP.reales = r; return cambio;
   };
   await cargarReales();
   await window.arrancarSinerMap();
   // Cambios de otros: se recarga el escenario si cambia la revisión (sin cambios propios pendientes); los datos reales se releen sin recargar
-  setInterval(async () => { if (document.hidden || window.SINERMAP?.Persist?.writing) return; const d = await leer(X.io, X.P).catch(() => null); if (d && d.revision !== X.rev) return location.reload();
-    if (await cargarReales().catch(() => false)) window.SINERMAP?.actualizarReales(); }, 8000);
+  crearSondeo({ intervalo: 8000, tareas: [
+    { id: 'escenario', leer: async () => { if (window.SINERMAP?.Persist?.writing) return; const d = await leer(X.io, X.P); if (d && d.revision !== X.rev) location.reload(); } },
+    { id: 'reales', leer: async () => { if (await cargarReales()) window.SINERMAP?.actualizarReales(); } }] }).iniciar();
 }
 iniciar().catch(e => { console.error(e); const ro = $('#ro'); ro.hidden = false; ro.textContent = 'No se pudo iniciar Roadmap: ' + e.message; });

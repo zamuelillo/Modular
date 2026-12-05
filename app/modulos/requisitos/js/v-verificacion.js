@@ -63,7 +63,7 @@ function bloquePlan(C, r, p, n, it, puede) {
   const sug = V.sugerenciaVV(it), esVal = C.puede('validador');
   const pet = VV.mensajes.filter(m => m.tipo === 'peticion' && m.plan === p.uid);
   return `<div class="vvplan" data-vplan="${p.uid}"><div class="vvh"><b>Plan VV ${n} · ${esc(p.metodo || '—')} ${esc(M.METODOS[p.metodo] || '')} · MOC ${esc(p.moc ?? '—')} · ${esc(p.fase)}</b><span class="muted small">${esc(p.estrategia || '')}</span><span class="sp"></span>
-      <span class="small">Estado VV: ${chipVV(p.estadoVV)}</span>
+      <span class="small">Estado VV: ${chipVV(p.estadoVV)}${it.length ? '' : ' <span class="muted" title="Sin actividades de V&amp;V asignadas: el estado lo pone el validador">declarado</span>'}</span>
       ${sug && sug.estado !== p.estadoVV ? `<span class="small muted">V&amp;V sugiere ${chipVV(sug.estado)}</span>${esVal ? `<button class="btn sm" data-aplicavv="${p.uid}" data-estado="${esc(sug.estado)}" title="${esc(sug.motivo)}">Aplicar</button>` : ''}` : ''}</div>
     ${it.length ? tablaEnsayos(C, r, it, puede) : '<p class="muted small" style="margin:4px 0">Sin ensayos asignados.</p>'}
     ${pet.map(notaPeticion).join('')}
@@ -117,7 +117,8 @@ function peticionesSueltas(C, r) {
 }
 /* Traza de una petición de verificación: quién la pidió, quién la atendió, con qué actividad y su estado en V&V. */
 function notaPeticion(m) {
-  const x = m.respuesta, t = x?.ensayo ? ens(x.ensayo) : null, n = (m.comentarios || []).length;
+  const tz = !m.respuesta && VV.enlaces.find(e => e.activo !== false && e.peticion === m.uid);
+  const x = m.respuesta || (tz ? { estado: 'atendida', ensayo: tz.ensayo, por: tz.por, ts: tz.ts, texto: '' } : null), t = x?.ensayo ? ens(x.ensayo) : null, n = (m.comentarios || []).length;
   const est = !x ? '<span class="est" style="--c:var(--pend)">Pendiente en V&amp;V</span>' : `<span class="est" style="--c:${x.estado === 'atendida' ? 'var(--ok)' : 'var(--none)'}">${esc(x.estado === 'atendida' ? 'Atendida' : x.estado)}</span>`;
   return `<div class="note small vvcambio" style="--c:${x ? 'var(--none)' : 'var(--pend)'}"><div class="grow"><b>Petición de verificación a V&amp;V</b> ${est} · ${esc(m.por)}, ${fechaCorta(m.ts)}${m.rev != null ? ` (rev ${esc(m.rev)})` : ''}<br>«${esc(m.texto)}»
     ${x ? `<br>${esc(x.por || '')}, ${fechaCorta(x.ts)}: ${x.ensayo ? `actividad <span class="mono" style="color:var(--pend);font-weight:600">${esc(x.ensayo)}</span>${t ? ` · ${esc(t.nombre)} · ${chipSt(t.st)}` : ''}` : ''}${x.texto ? ` · ${esc(x.texto)}` : ''}` : ''}</div>
@@ -141,14 +142,19 @@ export function enlazarVerificacion(main, C, r) {
         cerrar(); toast(`${v} asignado a ${r.id}: V&V lo verá en su próxima sincronización`); refrescar(); };
     });
   });
-  main.querySelectorAll('[data-pedir]').forEach(b => b.onclick = () => {
+  main.querySelectorAll('[data-pedir]').forEach(b => b.onclick = async () => {
     const p = d.planesVV[b.dataset.pedir];
+    /* V&V solo ve lo publicado: una petición sobre un requisito o plan sin publicar se quedaría sin poder atenderse. */
+    const publicado = () => { const o = C.sync?.oficial; return !C.sync || !!(o?.requisitos?.[r.uid] && o?.planesVV?.[p.uid]); };
+    if (!publicado()) { toast('Publicando el requisito antes de pedir a V&V…'); try { await C.sync.publicar(); } catch { }
+      if (!publicado()) return toast('No se puede pedir a V&V hasta publicar el requisito y su plan VV (revisa la conexión o los conflictos)', 'err'); }
     modal(`<h2>Pedir a V&amp;V un ${p.metodo === 'A' ? 'análisis' : p.metodo === 'I' ? 'inspección' : p.metodo === 'D' ? 'demostración' : 'ensayo'}</h2><p class="muted small">${esc(r.id)} · plan VV ${esc(p.metodo)} · MOC ${esc(p.moc ?? '—')} · ${esc(p.fase)}</p>
       <label class="f"><span>Qué necesitas</span><textarea class="inp" id="pt" rows="3">${esc(p.estrategia || '')}</textarea></label>
       <p class="muted small">Llega a la bandeja de V&amp;V con el texto y el criterio del requisito. Al crear o asignar la actividad, la verás aquí.</p>
       <div class="row" style="justify-content:flex-end"><button class="btn" data-cerrar>Cancelar</button><button class="btn primary" id="pok">Enviar</button></div>`, (box, cerrar) => {
       box.querySelector('#pok').onclick = async () => { const t = box.querySelector('#pt').value.trim(); if (!t) return toast('Describe lo que necesitas', 'err');
-        await V.enviarMensaje(C.io, P, { tipo: 'peticion', de: 'requisitos', requisito: r.uid, requisitoId: r.id, plan: p.uid, metodo: p.metodo, moc: p.moc, rev: r.rev, texto: t, por: C.nombre(), cuenta: id.cuenta, rol: C.roles().length > 0 });
+        await V.enviarMensaje(C.io, P, { tipo: 'peticion', de: 'requisitos', requisito: r.uid, requisitoId: r.id, plan: p.uid, metodo: p.metodo, moc: p.moc, rev: r.rev, texto: t,
+          titulo: r.titulo || '', planCopia: { metodo: p.metodo, moc: p.moc, fase: p.fase, estrategia: p.estrategia || '' }, por: C.nombre(), cuenta: id.cuenta, rol: C.roles().length > 0 });
         cerrar(); toast('Petición enviada a V&V'); refrescar(); };
     });
   });

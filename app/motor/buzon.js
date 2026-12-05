@@ -88,8 +88,8 @@ const ESTADO = { atendida: 'Atendida', aceptada: 'Aceptada', rechazada: 'Rechaza
 const SOBRE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
 
 /* Cuántos hilos esperan respuesta de este módulo y cuántos son novedad para él (para la pantalla inicial). */
-export function contar(mensajes, perfil) {
-  return { pendientes: mensajes.filter(m => V.pendienteDe(m, perfil)).length, novedades: mensajes.filter(m => V.novedadPara(m, perfil)).length };
+export function contar(mensajes, perfil, enlaces = []) {
+  return { pendientes: mensajes.filter(m => V.pendienteDe(m, perfil, enlaces)).length, novedades: mensajes.filter(m => V.novedadPara(m, perfil)).length };
 }
 
 export function crearBuzon(o) {
@@ -107,7 +107,7 @@ export function crearBuzon(o) {
   const ms = () => (o.mensajes() || []);
   const hilos = () => {
     const M = ms();
-    const pend = M.filter(m => V.pendienteDe(m, o.perfil)), nuevos = M.filter(m => V.novedadPara(m, o.perfil)), mios = M.filter(m => bajo(m.cuenta) === bajo(me()));
+    const enl = (o.enlaces && o.enlaces()) || [], pend = M.filter(m => V.pendienteDe(m, o.perfil, enl)), nuevos = M.filter(m => V.novedadPara(m, o.perfil)), mios = M.filter(m => bajo(m.cuenta) === bajo(me()));
     return { M, pend, nuevos, mios };
   };
   function pintarBoton() {
@@ -141,7 +141,7 @@ export function crearBuzon(o) {
   const escribiendo = () => { const a = document.activeElement; return raiz && a && raiz.contains(a) && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) && (a.value || '').trim(); };
 
   function hiloHTML(m, h) {
-    const [t, c] = tipoDe(m.tipo), abierto = S.exp === m.uid, nuevo = h.nuevos.includes(m), fuera = sinLeerFuera(m), pend = V.pendienteDe(m, o.perfil), a = V.actividad(m);
+    const [t, c] = tipoDe(m.tipo), abierto = S.exp === m.uid, nuevo = h.nuevos.includes(m), fuera = sinLeerFuera(m), pend = V.pendienteDe(m, o.perfil, (o.enlaces && o.enlaces()) || []), a = V.actividad(m);
     const est = m.respuesta ? `<span class="vbz-e ${m.respuesta.estado === 'rechazada' || m.respuesta.estado === 'no procede' ? '' : 'ok'}">${esc(ESTADO[m.respuesta.estado] || m.respuesta.estado)}</span>` : m.tipo !== 'nota' ? `<span class="vbz-e${pend ? ' pend' : ''}">${pend ? 'Por responder' : 'Esperando respuesta'}</span>` : '';
     const req = o.etiquetaReq ? o.etiquetaReq(m) : (m.requisitoId || '');
     const titulo = tituloDe(m, req);

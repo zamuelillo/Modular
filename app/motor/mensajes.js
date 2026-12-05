@@ -66,7 +66,10 @@ export function novedadPara(m, modulo) {
 /* Último «leído» de un módulo (para mostrar quién lo marcó). */
 export const leidoPor = (m, modulo) => (m.leidos || []).filter(l => l.perfil === modulo).at(-1) || null;
 /* Hilos que esperan respuesta de un módulo: los de un tipo declarado cuyo destino es ese módulo y sin respuesta. */
-export const pendienteDe = (m, perfil) => !m.respuesta && m.tipo !== MOD.TIPO_NOTA && MOD.tipoMensaje(m.tipo)?.para === perfil;
+/* Atendido: con respuesta, o (peticiones) con una traza activa creada al atenderla (lleva «peticion: <uid>»): así una
+   petición atendida no se queda pendiente aunque fallara escribir el fichero de respuesta. */
+export const atendida = (m, enlaces = []) => !!m.respuesta || enlaces.some(e => e && e.activo !== false && e.peticion === m.uid);
+export const pendienteDe = (m, perfil, enlaces = []) => !atendida(m, enlaces) && m.tipo !== MOD.TIPO_NOTA && MOD.tipoMensaje(m.tipo)?.para === perfil;
 /* tipo: uno declarado en el manifiesto de un módulo (p. ej. «peticion» de Requisitos, «cambio» de V&V) o «nota» (libre). */
 export async function enviarMensaje(io, P, m) {
   const x = { v: VERSION, uid: nuevoUid('m'), ts: ahora(), ...m };

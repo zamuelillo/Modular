@@ -82,6 +82,8 @@ Filas por nivel y una fila para los nodos externos. Se colorea por estado, tipo 
 
 Trabajas sobre tu copia; Vértice publica unos segundos después de cada cambio o al pulsar **Publicar ahora**. Si otro usuario cambió campos distintos del mismo requisito, se combinan. Si cambió los mismos, tu cambio va a **Conflictos** con las dos versiones para que elijas; nunca se sobrescribe sin aviso. **Copias** guarda una versión por publicación (las últimas 300) y una diaria, y el Administrador puede restaurar cualquiera.
 
+**Pedir a V&V** (en la tarjeta de verificación de la ficha) solo se envía sobre un requisito y un plan ya publicados: si tienen cambios sin publicar, se publican antes; si no se puede (sin conexión o con conflictos), se avisa y no se envía. La petición lleva una copia del plan pedido. Queda atendida cuando V&V asigna una actividad, aunque su respuesta tarde. El estado VV de un plan sin actividades de V&V asignadas se marca como *declarado*: lo pone el validador. Con actividades asignadas, V&V sugiere el estado y el validador lo confirma con **Aplicar**.
+
 ## Administración
 
 Registro, Copias, Usuarios y roles, Configuración, Migración, Importar de DOORS y Prueba técnica están dentro de la pestaña **⚙ Ajustes**, con un menú lateral; al volver a Ajustes se abre la última sección usada.

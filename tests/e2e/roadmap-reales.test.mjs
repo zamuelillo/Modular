@@ -32,6 +32,7 @@ test('Roadmap: datos reales de PBS, V&V y Calificación en las iteraciones', { t
   assert.match(c, /falló/); assert.match(c, /1 de 2/);
   assert.notEqual((await page.locator('article.hito[data-id="Q-INS"] .origen').innerText()).trim(), 'Previstos');
   assert.match(await causas(page, 'INC-SQ-1'), /la PBS prevé/);
+  assert.match(await page.locator('.fuentes').innerText(), /PBS.*V&V.*Calificación/);
 
   // Calificación cierra el segundo requisito: se relee en el sondeo, pero no se repinta mientras se escribe un motivo
   const mot = page.locator('[id^="itd-mot-"]').first();

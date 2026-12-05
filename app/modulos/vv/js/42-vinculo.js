@@ -105,24 +105,31 @@ export function vincEspejo(doc,inicial){
 }
 
 /* ---- Asignaciones: mezcla a tres bandas entre los «verifica» de V&V y los enlaces de la carpeta ---- */
+/* Asignaciones con requisitos vinculados: las trazas de la carpeta mandan. Lo que este usuario ha añadido o quitado
+   desde la última sincronización (VINC.pares, en memoria) se escribe como traza nueva o retirada; después, «verifica»
+   de cada actividad se toma de las trazas activas. Nunca se retira una traza solo porque falte en la copia local
+   (con una copia desfasada se retiraría la asignación que hizo otra persona). */
 export async function vincEnlaces(io){
-  const V=vincV(), P=S.vinculo.carpeta, L=await V.leerEnlaces(io,P); VINC.enlaces=L;
+  const V=vincV(), P=S.vinculo.carpeta; let L=await V.leerEnlaces(io,P); VINC.enlaces=L;
   const porUid=new Map(S.requisitos.filter(vincEspejado).map(r=>[r.uidReq,r])), porId=new Map(S.requisitos.filter(vincEspejado).map(r=>[r.id,r]));
-  const act=V.activos(L).filter(e=>porUid.has(e.requisito)), remotos=new Set(act.map(e=>V.par(e.ensayo,porUid.get(e.requisito).id)));
-  const tests=new Set(S.ensayos.map(t=>t.id)), local=new Set();
+  const tests=new Set(S.ensayos.map(t=>t.id));
+  const remotosDe=L=>new Set(V.activos(L).filter(e=>porUid.has(e.requisito)&&tests.has(e.ensayo)).map(e=>V.par(e.ensayo,porUid.get(e.requisito).id)));
+  let remotos=remotosDe(L); const local=new Set();
   S.ensayos.forEach(t=>t.verifica.forEach(r=>{if(porId.has(r)) local.add(V.par(t.id,r));}));
-  const remotosVivos=[...remotos].filter(k=>tests.has(k.split("|")[0]));
-  const m=V.mezclarPares(local,S.vinculo.conocidos||[],remotosVivos);
+  const clave=S.id+"|"+P, previos=VINC.paresClave===clave?VINC.pares:null, conocidos=new Set(S.vinculo.conocidos||[]);
+  // Primera sincronización de la sesión: lo local que nadie ha retirado (no estaba entre las conocidas) se publica
+  const crear=[...local].filter(k=>!remotos.has(k)&&(previos?!previos.has(k):!conocidos.has(k)));
+  const retirar=previos?[...previos].filter(k=>!local.has(k)&&remotos.has(k)):[];
+  for(const k of crear){const [t,r]=k.split("|"); await vincEnlace(io,P,{ensayo:t,requisito:porId.get(r).uidReq,requisitoId:r,plan:null,por:vincAutor(),cuenta:vincCuenta(),perfil:"vv"});}
+  for(const k of retirar){const [t,r]=k.split("|"); for(const e of V.activos(L).filter(e=>e.ensayo===t&&porUid.has(e.requisito)&&porUid.get(e.requisito).id===r)) await V.retirarEnlace(io,P,e.uid,{por:vincAutor(),cuenta:vincCuenta(),perfil:"vv",motivo:"Desvinculado en V&V"});}
+  if(crear.length||retirar.length){L=await V.leerEnlaces(io,P); VINC.enlaces=L; remotos=remotosDe(L);}
   let cambio=false;
-  for(const k of m.crear){const [t,r]=k.split("|"); await vincEnlace(io,P,{ensayo:t,requisito:porId.get(r).uidReq,requisitoId:r,plan:null,por:vincAutor(),cuenta:vincCuenta(),perfil:"vv"});}
-  for(const k of m.retirar){const [t,r]=k.split("|"); for(const e of act.filter(e=>e.ensayo===t&&porUid.get(e.requisito).id===r)) await V.retirarEnlace(io,P,e.uid,{por:vincAutor(),cuenta:vincCuenta(),perfil:"vv",motivo:"Desvinculado en V&V"});}
-  const R=new Set(m.resultado);
-  S.ensayos.forEach(t=>{const otros=t.verifica.filter(r=>!porId.has(r)), mios=[...porId.keys()].filter(r=>R.has(V.par(t.id,r)));
+  S.ensayos.forEach(t=>{const otros=t.verifica.filter(r=>!porId.has(r)), mios=[...porId.keys()].filter(r=>remotos.has(V.par(t.id,r)));
     const nv=[...otros,...t.verifica.filter(r=>mios.includes(r)),...mios.filter(r=>!t.verifica.includes(r))];
     if(nv.length!==t.verifica.length||nv.some((x,i)=>x!==t.verifica[i])){t.verifica=nv; cambio=true;}});
-  const kn=[...R].sort(), prev=(S.vinculo.conocidos||[]).slice().sort();
+  VINC.pares=new Set(remotos); VINC.paresClave=clave;
+  const kn=[...remotos].sort(), prev=(S.vinculo.conocidos||[]).slice().sort();
   if(kn.join()!==prev.join()){S.vinculo.conocidos=kn; cambio=true;}
-  if(m.crear.length||m.retirar.length) VINC.enlaces=await V.leerEnlaces(io,P);
   return cambio;
 }
 
@@ -240,12 +247,13 @@ export function vinculoDialog(){
 export const vincReq=uid=>S.requisitos.find(r=>r.uidReq===uid);
 export function bandejaDialog(){
   const M=VINC.mensajes||[], pet=M.filter(m=>m.tipo==="peticion"), mios=M.filter(m=>m.tipo==="cambio");
-  const abiertas=pet.filter(m=>!m.respuesta), hechas=pet.filter(m=>m.respuesta);
+  const atd=m=>vincV().atendida(m,VINC.enlaces||[]), traza=m=>(VINC.enlaces||[]).find(e=>e.activo!==false&&e.peticion===m.uid);
+  const abiertas=pet.filter(m=>!atd(m)), hechas=pet.filter(atd);
   const fila=m=>{const r=vincReq(m.requisito), pln=r&&(r.planes||[]).find(p=>p.uid===m.plan);
     return `<div class="panel" style="padding:12px;margin-bottom:10px;display:grid;gap:6px"><span class="muted" style="font-size:12px">Desde Requisitos · ${esc(m.por||"")} · ${fdt(m.ts)}</span>
       <b>${m.metodo==="A"?"Análisis":m.metodo==="I"?"Inspección":m.metodo==="D"?"Demostración":"Ensayo"} pedido para <span class="mono">${esc(r?r.id:m.requisitoId)}</span>${pln?` · plan VV ${esc(pln.metodo)} · MOC ${esc(pln.moc??"—")}`:""}</b>
       <span>${esc(m.texto||"")}</span>${r?`<span class="muted" style="font-size:13px">${esc(r.texto)}</span>`:""}
-      ${m.respuesta?`<span class="chip h-verde">${esc(m.respuesta.estado==="atendida"?"Atendida":m.respuesta.estado)}${m.respuesta.ensayo?" · "+esc(m.respuesta.ensayo):""}</span>`:r?`<div class="toolbar"><button class="btn sm primary" data-accion="vincCrearDesdePeticion('${esc(m.uid)}')">Crear actividad</button><select class="inp" id="vp-${esc(m.uid)}" style="width:auto"><option value="">Asignar una existente…</option>${S.ensayos.map(t=>`<option value="${esc(t.id)}">${esc(t.id)} · ${esc(t.nombre).slice(0,50)}</option>`).join("")}</select><button class="btn sm" data-accion="vincAsignarPeticion('${esc(m.uid)}')">Asignar</button><input class="inp" id="vr-${esc(m.uid)}" placeholder="Motivo si no procede" style="width:auto;flex:1;min-width:160px"><button class="btn sm" data-accion="vincRechazarPeticion('${esc(m.uid)}')">No procede</button></div>`:'<span class="muted">El requisito ya no está en el proyecto.</span>'}</div>`;};
+      ${m.respuesta?`<span class="chip h-verde">${esc(m.respuesta.estado==="atendida"?"Atendida":m.respuesta.estado)}${m.respuesta.ensayo?" · "+esc(m.respuesta.ensayo):""}</span>`:traza(m)?`<span class="chip h-verde">Atendida · ${esc(traza(m).ensayo)}</span>`:r?`<div class="toolbar"><button class="btn sm primary" data-accion="vincCrearDesdePeticion('${esc(m.uid)}')">Crear actividad</button><select class="inp" id="vp-${esc(m.uid)}" style="width:auto"><option value="">Asignar una existente…</option>${S.ensayos.map(t=>`<option value="${esc(t.id)}">${esc(t.id)} · ${esc(t.nombre).slice(0,50)}</option>`).join("")}</select><button class="btn sm" data-accion="vincAsignarPeticion('${esc(m.uid)}')">Asignar</button><input class="inp" id="vr-${esc(m.uid)}" placeholder="Motivo si no procede" style="width:auto;flex:1;min-width:160px"><button class="btn sm" data-accion="vincRechazarPeticion('${esc(m.uid)}')">No procede</button></div>`:`<div class="note h-ambar" style="margin:0">Este requisito todavía no está en la copia de V&amp;V${m.rev!=null?` (se pidió sobre la rev ${esc(m.rev)})`:""}: Requisitos aún no lo ha publicado o se ha retirado. Se podrá atender en cuanto Requisitos publique; se actualiza solo.${m.plan&&m.planCopia?` Plan pedido: ${esc(m.planCopia.metodo||"")} · MOC ${esc(m.planCopia.moc??"—")} · ${esc(m.planCopia.fase||"")}.`:""}</div>`}</div>`;};
   return `${!vincOn()?'<p class="muted">El proyecto no está vinculado con el perfil Requisitos.</p>':""}${vincOn()&&!vincPuedeAtender()?'<div class="note h-gris">Las peticiones las atienden el Chief Engineer, el Responsable del ensayo, Ingeniería de ensayos o la Jefatura de V&amp;V. Puedes verlas y comentarlas en el buzón.</div>':""}
     <div class="sec"><h3>Peticiones de Requisitos (${abiertas.length})</h3>${abiertas.length?abiertas.map(fila).join(""):'<p class="muted" style="margin:0">Ninguna pendiente.</p>'}</div>
     <div class="sec"><h3>Mis solicitudes de cambio</h3>${mios.length?mios.map(m=>{const r=vincReq(m.requisito); return `<div class="panel" style="padding:10px;margin-bottom:8px;display:grid;gap:4px"><span><span class="mono">${esc(r?r.id:m.requisitoId)}</span> · ${fdt(m.ts)} · ${esc(m.por||"")}</span><span>«${esc(m.texto)}»</span>${m.respuesta?`<span class="chip h-${m.respuesta.estado==="aceptada"?"verde":m.respuesta.estado==="rechazada"?"rojo":"azul"}">${esc(m.respuesta.estado)} · ${esc(m.respuesta.por||"")}</span>${m.respuesta.texto?`<span class="muted">«${esc(m.respuesta.texto)}»</span>`:""}`:'<span class="chip h-azul">Pendiente</span>'}</div>`;}).join(""):'<p class="muted" style="margin:0">No has enviado ninguna.</p>'}</div>
@@ -276,7 +284,7 @@ export function vincCrearDesdePlan(reqId,planUid){
 export async function vincCerrarPeticion(uid,ensayo,estado,texto){
   const V=vincV(), io=await vincIo(), m=(VINC.mensajes||[]).find(x=>x.uid===uid); if(!m) return;
   if(ensayo){const r=vincReq(m.requisito); const t=S.ensayos.find(x=>x.id===ensayo);
-    await vincEnlace(io,S.vinculo.carpeta,{ensayo,requisito:m.requisito,requisitoId:r?r.id:m.requisitoId,plan:m.plan||null,por:vincAutor(),cuenta:vincCuenta(),perfil:"vv",motivo:"Respuesta a una petición de Requisitos"});
+    await vincEnlace(io,S.vinculo.carpeta,{ensayo,requisito:m.requisito,requisitoId:r?r.id:m.requisitoId,plan:m.plan||null,peticion:uid,por:vincAutor(),cuenta:vincCuenta(),perfil:"vv",motivo:"Respuesta a una petición de Requisitos"});
     if(t&&r&&!t.verifica.includes(r.id)) t.verifica.push(r.id);
     if(r){const k=V.par(ensayo,r.id); S.vinculo.conocidos=[...new Set([...(S.vinculo.conocidos||[]),k])].sort();}}
   await V.responder(io,S.vinculo.carpeta,uid,{perfil:"vv",rol:true,estado,texto:texto||"",ensayo:ensayo||null,por:vincAutor(),cuenta:vincCuenta()});
@@ -297,7 +305,7 @@ export async function vincEnviarCambio(){const r=S.requisitos.find(x=>x.id===UI.
   VINC.mensajes=await V.leerMensajes(io,S.vinculo.carpeta); closeModal(); toast(`Solicitud enviada al perfil Requisitos para ${r.id}.`); renderAll();}
 
 /* ---- Interfaz: chip de la cabecera, avisos y bloqueos ---- */
-export function vincPendientes(){return (VINC.mensajes||[]).filter(m=>m.tipo==="peticion"&&!m.respuesta).length;}
+export function vincPendientes(){return (VINC.mensajes||[]).filter(m=>m.tipo==="peticion"&&!vincV().atendida(m,VINC.enlaces||[])).length;}
 export function vincPintarChip(){
   let b=document.getElementById("vincst"); const sy=document.getElementById("syncst"); if(!sy) return;
   if(!b){b=document.createElement("button"); b.id="vincst"; b.className="chip syncbtn"; b.onclick=()=>openModal("vinculo"); sy.insertAdjacentElement("afterend",b);}

@@ -47,8 +47,9 @@ aviso; no hay un diagnóstico del proyecto. La 2.0.9 ya separó el buzón de V&V
      Aprobado; alguna en fallo o degradada → Fallido; alguna con resultado → Preparado; ninguna → No probado).
    - Sin actividades asignadas: el estado que se puso a mano, marcado como **declarado**.
    - La ficha del requisito muestra el origen («según V&V» o «declarado»).
-6. **Resúmenes con antigüedad**: Roadmap muestra en la vista Iteraciones de cuándo son los datos de la PBS, V&V y
-   Calificación, y avisa si alguno tiene más de 7 días.
+6. **Resúmenes con fecha**: Roadmap muestra en la vista Iteraciones de cuándo son los datos de la PBS, V&V y
+   Calificación enlazados, o que falta su resumen. (Sin aviso por antigüedad: los resúmenes solo se reescriben cuando
+   cambian, así que una fecha antigua no significa datos desfasados.)
 7. **Diagnóstico de sincronización** (`motor/diagnostico.js` + diálogo en la pantalla inicial):
    - por módulo: última publicación de su resumen o documento;
    - peticiones sin atender, con su antigüedad;
