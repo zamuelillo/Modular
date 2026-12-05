@@ -13,6 +13,8 @@
    Común: iniciar() · parar() · leer() · sincronizar() · estado { fase, revision, ultimaLectura, error, pendientes } ·
    conflictos [{ id, modulo, que, mia, suya, por, fecha }] · resolver(id, eleccion) · on('cambio'|'estado'|'conflicto', cb) ·
    publicarResumen(r) · sondeo (el del motor común: tick, pronto…).
+   Con sondeoExterno: true no se crea sondeo: tareaSondeo() → { id, leer } se añade al sondeo de la página.
+   Modo operaciones: opción sincronizador para usar uno ya creado (p. ej. el de Requisitos).
      motor 'documento', modo 'copia': copia local del módulo + publicación del documento entero con fusión a tres bandas
         opciones: fichero, bloqueo?, copias, copia { leer, escribir }, fusionar, extraer, envolver  ·  cambiar() publica
    opciones.sondeo: { intervalo, ahora, oculto } (pruebas).
@@ -45,7 +47,7 @@ function base({ io, P, modulo, ident, rutaResumen }) {
 }
 
 function operaciones(o) {
-  const a = base(o), s = new SincronizadorDocumento({ io: o.io, local: o.local || new LocalMemoria(), ident: o.ident, carpeta: o.carpeta, modelo: o.modelo, fichero: o.fichero, ...(o.bloqueo ? { bloqueo: o.bloqueo } : {}), sondeo: o.sondeo?.intervalo || 15000 });
+  const a = base(o), s = o.sincronizador || new SincronizadorDocumento({ io: o.io, local: o.local || new LocalMemoria(), ident: o.ident, carpeta: o.carpeta, modelo: o.modelo, fichero: o.fichero, ...(o.bloqueo ? { bloqueo: o.bloqueo } : {}), sondeo: o.sondeo?.intervalo || 15000 });
   let nConf = 0;
   const reflejar = () => {
     const e = s.estado;
@@ -58,7 +60,17 @@ function operaciones(o) {
   s.addEventListener('cambio', reflejar);
   return Object.assign(a, {
     sincronizador: s,
-    async iniciar() { await s.iniciar(); reflejar(); await s.arrancarSondeo(o.sondeo || {}); a.sondeo = s.sondeo$; return a; },
+    async iniciar() {
+      await s.iniciar(); reflejar();
+      if (!o.sondeoExterno) { await s.arrancarSondeo(o.sondeo || {}); a.sondeo = s.sondeo$; }
+      return a;
+    },
+    /* La misma lectura que el sondeo propio del sincronizador, para el sondeo de la página. */
+    tareaSondeo: () => ({ id: o.modulo, leer: async () => {
+      if (s.estado.publicando) return;
+      await s.refrescar(); a.estado.ultimaLectura = ahora(); reflejar();
+      if (s.estado.red === false) throw new Error(s.estado.error || 'Sin conexión con la carpeta');
+    } }),
     parar() { s.pararSondeo(); },
     leer: () => s.vista,
     cambiar: op => s.encolar(op),
@@ -192,11 +204,12 @@ function coleccion(o) {
     coleccion: c,
     async iniciar() {
       for (const col of o.colecciones || []) quitar.push(c.collection(col).onSnapshot(s => { if (s.docChanges().length) a.emitir('cambio', { coleccion: col, cambios: s.docChanges() }); }, () => avisar()));
-      a.sondeo = crearSondeo({ intervalo: 3000, ...o.sondeo, tareas: [{ id: 'coleccion', leer: async () => {
-        await c.pollNow(); avisar(); if (c.estado.errorLectura) throw new Error(c.estado.error || 'Sin conexión con la carpeta');
-      } }] });
-      await a.sondeo.iniciar(); return a;
+      if (!o.sondeoExterno) { a.sondeo = crearSondeo({ intervalo: 3000, ...o.sondeo, tareas: [a.tareaSondeo()] }); await a.sondeo.iniciar(); }
+      return a;
     },
+    tareaSondeo: () => ({ id: o.modulo, leer: async () => {
+      await c.pollNow(); avisar(); if (c.estado.errorLectura) throw new Error(c.estado.error || 'Sin conexión con la carpeta');
+    } }),
     parar() { a.sondeo?.parar(); quitar.splice(0).forEach(f => f()); c.parar(); },
     leer: () => c,
     async sincronizar() { await c.pollNow(); avisar(); },

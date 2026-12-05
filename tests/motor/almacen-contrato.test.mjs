@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { abrirAlmacen } from '../../app/motor/almacen/almacen.js';
+import { crearSondeo } from '../../app/motor/sondeo.js';
 import { IoSimulado, KvMemoria } from '../../app/motor/almacen/io.js';
 import { LocalMemoria } from '../../app/motor/almacen/documento.js';
 import { FASES } from '../../app/motor/interfaz/estado.js';
@@ -54,9 +55,9 @@ const MOTORES = {
 
 async function entorno(X) {
   const kv = new KvMemoria(), reloj = { t: 0 }; await X.preparar(kv);
-  const abrir = async n => {
+  const abrir = async (n, mas = {}) => {
     const io = new IoSimulado(kv, { ident: ID(n), reloj: () => ++marca });   // cada escritura con su propia fecha de modificación
-    const a = abrirAlmacen({ io, P, modulo: 'prueba', ident: ID(n), local: new LocalMemoria(), rutaResumen: P + '/prueba/resumen.json', ...X.opciones, ...(X.extra?.() || {}), sondeo: { intervalo: 5000, ahora: () => reloj.t, oculto: () => false } });
+    const a = abrirAlmacen({ io, P, modulo: 'prueba', ident: ID(n), local: new LocalMemoria(), rutaResumen: P + '/prueba/resumen.json', ...X.opciones, ...(X.extra?.() || {}), sondeo: { intervalo: 5000, ahora: () => reloj.t, oculto: () => false }, ...mas });
     if (a.sincronizador) a.sincronizador.programar = () => {};
     vivos.push(a); await a.iniciar(); return a;
   };
@@ -132,6 +133,25 @@ test('copia: con cambios propios sin publicar, el cambio de otro en otra clave s
   reloj.t += 10000; await a.sondeo.tick();
   assert.deepEqual(a.leer(), { valor: 'B', otro: 'mío' }); assert.equal(a.conflictos.length, 0);
   const n = await abrir('ana'); assert.deepEqual(n.leer(), { valor: 'B', otro: 'mío' }); assert.equal(n.estado.revision, 3);
+});
+
+for (const [nombre, X] of Object.entries(MOTORES)) {
+  test(`${nombre}: sondeo externo — la tarea detecta el cambio de otro`, async () => {
+    const { abrir } = await entorno(X), a = await abrir('ana', { sondeoExterno: true }), b = await abrir('ana');
+    assert.equal(a.sondeo, undefined, 'no crea su propio sondeo');
+    let t = 0, avisos = 0; a.on('cambio', () => avisos++);
+    const so = crearSondeo({ intervalo: 5000, ahora: () => t, oculto: () => false, tareas: [a.tareaSondeo()] });
+    await X.poner(b, 'v9'); t = 10000; await so.tick();
+    assert.equal(await X.valor(a), 'v9'); assert.ok(avisos > 0);
+    assert.equal(so.estado('prueba').error, '');
+  });
+}
+test('operaciones: usa el sincronizador que se le pasa', async () => {
+  const kv = new KvMemoria(); await MOTORES.operaciones.preparar(kv);
+  const io = new IoSimulado(kv, { ident: ID('ana') }), s = new Sincronizador({ io, local: new LocalMemoria(), ident: ID('ana'), carpeta: P + '/requisitos' }); s.programar = () => {};
+  const a = abrirAlmacen({ io, P, modulo: 'requisitos', ident: ID('ana'), motor: 'documento', modo: 'operaciones', sincronizador: s, sondeoExterno: true });
+  vivos.push(a); await a.iniciar();
+  assert.equal(a.sincronizador, s); assert.equal(a.leer().sistemas[UID].nombre, 'v0'); assert.equal(a.estado.fase, 'ok');
 });
 
 test('compatibilidad: directo escribe el mismo fichero que guardar() de Roadmap, y se alternan sin perder cambios', async () => {
