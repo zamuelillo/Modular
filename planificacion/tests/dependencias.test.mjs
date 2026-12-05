@@ -129,3 +129,45 @@ test('MS Project: una dependencia con una tarea de otro nodo se conserva', async
   });
   assert.deepEqual(r, { avisos: [], pred: ['C1-T2'] });
 });
+
+// ---------- Task 4: ficha de actividad
+/* Abre la ficha de `id`, ejecuta `fn(k)` (k = posición de `predId` en la lista) y guarda; devuelve la actividad y el error. */
+const enFicha = (id, predId, fn) => ev(([id, predId, fn]) => {
+  openAct(id); const k = actCtx.others.indexOf(predId);
+  const set = (sel, v) => { const e = document.getElementById(sel); if (e.type === 'checkbox') e.checked = v; else e.value = v; };
+  new Function('k', 'set', fn)(k, set);
+  saveAct(); const err = document.getElementById('act-err').textContent; closeAct();
+  return { it: JSON.parse(JSON.stringify(planItems().find(i => i.id === id))), err };
+}, [id, predId, fn]);
+test('la ficha guarda tipo y desfase', async () => {
+  await fresh();
+  const { it } = await enFicha('C2-T1', 'C1-T2', `set('ap-' + k, true); set('at-' + k, 'II'); set('al-' + k, '3');`);
+  assert.deepEqual(it.pred, [{ id: 'C1-T2', lag: 3, tipo: 'II' }]);
+  const { it: b } = await enFicha('C2-T1', 'C1-T2', `set('at-' + k, 'FI');`);
+  assert.deepEqual(b.pred, [{ id: 'C1-T2', lag: 3 }]);
+});
+test('dividir en tramos desde la ficha', async () => {
+  await fresh();
+  const n = await ev(() => { openAct('C2-T1'); const d = +document.getElementById('ac-dur').value; dividirTramos(); const t = [0, 1].map(k => +document.getElementById('tr-d-' + k).value); closeAct(); return [d, t[0] + t[1], document.querySelectorAll('[id^="tr-n-"]').length]; });
+  assert.equal(n[0], n[1]); assert.equal(n[2], 2);
+  const { it } = await enFicha('C2-T1', 'C1-T2', `dividirTramos(); set('tr-n-0', 'Diseño'); set('tr-d-0', '3'); set('tr-n-1', 'Pruebas'); set('tr-d-1', '2'); set('tr-h-1', '5');`);
+  assert.deepEqual(it.tramos.map(t => [t.nombre, t.dur, t.hueco]), [['Diseño', 3, 0], ['Pruebas', 2, 5]]);
+  assert.equal(it.dur, 10);
+  const { it: b } = await enFicha('C2-T1', 'C1-T2', `quitarTramo(1);`);
+  assert.equal(b.tramos, undefined);
+});
+test('la fecha límite se guarda', async () => {
+  await fresh();
+  const { it } = await enFicha('C2-T1', 'C1-T2', `set('ac-lim', '2027-03-05');`);
+  assert.equal(it.limite, '2027-03-05');
+  const { it: b } = await enFicha('C2-T1', 'C1-T2', `set('ac-lim', '');`);
+  assert.equal('limite' in b, false);
+});
+test('II en bucle se rechaza como circular', async () => {
+  await fresh();
+  await ev(() => { nodeItems('C2').find(i => i.id === 'C2-T1').pred = [{ id: 'C1-T2', lag: 0, tipo: 'II' }]; });
+  const { it, err } = await enFicha('C1-T2', 'C2-T1', `set('ap-' + k, true); set('at-' + k, 'II');`);
+  assert.match(err, /circular/);
+  assert.deepEqual(it.pred || [], (await ev(() => planItems().find(i => i.id === 'C1-T2').pred || [])));
+  assert.equal((it.pred || []).some(p => p.id === 'C2-T1'), false);
+});
