@@ -100,9 +100,9 @@ mismo registro de conflictos (`vertice/conflictos/`).
 
 | Versión | Contenido | Escrituras afectadas |
 | --- | --- | --- |
-| **2.0.14 · Lo común** | contrato, sondeo para todos, resumen único, indicador de estado común, conflictos con la misma forma en el diagnóstico | ninguna |
-| **2.0.15 · Documento** | motor documento con sus tres modos; Planificación (modo `copia`), Roadmap, Calificación, ficha, usuarios y proveedores (modo `directo`); Requisitos pasa a usarlo por el contrato (modo `operaciones`) | todas menos V&V |
-| **2.0.16 · Colección** | cola de V&V dentro del motor colección; V&V deja su bucle propio | V&V |
+| **2.0.14 · Lo común** | contrato (sobre los motores actuales), resumen único en todos, sondeo común en Requisitos y Planificación, indicador de estado común en Requisitos y Planificación, conflictos con la misma forma en el diagnóstico | ninguna |
+| **2.0.15 · Documento** | motor documento con sus tres modos (indicador y sondeo comunes también en Roadmap y Calificación); Planificación (modo `copia`), Roadmap, Calificación, ficha, usuarios y proveedores (modo `directo`); Requisitos pasa a usarlo por el contrato (modo `operaciones`) | todas menos V&V |
+| **2.0.16 · Colección** | cola de V&V dentro del motor colección; V&V deja su bucle propio y usa el indicador común | V&V |
 
 ## Pruebas
 
