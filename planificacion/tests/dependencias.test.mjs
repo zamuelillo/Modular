@@ -107,3 +107,25 @@ test('otra tarea de la misma persona en el hueco no es sobrecarga de la tarea co
   });
   assert.deepEqual(r, [0, false]);
 });
+
+// ---------- Task 3: dependencias entre cualquier actividad de la PBS
+test('la ficha ofrece predecesoras de cualquier nodo', async () => {
+  await fresh();
+  const r = await ev(() => { openAct(null, 'task', 'C3'); const o = actCtx.others.slice(); closeAct(); return o; });
+  assert.ok(r.includes('C1-T1') && r.includes('C2-T1'), r.join());
+});
+test('mover una actividad a otro nodo conserva sus dependencias', async () => {
+  await fresh();
+  const r = await ev(() => { const it = nodeItems('C2').find(i => i.id === 'C2-T1'); it.pred = [{ id: 'C1-T2', lag: 0 }]; moverActividad('C2-T1', 'n:C3'); const x = planItems().find(i => i.id === 'C2-T1'); return [x.nodeId, x.pred.map(p => p.id)]; });
+  assert.deepEqual(r, ['C3', ['C1-T2']]);
+});
+test('MS Project: una dependencia con una tarea de otro nodo se conserva', async () => {
+  await fresh();
+  const r = await ev(() => {
+    const a = nodeItems('C3').find(i => i.id === 'C3-A'); a.pred = [{ id: 'C1-T2', lag: 0 }];
+    const an = analizarProject(leerMspdi(planToMspdi()), { modo: 'nodos', nodo: 'P1' });
+    const o = an.ops.find(x => x.it && x.it.id === 'C3-A');
+    return { avisos: an.avisos.filter(t => /no está en su nodo/.test(t)), pred: o.pred.map(p => p.q.it && p.q.it.id) };
+  });
+  assert.deepEqual(r, { avisos: [], pred: ['C1-T2'] });
+});

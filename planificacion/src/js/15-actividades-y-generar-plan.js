@@ -4,15 +4,14 @@
             while (used.has(pre + k)) k++;
             return pre + k;
         }
-        // Predecesoras: solo las del mismo nodo y las del nodo inmediatamente superior
+        // Predecesoras: cualquier actividad de la PBS (en el orden del árbol); las circulares se rechazan al guardar
         function predList(nodeId, it) {
-            const n = globalNodes[nodeId], allowed = new Set([nodeId, n && n.parentId].filter(Boolean));
-            const cands = planItems().filter(x => x !== it && allowed.has(x.nodeId));
+            const cands = planItems().filter(x => x !== it);
             actCtx.others = cands.map(x => x.id);
             return cands.map((o, k) => {
                 const p = ((it && it.pred) || []).find(x => x.id === o.id), nn = globalNodes[o.nodeId];
                 return `<div class="flex items-center gap-2 text-xs"><input type="checkbox" id="ap-${k}" ${p ? 'checked' : ''} class="accent-cyan-500"><span class="flex-1 truncate text-slate-300">${o.type === 'ms' ? '◆ ' : ''}${esc(o.name)}${nn && o.nodeId !== nodeId ? ` <span class="text-slate-500">(${esc(nn.name)})</span>` : ''}</span><input id="al-${k}" type="number" value="${p ? p.lag : 0}" title="Retardo (días hábiles)" class="${INP} w-16"></div>`;
-            }).join('') || '<div class="text-xs italic text-slate-500">No hay actividades en este nodo ni en el nodo superior.</div>';
+            }).join('') || '<div class="text-xs italic text-slate-500">No hay otras actividades.</div>';
         }
         function actNodeChanged() { document.getElementById('ac-preds').innerHTML = predList(document.getElementById('ac-node').value, null); }
         function openAct(id, newType, nodeId) {
@@ -38,7 +37,7 @@
                 ${type === 'ms' ? '' : `<div class="grid grid-cols-2 gap-2">
                     <label class="${lab}">Avance<select id="ac-pr" class="${inp}">${[0, 25, 50, 75, 100].map(v => `<option value="${v}" ${it && it.pr === v ? 'selected' : ''}>${v}%</option>`).join('')}</select></label>
                     <label class="${lab}">Peso (reparte el esfuerzo)<input id="ac-w" type="number" min="0" step="0.05" value="${it && it.w !== undefined ? it.w : 1}" class="${inp}"></label></div>`}
-                <div class="text-xs text-slate-400">${type === 'ms' ? 'Actividades de las que depende el hito' : 'Predecesoras (fin → inicio)'} · solo las de este nodo y del nodo superior · retardo en días hábiles</div>
+                <div class="text-xs text-slate-400">${type === 'ms' ? 'Actividades de las que depende el hito' : 'Predecesoras'} · de cualquier nodo de la PBS · desfase en días hábiles</div>
                 <div id="ac-preds" class="max-h-40 overflow-y-auto space-y-1 bg-slate-900 border border-slate-700 rounded p-2">${predList(nid, it)}</div>
                 ${it && ancla(it) ? `<div class="flex items-center gap-2 text-xs text-cyan-300">⚓ Anclado al fin de «${esc(anclaTxt(it))}»<button onclick="closeAct();desanclarHito('${esc(it.id)}')" class="px-2 py-1 rounded border border-cyan-600 text-cyan-300 hover:bg-cyan-900/30">DESANCLAR</button></div>` : ''}
                 <div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs text-slate-400">Recursos${type === 'ms' ? '' : ' y % de dedicación diaria'}</div>${type === 'ms' ? '' : `<button onclick="closeAct();proposeAlloc()" class="px-3 py-1 rounded border border-cyan-600 text-cyan-300 hover:bg-slate-700 text-[11px] font-bold">PROPONER REPARTO</button>`}</div>
@@ -339,7 +338,7 @@
         // Propuesta de cambios (sin tocar nada): opciones { modo: 'nodos' | 'nodo', nodo }
         function analizarProject(px, op) {
             const items = planItems(), porId = new Map(items.map(i => [i.id, i])), avisos = [], nodosNuevos = [], ops = [], refs = new Map();
-            const nodoDe = k => globalNodes[k] || nodosNuevos.find(n => n.key === k), padreDe = k => { const n = nodoDe(k); return n ? n.parentId : null; };
+            const nodoDe = k => globalNodes[k] || nodosNuevos.find(n => n.key === k);
             const destino = globalNodes[op.nodo] ? op.nodo : (treeRoots[0] && treeRoots[0].id);
             const pila = [];   // nodo de cada nivel de resumen
             px.tareas.forEach(t => {
@@ -362,7 +361,7 @@
                 const o = { t, it, nodo, ms: t.ms || (!t.sum && t.dur === 0), res: px.asign.filter(a => a.t === t.uid).map(a => ({ n: a.r, u: Math.round(a.u * 100) })) };
                 ops.push(o); refs.set(t.uid, o);
             });
-            // Predecesoras: solo fin-inicio (las demás se convierten) y del mismo nodo o del nodo superior
+            // Predecesoras: solo fin-inicio (las demás se convierten), entre cualquier actividad importada
             const durDe = o => o.ms ? 0 : Math.max(1, o.t.dur || 1);
             ops.forEach(o => {
                 o.pred = [];
@@ -372,7 +371,6 @@
                     if (p.tipo === 3) { lag = p.lag - durDe(q); avisos.push(`«${o.t.name}»: comienzo-comienzo con «${q.t.name}» convertida a fin-inicio (desfase ${lag}).`); }
                     else if (p.tipo === 0) { lag = p.lag - durDe(o); avisos.push(`«${o.t.name}»: fin-fin con «${q.t.name}» convertida a fin-inicio (desfase ${lag}).`); }
                     else if (p.tipo === 2) return avisos.push(`«${o.t.name}»: comienzo-fin con «${q.t.name}» no se admite; se omite.`);
-                    if (q.nodo !== o.nodo && q.nodo !== padreDe(o.nodo)) return avisos.push(`«${o.t.name}»: «${q.t.name}» no está en su nodo ni en el superior; se omite la dependencia.`);
                     o.pred.push({ q, lag });
                 });
                 const fija = [2, 4].includes(o.t.ct) && o.t.cd !== null ? o.t.cd : o.t.s;

@@ -371,8 +371,8 @@
             dbSave(); refreshPlanView();
         }
         // Reordenar actividades arrastrando su asa (⠿) en el Gantt: sobre una actividad se coloca delante o detrás (mitad
-        // superior o inferior de la fila); sobre un nodo, al final de sus actividades. Las predecesoras que dejan de ser
-        // válidas (solo del mismo nodo o del superior) se quitan con aviso. Las tareas de la PBS se reordenan con ella.
+        // superior o inferior de la fila); sobre un nodo, al final de sus actividades. Las predecesoras se conservan
+        // (valen entre cualquier nodo). Las tareas de la PBS se reordenan con ella.
         let actDrag = null;
         const limpiarMarca = () => document.querySelectorAll('[data-fila].drop-antes,[data-fila].drop-despues,[data-fila].drop-dentro').forEach(x => x.classList.remove('drop-antes', 'drop-despues', 'drop-dentro'));
         document.addEventListener('pointerdown', e => {
@@ -412,17 +412,9 @@
             const tk = lista.filter(x => x.tk && n1.tasks.some(t => t.id === x.id)), otras = lista.filter(x => !tk.includes(x));
             if (tk.length) n1.tasks = tk.map(x => n1.tasks.find(t => t.id === x.id));
             nodePlans()[nodo] = [...tk, ...otras]; it.nodeId = nodo;
-            // Predecesoras que dejan de valer al cambiar de nodo
-            let quitadas = 0;
-            if (n0 !== n1) planItems().forEach(x => {
-                const ok = new Set([x.nodeId, (globalNodes[x.nodeId] || {}).parentId].filter(Boolean));
-                const antes = (x.pred || []).length;
-                x.pred = (x.pred || []).filter(p => { const q = planItems().find(y => y.id === p.id); return !q || ok.has(q.nodeId); });
-                quitadas += antes - x.pred.length;
-            });
             if (tarea || tk.length) commitTaskEdits(); else dbSave();
             refreshPlanView();
-            toast(`«${it.name}» ${n0 !== n1 ? 'movida a ' + n1.name : 'reordenada'}.${quitadas ? ` Se quitaron ${quitadas} dependencia(s) que ya no son del mismo nodo ni del superior.` : ''}`);
+            toast(`«${it.name}» ${n0 !== n1 ? 'movida a ' + n1.name : 'reordenada'}.`);   // sus dependencias se conservan (valen entre cualquier nodo)
         }
         function desanclarHito(id) { const it = planItems().find(x => x.id === id); if (!ancla(it)) return; const r = schedule(gplan()).res[id]; it.pred = []; it.start = fromDay(r.s); dbSave(); refreshPlanView(); toast(`Hito «${it.name}» desanclado: queda con fecha fija.`); }
         function setPlanStart(v) { cur().planStart = toDay(v) !== null ? v : ''; dbSave(); refreshPlanView(); }
