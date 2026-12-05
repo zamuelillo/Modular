@@ -202,3 +202,13 @@ nav.subtabs button{border:0;background:none;text-align:left;padding:8px 10px;bor
 nav.subtabs button:hover{background:var(--surface2,rgba(0,0,0,.04));color:var(--ink)}
 nav.subtabs button[aria-selected=true]{background:var(--accent2,rgba(13,104,112,.12));color:var(--ink);font-weight:600}
 @media (max-width:760px){.ajustes{grid-template-columns:1fr}nav.subtabs{flex-direction:row;overflow-x:auto;position:static}}
+/* Matriz de trazabilidad: huecos e impresión (solo la matriz, sin cabecera ni controles) */
+table.matriz td{font-size:12px}
+.est.hueco{margin:1px 0;display:inline-block}
+@media print{
+  body{background:#fff;color:#000}
+  header,nav,.tabs,.banner,.noimp,#toast,.mdl{display:none!important}
+  #matriz{padding:0}
+  table.matriz{font-size:10px}
+  table.matriz tr{break-inside:avoid}
+}

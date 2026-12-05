@@ -33,7 +33,7 @@ export const MODULOS = [
     "sistema": "Sistema o subsistema"
    }
   },
-  "resumen": null,
+  "resumen": "requisitos/resumen.json",
   "marcadores": [
    "requisitos/requisitos.json",
    "requisitos.json"

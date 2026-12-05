@@ -12,7 +12,7 @@ import { vistaRequisitos, hayBorradores } from './v-requisitos.js';
 import { cargarVV, VV, responderCambio } from './v-verificacion.js';
 import * as PR from '../../../motor/proyecto.js';
 import * as MOD from '../../../motor/modulos.js';
-import { carpetaAlmacen } from './publico.js';
+import { carpetaAlmacen, resumenRequisitos, escribirResumen, leerBaselines, baselineVigente } from './publico.js';
 import { crearBuzon } from '../../../motor/buzon.js';
 import { leerProveedores } from '../../../motor/proveedores.js';
 import { resultados, ITINERARIOS } from './guia.js';
@@ -21,6 +21,7 @@ import { abrirBuscador } from '../../../motor/interfaz/buscador.js';
 import { crearTutorial } from '../../../motor/interfaz/tutorial.js';
 import { vistaDiagrama } from './v-diagrama.js';
 import { vistaBaselines } from './v-baselines.js';
+import { vistaMatriz } from './v-matriz.js';
 import { vistaConflictos } from './v-conflictos.js';
 import { vistaRegistro, vistaCopias, vistaUsuarios, vistaConfig } from './v-admin.js';
 import { vistaMigracion } from './v-migracion.js';
@@ -140,9 +141,19 @@ function sondearVV() {
   vvTimer?.parar();
   // Sondeo común: lo de V&V y el registro de usuarios fallan por separado y esperan más tras un error
   vvTimer = crearSondeo({ intervalo: 5000, tareas: [
-    { id: 'vv', leer: async () => { if (await cargarVV(C)) { vvPend = true; C.buzon.actualizar(); } if (VV.error) throw new Error(VV.error); pintarPend(); } },
+    { id: 'vv', leer: async () => { if (await cargarVV(C)) { vvPend = true; C.buzon.actualizar(); } if (VV.error) throw new Error(VV.error); pintarPend(); await publicarResumen(); } },
     { id: 'registro', leer: async () => { if (await cargarRegistro()) vvPend = true; pintarPend(); } }] });
   vvTimer.iniciar();
+}
+/* Resumen para los demás módulos (requisitos/resumen.json), sobre lo publicado y lo que publica V&V. Lo escribe quien tiene
+   rol en Requisitos, solo si cambia. La baseline vigente se relee al cambiar la revisión del documento. */
+let resumenHecho = '', blCache = { rev: -1, b: null };
+async function publicarResumen() {
+  const d = C.sync?.oficial; if (!d || !C.roles().length) return;
+  if (blCache.rev !== d.revision) { try { blCache = { rev: d.revision, b: baselineVigente(await leerBaselines(C.io, C.proyecto)) }; } catch { blCache = { rev: d.revision, b: null }; } }
+  const r = resumenRequisitos(d, { enlaces: VV.enlaces, resumenVV: VV.resumen, baseline: blCache.b }), t = JSON.stringify(r);
+  if (t === resumenHecho) return;
+  await escribirResumen(C.io, C.proyecto, r); resumenHecho = t;
 }
 const pintarPend = () => { if (vvPend && !escribiendo()) { vvPend = false; render(); } };
 export function cambiarUsuarioDemo(cuenta) { PR.fijarIdentidadDemo(cuenta); location.href = location.pathname; }
@@ -173,9 +184,9 @@ async function antesDeSalir() {
 }
 async function cambiarPerfil() { if (await antesDeSalir()) location.href = INICIO; }
 let CAB = null;
-const TABS = [['requisitos', 'Requisitos'], ['diagrama', 'Diagrama'], ['baselines', 'Baselines'], ['conflictos', 'Conflictos'], ['registro', 'Registro'], ['copias', 'Copias'], ['usuarios', 'Usuarios y roles'], ['config', 'Configuración'], ['migracion', 'Migración'], ['doors', 'Importar de DOORS'], ['prueba', 'Prueba técnica']];
-/* Las cuatro vistas de trabajo van en pestañas; el resto, dentro de «Ajustes» (con su propio menú). */
-const PRINCIPALES = ['requisitos', 'diagrama', 'baselines', 'conflictos'], AJUSTES = TABS.filter(([k]) => !PRINCIPALES.includes(k));
+const TABS = [['requisitos', 'Requisitos'], ['diagrama', 'Diagrama'], ['matriz', 'Matriz'], ['baselines', 'Baselines'], ['conflictos', 'Conflictos'], ['registro', 'Registro'], ['copias', 'Copias'], ['usuarios', 'Usuarios y roles'], ['config', 'Configuración'], ['migracion', 'Migración'], ['doors', 'Importar de DOORS'], ['prueba', 'Prueba técnica']];
+/* Las cinco vistas de trabajo van en pestañas; el resto, dentro de «Ajustes» (con su propio menú). */
+const PRINCIPALES = ['requisitos', 'diagrama', 'matriz', 'baselines', 'conflictos'], AJUSTES = TABS.filter(([k]) => !PRINCIPALES.includes(k));
 const enAjustes = t => AJUSTES.some(([k]) => k === t);
 let ultimoAjuste = 'config';
 function pestañas() {
@@ -216,7 +227,7 @@ function pantallaInicio() {
 }
 
 // ------------------------------------------------ render
-const VISTAS = { requisitos: vistaRequisitos, diagrama: vistaDiagrama, baselines: vistaBaselines, conflictos: vistaConflictos, registro: vistaRegistro, copias: vistaCopias, usuarios: vistaUsuarios, config: vistaConfig, migracion: vistaMigracion, doors: vistaDoors, prueba: vistaPrueba };
+const VISTAS = { requisitos: vistaRequisitos, diagrama: vistaDiagrama, matriz: vistaMatriz, baselines: vistaBaselines, conflictos: vistaConflictos, registro: vistaRegistro, copias: vistaCopias, usuarios: vistaUsuarios, config: vistaConfig, migracion: vistaMigracion, doors: vistaDoors, prueba: vistaPrueba };
 /* Repintar sin perder el sitio: si sigues en la misma pestaña y el mismo requisito, se conserva el desplazamiento
    de la página y de los paneles con desplazamiento propio (árbol, ficha…). */
 let ultimaVista = '';

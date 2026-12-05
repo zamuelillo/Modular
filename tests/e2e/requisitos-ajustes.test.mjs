@@ -5,10 +5,10 @@ import { arrancar, pagina, erroresReales } from './entorno.mjs';
 
 let E; before(async () => { E = await arrancar(); }); after(async () => { await E?.cerrar(); });
 
-test('Requisitos: cuatro pestañas y Ajustes con Registro, Copias, Usuarios, Configuración, Migración y Prueba técnica', { timeout: 90000 }, async () => {
+test('Requisitos: cinco pestañas y Ajustes con Registro, Copias, Usuarios, Configuración, Migración y Prueba técnica', { timeout: 90000 }, async () => {
   const page = await pagina(E);
   await page.modulo(1, 5000);
-  assert.deepEqual((await page.locator('nav.tabs button').allInnerTexts()).map(t => t.replace(/\d+$/, '').trim()), ['Requisitos', 'Diagrama', 'Baselines', 'Conflictos', '⚙ Ajustes']);
+  assert.deepEqual((await page.locator('nav.tabs button').allInnerTexts()).map(t => t.replace(/\d+$/, '').trim()), ['Requisitos', 'Diagrama', 'Matriz', 'Baselines', 'Conflictos', '⚙ Ajustes']);
   await page.click('nav.tabs [data-tab=ajustes]'); await page.waitForTimeout(500);
   assert.deepEqual(await page.locator('nav.subtabs button').allInnerTexts(), ['Registro', 'Copias', 'Usuarios y roles', 'Configuración', 'Migración', 'Importar de DOORS', 'Prueba técnica']);
   await page.click('nav.subtabs [data-tab=registro]'); await page.waitForTimeout(400);

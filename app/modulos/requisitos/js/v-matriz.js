@@ -46,8 +46,8 @@ export async function vistaMatriz(main, C) {
   const lista = await cargarBaselines(C);
   if (F.base !== 'actual' && !lista.some(b => b.id === F.base)) F.base = 'actual';
   const m = matrizActual(C), bl = m.baseline;
-  main.innerHTML = `<div class="view" id="matriz"><div class="row noimp"><h2 style="flex:1">Matriz de trazabilidad</h2>
-      <button class="btn sm" id="mz-csv">Exportar CSV</button><button class="btn sm" id="mz-imp">Imprimir / PDF</button></div>
+  main.innerHTML = `<div class="view" id="matriz"><div class="row"><h2 style="flex:1">Matriz de trazabilidad</h2>
+      <span class="noimp"><button class="btn sm" id="mz-csv">Exportar CSV</button> <button class="btn sm" id="mz-imp">Imprimir / PDF</button></span></div>
     <p class="cab-matriz small"><b>${esc(C.codigoProyecto())} · ${esc(C.nombreProyecto())}</b> · Base: ${bl ? `baseline «${esc(bl.nombre)}»` : `versión actual (r${m.revision})`} · ${fecha(new Date().toISOString())} · ${esc(C.nombre())}
       · ${m.resumen.requisitos} requisitos, ${m.resumen.verificados} verificados, ${m.resumen.fallidos} fallidos, <b id="mz-nh">${m.resumen.huecos}</b> huecos${VV.resumen ? '' : ' · <span class="muted">V&amp;V todavía no ha publicado resultados</span>'}</p>
     <div class="row noimp" style="gap:12px;flex-wrap:wrap;margin:8px 0">
