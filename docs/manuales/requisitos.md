@@ -19,6 +19,7 @@ Requisitos es donde se escriben, revisan y aprueban los requisitos del proyecto,
 | --- | --- |
 | Requisitos | Árbol por sistema y nivel, y la ficha del requisito elegido |
 | Diagrama | Mapa de relaciones entre requisitos y nodos externos |
+| Matriz | Matriz de trazabilidad directa e inversa, con los huecos; exportar a CSV o imprimir en PDF |
 | Baselines | Propuestas y baselines cerradas; comparación con la versión actual |
 | Conflictos | Cambios tuyos que chocaron con los de otro usuario, con las dos versiones |
 | Registro | Decisiones y cambios de rol, encadenados por hash |
@@ -77,6 +78,18 @@ Filas por nivel y una fila para los nodos externos. Se colorea por estado, tipo 
 1. El Responsable o el Administrador crea una **propuesta**: recoge todos los requisitos activos con su estado. Se puede regenerar mientras esté abierta.
 2. Al **cerrarla**, se congelan solo los aprobados, con su hash. Una baseline cerrada no cambia.
 3. La pestaña compara cada baseline con la versión actual: qué se añadió, cambió o retiró.
+
+## Matriz de trazabilidad
+
+La matriz que piden las auditorías, siempre al día con lo que publican V&V y los demás módulos.
+
+- **Directa** (requisito → verificación): por cada requisito activo, su sistema y nivel, estado y revisión, padre e hijos, relaciones, planes VV con las actividades de V&V asignadas y su estado (*según V&V* o *declarado*), trazas con otros módulos y huecos.
+- **Inversa** (objeto → requisitos): cada actividad de V&V, nodo de la PBS, elemento de Calificación o capacidad del Roadmap enlazado, con los requisitos que cubre.
+- **Huecos**: sin plan de verificación; plan sin actividad ni estado declarado; verificación fallida; requisito sin aprobar; sin padre (salvo L0); hijos sin verificar; actividad de V&V asignada a un requisito retirado.
+- **Base**: la versión actual o una baseline cerrada. Con una baseline se ven el texto y los planes de la baseline, el estado de verificación actual, y se marca la revisión actual si el requisito ha cambiado.
+- **Solo huecos** y el filtro de texto acotan la tabla. **Exportar CSV** (para Excel: UTF-8, separador «;») e **Imprimir / PDF** salen con la cabecera de proyecto, base, fecha y autor.
+
+Requisitos publica además un **resumen** (`requisitos/resumen.json`) con el estado y la verificación de cada requisito, para los demás módulos (Roadmap). Se actualiza solo cuando cambia, mientras lo tiene abierto alguien con rol en Requisitos.
 
 ## Publicación, conflictos y copias
 
