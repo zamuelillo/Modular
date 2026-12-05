@@ -2,6 +2,14 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Motor de datos común (fase 1) | Primer paso para que todos los módulos lean, guarden y detecten los cambios de otros de la misma forma. No cambia ningún fichero de la carpeta del proyecto: un equipo con la 2.0.13 sigue trabajando con uno con la 2.0.14 |
+| Resúmenes publicados | Requisitos, V&V, Planificación y Calificación publican su resumen con la misma función, y solo cuando su contenido cambia: la fecha que muestra el diagnóstico es la del último cambio real |
+| Estado de sincronización | Requisitos y Planificación usan los mismos textos de estado (Sincronizado, Cambios sin publicar, Guardando…, Sin conexión, Conflictos…), con la revisión, los pendientes y los conflictos |
+| Detección de cambios de otros | Requisitos y Planificación leen la carpeta con el sondeo común: no leen con la ventana oculta y, tras un error de lectura, esperan cada vez más antes de reintentar. En Planificación los mensajes se leen en el mismo sondeo, cada 6 s |
+| Diagnóstico: conflictos de datos | El diagnóstico de sincronización cuenta, por módulo, los conflictos de datos de los últimos 30 días (dos personas cambiaron lo mismo a la vez) |
+
 ## 2.0.13 · 5 de diciembre de 2026
 
 | Tema | Cambio |

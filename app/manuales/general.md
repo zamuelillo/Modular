@@ -75,9 +75,9 @@ En el navegador se crea solo el **proyecto de ejemplo** (UAV-X1 · Prototipo de 
 
 Cada equipo trabaja sobre su copia y Vértice publica los cambios en la carpeta. Los demás los ven en unos segundos, más lo que tarde OneDrive en sincronizar (normalmente menos de un minuto). Sin conexión se puede seguir trabajando: al volver, se publican los cambios y Vértice avisa de los conflictos que haya.
 
-Cada módulo muestra en su cabecera el estado: sincronizado, guardando, pendiente o con conflictos. Al pulsarlo se abre el detalle.
+Cada módulo muestra en su cabecera el estado: sincronizado, guardando, con cambios sin publicar, sin conexión o con conflictos, con la revisión de la carpeta y cuántos cambios y conflictos quedan. Requisitos y Planificación usan ya los mismos textos; el resto de módulos los irá adoptando. Al pulsarlo se abre el detalle.
 
-Los módulos leen lo de los demás (trazas, mensajes y resúmenes) cada pocos segundos. Cada lectura falla por separado: si un fichero está a medio sincronizar, el resto sigue llegando y se reintenta, esperando un poco más tras cada error. Si algo no se sincroniza, **Diagnóstico de sincronización** (en la pantalla inicial) muestra de cuándo es lo publicado por cada módulo, las peticiones sin atender con su antigüedad y las copias en conflicto que haya creado OneDrive, con un texto para enviar a soporte.
+Los módulos leen lo de los demás (trazas, mensajes y resúmenes) cada pocos segundos. Cada lectura falla por separado: si un fichero está a medio sincronizar, el resto sigue llegando y se reintenta, esperando un poco más tras cada error. Si algo no se sincroniza, **Diagnóstico de sincronización** (en la pantalla inicial) muestra de cuándo es lo publicado por cada módulo, las peticiones sin atender con su antigüedad, los conflictos de datos de los últimos 30 días por módulo y las copias en conflicto que haya creado OneDrive, con un texto para enviar a soporte.
 
 ## 3. Instalación y primer uso
 
@@ -125,7 +125,7 @@ Arriba aparece el proyecto activo (código, nombre y carpeta) y sus acciones:
 | **Nuevo proyecto…** | Crea un proyecto completo en una carpeta: la parte de cada módulo y el registro de usuarios, con quien lo crea como superusuario | Cualquiera |
 | **Importar proyecto completo…** | Trae un fichero `.vertice` (sección 12). Comprueba hashes e integridad antes de escribir nada | Cualquiera, en carpeta vacía; el superusuario, sobre un proyecto existente |
 | **Exportar proyecto completo** | Genera un único fichero `.vertice` con todos los módulos, usuarios, mensajes y trazas | Superusuario y Administrador de Requisitos (el botón explica quién si está desactivado) |
-| **Diagnóstico de sincronización** | De cuándo es lo publicado por cada módulo, peticiones y solicitudes sin atender (con los días que llevan) y copias en conflicto de OneDrive. **Copiar** deja el texto listo para soporte | Cualquiera con el proyecto abierto |
+| **Diagnóstico de sincronización** | De cuándo es lo publicado por cada módulo, peticiones y solicitudes sin atender (con los días que llevan), conflictos de datos de los últimos 30 días y copias en conflicto de OneDrive. **Copiar** deja el texto listo para soporte | Cualquiera con el proyecto abierto |
 | **Recientes ▾** | Despliega los últimos 10 proyectos abiertos en este equipo: nombre y código, debajo el final de la ruta (la completa al pasar el ratón) y ✕ para quitarlo de la lista. Las carpetas que ya no tienen proyecto se ven atenuadas | — |
 
 ### Elegir módulo
