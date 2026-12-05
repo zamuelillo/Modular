@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.11 · 5 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Requisitos: matriz de trazabilidad | Pestaña nueva **Matriz**: directa (requisito → planes VV, actividades de V&V asignadas, trazas con otros módulos) e inversa (actividad, nodo de la PBS, elemento de Calificación o capacidad del Roadmap → requisitos que cubre), con sus **huecos**: sin plan, plan vacío, verificación fallida, sin aprobar, sin padre, hijos sin verificar, actividad sobre un requisito retirado. Sobre la versión actual o una baseline cerrada. **Exportar CSV** (Excel) e **Imprimir / PDF** con cabecera de proyecto, base, fecha y autor |
