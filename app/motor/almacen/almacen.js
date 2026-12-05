@@ -53,10 +53,14 @@ function base({ io, P, modulo, ident, rutaResumen }) {
 function operaciones(o) {
   const a = base(o), s = o.sincronizador || new SincronizadorDocumento({ io: o.io, local: o.local || new LocalMemoria(), ident: o.ident, carpeta: o.carpeta, modelo: o.modelo, fichero: o.fichero, ...(o.bloqueo ? { bloqueo: o.bloqueo } : {}), sondeo: o.sondeo?.intervalo || 15000 });
   let nConf = 0;
-  const reflejar = () => {
+  const reflejarEstado = () => {
     const e = s.estado;
     Object.assign(a.estado, { fase: e.publicando ? 'guardando' : FASE_SINCRONIZADOR[e.fase] || 'error', revision: e.revision, error: e.error, pendientes: s.pendientes.length, ultimaLectura: s.sondeo$?.estado('documento')?.ultimaLectura ?? a.estado.ultimaLectura });
     a.conflictos = s.conflictos.map(c => normalizarConflicto(o.modulo, c));
+  };
+  /* El sincronizador avisa de 'cambio' solo cuando algo cambia: entonces se reflejan estado, vista y conflictos. */
+  const reflejar = () => {
+    reflejarEstado();
     a.emitir('cambio'); a.emitir('estado', a.estado);
     if (a.conflictos.length > nConf) a.emitir('conflicto', a.conflictos.at(-1));
     nConf = a.conflictos.length;
@@ -72,7 +76,7 @@ function operaciones(o) {
     /* La misma lectura que el sondeo propio del sincronizador, para el sondeo de la página. */
     tareaSondeo: () => ({ id: o.modulo, leer: async () => {
       if (s.estado.publicando) return;
-      await s.refrescar(); a.estado.ultimaLectura = ahora(); reflejar();
+      await s.refrescar(); a.estado.ultimaLectura = ahora(); reflejarEstado();   // si hubo novedades, el sincronizador ya avisó
       if (s.estado.red === false) throw new Error(s.estado.error || 'Sin conexión con la carpeta');
     } }),
     parar() { s.pararSondeo(); },
@@ -116,7 +120,8 @@ function directo(o) {
         r = await escribirDirecto(o.io, { carpeta: o.carpeta, fichero, bloqueo: o.bloqueo, ident: o.ident, base: revBase, copias: o.copias ?? 50,
           mensaje: t => `${o.modulo} está ocupado por ${t?.cuenta || 'otro equipo'}; inténtalo de nuevo` }, async (actual, { token, revision }) => {
           const d = actual || (o.vacio ? o.vacio() : {});
-          await fn(d); d.revision = revision; d.actualizado = ahora(); d.publicadoPor = { cuenta: o.ident.cuenta, sello: token };
+          try { await fn(d); } catch (e) { throw Object.assign(e instanceof Error ? e : new Error(String(e)), { delCambio: true }); }
+          d.revision = revision; d.actualizado = ahora(); d.publicadoPor = { cuenta: o.ident.cuenta, sello: token };
           return d;
         });
       } catch (e) {
@@ -124,7 +129,7 @@ function directo(o) {
           const actual = e.actual;
           r = { escrito: false, conflicto: { id: `${ahora().replace(/[:.]/g, '-')}-${o.ident.equipo || ''}`, modulo: o.modulo, que: fichero, mia: null, suya: actual, por: actual?.publicadoPor?.cuenta || '', fecha: actual?.actualizado || ahora() } };
           a.conflictos.push(r.conflicto); avisar(); a.emitir('conflicto', r.conflicto);
-        } else { if (!e.ocupado) fallar(e.ilegible ? 'ilegible' : 'red', e); throw e; }
+        } else { if (!e.ocupado && !e.delCambio) fallar(e.ilegible ? 'ilegible' : 'red', e); throw e; }   // un error del propio cambio no es de la carpeta
       }
       huella = ''; await leerFichero().catch(() => {});
       return r;
@@ -201,8 +206,10 @@ function coleccion(o) {
     const errL = c.estado.errorLectura ? c.estado.error : '', errE = cola.error;
     a.estado.fase = a.conflictos.length ? 'conflicto' : errL || errE ? 'sin-conexion' : cola.ocupada || cola.tamano ? 'guardando' : 'ok';
     a.estado.error = errL || errE || null; a.estado.pendientes = cola.tamano; a.estado.ultimaLectura = c.estado.ultimaLectura;
-    a.emitir('estado', a.estado);
+    const f = [a.estado.fase, a.estado.error, a.estado.pendientes, a.conflictos.length, c.estado.copias.length].join('|');
+    if (f !== firma) { firma = f; a.emitir('estado', a.estado); }   // una lectura sin novedades no avisa
   };
+  let firma = '';
   /* La cola escribe con la colección: un conflicto lo registra la colección (no lanza); un fallo de la carpeta deja
      la operación pendiente en la cola. */
   const cola = crearCola({
@@ -226,7 +233,8 @@ function coleccion(o) {
     },
     tareaSondeo: () => ({ id: o.modulo, leer: async () => {
       await cola.vaciar(); await c.pollNow(); avisar();
-      if (c.estado.errorLectura || cola.error) throw new Error(a.estado.error || 'Sin conexión con la carpeta');
+      /* Solo un error de lectura alarga la espera del sondeo; si solo falla la escritura, la cola se reintenta en cada pasada. */
+      if (c.estado.errorLectura) throw new Error(c.estado.error || 'Sin conexión con la carpeta');
     } }),
     parar() { a.sondeo?.parar(); quitar.splice(0).forEach(f => f()); c.parar(); },
     leer: () => c,

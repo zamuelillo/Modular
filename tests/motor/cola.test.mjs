@@ -106,3 +106,10 @@ test('vaciar con la cola vacía no la deja ocupada', async () => {
   c.poner('a', { x: 1 }); await c.vaciar();
   assert.deepEqual(e.llamadas.map(x => x[0]), ['a']);
 });
+
+test('vaciar con la cola vacía no avisa', async () => {
+  const e = escritor(); let n = 0;
+  const c = crearCola({ escribir: e.escribir, alCambiar: () => n++ });
+  await c.vaciar(); await c.vaciar();
+  assert.equal(n, 0);
+});

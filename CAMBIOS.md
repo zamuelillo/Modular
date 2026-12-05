@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Roadmap: estado más preciso | Si un guardado falla por un dato del propio cambio (no por la carpeta), la cabecera ya no pasa a «Sin conexión» |
+| Planificación: «Guardando…» | Mientras se publica lo pendiente tras recibir un cambio de otro, la cabecera dice «Guardando…» y no «Sincronizado» |
+| Requisitos y V&V: menos repintados | Una lectura de la carpeta sin novedades ya no avisa de cambios: no se repintan la pantalla ni la ventana de sincronización |
+| V&V: guardado que falla | Si solo falla la escritura (la carpeta se puede leer), la lectura sigue cada 3 s y el guardado se reintenta en cada pasada, sin esperar cada vez más |
+
 ## 2.0.16 · 5 de diciembre de 2026
 
 | Tema | Cambio |

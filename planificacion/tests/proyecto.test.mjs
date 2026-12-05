@@ -165,3 +165,18 @@ test('proyecto: la página de usuarios y roles muestra y asigna los roles están
   assert.match(await page.locator('tr.fila-det .det-m', { hasText: 'Planificación' }).innerText(), /Administrador[\s\S]*Responsable/);
   await ctx.close();
 });
+
+test('proyecto: mientras el almacén publica lo pendiente al leer, el chip dice «Guardando…» (no «Sincronizado»)', { skip }, async () => {
+  const ctx = await equipo(), page = await conPbs(ctx);
+  await page.waitForFunction(() => !vxPending(cur()) && !VX.timer && !VX.busy);
+  await page.evaluate(() => { VX.applying = true; update('P1', n => { n.tasks[0].pr = 30; }); VX.applying = false; clearTimeout(VX.timer); VX.timer = null; VX.estado = 'ok'; });
+  await publicarComoOtro(page, ['T2;P2;Task;Pruebas;', 'T2;P2;Task;Pruebas en vuelo;', false]);
+  const fases = await page.evaluate(async () => {
+    const vistas = []; const quitar = VX.alm.on('estado', e => { if (e.fase === 'guardando') vistas.push(document.getElementById('vx-chip').dataset.fase); });
+    await VX.alm.tareaSondeo().leer(); quitar(); return vistas;
+  });
+  assert.ok(fases.length > 0, 'el almacén publicó al leer');
+  assert.deepEqual([...new Set(fases)], ['guardando']);
+  await page.waitForFunction(() => !vxPending(cur()));
+  assert.deepEqual(page.errors, []); await ctx.close();
+});

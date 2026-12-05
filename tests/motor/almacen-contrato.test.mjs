@@ -227,3 +227,36 @@ test('colección: resolver borra el registro de conflictos/', async () => {
   assert.equal(b.conflictos.length, 0);
   assert.equal((await io.listar(dir)).length, 0);
 });
+
+/* ---- Detalles (2.0.17) ---- */
+test('directo: un error dentro del cambio (no de la carpeta) no marca sin conexión', async () => {
+  const { abrir } = await entorno(MOTORES.directo), a = await abrir('ana');
+  await assert.rejects(a.cambiar(() => { throw new Error('Dato no válido'); }), /Dato no válido/);
+  assert.equal(a.estado.fase, 'ok'); assert.equal(a.estado.error, null);
+});
+test('operaciones: una lectura sin novedades no avisa de cambio', async () => {
+  const { abrir } = await entorno(MOTORES.operaciones), a = await abrir('ana', { sondeoExterno: true });
+  await a.tareaSondeo().leer();
+  let cambios = 0; a.on('cambio', () => cambios++);
+  await a.tareaSondeo().leer(); await a.tareaSondeo().leer();
+  assert.equal(cambios, 0);
+});
+test('colección: una lectura sin novedades no avisa de estado', async () => {
+  const { abrir } = await entorno(MOTORES.coleccion), a = await abrir('ana', { sondeoExterno: true });
+  await a.tareaSondeo().leer();
+  let avisos = 0; a.on('estado', () => avisos++);
+  await a.tareaSondeo().leer(); await a.tareaSondeo().leer();
+  assert.equal(avisos, 0);
+  await a.cambiar({ ruta: 'cosas/b', datos: { n: 1 } });
+  assert.ok(avisos > 0, 'un cambio propio sí avisa');
+});
+test('colección: si solo falla la escritura, la lectura no espera más (la tarea no falla)', async () => {
+  const { abrir } = await entorno(MOTORES.coleccion), a = await abrir('ana', { sondeoExterno: true });
+  await a.tareaSondeo().leer();
+  const corte = cortarEscritura(a);
+  await a.cambiar({ ruta: 'cosas/b', datos: { n: 1 } });
+  await a.tareaSondeo().leer();   // no lanza: el sondeo no alarga la espera y la cola se reintenta en cada pasada
+  assert.equal(a.estado.fase, 'sin-conexion'); assert.equal(a.estado.pendientes, 1); assert.ok(a.estado.error);
+  corte.caida = false; await a.tareaSondeo().leer();
+  assert.equal(a.estado.fase, 'ok'); assert.equal(a.estado.pendientes, 0);
+});

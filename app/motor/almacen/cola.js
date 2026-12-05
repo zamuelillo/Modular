@@ -28,6 +28,7 @@ export function crearCola({ escribir, alEscribir = () => {}, alCambiar = () => {
     rutas: () => [...q.keys()],
     vaciar() {
       if (pasada) return pasada;
+      if (!q.size) return Promise.resolve();   // nada que escribir: ni pasada ni avisos
       let fin; const esta = new Promise(r => { fin = r; });
       pasada = esta;   // ocupada desde ya, aunque la cola esté vacía y la pasada acabe enseguida
       (async () => {

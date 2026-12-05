@@ -314,7 +314,10 @@
         const VX_FASE = { iniciando: ['inicio'], 'sin-proyecto': ['sin-datos', 'Sin proyecto abierto'], 'sin-pbs': ['sin-datos', 'El proyecto aún no tiene PBS'], ok: ['ok'], pendiente: ['pendiente'], guardando: ['guardando'], error: ['sin-conexion'], 'solo-lectura': ['solo-lectura'], local: ['sin-datos', 'Solo en este equipo'] };
         function vxPaint() {
             if (!VX.on) return;
-            const linked = vxLinked(), st = VX.P && !linked && VX.estado !== 'sin-pbs' && VX.estado !== 'iniciando' && VX.estado !== 'error' ? 'local' : VX.estado;
+            const linked = vxLinked();
+            let st = VX.P && !linked && VX.estado !== 'sin-pbs' && VX.estado !== 'iniciando' && VX.estado !== 'error' ? 'local' : VX.estado;
+            // El almacén puede estar publicando lo pendiente durante una lectura (fusión con lo publicado por otro)
+            if ((st === 'ok' || st === 'pendiente') && VX.alm && VX.alm.estado.fase === 'guardando') st = 'guardando';
             const c = document.getElementById('vx-chip'), t = document.getElementById('vx-chip-t');
             if (c && t) { const [fase, texto] = VX_FASE[st] || [st]; t.textContent = VX.ES ? VX.ES.textoEstado({ fase, texto, revision: st === 'ok' ? VX.rev : 0, conflictos: VX.conflictos.length }) : (texto || st); c.dataset.st = st; c.dataset.fase = fase; c.title = VX.err || ''; }
             vxBanner(); vxTabs(); vxResumenLuego();
@@ -414,6 +417,7 @@
                         mensajeOcupado: t => 'La PBS está ocupada por ' + ((t && t.cuenta) || 'otro equipo') + '; se reintentará',
                         envolver: (dash, { revision, ident }) => { const me = vxMe(), t = new Date().toISOString();
                             return { formato: VX_FORMATO, version: 1, revision, actualizado: t, proyecto: VX.proyecto, publicadoPor: { cuenta: ident.cuenta, nombre: (me && me.nombre) || ident.nombre || ident.cuenta, equipo: ident.equipo || '', fecha: t }, dash }; } });
+                    VX.alm.on('estado', e => { if (e.fase === 'guardando') vxPaint(); });   // el chip muestra «Guardando…» también cuando publica el almacén
                     Object.defineProperty(VX, 'conflictos', { configurable: true, get: () => VX.alm.conflictos.map(c => Object.assign({}, c, { what: c.que })) });
                     await vxPrepararPBS();
                     const off = await vxReadOfficial(), d = vxDash();
