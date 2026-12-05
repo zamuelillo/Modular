@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.12 · 5 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Roadmap: capacidades y requisitos | Las **capacidades** se pueden enlazar con requisitos. El hito que pone en servicio la capacidad cuenta la verificación del requisito y de los que cuelgan de él, según el resumen de Requisitos: muestra «CAP-x: verificados n de m, k fallidos»; una verificación fallida lo deja como mínimo *En riesgo*; un hito pasado sin todo verificado *No entra*; un requisito sin aprobar a menos del margen de riesgo lo pone *En riesgo*; un requisito cambiado desde la baseline vigente avisa y sale como novedad. Requisitos aparece entre las fuentes de datos reales |
