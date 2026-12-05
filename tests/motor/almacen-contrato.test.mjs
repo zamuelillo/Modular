@@ -1,0 +1,118 @@
+// Contrato común de almacén (2.0.14): la misma batería contra el motor documento (modos operaciones y directo) y el
+// motor colección. Compatibilidad: el modo directo escribe roadmap.json igual que guardar() de Roadmap.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { abrirAlmacen } from '../../app/motor/almacen/almacen.js';
+import { IoSimulado, KvMemoria } from '../../app/motor/almacen/io.js';
+import { LocalMemoria } from '../../app/motor/almacen/documento.js';
+import { FASES } from '../../app/motor/interfaz/estado.js';
+import * as M from '../../app/modulos/requisitos/js/modelo.js';
+import { Sincronizador } from '../../app/modulos/requisitos/js/sync.js';
+import * as RM from '../../app/modulos/roadmap/js/publico.js';
+
+const P = 'red/X', ID = n => ({ cuenta: `DOM\\${n}`, usuario: n, dominio: 'DOM', equipo: `PC-${n}`, fuente: 'prueba' });
+const MODELO = { aplicar: M.aplicar, sellar: M.sellar, migrarEsquema: M.migrarEsquema, documentoNuevo: M.documentoNuevo, op: M.op };
+const UID = 'sis-1';
+let marca = 1e12; const vivos = []; test.afterEach(() => { vivos.splice(0).forEach(a => a.parar()); });
+
+/* Cada motor: preparar la carpeta, abrir un almacén, poner «el valor» y leerlo. */
+const MOTORES = {
+  operaciones: {
+    async preparar(kv) {
+      const s = new Sincronizador({ io: new IoSimulado(kv, { ident: ID('ana') }), local: new LocalMemoria(), ident: ID('ana'), carpeta: P + '/requisitos' });
+      s.programar = () => {}; await s.iniciar(); await s.crearAlmacen({ nombre: 'UAV', codigo: 'UAV' });
+      await s.guardar('sistemas', { ...M.sistemaNuevo({ codigo: 'S1', nombre: 'v0' }), uid: UID }); await s.publicar();
+    },
+    opciones: { motor: 'documento', modo: 'operaciones', carpeta: P + '/requisitos', fichero: 'requisitos.json', modelo: MODELO },
+    async poner(a, v) { const base = a.leer().sistemas[UID]; await a.cambiar(M.op('guardar', { col: 'sistemas', uid: UID, base: M.clone(base), datos: { ...M.clone(base), nombre: v } }, a.ident)); await a.sincronizar(); },
+    valor: async a => a.leer()?.sistemas[UID]?.nombre,
+  },
+  directo: {
+    async preparar(kv) { await RM.guardar(new IoSimulado(kv, { ident: ID('ana') }), P, ID('ana'), d => { d.escenario = { valor: 'v0' }; }); },
+    opciones: { motor: 'documento', modo: 'directo', carpeta: P + '/roadmap', fichero: 'roadmap.json', vacio: RM.documentoVacio, copias: 50 },
+    async poner(a, v) { await a.cambiar(d => { d.escenario = { valor: v }; }, { base: a.estado.revision }); },
+    valor: async a => a.leer()?.escenario?.valor,
+  },
+  coleccion: {
+    async preparar(kv) { const io = new IoSimulado(kv, { ident: ID('ana') }); await io.escribir(P + '/vv/vertice/cosas/x.json', JSON.stringify({ k: 'cosas/x', v: 1, por: 'DOM\\ana', ts: '2026-12-01T10:00:00Z', d: { valor: 'v0' } })); },
+    opciones: { motor: 'coleccion', carpeta: P + '/vv', colecciones: ['cosas'] },
+    async poner(a, v) { await a.cambiar({ ruta: 'cosas/x', datos: { valor: v } }); },
+    valor: async a => (await a.leer().doc('cosas/x').get()).data()?.valor,
+  },
+};
+
+async function entorno(X) {
+  const kv = new KvMemoria(), reloj = { t: 0 }; await X.preparar(kv);
+  const abrir = async n => {
+    const io = new IoSimulado(kv, { ident: ID(n), reloj: () => ++marca });   // cada escritura con su propia fecha de modificación
+    const a = abrirAlmacen({ io, P, modulo: 'prueba', ident: ID(n), local: new LocalMemoria(), rutaResumen: P + '/prueba/resumen.json', ...X.opciones, sondeo: { intervalo: 5000, ahora: () => reloj.t, oculto: () => false } });
+    if (a.sincronizador) a.sincronizador.programar = () => {};
+    vivos.push(a); await a.iniciar(); return a;
+  };
+  return { kv, reloj, abrir };
+}
+
+for (const [nombre, X] of Object.entries(MOTORES)) {
+  test(`${nombre}: leer tras iniciar`, async () => {
+    const { abrir } = await entorno(X), a = await abrir('ana');
+    assert.equal(await X.valor(a), 'v0');
+    assert.equal(a.estado.fase, 'ok'); assert.ok(FASES[a.estado.fase]);
+  });
+  test(`${nombre}: cambiar y leer`, async () => {
+    const { abrir } = await entorno(X), a = await abrir('ana');
+    await X.poner(a, 'v1');
+    assert.equal(await X.valor(a), 'v1'); assert.equal(a.estado.fase, 'ok'); assert.equal(a.estado.pendientes, 0);
+    assert.equal(await X.valor(await abrir('ana')), 'v1', 'otro equipo lo lee de la carpeta');
+  });
+  test(`${nombre}: cambio de otro se ve tras el sondeo`, async () => {
+    const { abrir, reloj } = await entorno(X), a = await abrir('ana'), b = await abrir('ana');
+    let avisos = 0; a.on('cambio', () => avisos++);
+    await X.poner(b, 'v2');
+    reloj.t += 10000; await a.sondeo.tick();
+    assert.equal(await X.valor(a), 'v2'); assert.ok(avisos > 0, 'avisa del cambio');
+  });
+  test(`${nombre}: conflicto`, async () => {
+    const { abrir } = await entorno(X), a = await abrir('ana'), b = await abrir('ana');
+    await X.valor(b);   // b ha leído la versión de partida
+    let avisos = 0; b.on('conflicto', () => avisos++);
+    await X.poner(a, 'A'); await X.poner(b, 'B');
+    assert.equal(b.estado.fase, 'conflicto'); assert.equal(avisos, 1);
+    assert.equal(b.conflictos.length, 1);
+    assert.deepEqual(Object.keys(b.conflictos[0]).sort(), ['fecha', 'id', 'mia', 'modulo', 'por', 'que', 'suya']);
+    assert.equal(b.conflictos[0].modulo, 'prueba');
+    assert.equal(await X.valor(await abrir('ana')), 'A', 'no pisa el cambio del otro');
+    await b.resolver(b.conflictos[0].id, { nombre: 'B' });
+    assert.equal(b.conflictos.length, 0); assert.notEqual(b.estado.fase, 'conflicto');
+  });
+  test(`${nombre}: sin conexión y vuelta`, async () => {
+    const { abrir, reloj } = await entorno(X), a = await abrir('ana');
+    a.io.caida = true; reloj.t += 10000; await a.sondeo.tick();
+    assert.equal(a.estado.fase, 'sin-conexion'); assert.ok(a.estado.error);
+    a.io.caida = false; reloj.t += 60000; await a.sondeo.tick();
+    assert.equal(a.estado.fase, 'ok'); assert.equal(a.estado.error, null);
+  });
+  test(`${nombre}: publicarResumen no reescribe si es igual`, async () => {
+    const { abrir } = await entorno(X), a = await abrir('ana');
+    assert.equal(await a.publicarResumen({ n: 1 }), true);
+    assert.equal(await a.publicarResumen({ n: 1 }), false);
+    assert.equal(await a.publicarResumen({ n: 2 }), true);
+  });
+}
+
+test('compatibilidad: directo escribe el mismo fichero que guardar() de Roadmap, y se alternan sin perder cambios', async () => {
+  const kv = new KvMemoria(), io = new IoSimulado(kv, { ident: ID('ana') }), Q = 'red/Y';
+  const esc = { familias: [{ id: 'F1' }], nodos: [] }, r = { t: 0 };
+  await RM.guardar(io, P, ID('ana'), d => { d.escenario = esc; });
+  const a = abrirAlmacen({ io, P: Q, modulo: 'roadmap', ident: ID('ana'), ...MOTORES.directo.opciones, carpeta: Q + '/roadmap', sondeo: { intervalo: 5000, ahora: () => r.t, oculto: () => false } });
+  vivos.push(a); await a.iniciar();
+  await a.cambiar(d => { d.escenario = esc; }, { base: a.estado.revision });
+  const limpio = d => { const { actualizado, publicadoPor, ...r } = d; return { ...r, publicadoPor: { ...publicadoPor, sello: '' } }; };
+  assert.deepEqual(limpio(await RM.leer(io, Q)), limpio(await RM.leer(io, P)));
+  // Alternando: guardar() de la versión anterior, contrato, guardar() otra vez
+  await RM.guardar(io, Q, ID('ana'), d => { d.escenario.nodos.push('n1'); });
+  r.t += 10000; await a.sondeo.tick(); assert.equal(a.estado.revision, 2);
+  await a.cambiar(d => { d.escenario.nodos.push('n2'); }, { base: a.estado.revision });
+  await RM.guardar(io, Q, ID('ana'), d => { d.escenario.nodos.push('n3'); });
+  const fin = await RM.leer(io, Q);
+  assert.deepEqual(fin.escenario.nodos, ['n1', 'n2', 'n3']); assert.equal(fin.revision, 4);
+});
