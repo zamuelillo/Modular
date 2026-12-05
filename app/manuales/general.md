@@ -75,7 +75,7 @@ En el navegador se crea solo el **proyecto de ejemplo** (UAV-X1 · Prototipo de 
 
 Cada equipo trabaja sobre su copia y Vértice publica los cambios en la carpeta. Los demás los ven en unos segundos, más lo que tarde OneDrive en sincronizar (normalmente menos de un minuto). Sin conexión se puede seguir trabajando: al volver, se publican los cambios y Vértice avisa de los conflictos que haya.
 
-Cada módulo muestra en su cabecera el estado: sincronizado, guardando, con cambios sin publicar, sin conexión o con conflictos, con la revisión de la carpeta y cuántos cambios y conflictos quedan. Requisitos y Planificación usan ya los mismos textos; el resto de módulos los irá adoptando. Al pulsarlo se abre el detalle.
+Cada módulo muestra en su cabecera el estado: sincronizado, guardando, con cambios sin publicar, sin conexión o con conflictos, con la revisión de la carpeta y cuántos cambios y conflictos quedan. Requisitos, Planificación, Roadmap y Calificación usan los mismos textos; V&V los adoptará más adelante. Calificación carga sola lo que guardan otros; si estás escribiendo en un campo o tienes un diálogo abierto, espera a que termines y lo indica en la cabecera. Al pulsarlo se abre el detalle.
 
 Los módulos leen lo de los demás (trazas, mensajes y resúmenes) cada pocos segundos. Cada lectura falla por separado: si un fichero está a medio sincronizar, el resto sigue llegando y se reintenta, esperando un poco más tras cada error. Si algo no se sincroniza, **Diagnóstico de sincronización** (en la pantalla inicial) muestra de cuándo es lo publicado por cada módulo, las peticiones sin atender con su antigüedad, los conflictos de datos de los últimos 30 días por módulo y las copias en conflicto que haya creado OneDrive, con un texto para enviar a soporte.
 

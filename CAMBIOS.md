@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Motor de datos común (fase 2) | Planificación, Roadmap, Calificación, la ficha del proyecto, el registro de usuarios y la lista de proveedores guardan con el motor común; Requisitos sincroniza a través de él. No cambia ningún fichero de la carpeta del proyecto: un equipo con la 2.0.14 sigue trabajando con uno con la 2.0.15 |
+| Roadmap y Calificación: estado común | Su cabecera muestra el mismo estado que el resto de módulos (Sincronizado · revisión, Sin conexión, Solo lectura…) |
+| Calificación: cambios de otros | Lo que guardan otros aparece solo, sin recargar la página. Si estás escribiendo en un campo o tienes un diálogo abierto, espera a que termines y la cabecera lo indica («Cambios de otros: se cargan al terminar»). Los mensajes se leen cada 6 s |
+| Guardado más seguro | Si falla la conexión justo al guardar, el estado pasa enseguida a «Sin conexión»; un fichero a medio sincronizar sale como «Error» y se reintenta, sin tomarlo |
+
 ## 2.0.14 · 5 de diciembre de 2026
 
 | Tema | Cambio |
