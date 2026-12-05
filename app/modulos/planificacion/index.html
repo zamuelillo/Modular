@@ -1918,6 +1918,12 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
         function closeCal() { document.getElementById('cal-modal').classList.add('hidden'); }
         function applyCal() { cur().calendar = { csv: document.getElementById('cal-text').value }; dbSave(); closeCal(); renderPlan(); }
 
+        // Tipos de relación entre actividades: fin-inicio (FI, lo de siempre), inicio-inicio (II), fin-fin (FF) e inicio-fin (IF).
+        // Una dependencia sin tipo es FI. Se aceptan también las siglas inglesas (FS, SS, FF, SF) de MS Project.
+        const TIPOS_DEP = ['FI', 'II', 'FF', 'IF'];
+        const tipoDep = p => ({ FS: 'FI', SS: 'II', SF: 'IF' })[p && p.tipo] || (TIPOS_DEP.includes(p && p.tipo) ? p.tipo : 'FI');
+        const desdeInicio = t => t === 'II' || t === 'IF';   // la predecesora cuenta desde su inicio
+        const alFin = t => t === 'FF' || t === 'IF';          // la restricción es sobre el fin de la sucesora
         // Planificación hacia delante y hacia atrás en días hábiles (índices sobre la lista de días laborables)
         function schedule(plan) {
             const items = plan.items, by = {};
@@ -1941,7 +1947,9 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                     if (!q || q === i) return;
                     const r = calc(q);
                     if (!r) return;
-                    const v = r.ef + (+p.lag || 0) - (i.type === 'ms' && q.type !== 'ms' ? 1 : 0);
+                    // Cota sobre el inicio de i: desde el inicio o el fin de q, y si fija el fin de i, menos su duración
+                    const t = tipoDep(p), adj = !desdeInicio(t) && i.type === 'ms' && q.type !== 'ms' ? 1 : 0;
+                    const v = (desdeInicio(t) ? r.es : r.ef) + (+p.lag || 0) - adj - (alFin(t) ? dur(i) : 0);
                     bound = bound === null ? v : Math.max(bound, v);
                 });
                 const es = ci === null ? (bound !== null ? bound : b0) : (bound !== null ? Math.max(ci, bound) : ci);
@@ -1953,13 +1961,17 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             items.forEach(calc);
             const end = items.length ? Math.max(...items.map(i => i.type === 'ms' ? res[i.id].es + 1 : res[i.id].ef)) : b0;
             const succ = {};
-            items.forEach(i => (i.pred || []).forEach(p => { const q = by[p.id]; if (q && q !== i) (succ[p.id] = succ[p.id] || []).push({ id: i.id, lag: +p.lag || 0, adj: i.type === 'ms' && q.type !== 'ms' ? 1 : 0 }); }));
+            items.forEach(i => (i.pred || []).forEach(p => { const q = by[p.id], t = tipoDep(p); if (q && q !== i) (succ[p.id] = succ[p.id] || []).push({ id: i.id, t, lag: +p.lag || 0, adj: !desdeInicio(t) && i.type === 'ms' && q.type !== 'ms' ? 1 : 0 }); }));
             const memo = {};
             function ls(i) {
                 if (i.id in memo) return memo[i.id];
                 memo[i.id] = res[i.id].es;
                 let lf = i.type === 'ms' ? end - 1 : end;
-                (succ[i.id] || []).forEach(s => { lf = Math.min(lf, ls(by[s.id]) - s.lag + s.adj); });
+                // Las mismas restricciones al revés: cota sobre el fin tardío de i según el tipo
+                (succ[i.id] || []).forEach(s => {
+                    const j = by[s.id], lsj = ls(j), ref = alFin(s.t) ? lsj + dur(j) : lsj;   // inicio o fin tardío de la sucesora
+                    lf = Math.min(lf, ref - s.lag + s.adj + (desdeInicio(s.t) ? dur(i) : 0));
+                });
                 return (memo[i.id] = lf - dur(i));
             }
             items.forEach(i => { const r = res[i.id]; r.slack = ls(i) - r.es; r.crit = r.slack <= 0; r.late = r.lateDays > 0; });
