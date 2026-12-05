@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.17 · 5 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Roadmap: estado más preciso | Si un guardado falla por un dato del propio cambio (no por la carpeta), la cabecera ya no pasa a «Sin conexión» |
