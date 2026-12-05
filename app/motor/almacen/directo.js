@@ -17,15 +17,17 @@ export class ConflictoDatos extends Error {
 }
 
 const clonar = o => o == null ? o : JSON.parse(JSON.stringify(o));
-function analizar(l, ruta) {
+/* Por revisión, un fichero ilegible no se puede continuar (no se sabe su revisión). Por fecha (Calificación) se escribe
+   encima, como hasta ahora: la comprobación es la fecha, no el contenido. */
+function analizar(l, ruta, version) {
   if (!l) return null;
-  try { return JSON.parse(l.texto); } catch { throw Object.assign(new Error(`${ruta}: el fichero no se puede leer (¿a medio sincronizar?)`), { ilegible: true }); }
+  try { return JSON.parse(l.texto); } catch { if (version === 'mtime') return null; throw Object.assign(new Error(`${ruta}: el fichero no se puede leer (¿a medio sincronizar?)`), { ilegible: true }); }
 }
 
 export async function escribirDirecto(io, { carpeta, fichero, bloqueo = fichero + '.lock', ident, base = null, version = 'revision', copias = 50, sangria = 1, mensaje, mensajeConflicto } = {}, fn) {
   const dir = String(carpeta).replace(/[\\/]+$/, ''), ruta = dir + '/' + fichero;
   return conBloqueo(io, dir, bloqueo, ident, async token => {
-    const l = await io.leer(ruta), actual = analizar(l, ruta);
+    const l = await io.leer(ruta), actual = analizar(l, ruta, version);
     const otro = version === 'mtime' ? base != null && !!l && l.m !== base : base != null && base !== (actual?.revision || 0);
     if (otro) throw new ConflictoDatos(mensajeConflicto || `Otro usuario ha cambiado ${fichero} mientras tanto`, { actual, fichero });
     const revision = (actual?.revision || 0) + 1;

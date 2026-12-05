@@ -3,9 +3,11 @@
    conoce el proyecto y el usuario. */
 'use strict';
 window.verticeMontar = async function (st) {
-  const [CAB, BUS, TUT, BZ, MEN, ENL] = await Promise.all([
+  const [CAB, BUS, TUT, BZ, MEN, ENL, SO, ES] = await Promise.all([
     import('../../../motor/interfaz/cabecera.js'), import('../../../motor/interfaz/buscador.js'), import('../../../motor/interfaz/tutorial.js'),
-    import('../../../motor/buzon.js'), import('../../../motor/mensajes.js'), import('../../../motor/enlaces.js')]);
+    import('../../../motor/buzon.js'), import('../../../motor/mensajes.js'), import('../../../motor/enlaces.js'),
+    import('../../../motor/sondeo.js'), import('../../../motor/interfaz/estado.js')]);
+  const D = { error: '', esperando: false };   // estado de la lectura de datos (sondeo común)
   const INICIO = '../../inicio.html?elegir';
   const buscar = q => {
     q = String(q || '').trim().toLowerCase(); const out = [], tiene = t => !q || String(t).toLowerCase().includes(q);
@@ -28,7 +30,8 @@ window.verticeMontar = async function (st) {
   /* Zona central, igual que en Requisitos y V&V: proyecto · estado de la carpeta · usuario y roles · Proyecto… */
   window.verticeCentro = () => {
     const [estado, texto] = !st.hasFolder() ? ['error', 'Sin proyecto abierto'] : S.readonly ? ['solo-lectura', `Solo lectura · edita ${S.lockBy?.usuario || 'otra persona'}`]
-      : st.soloLectura() ? ['solo-lectura', 'Carpeta del proyecto · solo lectura'] : ['ok', 'Carpeta del proyecto · conectado'];
+      : st.soloLectura() ? ['solo-lectura', ES.textoEstado({ fase: 'solo-lectura' })] : D.error ? ['error', ES.textoEstado({ fase: 'sin-conexion' })]
+      : D.esperando ? ['solo-lectura', 'Cambios de otros: se cargan al terminar'] : ['ok', ES.textoEstado({ fase: 'ok' })];
     const su = st.R && st.PR.esSuper(st.R, st.ident.cuenta), roles = su ? ['Superusuario'] : (st.roles || []).map(r => st.PR.nombreRol(st.R, 'calificacion', r));
     cab.ponerCentro(CAB.centroComun({ ficha: st.ficha, P: st.P, dir: st.dir, estado, texto, usuario: st.nombreUsuario(), roles, modulo: 'Calificación' }));
   };
@@ -39,9 +42,23 @@ window.verticeMontar = async function (st) {
     recargar: async () => { X.mensajes = await MEN.leerMensajes(st.io, st.P).catch(() => []); buzon.actualizar(); } });
   cab.ponerBuzon(buzon.boton);
   const leer = async () => { X.mensajes = await MEN.leerMensajes(st.io, st.P).catch(() => []); X.enlaces = await ENL.leerEnlaces(st.io, st.P).catch(() => []); buzon.actualizar(); };
-  await leer(); setInterval(() => { if (!document.hidden) leer(); }, 8000);
+  await leer();
+  /* Cambios que guardan otros: se cargan solos, pero nunca mientras se escribe en un campo o hay un diálogo abierto
+     (se espera a que se deje, para no perder lo escrito). */
+  const editando = () => { const a = document.activeElement; return !!document.querySelector('.fixed.inset-0') || !!(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)); };
+  let libre = null;
+  const recargar = async () => { D.esperando = false; await loadAll(); window.verticeCentro(); };
+  const esperarLibre = () => { if (libre) return; libre = setInterval(async () => { if (editando()) return; clearInterval(libre); libre = null; await recargar(); }, 1000); };
+  const datos = async () => {
+    let c; try { c = await st.cambiosDeOtros(); } catch (e) { D.error = e.message || String(e); window.verticeCentro(); throw e; }
+    if (D.error) { D.error = ''; window.verticeCentro(); }
+    if (!c.length || D.esperando) return;
+    if (editando()) { D.esperando = true; window.verticeCentro(); esperarLibre(); } else await recargar();
+  };
   /* Roles y nombre: si cambian en el registro (pantalla inicial), se aplican sin recargar. */
-  setInterval(async () => { if (document.hidden) return; const antes = JSON.stringify([st.roles, st.R && st.R.revision]); await st.refrescarUsuario(); if (JSON.stringify([st.roles, st.R && st.R.revision]) !== antes) render(); }, 6000);
+  const usuario = async () => { const antes = JSON.stringify([st.roles, st.R && st.R.revision]); await st.refrescarUsuario(); if (JSON.stringify([st.roles, st.R && st.R.revision]) !== antes) render(); };
+  /* Un solo sondeo común (motor/sondeo.js): mensajes, usuario y datos; con la pestaña oculta no lee. */
+  SO.crearSondeo({ intervalo: 6000, tareas: [{ id: 'buzon', leer }, { id: 'usuario', leer: usuario }, { id: 'datos', leer: datos }] }).iniciar();
 };
 
 /* Resumen público, trazas con Requisitos y apertura directa (?ir=cal:<programa>/<id>). */

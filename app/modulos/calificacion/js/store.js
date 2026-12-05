@@ -123,10 +123,10 @@ const BrowserStore = {
    simulada). El proyecto es el activo de la pantalla inicial, el usuario el del registro de usuarios y los permisos
    los roles estándar del módulo (editan el Técnico y el Responsable). */
 const MotorStore = window.VERTICE_CALIFICACION && {
-  motor: true, dir: null, mtimes: {}, PR: null, io: null, ident: null, P: '', R: null, ficha: null, roles: [],
+  motor: true, dir: null, mtimes: {}, escribiendo: 0, listado: false, PR: null, io: null, ident: null, P: '', R: null, ficha: null, roles: [],
   async init() {
     const PR = this.PR = await import('../../../motor/proyecto.js'), MOD = await import('../../../motor/modulos.js');
-    this.DOC = await import('../../../motor/almacen/documento.js');
+    this.DIR = await import('../../../motor/almacen/directo.js');
     this.io = await PR.abrirIo(PR.ESCRITORIO ? null : PR.identidadDemo()); this.ident = await PR.identidad(this.io); this.P = await PR.carpetaProyecto(this.io);
     if (!this.P) { this.dir = null; return; }
     if (!PR.ESCRITORIO && PR.mismaCarpeta(this.P, PR.CARPETA_DEMO)) await PR.asegurarDemo(this.io, this.P);
@@ -148,23 +148,39 @@ const MotorStore = window.VERTICE_CALIFICACION && {
   async pickFolder() { location.href = '../../inicio.html?elegir'; const e = new Error('cancelado'); e.name = 'AbortError'; throw e; },
   ruta(path) { return this.dir + '/' + path; },
   async read(path) { if (!this.dir) return null; const l = await this.io.leer(this.ruta(path)); if (!l) return null; this.mtimes[path] = l.m; try { return JSON.parse(l.texto); } catch { return null; } },
-  /* Escritura con el bloqueo del motor (<fichero>.lock): comprobar que nadie lo cambió desde la última lectura y
-     escribir es una sola operación; sin bloqueo, dos usuarios que guardan a la vez pasaban los dos la comprobación
-     y el segundo pisaba al primero sin aviso. */
+  /* Escritura directa común del motor (bloqueo <fichero>.lock + fecha de modificación): comprobar que nadie lo cambió
+     desde la última lectura y escribir es una sola operación; si otro guardó entre medias, no se escribe (conflicto). */
   async write(path, obj, { force = false } = {}) {
     if (!this.dir) throw new Error('No hay proyecto abierto');
     const ruta = this.ruta(path), i = ruta.lastIndexOf('/');
-    await this.DOC.conBloqueo(this.io, ruta.slice(0, i), ruta.slice(i + 1) + '.lock', this.ident, async () => {
-      if (!force && this.mtimes[path] != null) { const cur = await this.io.leer(ruta); if (cur && cur.m !== this.mtimes[path]) throw new ConflictError(path); }
-      await this.io.escribir(ruta, JSON.stringify(obj, null, 2));
-      const l = await this.io.leer(ruta); this.mtimes[path] = l ? l.m : Date.now();
-    }, { mensaje: t => `Otro usuario (${t?.cuenta || 'otro equipo'}) está guardando ${path}; vuelve a intentarlo` });
+    this.escribiendo++;
+    try {
+      const r = await this.DIR.escribirDirecto(this.io, { carpeta: ruta.slice(0, i), fichero: ruta.slice(i + 1), ident: this.ident, base: force ? null : (this.mtimes[path] ?? null), version: 'mtime', sangria: 2,
+        mensaje: t => `Otro usuario (${t?.cuenta || 'otro equipo'}) está guardando ${path}; vuelve a intentarlo` }, () => obj);
+      this.mtimes[path] = r.m;
+    } catch (e) { if (e.conflicto) throw new ConflictError(path); throw e; }
+    finally { this.escribiendo--; }
+  },
+  /* Ficheros de datos que otro ha cambiado desde la última lectura: los leídos con otra fecha, y programas nuevos o
+     borrados. Un error al listar la carpeta se lanza (el sondeo lo muestra como sin conexión). */
+  async cambiosDeOtros() {
+    if (!this.dir || this.escribiendo || !this.listado) return [];
+    const out = [], fecha = async dir => new Map((await this.io.listar(dir)).filter(f => !f.d && f.n.endsWith('.json')).map(f => [f.n, f.m]));
+    const raiz = await fecha(this.dir), progs = await fecha(this.ruta('programas'));
+    for (const [p, m] of Object.entries(this.mtimes)) {
+      if (!p.endsWith('.json')) continue;
+      const [d, n] = p.includes('/') ? p.split('/') : ['', p], vista = d === 'programas' ? progs : d ? null : raiz;
+      if (vista && vista.get(n) !== m) out.push(p);
+    }
+    for (const n of progs.keys()) if (this.mtimes['programas/' + n] == null) out.push('programas/' + n);
+    return out;
   },
   async remove(path) { if (!this.dir) return; try { await this.io.borrar(this.ruta(path)); } catch { } delete this.mtimes[path]; },
   async list(folder) {
     if (!this.dir) return [];
     const out = []; let fs = []; try { fs = await this.io.listar(this.ruta(folder)); } catch { }
     for (const f of fs) { if (f.d || !f.n.endsWith('.json')) continue; const p = `${folder}/${f.n}`, l = await this.io.leer(this.ruta(p)); if (!l) continue; try { out.push(JSON.parse(l.texto)); this.mtimes[p] = l.m; } catch { } }
+    if (folder === 'programas') { for (const k of Object.keys(this.mtimes)) if (k.startsWith('programas/') && k.endsWith('.json') && !fs.some(f => 'programas/' + f.n === k)) delete this.mtimes[k]; this.listado = true; }
     return out;
   },
 };
