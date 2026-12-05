@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Planificación en Vértice | Corregido: a los 7 días aparecía el aviso «Tus datos solo están en este navegador…», que es de la PBS suelta en el navegador. Dentro de Vértice la PBS se guarda en la carpeta del proyecto y el aviso ya no sale |
+
 ## 2.0.12 · 5 de diciembre de 2026
 
 | Tema | Cambio |

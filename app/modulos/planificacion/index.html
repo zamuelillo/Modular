@@ -3285,6 +3285,8 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
         // Aviso en el dashboard cuando los datos solo viven en el navegador
         function dataBanner() {
             const box = (txt, btn) => `<div class="flex flex-wrap items-center gap-3 mb-4 bg-amber-950/40 border border-amber-700 rounded p-3 text-xs text-amber-200"><span class="flex-1">${txt}</span>${btn}</div>`;
+            // Dentro de Vértice la PBS se guarda en la carpeta del proyecto: el estado lo dicen el indicador y el aviso de Vértice
+            if (window.PBS_VERTICE) return '';
             if (Store.fileState === 'needs-permission') return box(`Archivo vinculado «${esc(Store.file.name || '')}»: hay que reconectarlo para seguir guardando en disco.`, `<button onclick="Store.reconnect()" class="${ADD_BTN}">RECONECTAR</button>`);
             if (window.pbsDesktop) return desk.path ? '' : box('Este proyecto todavía no está guardado en un archivo. Usa Archivo → Guardar como… para tener tu copia en disco.', `<button onclick="deskSaveAs()" class="border border-amber-500 text-amber-200 px-3 py-1 rounded font-bold">GUARDAR COMO…</button>`);
             if (Store.fileState === 'ok') return '';

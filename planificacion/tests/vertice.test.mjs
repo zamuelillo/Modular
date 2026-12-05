@@ -69,6 +69,16 @@ test('vértice: en el escritorio, las exportaciones usan el diálogo «Guardar c
   await close();
 });
 
+test('vértice: sin copia exportada en 7 días no sale el aviso «solo están en este navegador» (los datos van a la carpeta del proyecto)', { skip }, async () => {
+  const { page, close } = await pagina(() => { try { localStorage.setItem('pbs_first_run', String(Date.now() - 30 * 864e5)); localStorage.removeItem('pbs_last_export'); } catch { } });
+  await page.goto(base + 'modulos/planificacion/index.html'); await listo(page);
+  await page.waitForTimeout(800);
+  assert.equal(await page.evaluate(() => typeof dataBanner === 'function' ? dataBanner() : ''), '');
+  assert.equal(await page.getByText('solo están en este navegador').count(), 0);
+  assert.deepEqual(page.errors, []);
+  await close();
+});
+
 test('vértice: la web independiente no muestra nada del perfil', { skip }, async () => {
   const { page, close } = await pagina();
   await page.goto('file://' + path.join(path.dirname(fileURLToPath(import.meta.url)), '.build', 'app.html')); await listo(page);
