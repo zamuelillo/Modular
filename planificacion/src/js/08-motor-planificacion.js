@@ -216,7 +216,7 @@
                 n.tasks.forEach(t => {
                     const it = byTk.get(t.id) || { id: t.id, pred: [], res: [], alloc: {} };
                     taskToItem(n, t, it); arr.push(it);
-                    if (update && preds) it.pred = (preds[t.id] || []).filter(p => p.id !== t.id).map(p => ({ id: p.id, lag: p.lag }));
+                    if (update && preds) it.pred = (preds[t.id] || []).filter(p => p.id !== t.id).map(p => { const o = (it.pred || []).find(x => x.id === p.id && tipoDep(x) === tipoDep(p)), q = { id: p.id, lag: p.lag }; if (p.tipo) q.tipo = p.tipo; if (o && o.de) q.de = o.de; if (o && o.a) q.a = o.a; return q; });   // los enlaces a tramos no van en el CSV: se conservan si la dependencia sigue igual
                 });
                 arr.push(...others[n.id]);
                 if (!n.tasks.length && !n.children.length) {
@@ -391,7 +391,7 @@
         // fila: sobre un nodo, el hito pasa a ese nodo; sobre una actividad, pasa al nodo de la actividad y queda ANCLADO a su
         // fin (predecesora fin-inicio). Un hito anclado que se mueve en horizontal conserva el ancla con un desfase en días
         // hábiles; si se lleva antes del fin de la actividad, se desancla (con aviso). «Desanclar» en la ficha del hito.
-        const ancla = i => i && i.type === 'ms' && (i.pred || []).length === 1 ? i.pred[0] : null;
+        const ancla = i => i && i.type === 'ms' && (i.pred || []).length === 1 && tipoDep(i.pred[0]) === 'FI' && !i.pred[0].de ? i.pred[0] : null;   // solo fin-inicio con la tarea entera
         const anclaTxt = i => { const a = ancla(i), q = a && planItems().find(x => x.id === a.id); return q ? `${q.name}${+a.lag ? ` + ${a.lag} d háb.` : ''}` : ''; };
         const idxDia = (days, d) => { let lo = 0, hi = days.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (days[m] >= d) hi = m; else lo = m + 1; } return lo; };
         // Soltar un hito sobre una actividad: queda donde se suelta. Después del fin (o a ±2 días hábiles, imán) se ancla

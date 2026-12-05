@@ -164,3 +164,53 @@ test('migración: los datos guardados con versiones anteriores conservan dedicac
   assert.deepEqual(r, ['P1-T1|true|{"Luis":60}|', 'P1-T2|true|{}|P1-T1', 'H1|false|{}|P1-T2']);
   await close();
 });
+
+// ---------- 2.0.18: los cuatro tipos de relación en el CSV y en MS Project
+const CSV4 = [H + ';Predecessors', 'P1;;Product;Producto;;;;;;;;;;;;;;;;', 'X1;P1;Task;Uno;;0;;0;;;;Luis;;2027-01-04;2027-01-15;;;;;', 'X2;P1;Task;Dos;;0;;0;;;;Luis;;2027-01-04;2027-01-15;;;;;',
+  'X3;P1;Task;Tres;;0;;0;;;;Luis;;2027-01-04;2027-01-08;;;;;X2:2:II|X1:0:FF', 'X4;P1;Task;Cuatro;;0;;0;;;;Luis;;2027-01-04;2027-01-08;;;;;X1:1:SS|X2:-1:SF|X3:0:FS'].join('\n');
+const predsDe = page => ev(page, () => Object.fromEntries(planItems().map(i => [i.id, i.pred])));
+test('CSV: ida y vuelta con los cuatro tipos', async () => {
+  const { page, close } = await app();
+  assert.equal(await loadCsv(page, CSV4), true);
+  const a = await predsDe(page);
+  assert.deepEqual(a.X3, [{ id: 'X2', lag: 2, tipo: 'II' }, { id: 'X1', lag: 0, tipo: 'FF' }]);
+  const out = await ev(page, () => document.getElementById('csv-input').value);
+  assert.match(out, /;X2:2:II\|X1:0:FF(;|$)/m);
+  await ev(page, () => { cur().nodePlans = {}; cur().seeded = {}; });
+  assert.equal(await loadCsv(page, out), true);
+  assert.deepEqual(await predsDe(page), a);
+  await close();
+});
+test('CSV: Predecessors en inglés', async () => {
+  const { page, close } = await app();
+  assert.equal(await loadCsv(page, CSV4), true);
+  assert.deepEqual((await predsDe(page)).X4, [{ id: 'X1', lag: 1, tipo: 'II' }, { id: 'X2', lag: -1, tipo: 'IF' }, { id: 'X3', lag: 0 }]);
+  await close();
+});
+test('MS Project: exporta el tipo e importa los cuatro sin convertir', async () => {
+  const { page, close } = await app();
+  assert.equal(await loadCsv(page, CSV4), true);
+  const r = await ev(page, () => {
+    const xml = planToMspdi(), tipos = [...xml.matchAll(/<Type>(\d)<\/Type><LinkLag>(-?\d+)<\/LinkLag>/g)].map(m => [+m[1], +m[2] / 4800]);
+    const an = analizarProject(leerMspdi(xml), { modo: 'nodos', nodo: 'P1' });
+    const de = id => { const o = an.ops.find(x => x.it && x.it.id === id); return o.pred.map(p => [p.q.it.id, p.lag, p.tipo]); };
+    return { tipos, avisos: an.avisos.filter(t => /convertida|no se admite/.test(t)), x3: de('X3'), x4: de('X4') };
+  });
+  assert.deepEqual(r.tipos, [[3, 2], [0, 0], [3, 1], [2, -1], [1, 0]]);
+  assert.deepEqual(r.avisos, []);
+  assert.deepEqual(r.x3, [['X2', 2, 'II'], ['X1', 0, 'FF']]);
+  assert.deepEqual(r.x4, [['X1', 1, 'II'], ['X2', -1, 'IF'], ['X3', 0, 'FI']]);
+  await close();
+});
+test('MS Project: una tarea con tramos sale entera y con los tramos en las notas', async () => {
+  const { page, close } = await app();
+  assert.equal(await loadCsv(page, CSV4), true);
+  const r = await ev(page, () => {
+    const it = planItems().find(i => i.id === 'X1'); aplicarTramos(it, [{ nombre: 'Diseño', dur: 3 }, { nombre: 'Retrofit', dur: 2, hueco: 5 }]);
+    const xml = planToMspdi(), t = [...xml.matchAll(/<Task>.*?<\/Task>/gs)].map(m => m[0]).find(x => x.includes('Actividad X1'));
+    return [(t.match(/<Notes>(.*?)<\/Notes>/) || [])[1], (t.match(/<Duration>(.*?)<\/Duration>/) || [])[1]];
+  });
+  assert.match(r[0], /Tramos: Diseño 3 d · hueco 5 d · Retrofit 2 d/);
+  assert.equal(r[1], 'PT80H0M0S');
+  await close();
+});

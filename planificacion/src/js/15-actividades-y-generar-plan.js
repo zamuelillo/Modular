@@ -183,7 +183,7 @@
                 listIn(c[6]).forEach(x => { const m = x.match(/^(.+?)(?::(\d+))?$/); res.push(m[1]); if (m[2]) alloc[m[1]] = Math.min(100, Math.max(1, parseInt(m[2]))); });
                 const w = numIn(c[8], false), sd = dateIn(c[3]);
                 items.push({ id, nodeId: globalNodes[c[9]] ? c[9] : defNode, name: clean(c[1] || id), type: ms ? 'ms' : 'task', start: sd || '', dur: ms ? 0 : Math.max(1, Math.round(numIn(c[4], false)) || 1),
-                    pred: listIn(c[5]).map(x => { const m = x.match(/^(.+?)(?::(-?\d+))?$/); return { id: m[1], lag: m[2] ? parseInt(m[2]) : 0 }; }),
+                    pred: listIn(c[5]).map(predIn),
                     res, alloc, pr: ms ? 0 : snapPr(c[7]), w: w === null || isNaN(w) ? 1 : Math.max(0, w) });
             });
             return items;
@@ -192,7 +192,7 @@
             const nodes = scopeId && globalNodes[scopeId] ? allNodes(globalNodes[scopeId]) : treeRoots.flatMap(allNodes), ids = new Set(nodes.map(n => n.id));
             const list = planItems().filter(i => ids.has(i.nodeId));
             const csv = 'ID;Name;Type;Start;Duration;Predecessors;Resources;Progress;Weight;Node\n' + list.map(i => [i.id, i.name, i.type === 'ms' ? 'Milestone' : 'Task', i.start || '', i.type === 'ms' ? 0 : i.dur,
-                (i.pred || []).map(x => x.id + (x.lag ? ':' + x.lag : '')).join('|'), (i.res || []).map(n => n + (allocOf(i, n) < 100 ? ':' + allocOf(i, n) : '')).join('|'), i.pr || 0, i.w ?? 1, i.nodeId].map(cellOut).join(';')).join('\n');
+                predOut(i.pred), (i.res || []).map(n => n + (allocOf(i, n) < 100 ? ':' + allocOf(i, n) : '')).join('|'), i.pr || 0, i.w ?? 1, i.nodeId].map(cellOut).join(';')).join('\n');
             document.getElementById('list-title').textContent = 'Planificación en CSV' + (scopeId && globalNodes[scopeId] ? ' · ' + globalNodes[scopeId].name : '');
             txtName = 'planificacion-' + today() + '.csv';
             document.getElementById('list-body').innerHTML = `<div class="text-xs text-slate-400">Copia este texto o pégalo en «Generar / importar». Duraciones en días hábiles.</div><textarea id="txt-out" readonly onclick="this.select()" class="w-full h-72 bg-slate-950 border border-slate-700 p-3 text-slate-300 text-xs rounded font-mono resize-none">${esc(csv)}</textarea>
@@ -240,7 +240,7 @@
             if (replace) new Set(items.map(i => i.nodeId)).forEach(id => { nodePlans()[id] = []; });
             const used = new Set(planItems().map(i => i.id)), map = {};
             items.forEach(i => { const o = i.id; while (used.has(i.id)) i.id += '_'; used.add(i.id); map[o] = i.id; });
-            items.forEach(i => { i.pred = (i.pred || []).map(p => ({ id: map[p.id] || p.id, lag: p.lag })).filter(p => used.has(p.id) && p.id !== i.id); nodeItems(i.nodeId).push(i); });
+            items.forEach(i => { i.pred = (i.pred || []).map(p => Object.assign({}, p, { id: map[p.id] || p.id })).filter(p => used.has(p.id) && p.id !== i.id); nodeItems(i.nodeId).push(i); });
             dbSave(); closeGen(); refreshPlanView();
         }
 
@@ -271,7 +271,8 @@
         const xmlEsc = s => String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
 
         // Microsoft Project (MSPDI): Archivo › Abrir › XML en Project. Jerarquía PBS (EDT), fechas, duración en días hábiles,
-        // avance, dependencias fin-inicio con desfase, recursos con su dedicación y festivos del calendario laboral.
+        // avance, dependencias de los cuatro tipos con desfase, recursos con su dedicación y festivos del calendario laboral.
+        const MSP_TIPOS = ['FF', 'FI', 'IF', 'II'], MSP_TIPO = { FF: 0, FI: 1, IF: 2, II: 3 };   // <Type> de los enlaces de MS Project
         function planToMspdi(scopeId) {
             const { rows } = planExportRows(scopeId), dt = (d, h) => `${fromDay(d)}T${h}:00:00`, H = n => `PT${n * 8}H0M0S`;
             const uid = new Map(); let u = 0; rows.forEach(r => uid.set(r, ++u));
@@ -280,11 +281,11 @@
             const start = Math.min(...rows.map(r => r.s)), cal = calSets();
             const tasks = rows.map(r => {
                 const id = uid.get(r), sum = r.kind === 'node', dur = sum ? countWork(r.s, r.e) : r.dur;
-                const preds = sum ? '' : (r.i.pred || []).filter(p => byAct.has(p.id)).map(p => `<PredecessorLink><PredecessorUID>${byAct.get(p.id)}</PredecessorUID><Type>1</Type><LinkLag>${(+p.lag || 0) * 4800}</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`).join('');   // fin-inicio; desfase en décimas de minuto
+                const preds = sum ? '' : (r.i.pred || []).filter(p => byAct.has(p.id)).map(p => `<PredecessorLink><PredecessorUID>${byAct.get(p.id)}</PredecessorUID><Type>${MSP_TIPO[tipoDep(p)]}</Type><LinkLag>${(+p.lag || 0) * 4800}</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`).join('');   // fin-inicio; desfase en décimas de minuto
                 return `<Task><UID>${id}</UID><ID>${id}</ID><Name>${xmlEsc(sum ? r.n.name : r.i.name)}</Name><WBS>${r.num}</WBS><OutlineNumber>${r.num}</OutlineNumber><OutlineLevel>${r.lvl}</OutlineLevel>`
                     + `<Start>${dt(r.s, '08')}</Start><Finish>${dt(r.e, '17')}</Finish><Duration>${H(r.ms ? 0 : dur)}</Duration><DurationFormat>7</DurationFormat>`
                     + `<Milestone>${r.ms ? 1 : 0}</Milestone><Summary>${sum ? 1 : 0}</Summary><PercentComplete>${Math.round(r.pr)}</PercentComplete>`
-                    + `${sum || (preds && toDay(r.i.start) === null) ? '' : `<ConstraintType>4</ConstraintType><ConstraintDate>${dt(r.s, '08')}</ConstraintDate>`}${preds}<Notes>${xmlEsc(sum ? `PBS ${r.n.id} · ${r.n.type}` : `Actividad ${r.i.id} · nodo ${r.i.nodeId}`)}</Notes></Task>`;
+                    + `${sum || (preds && toDay(r.i.start) === null) ? '' : `<ConstraintType>4</ConstraintType><ConstraintDate>${dt(r.s, '08')}</ConstraintDate>`}${preds}<Notes>${xmlEsc(sum ? `PBS ${r.n.id} · ${r.n.type}` : `Actividad ${r.i.id} · nodo ${r.i.nodeId}${tramosDe(r.i) ? ' · Tramos: ' + tramosDe(r.i).map((t, k) => (k && t.hueco ? `hueco ${t.hueco} d · ` : '') + `${t.nombre} ${t.dur} d`).join(' · ') : ''}`)}</Notes></Task>`;
             }).join('\n  ');
             const dias = [1, 2, 3, 4, 5, 6, 7].map(d => `<WeekDay><DayType>${d}</DayType><DayWorking>${d === 1 || d === 7 ? 0 : 1}</DayWorking>${d === 1 || d === 7 ? '' : '<WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>12:00:00</ToTime></WorkingTime><WorkingTime><FromTime>13:00:00</FromTime><ToTime>17:00:00</ToTime></WorkingTime></WorkingTimes>'}</WeekDay>`).join('');
             const exc = [...cal.off].sort((a, b) => a - b).map(d => `<Exception><TimePeriod><FromDate>${dt(d, '00')}</FromDate><ToDate>${fromDay(d)}T23:59:00</ToDate></TimePeriod><Occurrences>1</Occurrences><Name>No laborable</Name><Type>1</Type><DayWorking>0</DayWorking></Exception>`).join('');
@@ -434,17 +435,12 @@
                 const o = { t, it, nodo, ms: t.ms || (!t.sum && t.dur === 0), res: px.asign.filter(a => a.t === t.uid).map(a => ({ n: a.r, u: Math.round(a.u * 100) })) };
                 ops.push(o); refs.set(t.uid, o);
             });
-            // Predecesoras: solo fin-inicio (las demás se convierten), entre cualquier actividad importada
-            const durDe = o => o.ms ? 0 : Math.max(1, o.t.dur || 1);
+            // Predecesoras de los cuatro tipos (<Type> de MS Project: 0 FF, 1 FS, 2 SF, 3 SS), entre cualquier actividad importada
             ops.forEach(o => {
                 o.pred = [];
                 o.t.preds.forEach(p => {
                     const q = refs.get(p.uid); if (!q) return avisos.push(`«${o.t.name}»: su predecesora no es una actividad importada; se omite.`);
-                    let lag = p.lag;
-                    if (p.tipo === 3) { lag = p.lag - durDe(q); avisos.push(`«${o.t.name}»: comienzo-comienzo con «${q.t.name}» convertida a fin-inicio (desfase ${lag}).`); }
-                    else if (p.tipo === 0) { lag = p.lag - durDe(o); avisos.push(`«${o.t.name}»: fin-fin con «${q.t.name}» convertida a fin-inicio (desfase ${lag}).`); }
-                    else if (p.tipo === 2) return avisos.push(`«${o.t.name}»: comienzo-fin con «${q.t.name}» no se admite; se omite.`);
-                    o.pred.push({ q, lag });
+                    o.pred.push({ q, lag: p.lag, tipo: MSP_TIPOS[p.tipo] || 'FI' });
                 });
                 const fija = [2, 4].includes(o.t.ct) && o.t.cd !== null ? o.t.cd : o.t.s;
                 o.start = o.pred.length && ![2, 4].includes(o.t.ct) ? '' : (fija === null ? '' : fromDay(fija));
@@ -472,7 +468,7 @@
                 if (o.it) { Object.assign(o.it, cambios); if (res.length) { o.it.res = res; o.it.alloc = alloc; } ids.set(o, o.it); }
                 else { const it = { id: nextItemId(o.ms ? 'ms' : 'task'), type: o.ms ? 'ms' : 'task', ...cambios, pred: [], res, alloc, w: 1 }; nodeItems(nodo).push(it); planItems(); ids.set(o, it); }
             });
-            an.ops.forEach(o => { const it = ids.get(o); it.pred = o.pred.map(p => ({ id: ids.get(p.q).id, lag: p.lag })); if (it.tk && itemToTask(it)) tareas = true; });
+            an.ops.forEach(o => { const it = ids.get(o); it.pred = o.pred.map(p => { const x = { id: ids.get(p.q).id, lag: p.lag }; if (p.tipo !== 'FI') x.tipo = p.tipo; return x; }); if (it.tk && itemToTask(it)) tareas = true; });
             if (an.fest.length) {
                 const csv = ((d.calendar && d.calendar.csv) || '').trim();
                 d.calendar = { csv: (csv || 'Date;Name;Type') + '\n' + an.fest.map(e => `${fromDay(e.d)};${String(e.name).replace(/[;\n]/g, ' ')};${e.lab ? 'Workday' : 'Holiday'}`).join('\n') };

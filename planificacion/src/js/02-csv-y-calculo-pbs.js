@@ -254,7 +254,7 @@
                 else if (pg.raw !== pg.pr && g('progress')) rounded.push({ id, task, txt: `línea ${ln}: ${g('progress')} → ${pg.pr} %` });
                 let desc = descClean(g('desc'));
                 if (desc.length > DESC_MAX) { W(ln, `La descripción tiene ${desc.length} caracteres (máximo ${DESC_MAX}): se recorta.`); desc = desc.slice(0, DESC_MAX); }
-                if (res.hasPred && g('pred')) preds[id] = listIn(g('pred')).map(x => { const m = x.match(/^(.+?)(?::([-+]?\d+))?$/); return { id: m[1].trim(), lag: m[2] ? parseInt(m[2]) : 0, ln }; });
+                if (res.hasPred && g('pred')) preds[id] = listIn(g('pred')).map(x => Object.assign(predIn(x), { ln }));
                 const wv = numIn(g('weight'), false);
                 if (wv !== null && (isNaN(wv) || wv < 0)) S(ln, `Weight «${g('weight')}» no es un número válido.`);
                 res.rows.push({ ln, id, parent: g('parent'), type, name: g('name'), task });
@@ -360,7 +360,15 @@
             Object.values(globalNodes).forEach(n => n.tasks.forEach(t => { if (t.id) { if (used.has(t.id)) t.id = ''; else used.add(t.id); } }));
             Object.values(globalNodes).forEach(n => n.tasks.forEach(t => { if (t.id) return; let k = 1; while (used.has(n.id + '-T' + k)) k++; t.id = n.id + '-T' + k; used.add(t.id); }));
         }
-        const predOut = p => (p || []).map(x => x.id + (x.lag ? ':' + x.lag : '')).join('|');
+        // Predecesoras en el CSV: ID (fin-inicio), ID:desfase o ID:desfase:TIPO (FI, II, FF, IF; al leer también FS, SS, SF).
+        // FI no se escribe; con otro tipo el desfase va siempre (ID:0:II). Los enlaces a tramos no van al CSV.
+        const PRED_RE = /^(.+?)(?::([-+]?\d+))?(?::(FI|II|FF|IF|FS|SS|SF))?$/i;
+        function predIn(x) {
+            const m = String(x).trim().match(PRED_RE), p = { id: m[1].trim(), lag: m[2] ? parseInt(m[2]) : 0 };
+            const t = m[3] ? tipoDep({ tipo: m[3].toUpperCase() }) : 'FI'; if (t !== 'FI') p.tipo = t;
+            return p;
+        }
+        const predOut = p => (p || []).map(x => { const t = tipoDep(x); return x.id + (x.lag || t !== 'FI' ? ':' + (x.lag || 0) : '') + (t !== 'FI' ? ':' + t : ''); }).join('|');
         // Serializa el estado actual a CSV y lo guarda
         function persist() {
             ensureTaskIds();

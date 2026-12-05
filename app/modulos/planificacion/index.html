@@ -865,7 +865,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                 else if (pg.raw !== pg.pr && g('progress')) rounded.push({ id, task, txt: `línea ${ln}: ${g('progress')} → ${pg.pr} %` });
                 let desc = descClean(g('desc'));
                 if (desc.length > DESC_MAX) { W(ln, `La descripción tiene ${desc.length} caracteres (máximo ${DESC_MAX}): se recorta.`); desc = desc.slice(0, DESC_MAX); }
-                if (res.hasPred && g('pred')) preds[id] = listIn(g('pred')).map(x => { const m = x.match(/^(.+?)(?::([-+]?\d+))?$/); return { id: m[1].trim(), lag: m[2] ? parseInt(m[2]) : 0, ln }; });
+                if (res.hasPred && g('pred')) preds[id] = listIn(g('pred')).map(x => Object.assign(predIn(x), { ln }));
                 const wv = numIn(g('weight'), false);
                 if (wv !== null && (isNaN(wv) || wv < 0)) S(ln, `Weight «${g('weight')}» no es un número válido.`);
                 res.rows.push({ ln, id, parent: g('parent'), type, name: g('name'), task });
@@ -971,7 +971,15 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             Object.values(globalNodes).forEach(n => n.tasks.forEach(t => { if (t.id) { if (used.has(t.id)) t.id = ''; else used.add(t.id); } }));
             Object.values(globalNodes).forEach(n => n.tasks.forEach(t => { if (t.id) return; let k = 1; while (used.has(n.id + '-T' + k)) k++; t.id = n.id + '-T' + k; used.add(t.id); }));
         }
-        const predOut = p => (p || []).map(x => x.id + (x.lag ? ':' + x.lag : '')).join('|');
+        // Predecesoras en el CSV: ID (fin-inicio), ID:desfase o ID:desfase:TIPO (FI, II, FF, IF; al leer también FS, SS, SF).
+        // FI no se escribe; con otro tipo el desfase va siempre (ID:0:II). Los enlaces a tramos no van al CSV.
+        const PRED_RE = /^(.+?)(?::([-+]?\d+))?(?::(FI|II|FF|IF|FS|SS|SF))?$/i;
+        function predIn(x) {
+            const m = String(x).trim().match(PRED_RE), p = { id: m[1].trim(), lag: m[2] ? parseInt(m[2]) : 0 };
+            const t = m[3] ? tipoDep({ tipo: m[3].toUpperCase() }) : 'FI'; if (t !== 'FI') p.tipo = t;
+            return p;
+        }
+        const predOut = p => (p || []).map(x => { const t = tipoDep(x); return x.id + (x.lag || t !== 'FI' ? ':' + (x.lag || 0) : '') + (t !== 'FI' ? ':' + t : ''); }).join('|');
         // Serializa el estado actual a CSV y lo guarda
         function persist() {
             ensureTaskIds();
@@ -2101,7 +2109,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                 n.tasks.forEach(t => {
                     const it = byTk.get(t.id) || { id: t.id, pred: [], res: [], alloc: {} };
                     taskToItem(n, t, it); arr.push(it);
-                    if (update && preds) it.pred = (preds[t.id] || []).filter(p => p.id !== t.id).map(p => ({ id: p.id, lag: p.lag }));
+                    if (update && preds) it.pred = (preds[t.id] || []).filter(p => p.id !== t.id).map(p => { const o = (it.pred || []).find(x => x.id === p.id && tipoDep(x) === tipoDep(p)), q = { id: p.id, lag: p.lag }; if (p.tipo) q.tipo = p.tipo; if (o && o.de) q.de = o.de; if (o && o.a) q.a = o.a; return q; });   // los enlaces a tramos no van en el CSV: se conservan si la dependencia sigue igual
                 });
                 arr.push(...others[n.id]);
                 if (!n.tasks.length && !n.children.length) {
@@ -2276,7 +2284,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
         // fila: sobre un nodo, el hito pasa a ese nodo; sobre una actividad, pasa al nodo de la actividad y queda ANCLADO a su
         // fin (predecesora fin-inicio). Un hito anclado que se mueve en horizontal conserva el ancla con un desfase en días
         // hábiles; si se lleva antes del fin de la actividad, se desancla (con aviso). «Desanclar» en la ficha del hito.
-        const ancla = i => i && i.type === 'ms' && (i.pred || []).length === 1 ? i.pred[0] : null;
+        const ancla = i => i && i.type === 'ms' && (i.pred || []).length === 1 && tipoDep(i.pred[0]) === 'FI' && !i.pred[0].de ? i.pred[0] : null;   // solo fin-inicio con la tarea entera
         const anclaTxt = i => { const a = ancla(i), q = a && planItems().find(x => x.id === a.id); return q ? `${q.name}${+a.lag ? ` + ${a.lag} d háb.` : ''}` : ''; };
         const idxDia = (days, d) => { let lo = 0, hi = days.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (days[m] >= d) hi = m; else lo = m + 1; } return lo; };
         // Soltar un hito sobre una actividad: queda donde se suelta. Después del fin (o a ±2 días hábiles, imán) se ancla
@@ -3661,7 +3669,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                 listIn(c[6]).forEach(x => { const m = x.match(/^(.+?)(?::(\d+))?$/); res.push(m[1]); if (m[2]) alloc[m[1]] = Math.min(100, Math.max(1, parseInt(m[2]))); });
                 const w = numIn(c[8], false), sd = dateIn(c[3]);
                 items.push({ id, nodeId: globalNodes[c[9]] ? c[9] : defNode, name: clean(c[1] || id), type: ms ? 'ms' : 'task', start: sd || '', dur: ms ? 0 : Math.max(1, Math.round(numIn(c[4], false)) || 1),
-                    pred: listIn(c[5]).map(x => { const m = x.match(/^(.+?)(?::(-?\d+))?$/); return { id: m[1], lag: m[2] ? parseInt(m[2]) : 0 }; }),
+                    pred: listIn(c[5]).map(predIn),
                     res, alloc, pr: ms ? 0 : snapPr(c[7]), w: w === null || isNaN(w) ? 1 : Math.max(0, w) });
             });
             return items;
@@ -3670,7 +3678,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             const nodes = scopeId && globalNodes[scopeId] ? allNodes(globalNodes[scopeId]) : treeRoots.flatMap(allNodes), ids = new Set(nodes.map(n => n.id));
             const list = planItems().filter(i => ids.has(i.nodeId));
             const csv = 'ID;Name;Type;Start;Duration;Predecessors;Resources;Progress;Weight;Node\n' + list.map(i => [i.id, i.name, i.type === 'ms' ? 'Milestone' : 'Task', i.start || '', i.type === 'ms' ? 0 : i.dur,
-                (i.pred || []).map(x => x.id + (x.lag ? ':' + x.lag : '')).join('|'), (i.res || []).map(n => n + (allocOf(i, n) < 100 ? ':' + allocOf(i, n) : '')).join('|'), i.pr || 0, i.w ?? 1, i.nodeId].map(cellOut).join(';')).join('\n');
+                predOut(i.pred), (i.res || []).map(n => n + (allocOf(i, n) < 100 ? ':' + allocOf(i, n) : '')).join('|'), i.pr || 0, i.w ?? 1, i.nodeId].map(cellOut).join(';')).join('\n');
             document.getElementById('list-title').textContent = 'Planificación en CSV' + (scopeId && globalNodes[scopeId] ? ' · ' + globalNodes[scopeId].name : '');
             txtName = 'planificacion-' + today() + '.csv';
             document.getElementById('list-body').innerHTML = `<div class="text-xs text-slate-400">Copia este texto o pégalo en «Generar / importar». Duraciones en días hábiles.</div><textarea id="txt-out" readonly onclick="this.select()" class="w-full h-72 bg-slate-950 border border-slate-700 p-3 text-slate-300 text-xs rounded font-mono resize-none">${esc(csv)}</textarea>
@@ -3718,7 +3726,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             if (replace) new Set(items.map(i => i.nodeId)).forEach(id => { nodePlans()[id] = []; });
             const used = new Set(planItems().map(i => i.id)), map = {};
             items.forEach(i => { const o = i.id; while (used.has(i.id)) i.id += '_'; used.add(i.id); map[o] = i.id; });
-            items.forEach(i => { i.pred = (i.pred || []).map(p => ({ id: map[p.id] || p.id, lag: p.lag })).filter(p => used.has(p.id) && p.id !== i.id); nodeItems(i.nodeId).push(i); });
+            items.forEach(i => { i.pred = (i.pred || []).map(p => Object.assign({}, p, { id: map[p.id] || p.id })).filter(p => used.has(p.id) && p.id !== i.id); nodeItems(i.nodeId).push(i); });
             dbSave(); closeGen(); refreshPlanView();
         }
 
@@ -3749,7 +3757,8 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
         const xmlEsc = s => String(s ?? '').replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
 
         // Microsoft Project (MSPDI): Archivo › Abrir › XML en Project. Jerarquía PBS (EDT), fechas, duración en días hábiles,
-        // avance, dependencias fin-inicio con desfase, recursos con su dedicación y festivos del calendario laboral.
+        // avance, dependencias de los cuatro tipos con desfase, recursos con su dedicación y festivos del calendario laboral.
+        const MSP_TIPOS = ['FF', 'FI', 'IF', 'II'], MSP_TIPO = { FF: 0, FI: 1, IF: 2, II: 3 };   // <Type> de los enlaces de MS Project
         function planToMspdi(scopeId) {
             const { rows } = planExportRows(scopeId), dt = (d, h) => `${fromDay(d)}T${h}:00:00`, H = n => `PT${n * 8}H0M0S`;
             const uid = new Map(); let u = 0; rows.forEach(r => uid.set(r, ++u));
@@ -3758,11 +3767,11 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             const start = Math.min(...rows.map(r => r.s)), cal = calSets();
             const tasks = rows.map(r => {
                 const id = uid.get(r), sum = r.kind === 'node', dur = sum ? countWork(r.s, r.e) : r.dur;
-                const preds = sum ? '' : (r.i.pred || []).filter(p => byAct.has(p.id)).map(p => `<PredecessorLink><PredecessorUID>${byAct.get(p.id)}</PredecessorUID><Type>1</Type><LinkLag>${(+p.lag || 0) * 4800}</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`).join('');   // fin-inicio; desfase en décimas de minuto
+                const preds = sum ? '' : (r.i.pred || []).filter(p => byAct.has(p.id)).map(p => `<PredecessorLink><PredecessorUID>${byAct.get(p.id)}</PredecessorUID><Type>${MSP_TIPO[tipoDep(p)]}</Type><LinkLag>${(+p.lag || 0) * 4800}</LinkLag><LagFormat>7</LagFormat></PredecessorLink>`).join('');   // fin-inicio; desfase en décimas de minuto
                 return `<Task><UID>${id}</UID><ID>${id}</ID><Name>${xmlEsc(sum ? r.n.name : r.i.name)}</Name><WBS>${r.num}</WBS><OutlineNumber>${r.num}</OutlineNumber><OutlineLevel>${r.lvl}</OutlineLevel>`
                     + `<Start>${dt(r.s, '08')}</Start><Finish>${dt(r.e, '17')}</Finish><Duration>${H(r.ms ? 0 : dur)}</Duration><DurationFormat>7</DurationFormat>`
                     + `<Milestone>${r.ms ? 1 : 0}</Milestone><Summary>${sum ? 1 : 0}</Summary><PercentComplete>${Math.round(r.pr)}</PercentComplete>`
-                    + `${sum || (preds && toDay(r.i.start) === null) ? '' : `<ConstraintType>4</ConstraintType><ConstraintDate>${dt(r.s, '08')}</ConstraintDate>`}${preds}<Notes>${xmlEsc(sum ? `PBS ${r.n.id} · ${r.n.type}` : `Actividad ${r.i.id} · nodo ${r.i.nodeId}`)}</Notes></Task>`;
+                    + `${sum || (preds && toDay(r.i.start) === null) ? '' : `<ConstraintType>4</ConstraintType><ConstraintDate>${dt(r.s, '08')}</ConstraintDate>`}${preds}<Notes>${xmlEsc(sum ? `PBS ${r.n.id} · ${r.n.type}` : `Actividad ${r.i.id} · nodo ${r.i.nodeId}${tramosDe(r.i) ? ' · Tramos: ' + tramosDe(r.i).map((t, k) => (k && t.hueco ? `hueco ${t.hueco} d · ` : '') + `${t.nombre} ${t.dur} d`).join(' · ') : ''}`)}</Notes></Task>`;
             }).join('\n  ');
             const dias = [1, 2, 3, 4, 5, 6, 7].map(d => `<WeekDay><DayType>${d}</DayType><DayWorking>${d === 1 || d === 7 ? 0 : 1}</DayWorking>${d === 1 || d === 7 ? '' : '<WorkingTimes><WorkingTime><FromTime>08:00:00</FromTime><ToTime>12:00:00</ToTime></WorkingTime><WorkingTime><FromTime>13:00:00</FromTime><ToTime>17:00:00</ToTime></WorkingTime></WorkingTimes>'}</WeekDay>`).join('');
             const exc = [...cal.off].sort((a, b) => a - b).map(d => `<Exception><TimePeriod><FromDate>${dt(d, '00')}</FromDate><ToDate>${fromDay(d)}T23:59:00</ToDate></TimePeriod><Occurrences>1</Occurrences><Name>No laborable</Name><Type>1</Type><DayWorking>0</DayWorking></Exception>`).join('');
@@ -3912,17 +3921,12 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                 const o = { t, it, nodo, ms: t.ms || (!t.sum && t.dur === 0), res: px.asign.filter(a => a.t === t.uid).map(a => ({ n: a.r, u: Math.round(a.u * 100) })) };
                 ops.push(o); refs.set(t.uid, o);
             });
-            // Predecesoras: solo fin-inicio (las demás se convierten), entre cualquier actividad importada
-            const durDe = o => o.ms ? 0 : Math.max(1, o.t.dur || 1);
+            // Predecesoras de los cuatro tipos (<Type> de MS Project: 0 FF, 1 FS, 2 SF, 3 SS), entre cualquier actividad importada
             ops.forEach(o => {
                 o.pred = [];
                 o.t.preds.forEach(p => {
                     const q = refs.get(p.uid); if (!q) return avisos.push(`«${o.t.name}»: su predecesora no es una actividad importada; se omite.`);
-                    let lag = p.lag;
-                    if (p.tipo === 3) { lag = p.lag - durDe(q); avisos.push(`«${o.t.name}»: comienzo-comienzo con «${q.t.name}» convertida a fin-inicio (desfase ${lag}).`); }
-                    else if (p.tipo === 0) { lag = p.lag - durDe(o); avisos.push(`«${o.t.name}»: fin-fin con «${q.t.name}» convertida a fin-inicio (desfase ${lag}).`); }
-                    else if (p.tipo === 2) return avisos.push(`«${o.t.name}»: comienzo-fin con «${q.t.name}» no se admite; se omite.`);
-                    o.pred.push({ q, lag });
+                    o.pred.push({ q, lag: p.lag, tipo: MSP_TIPOS[p.tipo] || 'FI' });
                 });
                 const fija = [2, 4].includes(o.t.ct) && o.t.cd !== null ? o.t.cd : o.t.s;
                 o.start = o.pred.length && ![2, 4].includes(o.t.ct) ? '' : (fija === null ? '' : fromDay(fija));
@@ -3950,7 +3954,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                 if (o.it) { Object.assign(o.it, cambios); if (res.length) { o.it.res = res; o.it.alloc = alloc; } ids.set(o, o.it); }
                 else { const it = { id: nextItemId(o.ms ? 'ms' : 'task'), type: o.ms ? 'ms' : 'task', ...cambios, pred: [], res, alloc, w: 1 }; nodeItems(nodo).push(it); planItems(); ids.set(o, it); }
             });
-            an.ops.forEach(o => { const it = ids.get(o); it.pred = o.pred.map(p => ({ id: ids.get(p.q).id, lag: p.lag })); if (it.tk && itemToTask(it)) tareas = true; });
+            an.ops.forEach(o => { const it = ids.get(o); it.pred = o.pred.map(p => { const x = { id: ids.get(p.q).id, lag: p.lag }; if (p.tipo !== 'FI') x.tipo = p.tipo; return x; }); if (it.tk && itemToTask(it)) tareas = true; });
             if (an.fest.length) {
                 const csv = ((d.calendar && d.calendar.csv) || '').trim();
                 d.calendar = { csv: (csv || 'Date;Name;Type') + '\n' + an.fest.map(e => `${fromDay(e.d)};${String(e.name).replace(/[;\n]/g, ' ')};${e.lab ? 'Workday' : 'Holiday'}`).join('\n') };

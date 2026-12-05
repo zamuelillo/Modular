@@ -280,3 +280,8 @@ test('la línea base guarda los tramos', async () => {
   const r = await ev(() => { const id = guardarLineaBase('Con tramos'); return cur().lineasBase.find(l => l.id === id).items['C2-T1']; });
   assert.deepEqual(r, { s: '2027-03-01', e: '2027-03-12', tramos: [['2027-03-01', '2027-03-03'], ['2027-03-11', '2027-03-12']] });
 });
+test('un hito con una sola predecesora que no es fin-inicio no está anclado', async () => {
+  await fresh();
+  const r = await ev(() => { const h = { id: 'H9', type: 'ms', name: 'H', start: '', dur: 0, pred: [{ id: 'C1-T2', lag: 0, tipo: 'II' }], res: [] }; const a = ancla(h); h.pred = [{ id: 'C1-T2', lag: 0 }]; return [a, !!ancla(h)]; });
+  assert.deepEqual(r, [null, true]);
+});
