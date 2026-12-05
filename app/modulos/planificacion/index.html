@@ -1924,6 +1924,20 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
         const tipoDep = p => ({ FS: 'FI', SS: 'II', SF: 'IF' })[p && p.tipo] || (TIPOS_DEP.includes(p && p.tipo) ? p.tipo : 'FI');
         const desdeInicio = t => t === 'II' || t === 'IF';   // la predecesora cuenta desde su inicio
         const alFin = t => t === 'FF' || t === 'IF';          // la restricción es sobre el fin de la sucesora
+        // Tramos de una tarea (diseño, pruebas de fabricación, retrofits…): [{ id, nombre, dur, hueco }], dur en días hábiles y
+        // hueco = días hábiles mínimos antes del tramo. Con menos de dos tramos la tarea es continua.
+        const tramosDe = it => it && it.type !== 'ms' && Array.isArray(it.tramos) && it.tramos.length >= 2 ? it.tramos : null;
+        // Guarda los tramos saneados (ids únicos, dur ≥ 1, primer hueco 0) y fija dur = Σ(hueco + dur): el intervalo mínimo,
+        // que es lo que ve una versión anterior. Con uno o ninguno, la tarea vuelve a ser continua.
+        function aplicarTramos(it, tramos) {
+            const usados = new Set(), lista = (tramos || []).map((t, k) => {
+                let id = String(t.id || '') || 't' + (k + 1); while (usados.has(id)) id += '-' + (k + 1); usados.add(id);
+                return { id, nombre: cleanText(t.nombre || '') || 'Tramo ' + (k + 1), dur: Math.max(1, Math.round(+t.dur) || 1), hueco: k ? Math.max(0, Math.round(+t.hueco) || 0) : 0 };
+            });
+            if (lista.length >= 2) { it.tramos = lista; it.dur = lista.reduce((n, t) => n + t.hueco + t.dur, 0); }
+            else { delete it.tramos; if (lista.length) it.dur = lista[0].dur; }
+            return it;
+        }
         // Planificación hacia delante y hacia atrás en días hábiles (índices sobre la lista de días laborables)
         function schedule(plan) {
             const items = plan.items, by = {};
@@ -1940,21 +1954,32 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                 if (state[i.id] === 2) return res[i.id];
                 if (state[i.id] === 1) { cyc = true; return null; }
                 state[i.id] = 1;
-                const c = toDay(i.start), ci = c === null ? null : wIdx(c);
+                const c = toDay(i.start), ci = c === null ? null : wIdx(c), trs = tramosDe(i), cotas = {};
                 let bound = null;
                 (i.pred || []).forEach(p => {
                     const q = by[p.id];
                     if (!q || q === i) return;
                     const r = calc(q);
                     if (!r) return;
-                    // Cota sobre el inicio de i: desde el inicio o el fin de q, y si fija el fin de i, menos su duración
+                    // Cota sobre el inicio de i (o de uno de sus tramos): desde el inicio o el fin de q (o de su tramo «de»), y si
+                    // fija el fin, menos la duración. Sin tramo «a», FI/II actúan sobre el primer tramo y FF/IF sobre el último.
                     const t = tipoDep(p), adj = !desdeInicio(t) && i.type === 'ms' && q.type !== 'ms' ? 1 : 0;
-                    const v = (desdeInicio(t) ? r.es : r.ef) + (+p.lag || 0) - adj - (alFin(t) ? dur(i) : 0);
-                    bound = bound === null ? v : Math.max(bound, v);
+                    const pq = (p.de && r.tramos && r.tramos.find(x => x.id === p.de)) || r;
+                    const obj = trs ? (p.a && trs.find(x => x.id === p.a)) || (alFin(t) ? trs[trs.length - 1] : trs[0]) : null;
+                    const v = (desdeInicio(t) ? pq.es : pq.ef) + (+p.lag || 0) - adj - (alFin(t) ? (obj ? obj.dur : dur(i)) : 0);
+                    if (obj && obj !== trs[0]) cotas[obj.id] = Math.max(cotas[obj.id] ?? -Infinity, v);
+                    else bound = bound === null ? v : Math.max(bound, v);
                 });
                 const es = ci === null ? (bound !== null ? bound : b0) : (bound !== null ? Math.max(ci, bound) : ci);
-                const ef = es + dur(i), ms = i.type === 'ms';
+                let ef = es + dur(i), tramos = null;
+                if (trs) {   // cada tramo empieza tras el anterior más su hueco, o más tarde si un enlace lo pide
+                    let fin = null;
+                    tramos = trs.map((t, k) => { const a = k ? Math.max(fin + t.hueco, cotas[t.id] ?? -Infinity) : es; fin = a + t.dur; return { id: t.id, nombre: t.nombre, es: a, ef: fin, s: days[a], e: days[fin - 1] + 1 }; });
+                    ef = fin;
+                }
+                const ms = i.type === 'ms';
                 const r = { es, ef, s: days[es], e: ms ? days[es] : days[ef - 1] + 1, ci, lateDays: ms && ci !== null && es > ci ? es - ci : 0 };
+                if (tramos) r.tramos = tramos;
                 state[i.id] = 2; res[i.id] = r;
                 return r;
             }
@@ -1962,17 +1987,17 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             const end = items.length ? Math.max(...items.map(i => i.type === 'ms' ? res[i.id].es + 1 : res[i.id].ef)) : b0;
             const succ = {};
             items.forEach(i => (i.pred || []).forEach(p => { const q = by[p.id], t = tipoDep(p); if (q && q !== i) (succ[p.id] = succ[p.id] || []).push({ id: i.id, t, lag: +p.lag || 0, adj: !desdeInicio(t) && i.type === 'ms' && q.type !== 'ms' ? 1 : 0 }); }));
-            const memo = {};
+            const memo = {}, durS = i => res[i.id] && res[i.id].tramos ? res[i.id].ef - res[i.id].es : dur(i);   // con tramos, el intervalo calculado
             function ls(i) {
                 if (i.id in memo) return memo[i.id];
                 memo[i.id] = res[i.id].es;
                 let lf = i.type === 'ms' ? end - 1 : end;
                 // Las mismas restricciones al revés: cota sobre el fin tardío de i según el tipo
                 (succ[i.id] || []).forEach(s => {
-                    const j = by[s.id], lsj = ls(j), ref = alFin(s.t) ? lsj + dur(j) : lsj;   // inicio o fin tardío de la sucesora
-                    lf = Math.min(lf, ref - s.lag + s.adj + (desdeInicio(s.t) ? dur(i) : 0));
+                    const j = by[s.id], lsj = ls(j), ref = alFin(s.t) ? lsj + durS(j) : lsj;   // inicio o fin tardío de la sucesora
+                    lf = Math.min(lf, ref - s.lag + s.adj + (desdeInicio(s.t) ? durS(i) : 0));
                 });
-                return (memo[i.id] = lf - dur(i));
+                return (memo[i.id] = lf - durS(i));
             }
             items.forEach(i => { const r = res[i.id]; r.slack = ls(i) - r.es; r.crit = r.slack <= 0; r.late = r.lateDays > 0; });
             return { res, end, b0, days, cyc, baseDay };
@@ -1985,8 +2010,9 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                 const r = sch.res[i.id];
                 (i.res || []).forEach(n => {
                     const a = allocOf(i, n), o = m[n] = m[n] || { n: 0, effort: 0, list: [], load: {}, peak: 0, peakIdx: null, over: 0 };
-                    o.n++; o.effort += (r.ef - r.es) * a / 100; o.list.push({ i, r, a });
-                    if ((i.pr || 0) < 100) for (let d = r.es; d < r.ef; d++) o.load[d] = (o.load[d] || 0) + a;   // una tarea completada no cuenta para sobrecargas
+                    const tramos = r.tramos || [r];   // con tramos, solo cuentan los días de tramo (no los huecos)
+                    o.n++; o.effort += tramos.reduce((n, t) => n + t.ef - t.es, 0) * a / 100; o.list.push({ i, r, a });
+                    if ((i.pr || 0) < 100) tramos.forEach(t => { for (let d = t.es; d < t.ef; d++) o.load[d] = (o.load[d] || 0) + a; });   // una tarea completada no cuenta para sobrecargas
                 });
             });
             Object.values(m).forEach(o => Object.entries(o.load).forEach(([d, v]) => { if (v > o.peak) { o.peak = v; o.peakIdx = +d; } if (v > 100.001) o.over++; }));

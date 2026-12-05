@@ -50,3 +50,60 @@ test('tipoDep acepta las formas inglesas', async () => {
   const r = await ev(() => [tipoDep({ tipo: 'SS' }), tipoDep({ tipo: 'SF' }), tipoDep({ tipo: 'FS' }), tipoDep({}), tipoDep({ tipo: 'FF' }), TIPOS_DEP.join()]);
   assert.deepEqual(r, ['II', 'IF', 'FI', 'FI', 'FF', 'FI,II,FF,IF']);
 });
+
+// ---------- Task 2: tramos
+const T2 = [{ id: 't1', nombre: 'Diseño', dur: 3, hueco: 0 }, { id: 't2', nombre: 'Pruebas', dur: 2, hueco: 5 }];
+/* C2-T1 con inicio, tramos y predecesoras; devuelve los tramos calculados [[inicio, último día], …] y dur. */
+const conTramos = (start, tramos, pred = []) => ev(([start, tramos, pred]) => {
+  const it = nodeItems('C2').find(i => i.id === 'C2-T1'); it.start = start; it.pred = pred; aplicarTramos(it, tramos);
+  const r = schedule(gplan()).res['C2-T1']; return { dur: it.dur, tramos: (r.tramos || []).map(t => [fromDay(t.s), fromDay(t.e - 1)]), s: fromDay(r.s), u: fromDay(r.e - 1) };
+}, [start, tramos, pred]);
+test('tramos: hueco mínimo entre tramos', async () => {
+  await fresh();
+  const r = await conTramos('2027-03-01', T2);
+  assert.equal(r.dur, 10);
+  assert.deepEqual(r.tramos, [['2027-03-01', '2027-03-03'], ['2027-03-11', '2027-03-12']]);
+  assert.deepEqual([r.s, r.u], ['2027-03-01', '2027-03-12']);
+});
+test('un enlace a un tramo lo retrasa sin mover los anteriores', async () => {
+  await fresh();
+  const r = await conTramos('2027-02-01', T2, [{ id: 'C1-T2', lag: 0, tipo: 'FI', a: 't2' }]);
+  assert.deepEqual(r.tramos, [['2027-02-01', '2027-02-03'], ['2027-03-01', '2027-03-02']]);
+});
+test('un enlace desde un tramo', async () => {
+  await fresh();
+  await conTramos('2027-02-01', T2);
+  const r = await ev(() => {
+    nodeItems('C3').push({ id: 'A9', type: 'task', name: 'Retrofit pieza', start: '', dur: 2, pred: [{ id: 'C2-T1', lag: 0, tipo: 'FI', de: 't1' }], res: [], alloc: {} });
+    return fromDay(schedule(gplan()).res.A9.s);
+  });
+  assert.equal(r, '2027-02-04');
+});
+test('la carga de recursos cuenta solo los días de tramo', async () => {
+  await fresh();
+  await conTramos('2027-03-01', T2);
+  const n = await ev(() => { const p = gplan(), s = schedule(p), o = resInfo(p, s).Luis; return Object.keys(o.load).filter(d => o.list.some(x => x.i.id === 'C2-T1' && d >= x.r.es && d < x.r.ef)).length; });
+  assert.equal(n, 5);
+});
+test('un enlace a un tramo que ya no existe cuenta como a la tarea entera', async () => {
+  await fresh();
+  const a = await conTramos('2027-02-01', T2, [{ id: 'C1-T2', lag: 0, tipo: 'FI', a: 't9' }]);
+  const b = await conTramos('2027-02-01', T2, [{ id: 'C1-T2', lag: 0, tipo: 'FI' }]);
+  assert.deepEqual(a, b);
+  assert.deepEqual(a.tramos[0], ['2027-03-01', '2027-03-03']);
+});
+test('quitar hasta un tramo deshace la división', async () => {
+  await fresh();
+  const r = await ev(() => { const it = nodeItems('C2').find(i => i.id === 'C2-T1'); aplicarTramos(it, [{ id: 't1', nombre: 'Diseño', dur: 3, hueco: 0 }, { id: 't2', nombre: 'P', dur: 2, hueco: 1 }]); aplicarTramos(it, [{ id: 't1', nombre: 'X', dur: 4, hueco: 0 }]); return [!!it.tramos, it.dur, tramosDe(it)]; });
+  assert.deepEqual(r, [false, 4, null]);
+});
+test('otra tarea de la misma persona en el hueco no es sobrecarga de la tarea con tramos', async () => {
+  await fresh();
+  await conTramos('2027-03-01', T2);
+  const r = await ev(() => {
+    nodeItems('C3').push({ id: 'A8', type: 'task', name: 'En el hueco', start: '2027-03-05', dur: 3, pred: [], res: ['Luis'], alloc: { Luis: 100 } });
+    nodeItems('C2').find(i => i.id === 'C2-T1').res = ['Luis'];
+    const p = gplan(), s = schedule(p), o = resInfo(p, s).Luis; return [o.over, isOver(o, o.list.find(x => x.i.id === 'C2-T1'))];
+  });
+  assert.deepEqual(r, [0, false]);
+});
