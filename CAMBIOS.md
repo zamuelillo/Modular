@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.14 · 5 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Motor de datos común (fase 1) | Primer paso para que todos los módulos lean, guarden y detecten los cambios de otros de la misma forma. No cambia ningún fichero de la carpeta del proyecto: un equipo con la 2.0.13 sigue trabajando con uno con la 2.0.14 |
