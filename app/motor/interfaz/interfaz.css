@@ -86,3 +86,9 @@
 .vx-trz-sug{margin-top:8px;padding:8px 10px;border-left:3px solid var(--ok,#1d8749);background:color-mix(in oklab,var(--ok,#1d8749) 8%,var(--surface,#fff));border-radius:6px;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 /* Uso con teclado (accesibilidad.js): foco visible en los clicables que no son controles nativos */
 [data-vx-tecla]:focus-visible{outline:2px solid var(--accent,#0d6870);outline-offset:2px;border-radius:4px}
+/* Estado de sincronización común (motor/interfaz/estado.js) */
+.vx-estado{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:2px 10px;border-radius:999px;border:1px solid var(--line,#d3dcdb)}
+.vx-estado::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted,#6b7a78)}
+.vx-estado[data-fase="ok"]::before{background:#2e8b57}
+.vx-estado[data-fase="pendiente"]::before,.vx-estado[data-fase="guardando"]::before,.vx-estado[data-fase="conflicto"]::before{background:#c8891b}
+.vx-estado[data-fase="sin-conexion"]::before,.vx-estado[data-fase="error"]::before{background:#c0392b}

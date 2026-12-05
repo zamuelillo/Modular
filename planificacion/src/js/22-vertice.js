@@ -325,12 +325,13 @@
             if (mb) { mb.disabled = !ok; mb.title = ok ? '' : !vxCanWrite() ? 'Solo lectura: no tienes rol en la PBS' : 'Solo editas los productos de los que eres responsable'; mb.classList.toggle('opacity-40', !ok); }
             if (!ok && editMode) { editMode = false; try { if (currentRoot && selectedId) renderDashboard(selectedId, true); } catch (e) { } }
         }
-        const VX_TXT = { iniciando: 'Iniciando…', 'sin-proyecto': 'Sin proyecto abierto', 'sin-pbs': 'El proyecto aún no tiene PBS', ok: 'Carpeta del proyecto · sincronizado', pendiente: 'Cambios por guardar', guardando: 'Guardando…', error: 'Sin conexión con la carpeta', 'solo-lectura': 'Solo lectura', local: 'Solo en este equipo' };
+        /* Estado de la PBS en las fases comunes del motor (motor/interfaz/estado.js) */
+        const VX_FASE = { iniciando: ['inicio'], 'sin-proyecto': ['sin-datos', 'Sin proyecto abierto'], 'sin-pbs': ['sin-datos', 'El proyecto aún no tiene PBS'], ok: ['ok'], pendiente: ['pendiente'], guardando: ['guardando'], error: ['sin-conexion'], 'solo-lectura': ['solo-lectura'], local: ['sin-datos', 'Solo en este equipo'] };
         function vxPaint() {
             if (!VX.on) return;
             const linked = vxLinked(), st = VX.P && !linked && VX.estado !== 'sin-pbs' && VX.estado !== 'iniciando' && VX.estado !== 'error' ? 'local' : VX.estado;
             const c = document.getElementById('vx-chip'), t = document.getElementById('vx-chip-t');
-            if (c && t) { t.textContent = VX_TXT[st] + (st === 'ok' && VX.rev ? ' · r' + VX.rev : '') + (VX.conflictos.length ? ' · ' + VX.conflictos.length + ' conflicto(s)' : ''); c.dataset.st = st; c.title = VX.err || ''; }
+            if (c && t) { const [fase, texto] = VX_FASE[st] || [st]; t.textContent = VX.ES ? VX.ES.textoEstado({ fase, texto, revision: st === 'ok' ? VX.rev : 0, conflictos: VX.conflictos.length }) : (texto || st); c.dataset.st = st; c.dataset.fase = fase; c.title = VX.err || ''; }
             vxBanner(); vxTabs(); vxResumenLuego();
         }
         function vxBanner() {
@@ -401,7 +402,7 @@
             (async function vxBoot() {
                 for (let k = 0; k < 200 && !(DB && DB.list && DB.list.length && cur()); k++) await new Promise(r => setTimeout(r, 50));
                 try {
-                    VX.PR = await import('../../motor/proyecto.js');
+                    VX.PR = await import('../../motor/proyecto.js'); VX.ES = await import('../../motor/interfaz/estado.js');
                     const [CAB, BUS, TUT, BZ, MEN, ENL] = await Promise.all(['cabecera', 'buscador', 'tutorial'].map(f => import('../../motor/interfaz/' + f + '.js')).concat([import('../../motor/buzon.js'), import('../../motor/mensajes.js'), import('../../motor/enlaces.js')]));
                     let tut = null;
                     VX.acc = CAB.crearAcciones({ perfil: VERTICE_INICIO,

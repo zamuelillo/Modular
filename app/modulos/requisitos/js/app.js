@@ -5,6 +5,7 @@
    ===================================================================== */
 import * as M from './modelo.js';
 import { crearSondeo } from '../../../motor/sondeo.js';
+import { textoEstado } from '../../../motor/interfaz/estado.js';
 import { Sincronizador } from './sync.js';
 import { IoTauri, IoSimulado, KvIdb, KvMemoria } from '../../../motor/almacen/io.js';
 import { esc, $, toast, modal, confirmar, opciones } from './ui.js';
@@ -159,11 +160,13 @@ const pintarPend = () => { if (vvPend && !escribiendo()) { vvPend = false; rende
 export function cambiarUsuarioDemo(cuenta) { PR.fijarIdentidadDemo(cuenta); location.href = location.pathname; }
 
 // ------------------------------------------------ cabecera, pestañas, avisos
-const FASES = { sincronizado: 'Sincronizado', pendientes: 'Cambios sin publicar', 'sin-conexion': 'Sin conexión', conflictos: 'Conflictos', 'sin-almacen': 'Sin almacén', 'sin-oficial': 'Falta el JSON oficial', inicio: 'Iniciando' };
+/* Estado del sincronizador en las fases comunes del motor (motor/interfaz/estado.js) */
+const FASE_COMUN = { sincronizado: ['ok'], pendientes: ['pendiente'], 'sin-conexion': ['sin-conexion'], conflictos: ['conflicto'], 'sin-almacen': ['sin-datos', 'Sin almacén'], 'sin-oficial': ['sin-datos', 'Falta el JSON oficial'], inicio: ['inicio'] };
 function cabecera() {
   const s = C.sync, d = C.d, est = s?.estado;
   const fase = est?.publicando ? 'publicando' : est?.fase;
-  const txt = !s ? '' : est.publicando ? 'Publicando…' : `${FASES[est.fase] || est.fase}${s.oficial ? ' · r' + s.oficial.revision : ''}${s.pendientes.length ? ' · ' + s.pendientes.length + ' pendiente' + (s.pendientes.length > 1 ? 's' : '') : ''}`;
+  const [fc, texto] = est?.publicando ? ['guardando'] : FASE_COMUN[est?.fase] || [est?.fase];
+  const txt = !s ? '' : textoEstado({ fase: fc, texto, revision: s.oficial?.revision, pendientes: s.pendientes.length, conflictos: s.conflictos.length });
   const roles = C.esSuper() ? 'Superusuario' : C.roles().map(r => M.ROLES[r]).join(', ') || 'solo lectura';
   return `${d ? `<span class="proj">${esc(C.codigoProyecto())} · ${esc(C.nombreProyecto())}</span>` : ''}
     ${s ? `<span class="chip sync" data-clic data-f="${fase}" id="chipSync" title="Estado de sincronización (independiente del estado de los requisitos)"><i></i>${esc(txt)}</span>` : ''}

@@ -68,7 +68,7 @@ test('proyecto: sin PBS, quien no puede editar ve el aviso; al abrirlo quien pue
   assert.equal(await page.locator('#vx-banner').count(), 0);
   const t = await page.evaluate(() => team.map(m => m.name));
   assert.ok(t.includes('Ana Ruiz') && t.includes('Luis Gómez') && t.includes('M. Castillo'), 'equipo = registro de usuarios');
-  assert.match(await page.textContent('#vx-chip'), /Carpeta del proyecto · sincronizado/);
+  assert.match(await page.textContent('#vx-chip'), /Sincronizado/);
   // otro equipo que abre el proyecto recibe la PBS
   const ctx2 = await equipo(), page2 = await abrir(ctx2);
   await page2.evaluate(async off => { await VX.io.escribir(VX.P + '/pbs/pbs.json', JSON.stringify(off)); await vxSync(); }, off);
