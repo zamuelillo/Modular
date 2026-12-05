@@ -13,11 +13,13 @@
    Común: iniciar() · parar() · leer() · sincronizar() · estado { fase, revision, ultimaLectura, error, pendientes } ·
    conflictos [{ id, modulo, que, mia, suya, por, fecha }] · resolver(id, eleccion) · on('cambio'|'estado'|'conflicto', cb) ·
    publicarResumen(r) · sondeo (el del motor común: tick, pronto…).
-   opciones.sondeo: { intervalo, ahora, oculto } (pruebas). El modo 'copia' (Planificación) llega en la 2.0.15.
+     motor 'documento', modo 'copia': copia local del módulo + publicación del documento entero con fusión a tres bandas
+        opciones: fichero, bloqueo?, copias, copia { leer, escribir }, fusionar, extraer, envolver  ·  cambiar() publica
+   opciones.sondeo: { intervalo, ahora, oculto } (pruebas).
    ===================================================================== */
-import { SincronizadorDocumento, LocalMemoria, unir } from './documento.js';
+import { SincronizadorDocumento, LocalMemoria, conBloqueo, unir } from './documento.js';
 import { escribirDirecto, ConflictoDatos } from './directo.js';
-import { abrirColeccion } from './coleccion.js';
+import { abrirColeccion, estable } from './coleccion.js';
 import { crearSondeo } from '../sondeo.js';
 import { publicarResumen } from './resumen.js';
 import { normalizarConflicto } from './conflictos.js';
@@ -116,6 +118,67 @@ function directo(o) {
   });
 }
 
+/* Modo copia (Planificación): el módulo trabaja sobre su copia local ({ contenido, base, revision }); lo pendiente es lo
+   que difiere de la base. Publicar: bloqueo → oficial → si otro publicó, fusión a tres bandas (o.fusionar) → nueva
+   revisión solo si cambia algo. Leer: si otro publicó y no hay pendientes, la copia pasa a ser lo publicado. */
+function copia(o) {
+  const a = base(o), fichero = o.fichero, bloqueo = o.bloqueo || fichero + '.lock', ruta = unir(o.carpeta, fichero), C = o.copia;
+  let fallo = null, publicando = false, oficial = null;
+  const pendiente = c => !!c && estable(c.contenido) !== estable(c.base);
+  const fase = c => a.conflictos.length ? 'conflicto' : fallo === 'red' ? 'sin-conexion' : fallo ? 'error' : publicando ? 'guardando' : !c ? 'sin-datos' : pendiente(c) ? 'pendiente' : 'ok';
+  const avisar = () => { const c = C.leer(); Object.assign(a.estado, { fase: fase(c), revision: c?.revision || 0, pendientes: pendiente(c) ? 1 : 0 }); a.emitir('estado', a.estado); };
+  const fallar = (tipo, e) => { fallo = tipo; a.estado.error = String(e?.message || e); avisar(); };
+  const bien = () => { fallo = null; a.estado.error = null; };
+  async function leerOficial() {
+    let l; try { l = await o.io.leer(ruta); } catch (e) { fallar('red', e); throw e; }
+    try { return l ? JSON.parse(l.texto) : null; } catch (e) { fallar('ilegible', new Error(`${fichero}: el fichero no se puede leer (¿a medio sincronizar?)`)); throw e; }
+  }
+  const tomar = (contenido, revision) => { C.escribir({ contenido, base: contenido, revision }); a.emitir('cambio'); };
+  async function leer() {
+    const off = await leerOficial(); bien(); a.estado.ultimaLectura = ahora(); oficial = off;
+    const c = C.leer();
+    if (off && (!c || c.revision !== off.revision)) { if (pendiente(c)) await a.cambiar(); else tomar(o.extraer(off), off.revision); }
+    avisar();
+  }
+  async function cambiar() {
+    const c = C.leer(); if (!c || publicando) return { publicado: false };
+    publicando = true; avisar();
+    try {
+      const r = await conBloqueo(o.io, o.carpeta, bloqueo, o.ident, async token => {
+        const off = await leerOficial(); let next = c.contenido, conflicts = [];
+        if (off && off.revision !== c.revision) ({ out: next, conflicts } = o.fusionar(c.base || {}, c.contenido, o.extraer(off)));
+        const por = off?.publicadoPor?.nombre || off?.publicadoPor?.cuenta || '', ts = ahora();
+        conflicts.forEach((x, i) => a.conflictos.push(normalizarConflicto(o.modulo, { id: `${ts.replace(/[:.]/g, '-')}-${i}`, k: x.what, mia: x.local, por, ts })));
+        if (off && estable(next) === estable(o.extraer(off))) return { revision: off.revision, next, conflicts, publicado: false };
+        const revision = (off?.revision || 0) + 1, doc = o.envolver(next, { revision, actual: off, ident: o.ident });
+        await o.io.publicar(o.carpeta, fichero, bloqueo, token, off ? off.revision : 0, JSON.stringify(doc), o.copias ?? 50);
+        oficial = doc; return { revision, next, conflicts, publicado: true };
+      }, { mensaje: t => `${o.modulo} está ocupado por ${t?.cuenta || 'otro equipo'}; se reintentará` });
+      if (estable(r.next) !== estable(c.contenido)) tomar(r.next, r.revision);
+      else C.escribir({ contenido: c.contenido, base: c.contenido, revision: r.revision });
+      bien(); a.estado.ultimaLectura = ahora();
+      if (r.conflicts.length) a.emitir('conflicto', a.conflictos.at(-1));
+      return r;
+    } catch (e) { if (!fallo && !e.ocupado) fallar('red', e); throw e; }
+    finally { publicando = false; avisar(); }
+  }
+  return Object.assign(a, {
+    copia: C,
+    async iniciar() {
+      await leer().catch(() => {});
+      if (!o.sondeoExterno) { a.sondeo = crearSondeo({ intervalo: 6000, ...o.sondeo, tareas: [a.tareaSondeo()] }); await a.sondeo.iniciar(); }
+      return a;
+    },
+    tareaSondeo: () => ({ id: o.modulo, leer: async () => { if (!publicando) await leer(); } }),
+    parar() { a.sondeo?.parar(); },
+    leer: () => C.leer()?.contenido ?? null,
+    oficial: () => oficial,
+    cambiar,
+    async sincronizar() { await leer(); },
+    async resolver(id) { a.conflictos = a.conflictos.filter(c => c.id !== id); avisar(); },
+  });
+}
+
 function coleccion(o) {
   const a = base(o);
   const avisar = () => { a.estado.fase = a.conflictos.length ? 'conflicto' : c.estado.errorLectura ? 'sin-conexion' : 'ok'; a.estado.error = c.estado.error || null; a.estado.ultimaLectura = c.estado.ultimaLectura; a.emitir('estado', a.estado); };
@@ -145,6 +208,7 @@ function coleccion(o) {
 export function abrirAlmacen(o) {
   if (o.motor === 'coleccion') return coleccion(o);
   if (o.motor === 'documento' && o.modo === 'operaciones') return operaciones(o);
+  if (o.motor === 'documento' && o.modo === 'copia') return copia(o);
   if (o.motor === 'documento' && (o.modo || 'directo') === 'directo') return directo(o);
   throw new Error(`abrirAlmacen: motor o modo desconocido (${o.motor}/${o.modo})`);
 }

@@ -9,11 +9,15 @@ import { FASES } from '../../app/motor/interfaz/estado.js';
 import * as M from '../../app/modulos/requisitos/js/modelo.js';
 import { Sincronizador } from '../../app/modulos/requisitos/js/sync.js';
 import * as RM from '../../app/modulos/roadmap/js/publico.js';
+import { fusionar3 } from '../../app/motor/almacen/fusion.js';
 
 const P = 'red/X', ID = n => ({ cuenta: `DOM\\${n}`, usuario: n, dominio: 'DOM', equipo: `PC-${n}`, fuente: 'prueba' });
 const MODELO = { aplicar: M.aplicar, sellar: M.sellar, migrarEsquema: M.migrarEsquema, documentoNuevo: M.documentoNuevo, op: M.op };
 const UID = 'sis-1';
 let marca = 1e12; const vivos = []; test.afterEach(() => { vivos.splice(0).forEach(a => a.parar()); });
+
+/* Copia local del módulo en memoria (la PBS usa la del dashboard). */
+const copiaMemoria = () => ({ v: null, leer() { return this.v && JSON.parse(JSON.stringify(this.v)); }, escribir(x) { this.v = JSON.parse(JSON.stringify(x)); } });
 
 /* Cada motor: preparar la carpeta, abrir un almacén, poner «el valor» y leerlo. */
 const MOTORES = {
@@ -33,6 +37,13 @@ const MOTORES = {
     async poner(a, v) { await a.cambiar(d => { d.escenario = { valor: v }; }, { base: a.estado.revision }); },
     valor: async a => a.leer()?.escenario?.valor,
   },
+  copia: {
+    async preparar(kv) { await new IoSimulado(kv, { ident: ID('ana') }).escribir(P + '/pbs/pbs.json', JSON.stringify({ formato: 'prueba', revision: 1, dash: { valor: 'v0' } })); },
+    opciones: { motor: 'documento', modo: 'copia', carpeta: P + '/pbs', fichero: 'pbs.json', copias: 50, fusionar: (b, l, r) => fusionar3(b, l, r), extraer: d => d.dash, envolver: (dash, { revision, ident }) => ({ formato: 'prueba', revision, publicadoPor: { cuenta: ident.cuenta }, dash }) },
+    extra: () => ({ copia: copiaMemoria() }),
+    async poner(a, v) { const c = a.copia.leer(); a.copia.escribir({ ...c, contenido: { ...c.contenido, valor: v } }); await a.cambiar(); },
+    valor: async a => a.leer()?.valor,
+  },
   coleccion: {
     async preparar(kv) { const io = new IoSimulado(kv, { ident: ID('ana') }); await io.escribir(P + '/vv/vertice/cosas/x.json', JSON.stringify({ k: 'cosas/x', v: 1, por: 'DOM\\ana', ts: '2026-12-01T10:00:00Z', d: { valor: 'v0' } })); },
     opciones: { motor: 'coleccion', carpeta: P + '/vv', colecciones: ['cosas'] },
@@ -45,7 +56,7 @@ async function entorno(X) {
   const kv = new KvMemoria(), reloj = { t: 0 }; await X.preparar(kv);
   const abrir = async n => {
     const io = new IoSimulado(kv, { ident: ID(n), reloj: () => ++marca });   // cada escritura con su propia fecha de modificación
-    const a = abrirAlmacen({ io, P, modulo: 'prueba', ident: ID(n), local: new LocalMemoria(), rutaResumen: P + '/prueba/resumen.json', ...X.opciones, sondeo: { intervalo: 5000, ahora: () => reloj.t, oculto: () => false } });
+    const a = abrirAlmacen({ io, P, modulo: 'prueba', ident: ID(n), local: new LocalMemoria(), rutaResumen: P + '/prueba/resumen.json', ...X.opciones, ...(X.extra?.() || {}), sondeo: { intervalo: 5000, ahora: () => reloj.t, oculto: () => false } });
     if (a.sincronizador) a.sincronizador.programar = () => {};
     vivos.push(a); await a.iniciar(); return a;
   };
@@ -111,6 +122,16 @@ test('directo: un JSON ilegible es un error (no sin conexión) y se recupera al 
   assert.equal(a.estado.fase, 'error'); assert.equal(await MOTORES.directo.valor(a), 'v0', 'conserva la última versión buena');
   await a.io.escribir(f, bueno); reloj.t += 60000; await a.sondeo.tick();
   assert.equal(a.estado.fase, 'ok');
+});
+
+test('copia: con cambios propios sin publicar, el cambio de otro en otra clave se fusiona', async () => {
+  const { abrir, reloj } = await entorno(MOTORES.copia), a = await abrir('ana'), b = await abrir('ana');
+  const c = a.copia.leer(); a.copia.escribir({ ...c, contenido: { ...c.contenido, otro: 'mío' } });
+  assert.equal(a.estado.pendientes, 0, 'aún no lo sabe'); 
+  await MOTORES.copia.poner(b, 'B');
+  reloj.t += 10000; await a.sondeo.tick();
+  assert.deepEqual(a.leer(), { valor: 'B', otro: 'mío' }); assert.equal(a.conflictos.length, 0);
+  const n = await abrir('ana'); assert.deepEqual(n.leer(), { valor: 'B', otro: 'mío' }); assert.equal(n.estado.revision, 3);
 });
 
 test('compatibilidad: directo escribe el mismo fichero que guardar() de Roadmap, y se alternan sin perder cambios', async () => {
