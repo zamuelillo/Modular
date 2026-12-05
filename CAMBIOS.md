@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.15 · 5 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Motor de datos común (fase 2) | Planificación, Roadmap, Calificación, la ficha del proyecto, el registro de usuarios y la lista de proveedores guardan con el motor común; Requisitos sincroniza a través de él. No cambia ningún fichero de la carpeta del proyecto: un equipo con la 2.0.14 sigue trabajando con uno con la 2.0.15 |
