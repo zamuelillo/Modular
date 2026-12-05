@@ -20,7 +20,7 @@ import {
   ncRestringe, // 27-nc.js
   curAuthor, sha256, toast, // 30-cripto.js
   rolesSigBox, // 33-roles-firma.js
-  DESK, vvProyectoVacio, // 41-escritorio.js
+  DESK, deskSondeo, vvProyectoVacio, // 41-escritorio.js
   TUT, // 29-tutorial.js
   SYNC, replaceS, scheduleRender, // 40-sync.js
 } from './vv.js';
@@ -189,7 +189,8 @@ export async function vincSync(opts){
 /* Una lectura colgada (carpeta de red sin respuesta) no puede dejar parada la sincronización para siempre. */
 export const conTiempo=(pr,ms=30000)=>Promise.race([pr,new Promise((_,no)=>setTimeout(()=>no(new Error("La carpeta del proyecto no responde")),ms))]);
 export function vincProgramar(ms){if(!vincOn()||VINC.aplicando) return; clearTimeout(VINC.timer); VINC.timer=setTimeout(()=>vincSync(),ms??1200);}
-export function vincSondeo(){clearInterval(VINC.poll); VINC.poll=setInterval(()=>{if(vincOn()&&!document.hidden) vincSync();},5000);}
+/* El vínculo es una tarea del sondeo común de la página (deskSondeo, 41-escritorio.js): no tiene temporizador propio. */
+export function vincSondeo(){deskSondeo();}
 
 /* ---- Vincular ---- */
 export async function vincLeer(){
@@ -219,7 +220,7 @@ export async function vincAplicar(){
 }
 export async function vincDesvincular(){
   if(!await askConfirm({titulo:"Desvincular del perfil Requisitos",texto:"Los requisitos se quedan como están y vuelven a poder editarse aquí. Las asignaciones de la carpeta no se borran.",accion:"Desvincular"})) return;
-  delete S.vinculo; S.requisitos.forEach(r=>{delete r.uidReq;}); clearInterval(VINC.poll); persist(); closeModal(); renderAll();}
+  delete S.vinculo; S.requisitos.forEach(r=>{delete r.uidReq;}); persist(); closeModal(); renderAll();}
 
 export function vinculoDialog(){
   const V=vincV();

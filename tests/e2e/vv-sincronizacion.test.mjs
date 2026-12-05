@@ -46,3 +46,18 @@ test('V&V: una copia de seguridad y un evento de auditoría se guardan por la co
   assert.ok(despues > antes, 'hay eventos de auditoría nuevos');
   await page.cerrar();
 });
+
+test('V&V: un solo sondeo; el cambio de otra sesión llega por él', { timeout: 120000 }, async () => {
+  const page = await abrirVV(E);
+  await esperar(page, `SYNC.cola && SYNC.cola.tamano === 0 && !SYNC.loading`);
+  const r = await vv(page, `const { VINC } = await import('/modulos/vv/js/42-vinculo.js');
+    return { sondeo: !!SYNC.sondeo, vv: !!(SYNC.sondeo && SYNC.sondeo.estado('vv')), vinculo: !!(SYNC.sondeo && SYNC.sondeo.estado('vinculo')), poll: VINC.poll ?? null }`);
+  assert.deepEqual(r, { sondeo: true, vv: true, vinculo: true, poll: null });
+  // Otra sesión (otro equipo) cambia una actividad directamente en la carpeta, con su propia colección del motor
+  const id = await vv(page, `const { DESK } = await import('/modulos/vv/js/41-escritorio.js'); const { VINC } = await import('/modulos/vv/js/42-vinculo.js');
+    const otra = V.VINCULO.abrirColeccion(VINC.io, DESK.root, { quien: () => 'OTRA\\\\persona', cliente: 'otro', sondeoMs: 2 ** 30 });
+    const t = V.S.ensayos[2], p = V.projBase(V.S) + '/ensayos/' + V.encId(t.id), d = await otra.doc(p).get();
+    await otra.doc(p).set({ ...d.data(), nombre: 'De otra sesión' }); otra.parar(); return t.id`);
+  await esperar(page, `V.S.ensayos.find(t => t.id === a).nombre === 'De otra sesión'`, id, 15000);
+  await page.cerrar();
+});

@@ -14,7 +14,7 @@ import {
   toast, // 30-cripto.js
   fmtFecha, fmtHora, idbGet, newPid, // 38-persistencia.js
   COLLS, META_KEYS, SYNC, encId, migrateP, setSt, syncProject, useDB, // 40-sync.js
-  VINC, vincIo, vincV, // 42-vinculo.js
+  VINC, vincIo, vincOn, vincSync, vincV, // 42-vinculo.js
 } from './vv.js';
 exponer(__este);
 /* ---------- Datos de V&V en la carpeta del proyecto (escritorio y navegador) ----------
@@ -41,6 +41,19 @@ export const fname=id=>String(id).replace(/:/g,"~3a")+".json";
 /* Los módulos del motor (vinculo-carga.js, módulo ES) se cargan después de los scripts clásicos. */
 export const vincListo=()=>Promise.resolve(VINCULO);
 export const deskListar=async dir=>{try{return await VINC.io.listar(dir);}catch(e){return null;}};
+
+/* ---- Sondeo ----
+   Un único sondeo común por página (motor/sondeo.js, 2.0.16) con dos tareas: la carpeta de V&V (vacía la cola del
+   almacén y lee los cambios de otros) y el vínculo con Requisitos (buzón, registro, ficha, requisitos publicados,
+   enlaces). Sustituye al temporizador propio de la colección y al setInterval del vínculo. */
+export function deskSondeo(){
+  if(SYNC.sondeo) return SYNC.sondeo;
+  SYNC.sondeo=vincV().crearSondeo({intervalo:DESK.pollMs,tareas:[
+    {id:"vv",intervalo:DESK.pollMs,leer:()=>DESK.alm?DESK.alm.tareaSondeo().leer():undefined},
+    {id:"vinculo",intervalo:5000,leer:()=>vincOn()?vincSync():undefined}]});
+  SYNC.sondeo.iniciar().catch(()=>{});
+  return SYNC.sondeo;
+}
 
 /* ---- Conexión ---- */
 export const DESK_KEY="vertice-escritorio";
@@ -70,6 +83,7 @@ export async function conectarCarpeta(){
   alm.on("estado",()=>{DESK.err=db.estado.error?deskErrText(db.estado.error):""; DESK.copies=db.estado.copias; setSt();});
   await alm.iniciar();
   DESK.alm=alm; DESK.db=db; SYNC.cola=alm.cola; SYNC.sent=alm.cola.enviados;
+  deskSondeo();
   SYNC.user={id:async()=>"pc:"+DESK.who,profiles:async ids=>Object.fromEntries(ids.map(i=>[i,{name:V.PR.nombreDe(VINC.reg,String(i).replace(/^pc:/,""),String(i).replace(/^pc:/,""))}]))};
   await useDB(alm.leer(),"pc:"+DESK.who);
   try{const old=await db.collection("conflictos").get(); DESK.conflicts=old.docs.map(d=>Object.assign({id:d.id},d.data())).filter(x=>x&&x.k).sort((a,b)=>a.ts<b.ts?1:-1);}catch(e){}
