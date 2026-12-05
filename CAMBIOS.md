@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.13 · 5 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Roadmap: datos reales desde la interfaz | Corregido: no había forma de crear en la interfaz las trazas que dan datos reales a Roadmap (ningún panel ofrecía Roadmap). Ahora cada hito de la vista **Iteraciones** tiene **Datos reales…**: enlaza el hito con Calificación, sus ensayos con V&V, sus nodos con la PBS y sus capacidades con Requisitos |
