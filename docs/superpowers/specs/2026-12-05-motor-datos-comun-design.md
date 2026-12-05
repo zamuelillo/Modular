@@ -16,7 +16,7 @@ condicionada a la revisión (`io.bloquear`, `io.publicar`, `conBloqueo`).
 | Módulo | En la carpeta | Copia local | Escritura | Cambios de otros | Conflictos | Resumen |
 | --- | --- | --- | --- | --- | --- | --- |
 | Requisitos | `requisitos/requisitos.json` | sí (cola de operaciones) | `SincronizadorDocumento` por operaciones | su `setInterval` + sondeo común (V&V) | pestaña Conflictos | `escribirResumen` propio |
-| V&V | `vv/vertice/**` un sobre por elemento | IndexedDB propia (`vertice/kv`) | colección del motor + cola propia `SYNC.q/sent` | sondeo de la colección + bucle del vínculo | `vv/vertice/conflictos/` | escrito por el vínculo (hash) |
+| V&V | `vv/vertice/**` un sobre por elemento | IndexedDB propia (`vertice/kv`) | colección del motor + cola propia `SYNC.q/sent` (en 2.0.16 pasa al motor: `almacen/cola.js`) | sondeo de la colección + bucle del vínculo (en 2.0.16, un único sondeo común) | `vv/vertice/conflictos/` | escrito por el vínculo (hash) |
 | Planificación | `pbs/pbs.json` | la del dashboard (`dbSave`) | **propia**: `io.bloquear/publicar` a mano + fusión a tres bandas propia (`vxMerge`) | bucle propio `vxSync` | lista propia `VX.conflictos` | `vxResumen` propio |
 | Calificación | `calificacion/**` varios ficheros | no | `conBloqueo` + fecha de modificación por fichero | sin sondeo | error, sin fusión | escrito al cambiar |
 | Roadmap | `roadmap/roadmap.json` | restos de SinerMap (`localStorage`) | `conBloqueo` + revisión | sondeo común | recarga si otro guardó | no publica |

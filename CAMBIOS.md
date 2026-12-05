@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Motor de datos común (fase 3) | V&V guarda con el motor común: su cola de escritura pasa al motor colección. No cambia ningún fichero de la carpeta del proyecto: un equipo con la 2.0.15 sigue trabajando con uno con la 2.0.16. Con esto, todos los módulos leen, guardan y detectan los cambios de otros de la misma forma |
+| V&V: no se pierde lo que no se pudo guardar | Si la carpeta no responde al guardar, el cambio queda pendiente y se guarda solo cuando vuelve (antes se descartaba tras un reintento). La cabecera lo indica: «Sin conexión · N pendientes» |
+| V&V: estado común | La cabecera de V&V muestra el mismo estado que el resto de módulos (Sincronizado, Guardando…, Sin conexión, Conflictos…) |
+| V&V: un solo sondeo | La carpeta de V&V y el vínculo con Requisitos se leen con el sondeo común: no leen con la ventana oculta y, tras un error, esperan cada vez más antes de reintentar |
+
 ## 2.0.15 · 5 de diciembre de 2026
 
 | Tema | Cambio |

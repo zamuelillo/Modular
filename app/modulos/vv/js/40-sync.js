@@ -36,7 +36,7 @@ export function vvEstado(){
     return {fase:"local",texto:lk?`Guardado en este equipo y en la carpeta ${PERS.dirName}`:(typeof PERS!=="undefined"&&PERS.dir?"Guardado en este equipo · carpeta pendiente de permiso":"Guardado en este equipo (sin copia en disco)"),h:lk?"verde":"gris",error:""};}
   const alm=typeof DESK!=="undefined"&&DESK.alm, conflictos=typeof DESK!=="undefined"?DESK.conflicts.length:0;
   let e;
-  if(typeof DESK!=="undefined"&&DESK.carpeta&&DESK.err) e={fase:"sin-conexion",error:DESK.err};
+  if(typeof DESK!=="undefined"&&DESK.carpeta&&DESK.err) e={fase:"sin-conexion",error:DESK.err,pendientes:alm?alm.estado.pendientes:0};
   else if(SYNC.err) e={fase:"error",texto:SYNC.err,error:SYNC.err};
   else if(SYNC.loading) e={fase:"inicio",texto:"Cargando…"};
   else if(alm){e={...alm.estado,conflictos}; if(e.fase==="ok"&&SYNC.timer) e.fase="guardando"; if(e.fase==="ok"&&conflictos) e.fase="conflicto";}

@@ -61,3 +61,14 @@ test('V&V: un solo sondeo; el cambio de otra sesión llega por él', { timeout: 
   await esperar(page, `V.S.ensayos.find(t => t.id === a).nombre === 'De otra sesión'`, id, 15000);
   await page.cerrar();
 });
+
+test('V&V: sin poder leer la carpeta, el chip cuenta los cambios pendientes', { timeout: 120000 }, async () => {
+  const page = await abrirVV(E);
+  await esperar(page, `SYNC.cola && SYNC.cola.tamano === 0 && !SYNC.loading`);
+  const e = await vv(page, `const { DESK } = await import('/modulos/vv/js/41-escritorio.js'); const err = DESK.err;
+    DESK.err = 'La carpeta del proyecto no responde'; SYNC.cola.poner('zz/prueba', { a: 1 }); DESK.alm.estado.pendientes = SYNC.cola.tamano;
+    const r = V.vvEstado(); SYNC.cola.quitar('zz/prueba'); DESK.alm.estado.pendientes = 0; DESK.err = err; return r`);
+  assert.equal(e.fase, 'sin-conexion'); assert.equal(e.h, 'rojo');
+  assert.match(e.texto, /^Sin conexión · 1 pendiente$/);
+  await page.cerrar();
+});
