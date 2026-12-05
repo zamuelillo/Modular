@@ -57,7 +57,11 @@ En **Infraestructura**, cada tarjeta muestra sus **ventanas**. **Mover** cambia 
 
 ### Datos reales
 
-Lo que se enlaza por traza con los demás módulos sustituye a lo previsto en Roadmap y se relee solo cada pocos segundos, sin recargar la página:
+Lo que se enlaza por traza con los demás módulos sustituye a lo previsto en Roadmap y se relee solo cada pocos segundos, sin recargar la página (con datos reales).
+
+**Cómo se enlaza**: en la vista **Iteraciones**, cada hito tiene **Datos reales…**. Abre un panel con el hito, sus ensayos, sus nodos tecnológicos y sus capacidades; en cada uno, **Añadir traza…** busca el objeto en el otro módulo (Calificación, V&V, la PBS o Requisitos) y **Retirar** quita la traza (con motivo). Añaden y retiran el técnico, el responsable y el administrador de Roadmap.
+
+Qué aporta cada módulo:
 
 - **Planificación (PBS)**: un nodo enlazado con un nodo de la PBS (`road:N-EOIR` ↔ `plan:P-EOIR`) toma su fecha de fin y su avance. Si no está terminado, el nodo no está listo antes de esa fecha (o de hoy, si ya debía haber terminado); la causa dice «la PBS prevé el fin el …» o «en la PBS estaba previsto el … y va con retraso».
 - **V&V**: un ensayo enlazado con una actividad de V&V (`vv:ACT-12` → `road:E-INS-Q`) toma el estado de la actividad en V&V. También vale una actividad enlazada con la infraestructura o con una de sus ventanas (`road:INF-SIL`), si esa infraestructura tiene un solo ensayo sin actividad propia; si tiene varios, el hito avisa de que hay que enlazarla con el ensayo concreto. Si la actividad está en **fallo** o con resultado **degradado**, el ensayo se vuelve a colocar en una ventana posterior a esa ejecución; si está correcta (o con desviación o concesión), se da por **hecho** y deja de ocupar ventana; si aún no tiene resultado, sigue como previsto.
@@ -81,7 +85,7 @@ El escenario se guarda en la carpeta del proyecto (`roadmap/roadmap.json`), con 
 
 ## Relación con los demás módulos
 
-Las familias, los nodos, las capacidades y las decisiones se pueden enlazar desde el panel de trazas de los demás módulos (`road:<id>`): por ejemplo, una familia con su producto de la PBS o un nodo con la actividad de V&V que lo madura. Los nodos enlazados con la PBS, los ensayos enlazados con V&V los hitos enlazados con Calificación y las capacidades enlazadas con Requisitos toman sus datos reales (ver *Datos reales*).
+Los objetos de Roadmap tienen referencia propia (`road:<id>`) y aparecen en el buscador común. Lo que da datos reales (hitos, ensayos, nodos y capacidades) se enlaza desde **Datos reales…** en cada hito de la vista Iteraciones. Los nodos enlazados con la PBS, los ensayos enlazados con V&V los hitos enlazados con Calificación y las capacidades enlazadas con Requisitos toman sus datos reales (ver *Datos reales*).
 
 Roadmap usa la tipografía y la paleta de Vértice, en claro y en oscuro según el sistema.
 

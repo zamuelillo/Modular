@@ -19,3 +19,13 @@ test('diagnóstico: pendientes con antigüedad, atendidas por traza fuera y copi
   assert.match(texto(d), /hace 3 día/);
   assert.deepEqual(await copiasConflicto(io, P + '/vv'), []);
 });
+
+test('copias en conflicto: las partes de las copias de V&V (X-p0.json) y la carpeta copias/ no son conflictos de OneDrive', async () => {
+  const io = new IoSimulado(new KvMemoria()), P = 'red/X', c = P + '/vv/vertice/proyectos/p1/copias';
+  await io.escribir(c + '/2026-11-26T09-18-51-228Z-ygj.json', '{}');
+  await io.escribir(c + '/2026-11-26T09-18-51-228Z-ygj-p0.json', '{}');
+  await io.escribir(c + '/2026-11-26T09-18-51-228Z-ygj-p1.json', '{}');
+  await io.escribir(P + '/vv/datos.json', '{}'); await io.escribir(P + '/vv/datos-p0.json', '{}');
+  await io.escribir(P + '/requisitos/requisitos.json', '{}'); await io.escribir(P + '/requisitos/requisitos-MacBook-de-Ana.json', '{}');
+  assert.deepEqual(await copiasConflicto(io, P), [P + '/requisitos/requisitos-MacBook-de-Ana.json']);
+});

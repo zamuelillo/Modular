@@ -727,6 +727,7 @@ function hitoCard(h,nov){
       <div class="row" style="gap:6px">${esN?'<span class="pill warn novedad">Novedad</span>':''}<span class="pill ${t} estado">${l}</span></div></header>
     <dl class="dl3"><div><dt>Objetivo</dt><dd>${D.fmt(h.fecha)}</dd></div><div><dt>${e.estado==='cumplido-tarde'?'Terminado':'Posible'}</dt><dd><b class="${t}">${D.fmt(e.fechaPosible)}</b></dd></div><div><dt>Datos</dt><dd class="origen">${ORIG[e.origen]||'Previstos'}</dd></div></dl>
     <ul class="causas small" style="margin:0;padding-left:18px">${e.causas.map(c=>`<li>${esc(c.texto)}</li>`).join('')||'<li class="mute">Nada lo retrasa.</li>'}</ul>
+    ${window.ROADMAP&&window.ROADMAP.abrirTrazas?`<div class="row" style="justify-content:flex-end"><button class="btn sm ghost" data-act="ittrz" data-id="${esc(h.id)}" title="Enlazar el hito, sus ensayos, nodos y capacidades con la PBS, V&V, Calificación y Requisitos">Datos reales…</button></div>`:''}
     ${dec&&(e.estado==='riesgo'||e.estado==='no-entra')?decForm(h):''}
     ${dec&&esN?`<div><button class="btn sm" data-act="itrev" data-id="${esc(h.id)}">Marcar revisado</button></div>`:''}
     ${decs.length?`<ul class="decisiones small" style="margin:0;padding-left:18px">${decs.map(d=>`<li><b>${esc((ACCT[d.accion]||(()=>String(d.accion)))(d))}</b> · ${esc(d.motivo)}${d.por?' · '+esc(d.por):''} · ${esc(new Date(d.ts).toLocaleDateString('es-ES'))}</li>`).join('')}</ul>`:''}
@@ -1851,6 +1852,14 @@ document.addEventListener('click',e=>{
     case'itrev':S.marcarRevisado(b.dataset.id);break;
     case'vmovabrir':{const k={i:b.dataset.i,v:b.dataset.v};ui.vmov=ui.vmov&&ui.vmov.i===k.i&&ui.vmov.v===k.v?null:k;render();break;}
     case'vmov':{const k=ui.vmov;if(!k)break;try{S.moverVentana(k.i,k.v,{inicio:$('vm-ini').value,fin:$('vm-fin').value,estado:$('vm-est').value,motivo:$('vm-mot').value});ui.vmov=null;render();toast('Ventana movida');}catch(err){toast(err.message);}break;}
+    case'ittrz':{const h=S.data.incrementos.find(x=>x.id===b.dataset.id);if(!h)break;const nom=(k,id)=>{const o=(S.data[k]||[]).find(x=>x.id===id);return id+(o&&o.nombre?' · '+o.nombre:'');};
+      const nodos=[...new Set([...(h.nodos||[]),h.nodo].filter(Boolean))];
+      window.ROADMAP.abrirTrazas(`Datos reales de ${h.id} · ${h.nombre}`,[
+        {titulo:'Hito ↔ Calificación',con:['calificacion'],ayuda:'Elemento, programa o requisito normativo: el hito se cumple cuando están cerrados sus requisitos.',refs:[{ref:'road:'+h.id,nombre:h.id+' · '+h.nombre}]},
+        {titulo:'Ensayos ↔ V&V',con:['vv'],ayuda:'Actividad de V&V del ensayo: su resultado decide si el ensayo está hecho, falló o sigue pendiente.',refs:(h.ensayos||[]).map(id=>({ref:'road:'+id,nombre:nom('ensayos',id)}))},
+        {titulo:'Nodos tecnológicos ↔ Planificación (PBS)',con:['planificacion'],ayuda:'Nodo de la PBS que lo desarrolla: toma su fecha de fin y su avance.',refs:nodos.map(id=>({ref:'road:'+id,nombre:nom('nodos',id)}))},
+        {titulo:'Capacidades ↔ Requisitos',con:['requisitos:requisito'],ayuda:'Requisitos que definen la capacidad: cuentan ellos y los que cuelgan de ellos.',refs:(h.capacidades||[]).map(id=>({ref:'road:'+id,nombre:nom('capacidades',id)}))}]);
+      break;}
     case'itdec':{const id=b.dataset.id,acc=$('itd-acc-'+id).value,[tipo,...r]=(($('itd-elem-'+id)||{}).value||'').split(':'),dec={hito:id,accion:acc,motivo:$('itd-mot-'+id).value};
       if(acc==='pasar'||acc==='sacar')dec.elemento={tipo,id:r.join(':')};if(acc==='pasar')dec.destino=$('itd-dest-'+id).value;if(acc==='replanificar')dec.fecha=$('itd-fecha-'+id).value;
       try{S.decidir(dec);for(const k of['itacc','itmot','itfecha'])if(ui[k])delete ui[k][id];toast('Decisión registrada');}catch(err){toast(err.message);}break;}

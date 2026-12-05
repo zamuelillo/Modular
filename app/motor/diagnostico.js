@@ -11,13 +11,18 @@ async function leerJSON(io, f) { try { const l = await io.leer(f); return l ? JS
 async function listar(io, d) { try { return await io.listar(d); } catch { return []; } }
 const dias = (a, b) => Math.floor((Date.parse(b) - Date.parse(a)) / 86400000);
 
-/* Copias en conflicto de OneDrive en una carpeta y sus subcarpetas (hasta 5 niveles). */
+/* Copias en conflicto de OneDrive en una carpeta y sus subcarpetas (hasta 5 niveles): «nombre-EQUIPO.ext» junto a
+   «nombre.ext» (el nombre del equipo puede llevar guiones: «requisitos-MacBook-de-Ana.json»). No cuentan las carpetas de
+   copias de seguridad e historial ni las partes de una copia de V&V («copia-p0.json», «copia-p1.json»…). */
+const SIN_CONFLICTOS = new Set(['copias', 'historial', 'baselines']);
 export async function copiasConflicto(io, dir, nivel = 0) {
-  const fs = await listar(io, dir), nombres = new Set(fs.filter(f => !f.d).map(f => f.n)), out = [];
+  const fs = await listar(io, dir), out = [];
+  const bases = fs.filter(f => !f.d).map(f => { const i = f.n.lastIndexOf('.'); return i > 0 ? [f.n.slice(0, i), f.n.slice(i)] : null; }).filter(Boolean);
   for (const f of fs) {
-    if (f.d) { if (nivel < 5) out.push(...await copiasConflicto(io, `${dir}/${f.n}`, nivel + 1)); continue; }
-    const m = /^(.+)-[^-.]+(?:-\d+)?(\.[^.]+)$/.exec(f.n);
-    if (m && nombres.has(m[1] + m[2])) out.push(`${dir}/${f.n}`);
+    if (f.d) { if (nivel < 5 && !SIN_CONFLICTOS.has(f.n)) out.push(...await copiasConflicto(io, `${dir}/${f.n}`, nivel + 1)); continue; }
+    const conflicto = bases.some(([b, ext]) => f.n.length > b.length + 1 + ext.length && f.n.startsWith(b + '-') && f.n.endsWith(ext)
+      && !/^p\d+$/.test(f.n.slice(b.length + 1, f.n.length - ext.length)));
+    if (conflicto) out.push(`${dir}/${f.n}`);
   }
   return out;
 }

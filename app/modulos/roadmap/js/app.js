@@ -15,8 +15,10 @@ import * as CAL from '../../calificacion/js/publico.js';
 import * as RQ from '../../requisitos/js/publico.js';
 import { leerEnlaces } from '../../../motor/enlaces.js';
 import { crearSondeo } from '../../../motor/sondeo.js';
+import { montarTrazas } from '../../../motor/interfaz/trazas.js';
 
 const ID = 'roadmap', NOMBRE = 'Roadmap', INICIO = '../../inicio.html?elegir';
+let sondeo = null;
 const $ = s => document.querySelector(s);
 const X = { io: null, ident: null, P: '', R: null, rev: 0, mensajes: [] };
 const roles = () => PR.rolesEn(X.R, X.ident.cuenta, ID);
@@ -69,6 +71,26 @@ async function iniciar() {
   });
   window.ROADMAP = {
     puedeEditar, puedeDecidir,
+    /* Panel «Datos reales» de un hito: trazas de sus objetos con los demás módulos (de ahí salen los datos reales).
+       grupos: [{ titulo, refs: [{ ref, nombre }], con: ['modulo' | 'modulo:tipo'], ayuda }] */
+    abrirTrazas(titulo, grupos) {
+      document.querySelector('.rm-trz')?.remove();
+      const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const ov = document.createElement('div'); ov.className = 'rm-trz';
+      const items = grupos.flatMap(g => g.refs.map(r => ({ ...r, con: g.con })));
+      ov.innerHTML = `<div class="rm-trz-caja" role="dialog" aria-modal="true" aria-label="${esc(titulo)}"><div class="row between"><h2 style="margin:0">${esc(titulo)}</h2><button class="btn sm" data-rm-cerrar>Cerrar</button></div>
+        <p class="small mute">Enlaza cada elemento con su objeto en el otro módulo: Roadmap toma de ahí los datos reales (fechas, resultados, requisitos cerrados o verificados) en vez de lo previsto.${puedeEditar() ? '' : ' Solo pueden añadir o retirar trazas el técnico, el responsable o el administrador de Roadmap.'}</p>
+        ${grupos.map((g, gi) => `<section class="rm-trz-g"><h3>${esc(g.titulo)}</h3><p class="small mute" style="margin:0 0 6px">${esc(g.ayuda)}</p>${g.refs.length ? g.refs.map((r, ri) => `<div class="card rm-trz-p" data-g="${gi}" data-i="${ri}"></div>`).join('') : '<p class="small mute">Este hito no tiene ninguno.</p>'}</section>`).join('')}</div>`;
+      document.body.append(ov);
+      const cerrar = () => { ov.remove(); document.removeEventListener('keydown', tecla, true); sondeo?.pronto('reales'); };
+      const tecla = e => { if (e.key === 'Escape' && !document.querySelector('.vx-buscador')) { e.stopPropagation(); cerrar(); } };
+      document.addEventListener('keydown', tecla, true);
+      ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-rm-cerrar]')) cerrar(); });
+      ov.querySelectorAll('.rm-trz-p').forEach(el => { const g = grupos[+el.dataset.g], r = g.refs[+el.dataset.i];
+        montarTrazas(el, { io: X.io, P: X.P, ref: r.ref, con: g.con, puedeEditar: puedeEditar(), perfil: ID, autor: { nombre: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), cuenta: X.ident.cuenta },
+          base: '../../', titulo: r.nombre, alCambiar: () => sondeo?.pronto('reales') }); });
+      ov.querySelector('[data-rm-cerrar]').focus();
+    },
     nombre: () => PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario),
     /* El escenario guardado en la carpeta del proyecto, en el formato de registro de SinerMap (null: aún no hay). */
     async leer() { const d = await leer(X.io, X.P); X.rev = d?.revision || 0; return d?.escenario ? { v: 1, data: d.escenario, log: d.registro || [], guardado: d.guardado || null, it: ITER.normalizarIteracion(d.iteracion) } : null; },
@@ -101,8 +123,9 @@ async function iniciar() {
   await cargarReales();
   await window.arrancarSinerMap();
   // Cambios de otros: se recarga el escenario si cambia la revisión (sin cambios propios pendientes); los datos reales se releen sin recargar
-  crearSondeo({ intervalo: 8000, tareas: [
+  sondeo = crearSondeo({ intervalo: 8000, tareas: [
     { id: 'escenario', leer: async () => { if (window.SINERMAP?.Persist?.writing) return; const d = await leer(X.io, X.P); if (d && d.revision !== X.rev) location.reload(); } },
-    { id: 'reales', leer: async () => { if (await cargarReales()) window.SINERMAP?.actualizarReales(); } }] }).iniciar();
+    { id: 'reales', leer: async () => { if (await cargarReales()) window.SINERMAP?.actualizarReales(); } }] });
+  sondeo.iniciar();
 }
 iniciar().catch(e => { console.error(e); const ro = $('#ro'); ro.hidden = false; ro.textContent = 'No se pudo iniciar Roadmap: ' + e.message; });

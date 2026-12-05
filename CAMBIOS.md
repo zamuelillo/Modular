@@ -4,6 +4,8 @@
 
 | Tema | Cambio |
 | --- | --- |
+| Roadmap: datos reales desde la interfaz | Corregido: no había forma de crear en la interfaz las trazas que dan datos reales a Roadmap (ningún panel ofrecía Roadmap). Ahora cada hito de la vista **Iteraciones** tiene **Datos reales…**: enlaza el hito con Calificación, sus ensayos con V&V, sus nodos con la PBS y sus capacidades con Requisitos |
+| Diagnóstico: copias en conflicto | Corregido: las copias de seguridad de V&V (carpeta `copias/`, partes `-p0`, `-p1`…) salían como copias en conflicto de OneDrive. Ahora también se reconocen los conflictos con nombres de equipo con guiones (`requisitos-MacBook-de-Ana.json`) |
 | Planificación en Vértice | Corregido: a los 7 días aparecía el aviso «Tus datos solo están en este navegador…», que es de la PBS suelta en el navegador. Dentro de Vértice la PBS se guarda en la carpeta del proyecto y el aviso ya no sale |
 
 ## 2.0.12 · 5 de diciembre de 2026
