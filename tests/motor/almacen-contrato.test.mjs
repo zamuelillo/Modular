@@ -99,6 +99,20 @@ for (const [nombre, X] of Object.entries(MOTORES)) {
   });
 }
 
+test('directo: sin conexión al guardar → el error llega y el estado pasa a sin conexión', async () => {
+  const { abrir } = await entorno(MOTORES.directo), a = await abrir('ana');
+  a.io.caida = true;
+  await assert.rejects(MOTORES.directo.poner(a, 'x'));
+  assert.equal(a.estado.fase, 'sin-conexion'); assert.ok(a.estado.error);
+});
+test('directo: un JSON ilegible es un error (no sin conexión) y se recupera al arreglarse', async () => {
+  const { abrir, reloj } = await entorno(MOTORES.directo), a = await abrir('ana'), f = P + '/roadmap/roadmap.json', bueno = (await a.io.leer(f)).texto;
+  await a.io.escribir(f, '{ a medio'); reloj.t += 10000; await a.sondeo.tick();
+  assert.equal(a.estado.fase, 'error'); assert.equal(await MOTORES.directo.valor(a), 'v0', 'conserva la última versión buena');
+  await a.io.escribir(f, bueno); reloj.t += 60000; await a.sondeo.tick();
+  assert.equal(a.estado.fase, 'ok');
+});
+
 test('compatibilidad: directo escribe el mismo fichero que guardar() de Roadmap, y se alternan sin perder cambios', async () => {
   const kv = new KvMemoria(), io = new IoSimulado(kv, { ident: ID('ana') }), Q = 'red/Y';
   const esc = { familias: [{ id: 'F1' }], nodos: [] }, r = { t: 0 };

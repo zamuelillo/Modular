@@ -15,7 +15,8 @@
    publicarResumen(r) · sondeo (el del motor común: tick, pronto…).
    opciones.sondeo: { intervalo, ahora, oculto } (pruebas). El modo 'copia' (Planificación) llega en la 2.0.15.
    ===================================================================== */
-import { SincronizadorDocumento, LocalMemoria, conBloqueo, unir } from './documento.js';
+import { SincronizadorDocumento, LocalMemoria, unir } from './documento.js';
+import { escribirDirecto, ConflictoDatos } from './directo.js';
 import { abrirColeccion } from './coleccion.js';
 import { crearSondeo } from '../sondeo.js';
 import { publicarResumen } from './resumen.js';
@@ -65,39 +66,48 @@ function operaciones(o) {
 }
 
 function directo(o) {
-  const a = base(o), fichero = o.fichero, bloqueo = o.bloqueo || fichero + '.lock', ruta = unir(o.carpeta, fichero);
-  let doc = null, huella = '', red = true;
-  const fase = () => a.conflictos.length ? 'conflicto' : !red ? 'sin-conexion' : doc ? 'ok' : 'sin-datos';
+  const a = base(o), fichero = o.fichero, ruta = unir(o.carpeta, fichero);
+  let doc = null, huella = '', fallo = null;     // fallo: null | 'red' | 'ilegible'
+  const fase = () => a.conflictos.length ? 'conflicto' : fallo === 'red' ? 'sin-conexion' : fallo ? 'error' : doc ? 'ok' : 'sin-datos';
   const avisar = () => { a.estado.fase = fase(); a.estado.revision = doc?.revision || 0; a.emitir('estado', a.estado); };
+  const fallar = (tipo, e) => { fallo = tipo; a.estado.error = String(e?.message || e); avisar(); };
   async function leerFichero() {
-    try {
-      const l = await o.io.leer(ruta); red = true; a.estado.error = null; a.estado.ultimaLectura = ahora();
-      const h = l ? `${l.m}:${l.t}` : '';
-      if (h !== huella) { huella = h; doc = l ? JSON.parse(l.texto) : null; avisar(); a.emitir('cambio'); } else avisar();
-    } catch (e) { red = false; a.estado.error = String(e?.message || e); avisar(); throw e; }
+    let l; try { l = await o.io.leer(ruta); } catch (e) { fallar('red', e); throw e; }
+    a.estado.ultimaLectura = ahora();
+    const h = l ? `${l.m}:${l.t}` : '';
+    if (h !== huella) {
+      // Un fichero a medio sincronizar no se toma: se conserva la última versión buena y se reintenta
+      let nuevo; try { nuevo = l ? JSON.parse(l.texto) : null; } catch (e) { fallar('ilegible', new Error(`${fichero}: el fichero no se puede leer (¿a medio sincronizar?)`)); throw e; }
+      huella = h; doc = nuevo; fallo = null; a.estado.error = null; avisar(); a.emitir('cambio');
+    } else { fallo = null; a.estado.error = null; avisar(); }
   }
   return Object.assign(a, {
     async iniciar() {
       await leerFichero().catch(() => {});
-      a.sondeo = crearSondeo({ intervalo: 8000, ...o.sondeo, tareas: [{ id: 'documento', leer: leerFichero }] });
-      await a.sondeo.iniciar(); return a;
+      if (!o.sondeoExterno) { a.sondeo = crearSondeo({ intervalo: 8000, ...o.sondeo, tareas: [a.tareaSondeo()] }); await a.sondeo.iniciar(); }
+      return a;
     },
+    tareaSondeo: () => ({ id: o.modulo, leer: leerFichero }),
     parar() { a.sondeo?.parar(); },
     leer: () => doc && clone(doc),
     async sincronizar() { await leerFichero(); },
-    /* Devuelve { escrito: true, doc } o { escrito: false, conflicto }. */
+    /* Devuelve { escrito: true, doc } o { escrito: false, conflicto }. Un fallo de red se relanza (y el estado lo dice). */
     async cambiar(fn, { base: revBase } = {}) {
-      const r = await conBloqueo(o.io, o.carpeta, bloqueo, o.ident, async token => {
-        const l = await o.io.leer(ruta), actual = l ? JSON.parse(l.texto) : null;
-        if (revBase != null && (actual?.revision || 0) !== revBase) {
-          return { escrito: false, conflicto: { id: `${ahora().replace(/[:.]/g, '-')}-${o.ident.equipo || ''}`, modulo: o.modulo, que: fichero, mia: null, suya: actual, por: actual?.publicadoPor?.cuenta || '', fecha: actual?.actualizado || ahora() } };
-        }
-        const d = actual ? clone(actual) : (o.vacio ? o.vacio() : {});
-        await fn(d); d.revision = (actual?.revision || 0) + 1; d.actualizado = ahora(); d.publicadoPor = { cuenta: o.ident.cuenta, sello: token };
-        await o.io.publicar(o.carpeta, fichero, bloqueo, token, actual?.revision ?? 0, JSON.stringify(d, null, 1), o.copias ?? 50);
-        return { escrito: true, doc: d };
-      }, { mensaje: t => `${o.modulo} está ocupado por ${t?.cuenta || 'otro equipo'}; inténtalo de nuevo` });
-      if (!r.escrito) { a.conflictos.push(r.conflicto); avisar(); a.emitir('conflicto', r.conflicto); }
+      let r;
+      try {
+        r = await escribirDirecto(o.io, { carpeta: o.carpeta, fichero, bloqueo: o.bloqueo, ident: o.ident, base: revBase, copias: o.copias ?? 50,
+          mensaje: t => `${o.modulo} está ocupado por ${t?.cuenta || 'otro equipo'}; inténtalo de nuevo` }, async (actual, { token, revision }) => {
+          const d = actual || (o.vacio ? o.vacio() : {});
+          await fn(d); d.revision = revision; d.actualizado = ahora(); d.publicadoPor = { cuenta: o.ident.cuenta, sello: token };
+          return d;
+        });
+      } catch (e) {
+        if (e instanceof ConflictoDatos) {
+          const actual = e.actual;
+          r = { escrito: false, conflicto: { id: `${ahora().replace(/[:.]/g, '-')}-${o.ident.equipo || ''}`, modulo: o.modulo, que: fichero, mia: null, suya: actual, por: actual?.publicadoPor?.cuenta || '', fecha: actual?.actualizado || ahora() } };
+          a.conflictos.push(r.conflicto); avisar(); a.emitir('conflicto', r.conflicto);
+        } else { if (!e.ocupado) fallar(e.ilegible ? 'ilegible' : 'red', e); throw e; }
+      }
       huella = ''; await leerFichero().catch(() => {});
       return r;
     },
