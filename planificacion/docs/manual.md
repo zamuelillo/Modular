@@ -80,7 +80,12 @@ En **⚙ CONFIGURACIÓN → EQUIPO** se gestionan las personas del dashboard (no
 - **Calendario laboral**: de lunes a viernes; los festivos (o laborables extra) se cargan en *CALENDARIO LABORAL* con un CSV `Fecha;Nombre;Tipo`.
 - **Arrastrar**: arrastra una barra para moverla en el tiempo y tira de sus bordes para alargarla o acortarla.
 - **Árbol plegable**: ▾ / ▸ junto a cada nodo, o *▸ COLAPSAR* / *▾ EXPANDIR*.
-- **Dependencias y ruta crítica**: las actividades con predecesoras se encadenan (fin → inicio, con desfase opcional); la ruta crítica se marca en rojo.
+- **Dependencias y ruta crítica**: cuatro tipos de relación, con desfase en días hábiles (positivo o negativo): **FI** fin-inicio (la de siempre), **II** inicio-inicio, **FF** fin-fin e **IF** inicio-fin. Las predecesoras pueden ser de cualquier nodo de la PBS (en la ficha, agrupadas por nodo y con buscador). Cada línea sale del extremo de la predecesora que marca el tipo y llega al de la sucesora; la ruta crítica se marca en rojo. Las dependencias circulares se rechazan.
+- **Crear dependencias arrastrando** (modo edición): al pasar por una actividad aparecen dos asas, al inicio y al fin de la barra. Arrastra una hasta el inicio o el fin de otra actividad: fin → inicio crea FI, inicio → inicio II, fin → fin FF e inicio → fin IF. Si ya había una dependencia entre las dos, cambia de tipo.
+- **Tramos** (diseño, pruebas de fabricación, retrofits…): en la ficha, «DIVIDIR EN TRAMOS» parte la tarea en tramos con nombre, duración y hueco mínimo antes de cada uno. Es una sola fila con un bloque por tramo. Una dependencia va a la tarea entera o puede salir de un tramo de la predecesora y llegar a un tramo concreto («aplica al tramo»). Quitar tramos hasta dejar uno deshace la división. La carga de recursos solo cuenta los días de tramo.
+- **Fecha límite**: en la ficha. En el Gantt es un rombo pequeño, rojo si el fin calculado la sobrepasa; la validación también lo avisa.
+- **Línea base**: «Línea base › GUARDAR…» guarda las fechas calculadas con un nombre (quien puede publicar la PBS; se comparte con todo el proyecto). En el desplegable cada equipo elige con cuál comparar, o «Ninguna». Con una línea base elegida, cada fila mantiene su altura: la mitad superior es la barra actual y la inferior, en gris, la de la línea base. La columna «Desvío» da el retraso del fin en días hábiles (en rojo si hay retraso; «nueva» si la actividad no estaba). 🗑 la borra para todos.
+- **Versiones**: los tipos de relación, los tramos y las dependencias entre nodos llegan con la 2.0.18. Una versión anterior lo ve todo como fin-inicio y continuo, y al guardar puede perderlo: **actualiza todos los equipos a la vez**.
 - **Avance**: el % aparece al final de la parte completada de cada barra.
 - **Recursos**: en modo edición, pulsa una actividad para asignar recursos y dedicación. Las sobrecargas (más del 100 % diario) se marcan; las tareas completadas no cuentan como carga.
 - **Proponer reparto por peso**: reparte la dedicación de cada persona entre sus tareas simultáneas según su peso (con un mínimo por tarea) y propone contrataciones cuando no llega.
@@ -162,7 +167,7 @@ Al importar:
 
 Las columnas económicas de versiones anteriores (`Budget`, `Spent`, `RDI`) ya no se usan: se aceptan y se conservan tal cual al guardar, pero no se muestran ni intervienen en ningún cálculo.
 | Description | Descripción breve (máx. 400) | — |
-| Predecessors | — | Tareas de las que depende (fin → inicio), separadas por `\|`; con desfase en días hábiles: `T1:2` |
+| Predecessors | — | Tareas de las que depende, separadas por `\|`: `T1` (fin → inicio), `T1:2` (con desfase en días hábiles) o `T1:2:II` (con el tipo: FI, II, FF, IF; también se leen FS, SS, SF). Los enlaces a tramos no van en el CSV |
 
 Formato antiguo de tareas (columna *Tasks*), aún admitido: `[x] Texto~peso~€~Responsable~CosteReal` (los importes se conservan pero no se usan) separadas por `|`. Los CSV sin las columnas *Description* o *Predecessors* se cargan igual. Una carga con errores no cambia los datos: se mantiene lo anterior y se indica la línea del error.
 

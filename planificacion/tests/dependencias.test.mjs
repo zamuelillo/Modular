@@ -285,3 +285,13 @@ test('un hito con una sola predecesora que no es fin-inicio no está anclado', a
   const r = await ev(() => { const h = { id: 'H9', type: 'ms', name: 'H', start: '', dur: 0, pred: [{ id: 'C1-T2', lag: 0, tipo: 'II' }], res: [] }; const a = ancla(h); h.pred = [{ id: 'C1-T2', lag: 0 }]; return [a, !!ancla(h)]; });
   assert.deepEqual(r, [null, true]);
 });
+test('cambiar las fechas de la tarea en la PBS no descuadra sus tramos', async () => {
+  await fresh();
+  await conTramos('2027-03-01', T2);
+  const r = await ev(() => {
+    const it = planItems().find(i => i.id === 'C2-T1'); itemToTask(it); commitTaskEdits();
+    const t = globalNodes.C2.tasks.find(x => x.id === 'C2-T1'); t.e = '2027-04-30'; commitTaskEdits();
+    const x = planItems().find(i => i.id === 'C2-T1'); return [x.dur, (x.tramos || []).map(t => t.dur), t.e];
+  });
+  assert.deepEqual(r, [10, [3, 2], '2027-03-12']);
+});

@@ -172,6 +172,7 @@
             const s = toDay(t.s), e = toDay(t.e);
             if (s !== null) { it.start = t.s; it.dur = e !== null && e >= s ? Math.max(1, countWork(s, e)) : Math.max(1, +it.dur || 1); }
             else { it.start = toDay(n.start) !== null ? n.start : ''; if (!(+it.dur >= 1)) it.dur = nodeSpan(n); }
+            if (tramosDe(it)) { aplicarTramos(it, it.tramos); if (s !== null) t.e = fromDay(workEnd(s, it.dur)); }   // con tramos manda su suma: la tarea abarca los tramos
             it.pred = it.pred || []; it.alloc = it.alloc || {};
             if ((t.pr || 0) >= 100) return;
             const r = it.res || [];
