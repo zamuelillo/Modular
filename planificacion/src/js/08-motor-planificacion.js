@@ -294,6 +294,61 @@
         }
         document.addEventListener('pointerup', endDrag);
         document.addEventListener('pointercancel', () => { if (planDrag) { planDrag.moved = true; planDrag.delta = 0; endDrag(); } });
+        // ----- Crear dependencias arrastrando (modo edición): de un asa (inicio/fin de una barra) al inicio o el fin de otra
+        // actividad. El tipo sale de los extremos: fin→inicio FI, inicio→inicio II, fin→fin FF, inicio→fin IF. Si ya hay una
+        // dependencia entre las dos, cambia de tipo (conserva el desfase).
+        function crearDependencia(desdeId, extremoDesde, haciaId, extremoHacia) {
+            const all = planItems(), q = all.find(x => x.id === desdeId), it = all.find(x => x.id === haciaId);
+            if (!q || !it || q === it) return { ok: false, error: 'actividad' };
+            const tipo = (extremoDesde === 'inicio' ? 'I' : 'F') + (extremoHacia === 'fin' ? 'F' : 'I'), old = (it.pred || []).find(p => p.id === desdeId);
+            if (old && tipoDep(old) === tipo) return { ok: false, error: 'existe' };
+            const p = Object.assign({}, old || { id: desdeId, lag: 0 }); if (tipo === 'FI') delete p.tipo; else p.tipo = tipo;
+            const nuevo = Object.assign({}, it, { pred: old ? it.pred.map(x => x === old ? p : x) : [...(it.pred || []), p] });
+            if (schedule({ start: cur().planStart || '', items: all.map(x => x === it ? nuevo : x) }).cyc) { toast('No se crea: crearía una dependencia circular.'); return { ok: false, error: 'circular' }; }
+            it.pred = nuevo.pred;
+            if (it.tk && itemToTask(it)) commitTaskEdits(); else dbSave();
+            refreshPlanView();
+            toast(`Dependencia ${tipo}: «${q.name}» → «${it.name}»`);
+            return { ok: true };
+        }
+        // Destino bajo el puntero: un asa, una barra o hito (mitad izquierda = inicio) o la fila de una actividad
+        function destinoDep(x, y) {
+            const el = document.elementFromPoint(x, y); if (!el) return null;
+            const asa = el.closest('[data-asa]'); if (asa) return { id: asa.dataset.id, extremo: asa.dataset.asa };
+            const fila = el.closest('[data-fila^="a:"]'), bar = el.closest('[data-id]') || (fila && fila.querySelector('[data-drag="move"],[data-msdrag="plan"]'));
+            if (!bar || !bar.dataset.id) return null;
+            const rc = bar.getBoundingClientRect();
+            return { id: bar.dataset.id, extremo: bar.dataset.msdrag || x < rc.left + rc.width / 2 ? 'inicio' : 'fin' };
+        }
+        let depDrag = null;
+        document.addEventListener('pointerdown', e => {
+            const h = e.target.closest && e.target.closest('[data-asa]'); if (!h || e.button) return;
+            const rc = h.getBoundingClientRect();
+            depDrag = { id: h.dataset.id, extremo: h.dataset.asa, x0: rc.left + rc.width / 2, y0: rc.top + rc.height / 2, moved: false };
+            e.preventDefault(); e.stopPropagation();
+        }, true);
+        document.addEventListener('pointermove', e => {
+            const d = depDrag; if (!d) return;
+            if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 4) return;
+            d.moved = true; window.__pdrag = true;
+            let svg = document.getElementById('dep-tmp');
+            if (!svg) { document.body.insertAdjacentHTML('beforeend', '<svg id="dep-tmp" class="fixed inset-0 pointer-events-none z-[110]" width="100%" height="100%"><line stroke-width="1.5" stroke-dasharray="4 3" style="stroke:rgb(var(--c-cyan-400))"/></svg>'); svg = document.getElementById('dep-tmp'); }
+            const ln = svg.firstChild; ln.setAttribute('x1', d.x0); ln.setAttribute('y1', d.y0); ln.setAttribute('x2', e.clientX); ln.setAttribute('y2', e.clientY);
+            const t = destinoDep(e.clientX, e.clientY), a = t && t.id !== d.id && planItems().find(x => x.id === t.id);
+            let tip = document.getElementById('drag-tip');
+            if (!tip) { tip = document.createElement('div'); tip.id = 'drag-tip'; tip.className = 'fixed z-[120] bg-slate-800 border border-cyan-500 text-slate-100 text-[11px] px-2 py-1 rounded pointer-events-none'; document.body.appendChild(tip); }
+            tip.textContent = a ? `${(d.extremo === 'inicio' ? 'I' : 'F') + (t.extremo === 'fin' ? 'F' : 'I')} → ${t.extremo} de «${a.name}»` : 'Suelta sobre el inicio o el fin de otra actividad';
+            tip.style.left = Math.min(e.clientX + 12, innerWidth - 260) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+        });
+        document.addEventListener('pointerup', e => {
+            const d = depDrag; if (!d) return; depDrag = null;
+            ['dep-tmp', 'drag-tip'].forEach(id => { const x = document.getElementById(id); if (x) x.remove(); });
+            if (!d.moved) return;
+            setTimeout(() => { window.__pdrag = false; }, 80);
+            const t = destinoDep(e.clientX, e.clientY);
+            if (t && t.id !== d.id) crearDependencia(d.id, d.extremo, t.id, t.extremo);
+        }, true);
+        document.addEventListener('pointercancel', () => { if (depDrag) { depDrag = null; ['dep-tmp', 'drag-tip'].forEach(id => { const x = document.getElementById(id); if (x) x.remove(); }); window.__pdrag = false; } });
         // ----- Arrastrar hitos (modo edición). En horizontal cambian de fecha (día hábil). En vertical se sueltan en otra
         // fila: sobre un nodo, el hito pasa a ese nodo; sobre una actividad, pasa al nodo de la actividad y queda ANCLADO a su
         // fin (predecesora fin-inicio). Un hito anclado que se mueve en horizontal conserva el ancla con un desfase en días

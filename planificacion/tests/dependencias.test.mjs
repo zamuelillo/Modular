@@ -207,3 +207,35 @@ test('la fecha límite sobrepasada se marca y la validación avisa', async () =>
   const ok = await ev(() => { const it = planItems().find(i => i.id === 'C2-T1'); it.limite = '2099-01-01'; refreshPlanView(); return [document.querySelector('[data-fila="a:C2-T1"] [data-limite]').classList.contains('bg-red-500'), validateData().R.filter(x => /fecha límite/.test(x.msg) && x.msg.includes(it.name)).length]; });
   assert.deepEqual(ok, [false, 0]);
 });
+
+// ---------- Task 6: crear dependencias arrastrando
+test('crearDependencia deduce el tipo de los extremos', async () => {
+  await fresh();
+  const r = await ev(() => { const o = crearDependencia('C1-T2', 'inicio', 'C2-T1', 'fin'); return [o.ok, planItems().find(i => i.id === 'C2-T1').pred]; });
+  assert.equal(r[0], true);
+  assert.deepEqual(r[1].find(p => p.id === 'C1-T2'), { id: 'C1-T2', lag: 0, tipo: 'IF' });
+  const t = await ev(() => [['fin', 'inicio'], ['inicio', 'inicio'], ['fin', 'fin']].map(([a, b]) => { crearDependencia('C1-T1', a, 'C3-A', b); const p = planItems().find(i => i.id === 'C3-A').pred.filter(x => x.id === 'C1-T1'); return [p.length, p[0].tipo || 'FI']; }));
+  assert.deepEqual(t, [[1, 'FI'], [1, 'II'], [1, 'FF']]);
+});
+test('crearDependencia rechaza ciclos', async () => {
+  await fresh();
+  const r = await ev(() => {
+    planItems().find(i => i.id === 'C2-T1').pred = [{ id: 'C1-T2', lag: 0 }];
+    const antes = JSON.stringify(planItems().find(i => i.id === 'C1-T2').pred || []);
+    const o = crearDependencia('C2-T1', 'fin', 'C1-T2', 'inicio');
+    return [o.ok, JSON.stringify(planItems().find(i => i.id === 'C1-T2').pred || []) === antes, document.body.textContent.includes('crearía una dependencia circular')];
+  });
+  assert.deepEqual(r, [false, true, true]);
+});
+test('arrastrar del asa de fin a la barra de otra actividad crea FI', async () => {
+  await fresh();
+  await ev(() => { if (!editMode) toggleMode(); openPlan(); ganttOf = treeRoots[0].id; refreshPlanView(); });
+  await page.hover('[data-fila="a:C1-T1"]');
+  const a = await page.locator('[data-id="C1-T1"][data-asa="fin"]').boundingBox();
+  const b = await page.locator('[data-id="C2-T1"][data-asa="inicio"]').boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down();
+  await page.mouse.move(a.x + 40, a.y + 30, { steps: 4 });
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 }); await page.mouse.up();
+  const r = await ev(() => { const p = (planItems().find(i => i.id === 'C2-T1').pred || []).find(x => x.id === 'C1-T1'); const out = [p, document.getElementById('act-modal').classList.contains('hidden')]; if (editMode) toggleMode(); return out; });
+  assert.deepEqual(r, [{ id: 'C1-T1', lag: 0 }, true]);
+});
