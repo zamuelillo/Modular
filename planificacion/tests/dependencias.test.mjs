@@ -171,3 +171,39 @@ test('II en bucle se rechaza como circular', async () => {
   assert.deepEqual(it.pred || [], (await ev(() => planItems().find(i => i.id === 'C1-T2').pred || [])));
   assert.equal((it.pred || []).some(p => p.id === 'C2-T1'), false);
 });
+
+// ---------- Task 5: Gantt
+const gantt = () => ev(() => { openPlan(); ganttOf = treeRoots[0].id; refreshPlanView(); });
+test('una tarea con tramos se dibuja con un bloque por tramo', async () => {
+  await fresh();
+  await conTramos('2027-03-01', T2);
+  await gantt();
+  const r = await ev(() => [...document.querySelectorAll('[data-fila="a:C2-T1"] [data-tramo]')].map(e => [e.dataset.tramo, e.title]));
+  assert.deepEqual(r.map(x => x[0]), ['t1', 't2']);
+  assert.match(r[0][1], /Diseño/); assert.match(r[1][1], /Pruebas/);
+});
+test('las líneas salen y llegan por el extremo de su tipo', async () => {
+  await fresh();
+  const r = await ev(() => {
+    const it = id => planItems().find(i => i.id === id);
+    it('C2-T1').pred = [{ id: 'C1-T2', lag: 0, tipo: 'II' }, { id: 'C1-T1', lag: 0, tipo: 'FF' }];
+    it('C3-A').pred = [{ id: 'C2-T1', lag: 0, tipo: 'IF' }, { id: 'C1-T2', lag: 0 }];
+    openPlan(); ganttOf = treeRoots[0].id; refreshPlanView();
+    const g = d => { const e = document.querySelector(`[data-dep="${d}"]`); return e && [e.dataset.tipo, e.dataset.sale, e.dataset.llega]; };
+    return [g('C1-T2>C2-T1'), g('C1-T1>C2-T1'), g('C2-T1>C3-A'), g('C1-T2>C3-A')];
+  });
+  assert.deepEqual(r, [['II', 'inicio', 'inicio'], ['FF', 'fin', 'fin'], ['IF', 'inicio', 'fin'], ['FI', 'fin', 'inicio']]);
+});
+test('la fecha límite sobrepasada se marca y la validación avisa', async () => {
+  await fresh();
+  const r = await ev(() => {
+    const it = planItems().find(i => i.id === 'C2-T1'), e = schedule(gplan()).res['C2-T1'].e;
+    it.limite = fromDay(e - 3);
+    openPlan(); ganttOf = treeRoots[0].id; refreshPlanView();
+    const m = document.querySelector('[data-fila="a:C2-T1"] [data-limite]');
+    return [!!m, m && m.classList.contains('bg-red-500'), validateData().R.filter(x => /fecha límite/.test(x.msg) && x.msg.includes(it.name)).length];
+  });
+  assert.deepEqual(r, [true, true, 1]);
+  const ok = await ev(() => { const it = planItems().find(i => i.id === 'C2-T1'); it.limite = '2099-01-01'; refreshPlanView(); return [document.querySelector('[data-fila="a:C2-T1"] [data-limite]').classList.contains('bg-red-500'), validateData().R.filter(x => /fecha límite/.test(x.msg) && x.msg.includes(it.name)).length]; });
+  assert.deepEqual(ok, [false, 0]);
+});

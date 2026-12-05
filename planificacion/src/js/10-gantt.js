@@ -97,14 +97,38 @@
             rows.forEach((x, n) => { if (!x.i) return; (x.i.pred || []).forEach(p => {
                 const q = sch.res[p.id];
                 if (!q || !(p.id in rowOf)) return;
-                const r = sch.res[x.i.id], y1 = rowOf[p.id] * RH + RH / 2, y2 = n * RH + RH / 2, x1 = pos(q.e), x2 = Math.max(pos(r.s), x1), col = q.crit && r.crit ? 'rgb(var(--c-red-500))' : 'rgb(var(--c-slate-500))';
-                lines += `<line x1="${x1}%" y1="${y1}" x2="${x1}%" y2="${y2}" style="stroke:${col}" stroke-width="1.2"/><line x1="${x1}%" y1="${y2}" x2="${x2}%" y2="${y2}" style="stroke:${col}" stroke-width="1.2"/><circle cx="${x2}%" cy="${y2}" r="2.5" style="fill:${col}"/>`;
+                // Sale del extremo de la predecesora (o de su tramo `de`) que marca el tipo y llega al de la sucesora (o de su tramo `a`):
+                // en codo; si el destino queda «detrás» del origen, rodea por el borde de la fila de destino.
+                const r = sch.res[x.i.id], t = tipoDep(p), sale = desdeInicio(t) ? 'inicio' : 'fin', llega = alFin(t) ? 'fin' : 'inicio';
+                const src = (p.de && (q.tramos || []).find(z => z.id === p.de)) || q, dst = (p.a && (r.tramos || []).find(z => z.id === p.a)) || r;
+                const y1 = rowOf[p.id] * RH + RH / 2, y2 = n * RH + RH / 2, x1 = pos(sale === 'inicio' ? src.s : src.e), x2 = pos(llega === 'inicio' ? dst.s : dst.e);
+                const col = q.crit && r.crit ? 'rgb(var(--c-red-500))' : 'rgb(var(--c-slate-500))', L = (a, b, c, d) => `<line x1="${a}%" y1="${b}" x2="${c}%" y2="${d}" style="stroke:${col}" stroke-width="1.2"/>`;
+                const directo = llega === 'inicio' ? x2 >= x1 : x2 <= x1, yb = y2 + (y1 < y2 ? -RH / 2 : RH / 2);
+                lines += `<g data-dep="${esc(p.id)}>${esc(x.i.id)}" data-tipo="${t}" data-sale="${sale}" data-llega="${llega}">`
+                    + (directo ? L(x1, y1, x1, y2) + L(x1, y2, x2, y2) : L(x1, y1, x1, yb) + L(x1, yb, x2, yb) + L(x2, yb, x2, y2))
+                    + `<circle cx="${x2}%" cy="${y2}" r="2.5" style="fill:${col}"/></g>`;
             }); });
             // % de avance al final de la parte completada de la barra (solo si es mayor que cero)
             const pctLbl = (left, width, pr) => {
                 if (!(pr > 0) || width < 3) return '';   // barras muy cortas: el % ya figura en el tooltip
                 const end = left + width * Math.min(100, pr) / 100, narrow = width * pr / 100 < 3.5;
                 return `<span class="absolute top-2 h-4 flex items-center text-[9px] font-bold pointer-events-none whitespace-nowrap" style="left:${end}%;${narrow ? 'padding-left:3px;color:rgb(var(--c-slate-300))' : 'transform:translateX(-100%);padding-right:3px;color:#fff;text-shadow:0 0 2px #000'}">${Math.round(pr)}%</span>`;
+            };
+            // Tramos dentro de la barra: un bloque por tramo (posición relativa a la barra), una raya fina por los huecos y el avance
+            // repartido sobre los días de tramo, en orden.
+            const bloquesTramos = (i, r) => {
+                const w = Math.max(pos(r.e) - pos(r.s), 0.6), rel = d => (pos(d) - pos(r.s)) / w * 100, total = r.tramos.reduce((n, t) => n + t.ef - t.es, 0);
+                let hecho = total * Math.min(100, i.pr || 0) / 100;
+                return `<div class="absolute left-0 right-0 top-1/2 border-t border-dashed ${r.crit ? 'border-red-400/70' : 'border-slate-500'} pointer-events-none"></div>` + r.tramos.map(t => {
+                    const d = t.ef - t.es, f = Math.max(0, Math.min(d, hecho)); hecho -= f;
+                    return `<div data-tramo="${esc(t.id)}" class="absolute top-0 bottom-0 rounded border ${r.crit ? 'bg-red-500/30 border-red-400' : 'bg-cyan-500/30 border-slate-600'} overflow-hidden" style="left:${rel(t.s)}%;width:${Math.max(rel(t.e) - rel(t.s), 0.6)}%" title="${esc(t.nombre)} · ${esc(fromDay(t.s))} → ${esc(fromDay(t.e - 1))} · ${d} d háb."><div class="absolute inset-y-0 left-0 ${r.crit ? 'bg-red-500' : 'bg-cyan-500'} pointer-events-none" style="width:${d ? f / d * 100 : 0}%"></div><span class="relative block px-1 text-[9px] leading-4 text-white/80 truncate pointer-events-none">${esc(t.nombre)}</span></div>`;
+                }).join('');
+            };
+            // Fecha límite: rombo pequeño al final de ese día; rojo si el fin calculado la sobrepasa
+            const marcaLimite = (i, r) => {
+                const L = toDay(i.limite || ''); if (L === null) return '';
+                const fin = i.type === 'ms' ? r.s : r.e - 1, pasa = fin > L;
+                return `<div data-limite="${esc(i.limite)}" class="absolute top-0.5 w-2 h-2 rotate-45 border border-slate-900 ${pasa ? 'bg-red-500' : 'bg-slate-400'}" style="left:calc(${pos(L + 1)}% - 4px)" title="Fecha límite ${esc(i.limite)}${pasa ? ` · se sobrepasa: acaba el ${esc(fromDay(fin))}` : ''}"></div>`;
             };
             const body = rows.map(x => {
                 if (x.n) {
@@ -127,10 +151,10 @@
                 const label = dateTxt || who ? `<span class="absolute top-2.5 text-[9px] ${r.late ? 'text-red-400' : 'text-slate-400'} whitespace-nowrap" style="${pos(ms ? r.s + 1 : r.e) > 76 && pos(r.s) > 38 ? `right:calc(${100 - pos(r.s)}% + ${ms ? 12 : 5}px)` : `left:calc(${pos(ms ? r.s + 1 : r.e)}% + ${ms ? 12 : 5}px)`}">${dateTxt}${dateTxt && who ? ' · ' : ''}${who ? '👤 ' + who : ''}</span>` : '';
                 const bar = ms
                     ? `<div ${E ? `data-msdrag="plan" data-id="${esc(i.id)}" data-d="${r.s}" ` : ''}class="absolute top-2.5 w-3 h-3 rotate-45 ${r.late ? 'bg-red-500' : r.crit ? 'bg-amber-400' : 'bg-cyan-400'} border ${ancla(i) ? 'border-white ring-1 ring-cyan-300' : 'border-slate-900'} ${E ? 'cursor-grab' : ''}" style="left:calc(${pos(r.s)}% - 6px);touch-action:none" title="${esc(i.name)} · ${esc(fromDay(r.s))}${ancla(i) ? ` · anclado a ${esc(anclaTxt(i))}` : ''}"></div>`
-                    : `<div class="absolute top-2 h-4 rounded border ${r.crit ? 'bg-red-500/30 border-red-400' : 'bg-cyan-500/30 border-slate-600'} overflow-hidden cursor-grab" data-drag="move" data-id="${esc(i.id)}" data-s="${r.s}" data-e="${r.e}" style="left:${pos(r.s)}%;width:${Math.max(pos(r.e) - pos(r.s), 0.6)}%;touch-action:none" title="${esc(i.name)} · ${esc(fromDay(r.s))} → ${esc(fromDay(r.e - 1))} · ${r.ef - r.es} d háb. · peso ${i.w ?? 1} · holgura ${r.slack} d · arrastra para mover; tira de los bordes para alargar o acortar"><div class="h-full ${r.crit ? 'bg-red-500' : 'bg-cyan-500'} pointer-events-none" style="width:${i.pr || 0}%"></div><div data-drag="l" class="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div><div data-drag="r" class="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div></div>${pctLbl(pos(r.s), Math.max(pos(r.e) - pos(r.s), 0.6), i.pr || 0)}`;
+                    : `<div class="absolute top-2 h-4 ${r.tramos ? '' : `rounded border ${r.crit ? 'bg-red-500/30 border-red-400' : 'bg-cyan-500/30 border-slate-600'} overflow-hidden`} cursor-grab" data-drag="move" data-id="${esc(i.id)}" data-s="${r.s}" data-e="${r.e}" style="left:${pos(r.s)}%;width:${Math.max(pos(r.e) - pos(r.s), 0.6)}%;touch-action:none" title="${esc(i.name)} · ${esc(fromDay(r.s))} → ${esc(fromDay(r.e - 1))} · ${r.ef - r.es} d háb. · peso ${i.w ?? 1} · holgura ${r.slack} d · arrastra para mover; tira de los bordes para alargar o acortar">${r.tramos ? bloquesTramos(i, r) : `<div class="h-full ${r.crit ? 'bg-red-500' : 'bg-cyan-500'} pointer-events-none" style="width:${i.pr || 0}%"></div>`}<div data-drag="l" class="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div><div data-drag="r" class="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div></div>${r.tramos ? '' : pctLbl(pos(r.s), Math.max(pos(r.e) - pos(r.s), 0.6), i.pr || 0)}`;
                 return `<div ${E ? `onclick="if(!window.__pdrag)openAct('${esc(i.id)}')"` : ''} class="relative flex items-center border-b border-slate-800/60 h-8 ${E ? 'cursor-pointer hover:bg-slate-800/40' : ''}" data-fila="a:${esc(i.id)}">
                     <div class="shrink-0 whitespace-nowrap text-xs ${ms ? 'text-cyan-300' : 'text-slate-300'} sticky left-0 z-10 bg-slate-900" style="width:${lw}ch;padding-left:${x.d * 10 + 12}px">${E ? `<span data-actdrag="${esc(i.id)}" class="cursor-grab select-none text-slate-500 hover:text-cyan-300 mr-1" title="Arrastra arriba o abajo para reordenar, o sobre otro nodo para llevarla allí">⠿</span>` : ''}${ms ? '◆ ' : ''}<span onclick="event.stopPropagation();goNode('${esc(i.nodeId)}')" class="cursor-pointer hover:underline" title="Ir al nodo: ${esc((globalNodes[i.nodeId] || {}).name || '')}">${esc(i.name)}</span></div>
-                    <div class="relative flex-1 h-full" data-t0="${t0}" data-tn="${t1 - t0}">${bar}${label}</div></div>`;
+                    <div class="relative flex-1 h-full" data-t0="${t0}" data-tn="${t1 - t0}">${bar}${marcaLimite(i, r)}${label}</div></div>`;
             }).join('');
             const names = new Set(sItems.flatMap(i => i.res || [])), nOver = [...names].reduce((s, n) => s + (ri[n] ? ri[n].over : 0), 0);
             const resRows = Object.entries(ri).filter(([n]) => names.has(n)).sort((a, b) => b[1].effort - a[1].effort).map(([n, o]) => `<tr class="border-t border-slate-700"><td class="py-1 pr-2 ${o.over ? 'text-red-400 font-bold' : isHire(n) ? 'text-amber-300' : isSub(n) ? 'text-violet-300' : 'text-white'}">${esc(n)}</td><td class="text-right font-mono">${o.n}</td><td class="text-right font-mono">${+o.effort.toFixed(1)} d·p</td><td class="text-right font-mono ${o.peak > 100.001 ? 'text-red-400' : ''}">${o.peak}%</td><td class="pl-3 ${o.over ? 'text-red-400' : 'text-green-400'}">${o.over ? o.over + ' día(s) en sobrecarga' : 'sin sobrecarga'}</td></tr>`).join('');

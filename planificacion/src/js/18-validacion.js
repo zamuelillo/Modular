@@ -65,6 +65,7 @@
                     (i.pred || []).forEach(p => { if (!seen[p.id]) add('error', 'Plan', '«' + i.name + '»: predecesora inexistente «' + p.id + '»', ref); if (p.id === i.id) add('error', 'Plan', '«' + i.name + '»: es predecesora de sí misma', ref); });
                     const r = sch && sch.res[i.id], ns = vDay(n.start), ne = vDay(n.due);
                     if (r && ns !== null && ne !== null && i.type === 'task' && (r.s < ns || r.e - 1 > ne)) add('warn', 'Plan', '«' + i.name + '» (' + vFmt(r.s) + ' → ' + vFmt(r.e - 1) + ') se sale de las fechas de su nodo «' + n.name + '»', ref);
+                    if (i.limite) { const L = vDay(i.limite), fin = r && (i.type === 'ms' ? r.s : r.e - 1); if (L === null) add('error', 'Plan', '«' + i.name + '»: fecha límite no válida (' + i.limite + ')', ref); else if (r && fin > L) add('warn', 'Plan', '«' + i.name + '» acaba el ' + vFmt(fin) + ', después de su fecha límite (' + vFmt(L) + ')', ref); }
                     const res = i.res || [], al = i.alloc || {}, dup = {};
                     if (i.type === 'task' && !res.length && (i.pr || 0) < 100) add('warn', 'Asignaciones', '«' + i.name + '» (' + n.name + '): sin recurso asignado', ref);
                     res.forEach(x => {
