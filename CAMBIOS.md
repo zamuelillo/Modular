@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.10 · 5 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Peticiones a V&V | **Pedir a V&V** solo se envía sobre lo publicado: si el requisito o su plan tienen cambios sin publicar, se publican antes. La petición lleva una copia del plan pedido. En la Bandeja de V&V, una petición sobre un requisito que V&V aún no tiene lo explica, en vez de quedarse sin botones |
