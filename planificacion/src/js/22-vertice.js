@@ -421,7 +421,7 @@
                         recargar: async () => { VX.mensajes = await MEN.leerMensajes(VX.io, VX.P).catch(() => []); VX.buzon.actualizar(); }, toast });
                     VX.acc.ponerBuzon(VX.buzon.boton);
                     const leerBuzon = async () => { VX.mensajes = await MEN.leerMensajes(VX.io, VX.P).catch(() => []); VX.enlaces = await ENL.leerEnlaces(VX.io, VX.P).catch(() => []); VX.buzon.actualizar(); };
-                    await leerBuzon(); setInterval(() => { if (!document.hidden) leerBuzon(); }, 8000);
+                    await leerBuzon(); VX.leerBuzon = leerBuzon;
                     await vxPrepararPBS();
                     const off = await vxReadOfficial(), d = vxDash();
                     if (off) { if (!d) vxCreateLocal(off); else { if (d !== cur()) loadDash(d.id); vxTeam(d); await vxSync(); } }
@@ -431,6 +431,10 @@
                     VX.ENL = ENL; VX.MOD = await import('../../motor/modulos.js'); VX.TRZ = await import('../../motor/interfaz/trazas.js');
                     await vxDemoTrazas(); vxIr(); vxResumenLuego();
                 } catch (e) { VX.err = (e && e.message) || String(e); VX.estado = 'error'; vxPaint(); }
-                setInterval(() => { if (!document.hidden) vxSync(); }, 6000);
+                // Sondeo común del motor: la PBS y el buzón fallan por separado y esperan más tras un error; con la pestaña oculta no lee
+                const SO = await import('../../motor/sondeo.js').catch(() => null);
+                const pbs = async () => { await vxSync(); if (VX.estado === 'error') throw new Error(VX.err || 'Error'); };
+                if (SO) VX.sondeo = SO.crearSondeo({ intervalo: 6000, tareas: [{ id: 'pbs', leer: pbs }].concat(VX.leerBuzon ? [{ id: 'buzon', leer: VX.leerBuzon }] : []) }), VX.sondeo.iniciar();
+                else setInterval(() => { if (!document.hidden) vxSync(); }, 6000);
             })();
         }

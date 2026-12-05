@@ -16,6 +16,7 @@
       ids de las operaciones aplicadas).
    ===================================================================== */
 import { clone, uid, ahora } from '../util.js';
+import { crearSondeo } from '../sondeo.js';
 
 const MAX_APLICADAS = 5000;
 
@@ -232,8 +233,17 @@ export class SincronizadorDocumento extends EventTarget {
   }
 
   // ------------------------------------------------ sondeo
-  arrancarSondeo() { this.pararSondeo(); this._sondeo = setInterval(() => { if (!this.estado.publicando) this.refrescar(); }, this.sondeo); }
-  pararSondeo() { clearInterval(this._sondeo); clearTimeout(this._timer); }
+  /* Sondeo común del motor (motor/sondeo.js): no lee con la pestaña oculta y, tras un error de lectura, espera cada vez
+     más antes de reintentar. Publicar lo pendiente no depende del sondeo. opciones: { ahora, oculto } (pruebas). */
+  arrancarSondeo(opciones = {}) {
+    this.pararSondeo();
+    this.sondeo$ = crearSondeo({ intervalo: this.sondeo, ...opciones, tareas: [{ id: 'documento', leer: async () => {
+      if (this.estado.publicando) return;
+      await this.refrescar(); if (this.estado.red === false) throw new Error(this.estado.error || 'Sin conexión con la carpeta');
+    } }] });
+    return this.sondeo$.iniciar();
+  }
+  pararSondeo() { this.sondeo$?.parar(); clearTimeout(this._timer); }
 }
 
 
