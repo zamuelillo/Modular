@@ -1,6 +1,10 @@
 # Módulo COSTES: costes, valor ganado y earned schedule
 
-Estado: **validada**; fase 1 implementada (plan `docs/superpowers/plans/2026-12-06-costes-fase1.md`).
+Estado: **validada**; fases 1 y 2 implementadas y parte de la 3 (planes `docs/superpowers/plans/2026-12-06-costes-fase1.md`
+y `docs/superpowers/plans/2026-12-06-costes-fase2-reparto.md`). Lo que queda, en «Estado por fases».
+
+> En pantalla y en los manuales la «tarifa» se llama **tasa** (cambio solo de nombre; el código, los datos y este
+> documento siguen diciendo tarifa).
 
 ## Por qué
 
@@ -16,7 +20,7 @@ propios permisos, y se amplía con **horas × tarifa**, un **catálogo de tarifa
 | 1 | EDT | Se genera de la PBS y sus actividades, con IDs estables. No hay una EDT aparte |
 | 2 | Nivel de imputación | La **actividad** (paquete de trabajo) |
 | 3 | Horas | El presupuesto en horas es **de la actividad completa**: se meten las horas que convenga (no se derivan de la dedicación) |
-| 4 | Reales | **Pendiente de definir** (origen y formato) |
+| 4 | Reales | **A mano y desde CSV**, con horas (× tarifa vigente ese día) e importes (decidido después, 6-12-2026) |
 | 5 | Quién lo ve | Solo **Administrador** y **Responsable** del módulo (y el superusuario) |
 | 6 | Moneda | Euros |
 | 7 | Cifrado | **Opcional**: se activa o desactiva en los ajustes del fichero de costes (frase de paso) |
@@ -60,8 +64,13 @@ Cada actividad tiene líneas de presupuesto de dos tipos:
 Cada línea lleva una categoría (mano de obra, material, subcontratación, viajes, otros). BAC de la actividad = suma de
 sus líneas; BAC de un nodo = suma de lo que cuelga de él.
 
-**Reparto en el tiempo (VP)**: el BAC de la actividad se reparte uniformemente en sus días hábiles planificados (con
-tramos, solo en los días de tramo, no en los huecos). La valoración de horas usa la tarifa vigente en cada día.
+**Reparto en el tiempo (VP)**, línea a línea, en los días hábiles de la actividad (calendario de Planificación; con
+tramos, solo en los días de tramo):
+- **Horas**: por igual cada día, y cada día valorado con la tarifa vigente ese día; si algún día no hay tarifa, la línea
+  queda sin importe (y la actividad y sus nodos, incompletos).
+- **Importe**: según su perfil: uniforme, al inicio, al final o en una fecha (si no es hábil, el siguiente hábil).
+- Céntimos exactos: la suma de los días es el importe de la línea. Un importe en una actividad sin fechas suma al BAC
+  pero no se reparte.
 
 ## Línea base de coste
 
@@ -69,11 +78,18 @@ Se guarda **junto a una línea base de Planificación** (mismo ID y nombre): la 
 = la línea base de medida del rendimiento (PMB). La curva VP sale de esa foto. Sin línea base, los indicadores se
 calculan contra la planificación actual (marcado como «sin línea base»).
 
-## Reales (pendiente de definir)
+- La fijan el **Administrador** o el **Responsable**; borrarla, solo el Administrador.
+- Congela las fechas y tramos de Planificación, las **líneas** de cada actividad, las **tarifas** usadas y el
+  **calendario**; su BAC se valora con sus fechas.
+- Avisos de coherencia: presupuesto cambiado (se comparan las líneas, no el BAC), alcance sin línea base, actividades
+  quitadas y línea base borrada en Planificación.
 
-Contrato mínimo previsto: `Fecha;Actividad;Persona o Perfil;Horas;Importe;Concepto`. Horas se valoran con la tarifa
-vigente; importes se toman tal cual. Incidencias de carga: actividad inexistente, persona sin tarifa, fecha fuera de
-vigencia. Origen (ERP, hoja de horas o a mano) por decidir.
+## Reales
+
+A mano o desde un CSV `Fecha;Actividad;Tipo;Categoría;Concepto;Tarifa;Horas;Importe;Referencia` (en pantalla la
+columna se llama *Tasa*; las dos valen). Horas × tarifa vigente el día del coste; importes tal cual. Volver a cargar una
+referencia la sustituye; una fila idéntica sin referencia no se duplica. Lo anotado en actividades que ya no están sale
+como huérfano.
 
 ## Valor ganado (recupera y amplía el bloque de la v60)
 
@@ -124,9 +140,20 @@ Unidad de tiempo: días hábiles del calendario de Planificación (agrupado por 
 2. Línea base de coste ligada a la de Planificación + PV en el tiempo + reales + EV, CPI/SPI, EAC/VAC/TCPI + curva S.
 3. Earned schedule + previsión de fin + cierres + techo I+D+I + compromisos de subcontratación + exportación.
 
+## Estado por fases (6-12-2026)
+
+- **Fase 1**: hecha.
+- **Fase 2**: hecha (línea base ligada a Planificación, VP por reparto diario con perfiles, reales, EV, CPI/SPI,
+  EAC/VAC/TCPI, curva S, tabla por meses).
+- **Fase 3**: hechos el earned schedule (ES, SPI(t), SV(t)), el fin previsto y los cierres mensuales. Falta:
+  - techo de gasto I+D+I;
+  - compromisos de subcontratación (importe adjudicado como coste comprometido) y contrataciones propuestas;
+  - exportación (cuadro y cierres);
+  - lo que el diseño cita y no está: técnicas de EV por paquete (0/100, 50/50, hitos), EAC alternativos y TSPI(t),
+    curva y ES por nodo, comparación del fin previsto con la ruta crítica, factor P (opcional).
+
 ## Pendiente de decidir
 
-- Origen y formato de los reales (decisión 4).
 - Si los cierres pasan a ser dinámicos (decisión 8).
 
 Plan de la fase 1: `docs/superpowers/plans/2026-12-06-costes-fase1.md`.
