@@ -66,7 +66,7 @@
                 <div class="text-[11px]">Nodo: <b>${esc(n.name)}</b></div>
                 ${pr && pr !== n ? `<div class="text-[11px]">Producto: ${esc(pr.name)}</div>` : ''}
                 <div class="text-[11px]">Resp.: ${esc(n.owner || '—')} · ${esc(n.status)} · ${pct}%</div>
-                <button onclick="goNode('${esc(id)}')" class="mt-1 text-[11px] font-bold underline">Ir al nodo ▸</button>`;
+                <div class="flex gap-3"><button onclick="goNode('${esc(id)}')" class="mt-1 text-[11px] font-bold underline">Ir al nodo ▸</button>${m.id && planItems().some(x => x.id === m.id) ? `<button data-ficha="${esc(m.id)}" onclick="hideMsBubble();openAct('${esc(m.id)}')" class="mt-1 text-[11px] font-bold underline">Ficha ▸</button>` : ''}</div>`;
             b.style.visibility = 'hidden';
             b.classList.remove('hidden');
             const r = (ev.currentTarget || ev.target).getBoundingClientRect(), bw = b.offsetWidth, bh = b.offsetHeight, cx = r.left + r.width / 2;

@@ -95,7 +95,7 @@ test('Planificación: escala de tiempos (días, semanas, meses, trimestres, ajus
   await page.cerrar();
 });
 
-test('Planificación: arrastrar hitos — de fecha, a otro nodo y anclados al fin de una actividad (con desfase o desanclados)', { timeout: 150000 }, async () => {
+test('Planificación: arrastrar hitos del nodo — de fecha, a otro nodo y anclados al fin de una actividad (con desfase o desanclados)', { timeout: 150000 }, async () => {
   const page = await pagina(E);
   await page.modulo(3, 6000);
   await page.evaluate(() => { openPlan(); }); await page.waitForTimeout(500);
@@ -107,24 +107,24 @@ test('Planificación: arrastrar hitos — de fecha, a otro nodo y anclados al fi
   const arrastrar = async (desde, a) => { if (typeof a === 'number') { await desde.evaluate(e => e.scrollIntoView({ block: 'center', inline: 'center' })); a = await centro(desde, a); } const b = await desde.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
     await page.mouse.move(b.x + b.width / 2 + 10, b.y + b.height / 2, { steps: 3 }); await page.mouse.move(a.x, a.y, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(500); };
   const centro = async (loc, dx = 0) => { const b = await loc.boundingBox(); return { x: b.x + b.width / 2 + dx, y: b.y + b.height / 2 }; };
-  // Un hito de la PBS y una actividad visibles
-  // Un rombo que se vea y quede encima en su sitio (centrado en el calendario)
-  const visible = async () => { const n = await page.locator('[data-msdrag="pbs"]').count();
-    for (let j = 0; j < n; j++) { const l = page.locator('[data-msdrag="pbs"]').nth(j); await l.evaluate(e => e.scrollIntoView({ block: 'center', inline: 'center' }));
-      if (await l.evaluate(e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e; })) return l; } };
+  // Un rombo (hito del nodo, en la fila de su nodo) que se vea y quede encima en su sitio (centrado en el calendario)
+  const visible = async () => { const n = await page.locator('[data-msdrag="plan"]').count();
+    for (let j = 0; j < n; j++) { const l = page.locator('[data-msdrag="plan"]').nth(j); await l.evaluate(e => e.scrollIntoView({ block: 'center', inline: 'center' }));
+      if (await l.evaluate(e => { const r = e.getBoundingClientRect(); return !e.closest('[data-fila^="a:"]') && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e; })) return l; } };
   const rombo = await visible();
-  const { nodo, k, titulo } = await rombo.evaluate(e => ({ nodo: e.dataset.nodo, k: +e.dataset.k, titulo: globalNodes[e.dataset.nodo].milestones[+e.dataset.k].title }));
-  // 1) En horizontal: cambia la fecha
-  const antes = await page.evaluate(([n, k]) => globalNodes[n].milestones[k].date, [nodo, k]);
+  const id = await rombo.getAttribute('data-id'), nodo = await page.evaluate(id => planItems().find(x => x.id === id).nodeId, id);
+  const fechaPbs = () => page.evaluate(([n, id]) => (globalNodes[n].milestones.find(m => m.id === id) || {}).date, [nodo, id]);
+  // 1) En horizontal: cambia la fecha (también la del hito en la PBS)
+  const antes = await fechaPbs();
   await arrastrar(rombo, await centro(rombo, 9 * 14));
-  const despues = await page.evaluate(([n, t]) => globalNodes[n].milestones.find(m => m.title === t).date, [nodo, titulo]);
+  const despues = await fechaPbs();
   assert.ok(despues > antes, `fecha ${antes} → ${despues}`);
-  // 2) Sobre una actividad: pasa a hito de la planificación anclado a su fin (soltar en otra fila: moverHito con el destino)
+  // 2) Sobre una actividad, junto a su fin (imán ±2 días): queda anclado a su fin y sigue en su nodo
   const actId = await page.evaluate(() => planItems().find(x => x.type !== 'ms').id);
-  const hito = await page.evaluate(([n, k, a]) => { const antes = new Set(planItems().map(x => x.id)), m = globalNodes[n].milestones[k], t = schedule(gplan()).res[a].e;   // soltado junto al fin (imán ±2 días)
-    moverHito({ kind: 'pbs', nodo: n, k, d: t, delta: 0, destino: 'a:' + a });
-    const i = planItems().find(x => !antes.has(x.id)); return i && { id: i.id, pred: i.pred, nodo: i.nodeId, nodoAct: planItems().find(x => x.id === a).nodeId, quedan: globalNodes[n].milestones.includes(m) }; }, [nodo, k, actId]);
-  assert.ok(hito, 'el hito pasa a la planificación'); assert.deepEqual(hito.pred, [{ id: actId, lag: 0 }]); assert.equal(hito.nodo, hito.nodoAct); assert.equal(hito.quedan, false);
+  const hito = await page.evaluate(([id, a]) => { const t = schedule(gplan()).res[a].e;
+    moverHito({ kind: 'plan', id, d: t, delta: 0, destino: 'a:' + a });
+    const i = planItems().find(x => x.id === id); return { id, pred: i.pred, nodo: i.nodeId, enPbs: globalNodes[i.nodeId].milestones.some(m => m.id === id) }; }, [id, actId]);
+  assert.deepEqual(hito.pred, [{ id: actId, lag: 0 }]); assert.equal(hito.nodo, nodo); assert.equal(hito.enPbs, true);
   // 3) Anclado y movido a la derecha: conserva el ancla con desfase
   const rp = page.locator(`[data-msdrag="plan"][data-id="${hito.id}"]`); await rp.evaluate(e => e.scrollIntoView({ block: 'center', inline: 'center' }));
   await arrastrar(rp, 9 * 14);
@@ -136,17 +136,17 @@ test('Planificación: arrastrar hitos — de fecha, a otro nodo y anclados al fi
   const p4 = await page.evaluate(id => { const i = planItems().find(x => x.id === id); return { pred: i.pred, start: i.start }; }, hito.id);
   assert.deepEqual(p4.pred, []); assert.match(p4.start, /^\d{4}-\d{2}-\d{2}$/);
   // 4b) Soltado en mitad de la barra de una actividad: queda en esa fecha, en su fila y sin ancla; después del fin, anclado con desfase
-  const mitad = await page.evaluate(([id, a]) => { const q = schedule(gplan()).res[a], d = nextWork(Math.round((q.s + q.e) / 2));
+  const mitad = await page.evaluate(([id, a, nodo0]) => { const q = schedule(gplan()).res[a], d = nextWork(Math.round((q.s + q.e) / 2));
     moverHito({ kind: 'plan', id, d, delta: 0, destino: 'a:' + a }); const i = planItems().find(x => x.id === id);
-    const r1 = { pred: i.pred, start: i.start, d: fromDay(d), s: fromDay(schedule(gplan()).res[id].s), nodo: i.nodeId === planItems().find(x => x.id === a).nodeId };
-    moverHito({ kind: 'plan', id, d: nextWork(q.e + 10), delta: 0, destino: 'a:' + a }); return { r1, r2: planItems().find(x => x.id === id).pred }; }, [hito.id, actId]);
-  assert.deepEqual(mitad.r1.pred, []); assert.equal(mitad.r1.start, mitad.r1.d); assert.equal(mitad.r1.s, mitad.r1.d, 'se queda donde se suelta'); assert.ok(mitad.r1.nodo);
+    const r1 = { pred: i.pred, start: i.start, d: fromDay(d), s: fromDay(schedule(gplan()).res[id].s), nodo: i.nodeId === nodo0 };
+    moverHito({ kind: 'plan', id, d: nextWork(q.e + 10), delta: 0, destino: 'a:' + a }); return { r1, r2: planItems().find(x => x.id === id).pred }; }, [hito.id, actId, nodo]);
+  assert.deepEqual(mitad.r1.pred, []); assert.equal(mitad.r1.start, mitad.r1.d); assert.equal(mitad.r1.s, mitad.r1.d, 'se queda donde se suelta'); assert.ok(mitad.r1.nodo, 'antes del fin: fecha fija y sigue en su nodo');
   assert.equal(mitad.r2.length, 1); assert.ok(mitad.r2[0].lag >= 5, 'después del fin: anclado con desfase ' + JSON.stringify(mitad.r2));
   await page.evaluate(id => desanclarHito(id), hito.id);
   // 5) Sobre otro nodo: el hito pasa a ese nodo
   const otro = await page.evaluate(id => { const i = planItems().find(x => x.id === id), o = Object.keys(globalNodes).find(k => k !== i.nodeId);
     moverHito({ kind: 'plan', id, d: toDay(i.start), delta: 0, destino: 'n:' + o }); return o; }, hito.id);
-  assert.equal(await page.evaluate(id => planItems().find(x => x.id === id).nodeId, hito.id), otro);
+  assert.deepEqual(await page.evaluate(([id, o]) => [planItems().find(x => x.id === id).nodeId, globalNodes[o].milestones.some(m => m.id === id)], [hito.id, otro]), [otro, true]);
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });

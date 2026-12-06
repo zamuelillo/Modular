@@ -155,7 +155,8 @@
             if (item.tk) { if (!res.some(r => !isHire(r) && !isSub(r))) item.sinRec = true; else delete item.sinRec; }
             const arr = nodeItems(nodeId);
             if (old) arr[arr.indexOf(old)] = item; else arr.push(item);
-            if (item.tk && itemToTask(item)) commitTaskEdits(); else dbSave();
+            if (type === 'ms' && !old && globalNodes[nodeId]) globalNodes[nodeId].milestones.push({ id, title: name, date: '' });   // el hito nuevo es un hito del nodo
+            if (item.tk && itemToTask(item)) commitTaskEdits(); else if (type === 'ms' && itemToMs(item)) commitTaskEdits(); else dbSave();
             closeAct(); refreshPlanView();
         }
         function delAct() {
@@ -168,9 +169,11 @@
                 });
                 return;
             }
+            const h = it && it.type === 'ms' && msOf(it); if (h) h.n.milestones.splice(h.k, 1);   // el hito es del nodo: se borra también en la PBS
             Object.keys(nodePlans()).forEach(nid => { nodePlans()[nid] = nodePlans()[nid].filter(x => x.id !== id); });
             planItems().forEach(i => { i.pred = (i.pred || []).filter(p => p.id !== id); });
-            dbSave(); closeAct(); refreshPlanView();
+            if (h) commitTaskEdits(); else dbSave();
+            closeAct(); refreshPlanView();
         }
 
         // ----- Generar actividades desde las tareas de la PBS o importar un CSV, para un nodo
@@ -482,7 +485,7 @@
                 if (o.it) { Object.assign(o.it, cambios); if (res.length) { o.it.res = res; o.it.alloc = alloc; } ids.set(o, o.it); }
                 else { const it = { id: nextItemId(o.ms ? 'ms' : 'task'), type: o.ms ? 'ms' : 'task', ...cambios, pred: [], res, alloc, w: 1 }; nodeItems(nodo).push(it); planItems(); ids.set(o, it); }
             });
-            an.ops.forEach(o => { const it = ids.get(o); it.pred = o.pred.map(p => { const x = { id: ids.get(p.q).id, lag: p.lag }; if (p.tipo !== 'FI') x.tipo = p.tipo; return x; }); if (it.tk && itemToTask(it)) tareas = true; });
+            an.ops.forEach(o => { const it = ids.get(o); it.pred = o.pred.map(p => { const x = { id: ids.get(p.q).id, lag: p.lag }; if (p.tipo !== 'FI') x.tipo = p.tipo; return x; }); if (it.tk && itemToTask(it)) tareas = true; else if (it.type === 'ms') { itemToMs(it); tareas = true; } });
             if (an.fest.length) {
                 const csv = ((d.calendar && d.calendar.csv) || '').trim();
                 d.calendar = { csv: (csv || 'Date;Name;Type') + '\n' + an.fest.map(e => `${fromDay(e.d)};${String(e.name).replace(/[;\n]/g, ' ')};${e.lab ? 'Workday' : 'Holiday'}`).join('\n') };

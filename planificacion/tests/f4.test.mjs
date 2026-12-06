@@ -94,7 +94,7 @@ test('importación guiada: CSV con errores no deja importar; CSV válido crea un
   await page.click('#wiz-foot button:has-text("Importar")');
   await page.waitForTimeout(300);
   const r = await page.evaluate(() => [DB.list.length, cur().title, Object.keys(globalNodes).length, planItems().length, DB.wizard]);
-  assert.deepEqual(r, [n0 + 1, 'Importado de prueba', 5, 4, null]);
+  assert.deepEqual(r, [n0 + 1, 'Importado de prueba', 5, 5, null]);   // 3 tareas, la actividad de C3 y el hito «Hito final» (2.0.19: los hitos del nodo están en la planificación)
   assert.deepEqual(page.errors, []);
   await close();
 });

@@ -374,11 +374,190 @@ test('la ficha de una tarea se abre desde la vista del nodo (en visualización, 
   await fresh();
   await conHito([{ id: 'C2-T1', lag: 0 }]);
   const r = await ev(() => {
-    if (editMode) toggleMode(); goNode('C2');
+    commitTaskEdits(); if (editMode) toggleMode(); goNode('C2');   // el hito de la planificación es un hito del nodo
     const b = document.querySelector('[data-ficha="C2-T1"]'), h = document.querySelector('[data-ficha="H9"]'); if (!b) return 'sin botón';
     b.click(); const m = document.getElementById('act-modal');
     const out = [!m.classList.contains('hidden'), document.getElementById('ac-name').disabled, document.getElementById('act-save').classList.contains('hidden'), !!h];
     closeAct(); return out;
   });
   assert.deepEqual(r, [true, true, true, true]);
+});
+
+// ---------- 2.0.19: enlaces desde y hacia tramos intermedios, tramos que se arrastran y se fusionan, hitos del nodo
+const T3 = [{ id: 't1', nombre: 'Diseño', dur: 3, hueco: 0 }, { id: 't2', nombre: 'Montaje', dur: 2, hueco: 3 }, { id: 't3', nombre: 'Ensayo', dur: 2, hueco: 3 }];
+const tramosDeC2 = () => ev(() => { const it = planItems().find(i => i.id === 'C2-T1'), r = schedule(gplan()).res['C2-T1']; return { start: it.start, dur: it.dur, tramos: (it.tramos || null) && it.tramos.map(t => [t.id, t.nombre, t.dur, t.hueco]), fechas: (r.tramos || []).map(t => [fromDay(t.s), fromDay(t.e - 1)]) }; });
+test('cada tramo tiene sus asas; las de los extremos de la tarea son las de la tarea entera', async () => {
+  await fresh(); await conTramos('2027-03-01', T3);
+  const r = await ev(() => { if (!editMode) toggleMode(); openPlan(); ganttOf = treeRoots[0].id; refreshPlanView(); const a = [...document.querySelectorAll('[data-asa][data-id="C2-T1"]')].map(e => e.dataset.asa + ':' + (e.dataset.tr || '')); toggleMode(); return a; });
+  assert.deepEqual(r, ['inicio:', 'fin:t1', 'inicio:t2', 'fin:t2', 'inicio:t3', 'fin:']);
+});
+test('crearDependencia desde o hacia un tramo intermedio guarda de / a', async () => {
+  await fresh(); await conTramos('2027-03-01', T3);
+  const r = await ev(() => {
+    crearDependencia('C2-T1', 'fin', 'C3-A', 'inicio', 't2');
+    crearDependencia('C1-T2', 'fin', 'C2-T1', 'inicio', null, 't3');
+    crearDependencia('C2-T1', 'inicio', 'C3-A', 'inicio', 't1');   // inicio del primer tramo = inicio de la tarea
+    const p = id => JSON.parse(JSON.stringify(planItems().find(i => i.id === id).pred));
+    return [p('C3-A'), p('C2-T1').find(x => x.id === 'C1-T2')];
+  });
+  assert.deepEqual(r, [[{ id: 'C2-T1', lag: 0, tipo: 'II' }], { id: 'C1-T2', lag: 0, a: 't3' }]);
+});
+test('arrastrar desde el asa de fin de un tramo intermedio crea la dependencia desde ese tramo', async () => {
+  await fresh(); await conTramos('2027-03-01', T3);
+  await ev(() => { if (!editMode) toggleMode(); openPlan(); ganttOf = treeRoots[0].id; refreshPlanView(); });
+  await page.hover('[data-fila="a:C2-T1"]');
+  const a = await page.locator('[data-id="C2-T1"][data-asa="fin"][data-tr="t2"]').boundingBox();
+  await page.hover('[data-fila="a:C3-A"]');
+  const b = await page.locator('[data-id="C3-A"][data-asa="inicio"]').boundingBox();
+  await page.hover('[data-fila="a:C2-T1"]');
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down();
+  await page.mouse.move(a.x + 30, a.y + 20, { steps: 4 });
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 }); await page.mouse.up();
+  const r = await ev(() => { const p = planItems().find(i => i.id === 'C3-A').pred; if (editMode) toggleMode(); return JSON.parse(JSON.stringify(p)); });
+  assert.deepEqual(r, [{ id: 'C2-T1', lag: 0, de: 't2' }]);
+});
+test('mover un tramo cambia sus huecos con el anterior y el siguiente; los demás no se mueven', async () => {
+  await fresh(); await conTramos('2027-03-01', T3);
+  await ev(() => moverTramo('C2-T1', 't2', 1));
+  assert.deepEqual(await tramosDeC2(), { start: '2027-03-01', dur: 13, tramos: [['t1', 'Diseño', 3, 0], ['t2', 'Montaje', 2, 4], ['t3', 'Ensayo', 2, 2]], fechas: [['2027-03-01', '2027-03-03'], ['2027-03-10', '2027-03-11'], ['2027-03-16', '2027-03-17']] });
+});
+test('mover el primer tramo cambia el inicio de la tarea sin mover los demás', async () => {
+  await fresh(); await conTramos('2027-03-01', T3);
+  await ev(() => moverTramo('C2-T1', 't1', 2));
+  const r = await tramosDeC2();
+  assert.deepEqual([r.start, r.tramos.map(t => t[3]), r.fechas], ['2027-03-03', [0, 1, 3], [['2027-03-03', '2027-03-05'], ['2027-03-09', '2027-03-10'], ['2027-03-16', '2027-03-17']]]);
+});
+test('un tramo que se solapa con el anterior se fusiona con él (nombre del primero)', async () => {
+  await fresh(); await conTramos('2027-03-01', T3);
+  await ev(() => moverTramo('C2-T1', 't2', -4));
+  assert.deepEqual((await tramosDeC2()).tramos, [['t1', 'Diseño', 4, 0], ['t3', 'Ensayo', 2, 7]]);
+});
+test('un tramo que se solapa con el siguiente se fusiona y las dependencias del absorbido pasan al fusionado', async () => {
+  await fresh(); await conTramos('2027-03-01', T3);
+  const r = await ev(() => {
+    planItems().find(i => i.id === 'C3-A').pred = [{ id: 'C2-T1', lag: 0, de: 't3' }];
+    planItems().find(i => i.id === 'C2-T1').pred = [{ id: 'C1-T2', lag: 0, a: 't3' }];
+    moverTramo('C2-T1', 't2', 4);
+    return [planItems().find(i => i.id === 'C3-A').pred[0].de, planItems().find(i => i.id === 'C2-T1').pred[0].a];
+  });
+  assert.deepEqual((await tramosDeC2()).tramos, [['t1', 'Diseño', 3, 0], ['t2', 'Montaje', 3, 7]]);
+  assert.deepEqual(r, ['t2', 't2']);
+});
+test('si al fusionar queda un solo tramo, la tarea vuelve a ser continua', async () => {
+  await fresh(); await conTramos('2027-03-01', T2);
+  const r = await ev(() => { planItems().find(i => i.id === 'C3-A').pred = [{ id: 'C2-T1', lag: 0, de: 't2' }]; moverTramo('C2-T1', 't2', -5); return JSON.parse(JSON.stringify(planItems().find(i => i.id === 'C3-A').pred)); });
+  const t = await tramosDeC2();
+  assert.deepEqual([t.tramos, t.dur, r], [null, 5, [{ id: 'C2-T1', lag: 0 }]]);
+});
+test('arrastrar un tramo en el Gantt lo mueve sin mover la tarea', async () => {
+  await fresh(); await conTramos('2027-03-01', T3);
+  await ev(() => { if (!editMode) toggleMode(); openPlan(); ganttOf = treeRoots[0].id; refreshPlanView(); });
+  const b = await page.locator('[data-fila="a:C2-T1"] [data-tramo="t2"]').boundingBox();
+  const ppd = await ev(() => { const w = document.querySelector('[data-fila="a:C2-T1"] [data-tn]'); return w.getBoundingClientRect().width / +w.dataset.tn; });
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 + ppd * 0.5, b.y + b.height / 2, { steps: 3 });
+  await page.mouse.move(b.x + b.width / 2 + ppd * 1.1, b.y + b.height / 2, { steps: 3 }); await page.mouse.up();
+  await ev(() => { if (editMode) toggleMode(); });
+  const r = await tramosDeC2();
+  assert.deepEqual([r.start, r.tramos.map(t => t[3])], ['2027-03-01', [0, 4, 2]]);
+});
+
+const hitoDe = (nodo, id) => ev(([nodo, id]) => { const m = globalNodes[nodo].milestones.find(x => x.id === id); return m ? { title: m.title, date: m.date } : null; }, [nodo, id]);
+test('los hitos de la PBS son hitos de la planificación (uno solo por hito)', async () => {
+  await fresh();
+  const r = await ev(() => { const m = globalNodes.P1.milestones[0], it = planItems().find(i => i.id === m.id); return it && [it.type, it.nodeId, it.name, it.start, !!it.mk]; });
+  assert.deepEqual(r, ['ms', 'P1', 'Hito final', '2027-06-30', true]);
+});
+test('un hito creado en la planificación aparece en los hitos del nodo', async () => {
+  await fresh();
+  await ev(() => { nodeItems('C2').push({ id: 'H9', nodeId: 'C2', type: 'ms', name: 'Kick-off', start: '2027-04-01', dur: 0, pred: [], res: [], pr: 0, w: 1 }); commitTaskEdits(); });
+  assert.deepEqual(await hitoDe('C2', 'H9'), { title: 'Kick-off', date: '2027-04-01' });
+  assert.equal(await ev(() => planItems().filter(i => i.id === 'H9').length), 1);
+});
+test('un hito anclado lleva su fecha a la PBS; cambiar la fecha en la PBS lo desancla', async () => {
+  await fresh();
+  await ev(() => { nodeItems('C2').push({ id: 'H9', nodeId: 'C2', type: 'ms', name: 'Kick-off', start: '', dur: 0, pred: [{ id: 'C2-T1', lag: 0 }], res: [], pr: 0, w: 1 }); commitTaskEdits(); });
+  assert.deepEqual(await hitoDe('C2', 'H9'), { title: 'Kick-off', date: '2027-03-12' });
+  const r = await ev(() => { setMilestone('C2', globalNodes.C2.milestones.findIndex(m => m.id === 'H9'), 'date', '2027-05-03'); const h = planItems().find(i => i.id === 'H9'); return [h.pred, h.start]; });
+  assert.deepEqual(r, [[], '2027-05-03']);
+});
+test('borrar el hito en la PBS lo quita de la planificación, y borrarlo en la planificación lo quita de la PBS', async () => {
+  await fresh();
+  const r = await ev(() => {
+    nodeItems('C2').push({ id: 'H9', nodeId: 'C2', type: 'ms', name: 'Kick-off', start: '2027-04-01', dur: 0, pred: [], res: [], pr: 0, w: 1 });
+    nodeItems('C3').find(i => i.id === 'C3-A').pred = [{ id: 'H9', lag: 0 }]; commitTaskEdits();
+    delMilestone('C2', globalNodes.C2.milestones.findIndex(m => m.id === 'H9'));
+    const a = [planItems().some(i => i.id === 'H9'), planItems().find(i => i.id === 'C3-A').pred.length];
+    const id = globalNodes.P1.milestones[0].id; openAct(id); delAct();
+    return [...a, globalNodes.P1.milestones.length, planItems().some(i => i.id === id)];
+  });
+  assert.deepEqual(r, [false, 0, 0, false]);
+});
+test('el hito sigue siendo el mismo al recargar la PBS (se reconoce por su nombre en el nodo)', async () => {
+  await fresh();
+  const r = await ev(() => {
+    nodeItems('C2').push({ id: 'H9', nodeId: 'C2', type: 'ms', name: 'Kick-off', start: '', dur: 0, pred: [{ id: 'C2-T1', lag: 2 }], res: [], pr: 0, w: 1 }); commitTaskEdits();
+    globalNodes.C2.milestones.forEach(m => delete m.id); syncTaskPlan(false);
+    return [globalNodes.C2.milestones[0].id, JSON.parse(JSON.stringify(planItems().find(i => i.id === 'H9').pred))];
+  });
+  assert.deepEqual(r, ['H9', [{ id: 'C2-T1', lag: 2 }]]);
+});
+test('los hitos no tienen fila propia: el rombo va en la fila de su nodo, y las líneas llegan a él', async () => {
+  await fresh();
+  const r = await ev(() => {
+    nodeItems('C2').push({ id: 'H9', nodeId: 'C2', type: 'ms', name: 'Kick-off', start: '', dur: 0, pred: [{ id: 'C2-T1', lag: 0 }], res: [], pr: 0, w: 1 }); commitTaskEdits();
+    openPlan(); ganttOf = treeRoots[0].id; refreshPlanView();
+    const filas = [...document.querySelectorAll('[data-fila]')].map(f => f.dataset.fila), k = filas.indexOf('n:C2'), c = document.querySelector('[data-dep="C2-T1>H9"] circle');
+    return [filas.includes('a:H9'), !!document.querySelector('[data-fila="n:C2"] [data-hito="H9"]'), !!document.querySelector(`[data-fila="n:P1"] [data-hito="${globalNodes.P1.milestones[0].id}"]`), document.querySelectorAll('[data-msdrag="pbs"]').length, c && +c.getAttribute('cy') === k * 32 + 16];
+  });
+  assert.deepEqual(r, [false, true, true, 0, true]);
+});
+test('con línea base, el rombo base va en la fila del nodo, más abajo, y el desvío del hito en su tooltip', async () => {
+  await fresh();
+  const r = await ev(() => {
+    nodeItems('C2').push({ id: 'H9', nodeId: 'C2', type: 'ms', name: 'Kick-off', start: '', dur: 0, pred: [{ id: 'C2-T1', lag: 0 }], res: [], pr: 0, w: 1 }); commitTaskEdits();
+    openPlan(); ganttOf = treeRoots[0].id; elegirLineaBase(guardarLineaBase('LB'));
+    planItems().find(i => i.id === 'H9').pred[0].lag = 3; commitTaskEdits(); refreshPlanView();
+    const h = document.querySelector('[data-fila="n:C2"] [data-hito="H9"]'), lb = document.querySelector('[data-fila="n:C2"] [data-lb]');
+    return [!!lb && lb.getBoundingClientRect().top > h.getBoundingClientRect().top, /Desvío: \+3/.test(h.title)];
+  });
+  assert.deepEqual(r, [true, true]);
+});
+test('soltar un hito en una actividad: a partir del fin se ancla y sigue en su nodo; antes del fin, fecha fija', async () => {
+  await fresh();
+  const r = await ev(() => {
+    nodeItems('C2').push({ id: 'H9', nodeId: 'C2', type: 'ms', name: 'Kick-off', start: '2027-04-01', dur: 0, pred: [], res: [], pr: 0, w: 1 }); commitTaskEdits();
+    const fin = schedule(gplan()).res['C1-T2'].e - 1, d0 = schedule(gplan()).res.H9.s;
+    moverHito({ kind: 'plan', id: 'H9', d: d0, delta: fin + 3 - d0, destino: 'a:C1-T2' });   // lunes 1 de marzo: 1 día hábil tras el fin
+    const h = planItems().find(i => i.id === 'H9'), a = [h.nodeId, JSON.parse(JSON.stringify(h.pred)), globalNodes.C2.milestones.some(m => m.id === 'H9')];
+    moverHito({ kind: 'plan', id: 'H9', d: schedule(gplan()).res.H9.s, delta: -14, destino: 'a:C1-T2' });
+    const b = planItems().find(i => i.id === 'H9'); return [a, [b.nodeId, b.pred, b.start]];
+  });
+  assert.deepEqual(r, [['C2', [{ id: 'C1-T2', lag: 0 }], true], ['C2', [], '2027-02-12']]);
+});
+test('soltar un hito en la fila de otro nodo lo lleva a ese nodo, también en la PBS', async () => {
+  await fresh();
+  const r = await ev(() => {
+    nodeItems('C2').push({ id: 'H9', nodeId: 'C2', type: 'ms', name: 'Kick-off', start: '2027-04-01', dur: 0, pred: [], res: [], pr: 0, w: 1 }); commitTaskEdits();
+    moverHito({ kind: 'plan', id: 'H9', d: schedule(gplan()).res.H9.s, delta: 0, destino: 'n:C1' });
+    return [planItems().find(i => i.id === 'H9').nodeId, globalNodes.C1.milestones.map(m => m.id), globalNodes.C2.milestones.length];
+  });
+  assert.deepEqual(r, ['C1', ['H9'], 0]);
+});
+test('arrastrar el rombo en la fila del nodo cambia la fecha del hito', async () => {
+  await fresh();
+  await ev(() => { if (!editMode) toggleMode(); openPlan(); ganttOf = treeRoots[0].id; refreshPlanView(); });
+  const id = await ev(() => globalNodes.P1.milestones[0].id);
+  const b = await page.locator(`[data-fila="n:P1"] [data-hito="${id}"]`).boundingBox();
+  const ppd = await ev(() => { const w = document.querySelector('[data-fila="n:P1"] [data-tn]'); return w.getBoundingClientRect().width / +w.dataset.tn; });
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 + ppd * 3, b.y + b.height / 2, { steps: 4 });
+  await page.mouse.move(b.x + b.width / 2 + ppd * 5, b.y + b.height / 2, { steps: 4 }); await page.mouse.up();
+  await ev(() => { if (editMode) toggleMode(); });
+  assert.deepEqual(await hitoDe('P1', id), { title: 'Hito final', date: '2027-07-05' });   // 30 jun (mié) + 5 días = 5 jul (lun)
+});
+test('la vista del nodo tiene la ficha de cada hito', async () => {
+  await fresh();
+  const r = await ev(() => { if (editMode) toggleMode(); goNode('P1'); const id = globalNodes.P1.milestones[0].id; return [!!document.querySelector(`[data-ficha="${id}"]`), document.body.textContent.split('Hito final').length > 1]; });
+  assert.deepEqual(r, [true, true]);
 });

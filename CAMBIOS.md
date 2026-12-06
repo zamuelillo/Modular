@@ -2,6 +2,14 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Planificación: dependencias desde y hacia tramos intermedios | Con tramos, cada tramo tiene sus asas de inicio y fin en el Gantt. Una dependencia arrastrada desde un tramo o hasta un tramo sale o llega a ese tramo, y la línea sale o llega a su extremo |
+| Planificación: mover tramos arrastrando | Mover un tramo cambia su hueco con el anterior y el siguiente; los demás no se mueven. Si se solapa o se toca con otro, se fusionan con el nombre del primero, y las dependencias del absorbido pasan al fusionado. Si queda uno solo, la tarea vuelve a ser continua. La tarea entera se mueve por la raya entre tramos |
+| Planificación: hitos del nodo | Los hitos de la PBS y los de la planificación son lo mismo: cada hito es de un nodo, con fecha fija o anclado a una tarea, y la fecha de un hito anclado se escribe en la PBS. Los hitos que solo estaban en la planificación pasan a los hitos de su nodo |
+| Planificación: hitos sin fila propia | El rombo va en la fila de su nodo y las dependencias llegan a él. Con línea base, el rombo base va en la misma fila, más abajo, y el desvío sale en el tooltip. Al soltar un hito sobre una actividad sigue en su nodo: a partir del fin queda anclado y antes del fin, con fecha fija. Cada hito tiene «FICHA ›» en la vista del nodo y en su bocadillo |
+| Planificación: ruta crítica | Un hito con fecha fija y sin predecesoras ya no alarga el proyecto ni es crítico si nada depende de él |
+
 ## 2.0.18 · 6 de diciembre de 2026
 
 | Tema | Cambio |

@@ -32,27 +32,27 @@
                 if (n !== scope && !visible(n)) return;   // productos desactivados: fuera del Gantt en visualización (salvo si se abre el propio producto)
                 const its = nodePlans()[n.id] || [], hid = planCollapsed.has(n.id);
                 if (vis) rows.push({ n, d, has: !!(its.length || n.children.length) });
-                its.forEach(i => { allI.push(i); if (vis && !hid) rows.push({ i, d: d + 1 }); });
+                its.forEach(i => { allI.push(i); if (vis && !hid && i.type !== 'ms') rows.push({ i, d: d + 1 }); });   // los hitos van en la fila de su nodo
                 n.children.forEach(c => walk(c, d + 1, vis && !hid));
             };
             (scope ? [scope] : treeRoots).forEach(n => walk(n, 0, true));
-            const sItems = allI;
+            const sItems = allI.filter(conFecha);   // un hito sin fecha ni predecesoras no se dibuja
             const LB = lineaBaseActiva();   // con línea base activa: mitad superior la barra actual, inferior la línea base
-            const sp = {};
+            const sp = {}, hitosDe = n => (nodePlans()[n.id] || []).filter(i => i.type === 'ms' && conFecha(i));
             const span = n => {
                 let a = Infinity, b = -Infinity;
-                (nodePlans()[n.id] || []).forEach(i => { const r = sch.res[i.id]; a = Math.min(a, r.s); b = Math.max(b, i.type === 'ms' ? r.s + 1 : r.e); });
+                (nodePlans()[n.id] || []).filter(conFecha).forEach(i => { const r = sch.res[i.id]; a = Math.min(a, r.s); b = Math.max(b, i.type === 'ms' ? r.s + 1 : r.e); });
                 n.children.filter(c => c === scope || visible(c)).forEach(c => { const s = span(c); if (s) { a = Math.min(a, s.a); b = Math.max(b, s.b); } });
                 return (sp[n.id] = a === Infinity ? null : { a, b });
             };
             (scope ? [scope] : treeRoots).forEach(span);
             const pts = [];
             rows.forEach(x => {
-                if (x.i) { const r = sch.res[x.i.id]; pts.push(r.s, x.i.type === 'ms' ? r.s + 1 : r.e); return; }
+                if (x.i) { const r = sch.res[x.i.id]; pts.push(r.s, r.e); return; }
                 const s = sp[x.n.id], a = toDay(x.n.start), b = toDay(x.n.due);
                 if (s) pts.push(s.a, s.b);
                 if (a !== null && b !== null) pts.push(a, b + 1);
-                x.n.milestones.forEach(m => { const t = toDay(m.date); if (t !== null) pts.push(t, t + 1); });
+                hitosDe(x.n).forEach(i => { const t = sch.res[i.id].s; pts.push(t, t + 1); });
             });
             const tb = (c) => `px-3 py-2 rounded border ${c || 'border-slate-600 text-slate-200'} hover:bg-slate-700 text-xs font-bold`;
             const sc = sid ? `'${sid}'` : "''";
@@ -95,9 +95,9 @@
             const grid = shade + ticks.map(x => `<div class="absolute top-0 bottom-0 w-px bg-slate-800" style="left:${pos(x.t)}%"></div>`).join('')
                 + (now > t0 && now < t1 ? `<div class="absolute top-0 bottom-0 w-px bg-red-500/70" style="left:${pos(now)}%" title="Hoy"></div>` : '');
             const rowOf = {};
-            rows.forEach((x, n) => { if (x.i) rowOf[x.i.id] = n; });
+            rows.forEach((x, n) => { if (x.i) rowOf[x.i.id] = n; else hitosDe(x.n).forEach(i => { rowOf[i.id] = n; }); });
             let lines = '';
-            rows.forEach((x, n) => { if (!x.i) return; (x.i.pred || []).forEach(p => {
+            sItems.filter(i => i.id in rowOf).forEach(i => { const x = { i }, n = rowOf[i.id]; (i.pred || []).forEach(p => {
                 const q = sch.res[p.id];
                 if (!q || !(p.id in rowOf)) return;
                 // Sale del extremo de la predecesora (o de su tramo `de`) que marca el tipo y llega al de la sucesora (o de su tramo `a`):
@@ -124,7 +124,7 @@
                 let hecho = total * Math.min(100, i.pr || 0) / 100;
                 return `<div class="absolute left-0 right-0 top-1/2 border-t border-dashed ${r.crit ? 'border-red-400/70' : 'border-slate-500'} pointer-events-none"></div>` + r.tramos.map(t => {
                     const d = t.ef - t.es, f = Math.max(0, Math.min(d, hecho)); hecho -= f;
-                    return `<div data-tramo="${esc(t.id)}" class="absolute top-0 bottom-0 rounded border ${r.crit ? 'bg-red-500/30 border-red-400' : 'bg-cyan-500/30 border-slate-600'} overflow-hidden" style="left:${rel(t.s)}%;width:${Math.max(rel(t.e) - rel(t.s), 0.6)}%" title="${esc(t.nombre)} · ${esc(fromDay(t.s))} → ${esc(fromDay(t.e - 1))} · ${d} d háb."><div class="absolute inset-y-0 left-0 ${r.crit ? 'bg-red-500' : 'bg-cyan-500'} pointer-events-none" style="width:${d ? f / d * 100 : 0}%"></div></div>`;
+                    return `<div data-tramo="${esc(t.id)}"${E ? ' data-drag="tramo"' : ''} class="absolute top-0 bottom-0 rounded border ${r.crit ? 'bg-red-500/30 border-red-400' : 'bg-cyan-500/30 border-slate-600'} overflow-hidden" style="left:${rel(t.s)}%;width:${Math.max(rel(t.e) - rel(t.s), 0.6)}%" title="${esc(t.nombre)} · ${esc(fromDay(t.s))} → ${esc(fromDay(t.e - 1))} · ${d} d háb.${E ? ' · arrastra para mover el tramo (si toca a otro, se fusionan)' : ''}"><div class="absolute inset-y-0 left-0 ${r.crit ? 'bg-red-500' : 'bg-cyan-500'} pointer-events-none" style="width:${d ? f / d * 100 : 0}%"></div></div>`;
                 }).join('');
             };
             // Línea base: barra gris en la mitad inferior (por tramos si los tenía); desvío del fin en la columna del nombre
@@ -140,12 +140,21 @@
                 return `<span data-desvio="${v}" class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-mono ${cls}" title="${v === 'nueva' ? 'No estaba en la línea base' : 'Fin respecto a la línea base, en días hábiles'}">${v === 'nueva' ? 'nueva' : v > 0 ? '+' + v : v}</span>`;
             };
             // Asas para crear dependencias arrastrando (modo edición): una a cada extremo de la barra, visibles al pasar por la fila
-            const asas = (i, r) => ['inicio', 'fin'].map(x => `<div data-asa="${x}" data-id="${esc(i.id)}" onclick="event.stopPropagation()" class="absolute top-[11px] w-2.5 h-2.5 rounded-full border border-cyan-300 bg-slate-900 opacity-0 group-hover:opacity-100 hover:bg-cyan-400 cursor-crosshair z-20" style="left:calc(${pos(x === 'inicio' ? r.s : r.e)}% ${x === 'inicio' ? '- 13px' : '+ 3px'});touch-action:none" title="Arrastra hasta el inicio o el fin de otra actividad para crear una dependencia"></div>`).join('');
+            // Con tramos, cada tramo tiene las suyas (el inicio del primero y el fin del último son los de la tarea entera)
+            const asas = (i, r) => (r.tramos ? r.tramos.flatMap((t, k, L) => [['inicio', t.s, k ? t.id : ''], ['fin', t.e, k < L.length - 1 ? t.id : '']]) : [['inicio', r.s, ''], ['fin', r.e, '']]).map(([x, dia, tr]) => `<div data-asa="${x}" data-id="${esc(i.id)}"${tr ? ` data-tr="${esc(tr)}"` : ''} onclick="event.stopPropagation()" class="absolute top-[11px] w-2.5 h-2.5 rounded-full border border-cyan-300 bg-slate-900 opacity-0 group-hover:opacity-100 hover:bg-cyan-400 cursor-crosshair z-20" style="left:calc(${pos(dia)}% ${x === 'inicio' ? '- 13px' : '+ 3px'});touch-action:none" title="Arrastra hasta el inicio o el fin de otra actividad${tr ? ' (o de uno de sus tramos)' : ''} para crear una dependencia${tr ? ` desde el ${x} de «${esc((r.tramos.find(t => t.id === tr) || {}).nombre)}»` : ''}"></div>`).join('');
             // Fecha límite: triángulo arriba de la fila, apuntando abajo, al final de ese día (media fila; un cuarto con línea base); rojo si se sobrepasa
             const marcaLimite = (i, r) => {
                 const L = toDay(i.limite || ''); if (L === null) return '';
                 const fin = i.type === 'ms' ? r.s : r.e - 1, pasa = fin > L;
                 return `<div data-limite="${esc(i.limite)}" class="absolute top-0 z-10 w-3 ${LB ? 'h-2' : 'h-4'} ${pasa ? 'bg-red-500' : 'bg-slate-400'}" style="left:calc(${pos(L + 1)}% - 6px);clip-path:polygon(0% 0%,100% 0%,50% 100%)" title="Fecha límite ${esc(i.limite)}${pasa ? ` · se sobrepasa: acaba el ${esc(fromDay(fin))}` : ''}"></div>`;
+            };
+            // Hito del nodo: rombo en la fila del nodo (borde blanco = anclado; ámbar = crítico; rojo = pasa de su fecha); el desvío
+            // respecto a la línea base va en el tooltip. En edición se arrastra y al pulsarlo se abre su ficha.
+            const rombo = i => {
+                const r = sch.res[i.id], x = msOf(i), an = ancla(i), v = LB ? desvioDe(i.id, sch) : null;
+                const tip = `◆ ${i.name} · ${fromDay(r.s)}${r.late ? ` · ⚠ +${r.lateDays} d háb. sobre su fecha` : ''}${an ? ` · anclado a ${anclaTxt(i)}` : ''}${v !== null ? ` · Desvío: ${v === 'nueva' ? 'no estaba en la línea base' : (v > 0 ? '+' + v : v) + ' d háb.'}` : ''}`;
+                const abrir = E || !x ? `openAct('${esc(i.id)}')` : `showMsBubble(event,'${esc(x.n.id)}',${x.k})`;
+                return `<div data-hito="${esc(i.id)}" ${E ? `data-msdrag="plan" data-id="${esc(i.id)}" data-d="${r.s}" ` : ''}onclick="event.stopPropagation();if(!window.__pdrag)${abrir}" class="absolute z-10 ${LB ? 'top-1 w-2.5 h-2.5' : 'top-2.5 w-3 h-3'} rotate-45 ${r.late ? 'bg-red-500' : r.crit ? 'bg-amber-400' : 'bg-cyan-400'} border ${an ? 'border-white ring-1 ring-cyan-300' : 'border-slate-900'} ${E ? 'cursor-grab' : 'cursor-pointer'} hover:scale-125" style="left:calc(${pos(r.s)}% - ${LB ? 5 : 6}px);touch-action:none" title="${esc(tip)}"></div>`;
             };
             const body = rows.map(x => {
                 if (x.n) {
@@ -153,7 +162,7 @@
                     let a = null, b = null, planned = !!s;
                     if (s) { a = s.a; b = s.b; } else { const u = toDay(n.start), v = toDay(n.due); if (u !== null && v !== null) { a = u; b = v + 1; } }
                     const bar = a === null ? '' : `<div class="absolute top-2 h-4 rounded border border-slate-600 ${planned ? 'bg-slate-500/40' : 'bg-slate-700/30'} overflow-hidden" style="left:${pos(a)}%;width:${Math.max(pos(b) - pos(a), 0.6)}%" title="${esc(n.name)} · ${esc(fromDay(a))} → ${esc(fromDay(b - 1))}${planned ? ' (planificado)' : ''} · ${pct}%"><div class="h-full ${bc}" style="width:${pct}%"></div></div>${pctLbl(pos(a), Math.max(pos(b) - pos(a), 0.6), pct)}`;
-                    const ms = n.milestones.map((m, kk) => { const t = toDay(m.date); return t === null ? '' : `<div onclick="if(!window.__pdrag)showMsBubble(event,'${esc(n.id)}',${kk})" ${E ? `data-msdrag="pbs" data-nodo="${esc(n.id)}" data-k="${kk}" data-d="${t}" ` : ''}class="absolute top-2.5 w-3 h-3 rotate-45 bg-cyan-400 border border-slate-900 ${E ? 'cursor-grab' : 'cursor-pointer'} hover:scale-125" style="left:calc(${pos(t)}% - 6px);touch-action:none" title="${esc(m.title)} · ${esc(m.date)}"></div>`; }).join('');
+                    const hs = hitosDe(n), ms = (LB ? hs.map(barraLb).join('') : '') + hs.map(i => marcaLimite(i, sch.res[i.id])).join('') + hs.map(rombo).join('');
                     const own = n.owner ? `<span class="absolute top-2.5 text-[9px] whitespace-nowrap ${isSub(n.owner) ? 'text-violet-300' : 'text-slate-400'}" style="${a !== null ? (pos(b) > 76 && pos(a) > 38 ? `right:calc(${100 - pos(a)}% + 5px)` : `left:calc(${pos(b)}% + 5px)`) : 'left:4px'}">👤 ${esc(n.owner)}</span>` : '';
                     return `<div class="relative flex items-center border-b border-slate-800/60 h-8${(prodOf(n) || {}).inactive ? ' opacity-50' : ''}" data-fila="n:${esc(n.id)}"${(prodOf(n) || {}).inactive ? ' title="Producto desactivado: solo se ve en modo edición"' : ''}>
                         <div class="shrink-0 whitespace-nowrap text-xs text-white sticky left-0 z-10 overflow-hidden bg-slate-900" style="width:${lw}ch;padding-left:${x.d * 10 + 12}px">${x.has ? `<span onclick="togglePlan('${esc(n.id)}')" class="inline-block w-4 text-slate-400 hover:text-cyan-300 cursor-pointer select-none" title="${planCollapsed.has(n.id) ? 'Desplegar' : 'Plegar'}">${planCollapsed.has(n.id) ? '▸' : '▾'}</span>` : '<span class="inline-block w-4"></span>'}<span onclick="goNode('${esc(n.id)}')" class="cursor-pointer hover:underline font-bold" title="Ir al nodo">${esc(n.name)}</span>${E ? ` <span onclick="openAct('','task','${esc(n.id)}')" class="text-cyan-400 cursor-pointer hover:text-cyan-300" title="Añadir actividad a este nodo">＋</span>` : ''}</div>
@@ -169,7 +178,7 @@
                 const label = dateTxt || who || pctTxt ? `<span class="absolute top-2.5 text-[9px] ${r.late ? 'text-red-400' : 'text-slate-400'} whitespace-nowrap" style="${pos(ms ? r.s + 1 : r.e) > 76 && pos(r.s) > 38 ? `right:calc(${100 - pos(r.s)}% + ${ms ? 12 : E ? 14 : 5}px)` : `left:calc(${pos(ms ? r.s + 1 : r.e)}% + ${ms ? 12 : E ? 14 : 5}px)`}">${pctTxt}${pctTxt && (dateTxt || who) ? ' · ' : ''}${dateTxt}${dateTxt && who ? ' · ' : ''}${who ? '👤 ' + who : ''}</span>` : '';
                 const bar = ms
                     ? `<div ${E ? `data-msdrag="plan" data-id="${esc(i.id)}" data-d="${r.s}" ` : ''}class="absolute ${LB ? 'top-1 w-2.5 h-2.5' : 'top-2.5 w-3 h-3'} rotate-45 ${r.late ? 'bg-red-500' : r.crit ? 'bg-amber-400' : 'bg-cyan-400'} border ${ancla(i) ? 'border-white ring-1 ring-cyan-300' : 'border-slate-900'} ${E ? 'cursor-grab' : ''}" style="left:calc(${pos(r.s)}% - 6px);touch-action:none" title="${esc(i.name)} · ${esc(fromDay(r.s))}${ancla(i) ? ` · anclado a ${esc(anclaTxt(i))}` : ''}"></div>`
-                    : `<div class="absolute top-2 ${LB ? 'h-2' : 'h-4'} ${r.tramos ? '' : `rounded border ${r.crit ? 'bg-red-500/30 border-red-400' : 'bg-cyan-500/30 border-slate-600'} overflow-hidden`} cursor-grab" data-drag="move" data-id="${esc(i.id)}" data-s="${r.s}" data-e="${r.e}" style="left:${pos(r.s)}%;width:${Math.max(pos(r.e) - pos(r.s), 0.6)}%;touch-action:none" title="${esc(i.name)} · ${esc(fromDay(r.s))} → ${esc(fromDay(r.e - 1))} · ${r.ef - r.es} d háb. · peso ${i.w ?? 1} · holgura ${r.slack} d · arrastra para mover; tira de los bordes para alargar o acortar">${r.tramos ? bloquesTramos(i, r) : `<div class="h-full ${r.crit ? 'bg-red-500' : 'bg-cyan-500'} pointer-events-none" style="width:${i.pr || 0}%"></div>`}<div data-drag="l" class="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div><div data-drag="r" class="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div></div>${r.tramos || LB ? '' : pctLbl(pos(r.s), Math.max(pos(r.e) - pos(r.s), 0.6), i.pr || 0)}`;
+                    : `<div class="absolute top-2 ${LB ? 'h-2' : 'h-4'} ${r.tramos ? '' : `rounded border ${r.crit ? 'bg-red-500/30 border-red-400' : 'bg-cyan-500/30 border-slate-600'} overflow-hidden`} cursor-grab" data-drag="move" data-id="${esc(i.id)}" data-s="${r.s}" data-e="${r.e}" style="left:${pos(r.s)}%;width:${Math.max(pos(r.e) - pos(r.s), 0.6)}%;touch-action:none" title="${esc(i.name)} · ${esc(fromDay(r.s))} → ${esc(fromDay(r.e - 1))} · ${r.ef - r.es} d háb. · peso ${i.w ?? 1} · holgura ${r.slack} d · arrastra para mover${r.tramos ? ' (por la raya entre tramos; un tramo se arrastra solo)' : ''}; tira de los bordes para alargar o acortar">${r.tramos ? bloquesTramos(i, r) : `<div class="h-full ${r.crit ? 'bg-red-500' : 'bg-cyan-500'} pointer-events-none" style="width:${i.pr || 0}%"></div>`}<div data-drag="l" class="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div><div data-drag="r" class="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div></div>${r.tramos || LB ? '' : pctLbl(pos(r.s), Math.max(pos(r.e) - pos(r.s), 0.6), i.pr || 0)}`;
                 return `<div ${E ? `onclick="if(!window.__pdrag)openAct('${esc(i.id)}')"` : ''} class="group relative flex items-center border-b border-slate-800/60 h-8 ${E ? 'cursor-pointer hover:bg-slate-800/40' : ''}" data-fila="a:${esc(i.id)}">
                     <div class="shrink-0 whitespace-nowrap text-xs ${ms ? 'text-cyan-300' : 'text-slate-300'} sticky left-0 z-10 bg-slate-900" style="width:${lw}ch;padding-left:${x.d * 10 + 12}px">${E ? `<span data-actdrag="${esc(i.id)}" class="cursor-grab select-none text-slate-500 hover:text-cyan-300 mr-1" title="Arrastra arriba o abajo para reordenar, o sobre otro nodo para llevarla allí">⠿</span>` : ''}${ms ? '◆ ' : ''}<span onclick="event.stopPropagation();goNode('${esc(i.nodeId)}')" class="cursor-pointer hover:underline" title="Ir al nodo: ${esc((globalNodes[i.nodeId] || {}).name || '')}">${esc(i.name)}</span>${LB ? celdaDesvio(i) : ''}</div>
                     <div class="relative flex-1 h-full" data-t0="${t0}" data-tn="${t1 - t0}">${LB ? barraLb(i) : ''}${bar}${E && !ms ? asas(i, r) : ''}${marcaLimite(i, r)}${label}</div></div>`;
@@ -188,7 +197,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="text-[10px] text-slate-500 mt-2">Cada nodo resume la planificación de todo lo que cuelga de él (barra gris, relleno = avance) · ◆ cian = hito de la PBS · días hábiles (L-V menos el calendario laboral; no laborables sombreados) · barra cian = actividad (rojo = ruta crítica) · <span class="text-red-400">recurso en rojo</span> = sobrecarga (púlsalo) · <span class="text-amber-300">ámbar</span> = contratación propuesta${E ? ' · pulsa una actividad para editarla, ＋ para añadir a un nodo' : ''}</div>
+                <div class="text-[10px] text-slate-500 mt-2">Cada nodo resume la planificación de todo lo que cuelga de él (barra gris, relleno = avance) · ◆ = hito del nodo, en su fila (borde blanco = anclado a una tarea; ámbar = crítico; rojo = pasa de su fecha) · días hábiles (L-V menos el calendario laboral; no laborables sombreados) · barra cian = actividad (rojo = ruta crítica) · <span class="text-red-400">recurso en rojo</span> = sobrecarga (púlsalo) · <span class="text-amber-300">ámbar</span> = contratación propuesta${E ? ' · pulsa una actividad para editarla, ＋ para añadir a un nodo' : ''}</div>
                 <div class="mt-5 bg-slate-900 border border-slate-800 rounded-lg p-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                         <div class="text-slate-400 text-xs font-bold tracking-widest uppercase">Recursos${nOver ? ` · <span class="text-red-400">${nOver} día(s) en sobrecarga</span>` : ''}</div>

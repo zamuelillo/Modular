@@ -180,22 +180,19 @@
                     <div class="flex flex-wrap items-center gap-3 text-[10px] text-slate-500 mt-0.5" style="padding-left:3.5rem">${t.o ? `<span class="${t.pr === 100 ? 'text-green-400/80' : ''}">${t.pr === 100 ? '✔ Realizada por ' : '👤 '}${esc(t.o)}</span>` : ''}${fichaBtn(t.id)}</div>
                 </div>`).join('') : '<div class="text-slate-500 text-xs italic p-2">Sin tareas asociadas.</div>';
 
+            // Hitos del nodo: con fecha fija o anclados a una tarea (⚓; su fecha la calcula la planificación). Cada uno tiene su ficha.
+            const anclaHito = m => { const it = m.id && planItems().find(x => x.id === m.id); return it && ancla(it) ? `<span class="text-[10px] text-slate-400" title="Anclado: la fecha la calcula la planificación">⚓ ${esc(anclaTxt(it))}</span>` : ''; };
             const msHTML = n.milestones.length ? n.milestones.map((m, i) => E ? `
                 <div class="flex flex-wrap items-center gap-2 bg-slate-800/50 p-2 rounded border-l-2 border-cyan-500 mb-2">
                     <input class="${inp} flex-1 min-w-[90px] text-cyan-400 font-bold" value="${esc(m.title)}" onchange="setMilestone('${id}',${i},'title',this.value)">
                     <input class="${inp}" type="${/^\d{4}-\d{2}-\d{2}$/.test(m.date) ? 'date' : 'text'}" value="${esc(m.date)}" placeholder="fecha" onchange="setMilestone('${id}',${i},'date',this.value)">
+                    ${anclaHito(m)}${fichaBtn(m.id)}
                     <button onclick="delMilestone('${id}',${i})" class="text-slate-600 hover:text-red-400 text-xs" title="Eliminar">✕</button>
                 </div>` : `
-                <div onclick="showMilestone('${id}',${i})" title="Ver datos del hito" class="cursor-pointer hover:bg-slate-700 flex justify-between items-center gap-3 bg-slate-800/50 p-3 rounded border-l-2 border-cyan-500 mb-2">
-                    <span class="text-cyan-400 font-bold text-xs">${esc(m.title)}</span>
-                    <span class="text-slate-300 text-xs font-mono">${esc(m.date)}</span>
+                <div onclick="showMilestone('${id}',${i})" title="Ver datos del hito" class="cursor-pointer hover:bg-slate-700 flex flex-wrap justify-between items-center gap-3 bg-slate-800/50 p-3 rounded border-l-2 border-cyan-500 mb-2">
+                    <span class="text-cyan-400 font-bold text-xs">◆ ${esc(m.title)}</span>
+                    <span class="flex items-center gap-3 text-[10px] text-slate-400">${anclaHito(m)}<span class="text-slate-300 text-xs font-mono">${esc(m.date)}</span>${fichaBtn(m.id)}</span>
                 </div>`).join('') : '<div class="text-slate-500 text-xs italic mb-2">Sin hitos definidos.</div>';
-            // hitos de la planificación de este nodo (anclados a una tarea o con fecha), con su ficha
-            const msPlan = (nodePlans()[id] || []).filter(x => x.type === 'ms'), schN = msPlan.length ? schedule(gplan()) : null;
-            const msPlanHTML = msPlan.map(x => `<div class="flex flex-wrap justify-between items-center gap-2 bg-slate-800/50 p-2 rounded border-l-2 border-cyan-700 mb-2">
-                    <span class="text-cyan-300 text-xs font-bold">◆ ${esc(x.name)}</span>
-                    <span class="flex items-center gap-3 text-[10px] text-slate-400"><span class="font-mono text-slate-300">${schN && schN.res[x.id] ? esc(fromDay(schN.res[x.id].s)) : '—'}</span>${ancla(x) ? `<span>⚓ ${esc(anclaTxt(x))}</span>` : ''}${fichaBtn(x.id)}</span></div>`).join('');
-
             const kidsHTML = n.children.length ? `
                 <div class="${card}">
                     <h3 class="${h3} mb-3">Desglose por subnivel</h3>
@@ -255,7 +252,7 @@
 
                             <div class="${card} flex-1">
                                 <div class="flex justify-between items-center mb-4 gap-2"><h3 class="${h3}">Línea de Tiempo (Hitos)</h3>${`<button onclick="showGantt('${id}')" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-400 text-[10px] font-bold px-2 py-1 rounded whitespace-nowrap">📊 PLANIFICACIÓN</button>`}</div>
-                                ${msHTML}${msPlanHTML}
+                                ${msHTML}
                                 ${E ? `<div class="flex flex-wrap gap-2 mt-3">
                                     <input id="new-ms-title" class="${inp} flex-1 min-w-[90px]" placeholder="Nuevo hito">
                                     <input id="new-ms-date" type="date" class="${inp}">
