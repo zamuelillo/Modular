@@ -51,3 +51,5 @@ export const actividades = r => tieneActividades(r) ? r.actividades : [];
    Costes reparte en el tiempo con este calendario y fija su línea base de coste sobre una de estas líneas base. */
 export const calendario = r => r?.calendario || { noLaborables: [], laborables: [] };
 export const lineasBase = r => Array.isArray(r?.lineasBase) ? r.lineasBase : [];
+/* Subcontratos (sin importes): [{ id, po, nombre, nodo, actividades, proveedor, estado }]. Costes compromete su coste por el PO. */
+export const subcontratos = r => Array.isArray(r?.subcontratos) ? r.subcontratos : [];

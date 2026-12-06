@@ -45,8 +45,9 @@
 
         // ---------- Módulo de Subcontratación ----------
         // Cada paquete admite varias solicitudes de oferta (a varios proveedores) y se adjudica a uno de ellos.
-        const SUB_ST = ['Propuesto', 'Solicitud de oferta', 'Adjudicado', 'En curso', 'Entregado'];
-        const SUB_COL = ['border-slate-500 text-slate-300', 'border-sky-500 text-sky-300', 'border-violet-500 text-violet-300', 'border-amber-500 text-amber-300', 'border-green-500 text-green-400'];
+        // Facturado: ya no queda nada por facturar; Costes solo deja finalizar el subcontrato (y poner su comprometido a cero) en este estado
+        const SUB_ST = ['Propuesto', 'Solicitud de oferta', 'Adjudicado', 'En curso', 'Entregado', 'Facturado'];
+        const SUB_COL = ['border-slate-500 text-slate-300', 'border-sky-500 text-sky-300', 'border-violet-500 text-violet-300', 'border-amber-500 text-amber-300', 'border-green-500 text-green-400', 'border-cyan-500 text-cyan-300'];
         const OFF_ST = ['Solicitada', 'Recibida', 'Descartada'];
         const subData = () => (cur().subc = cur().subc || {});
         function openSub() { closeList(); subMode = true; planMode = hireMode = repMode = false; currentRoot = null; selectedId = null; ganttOf = null; hideMsBubble(); applyView(); }
@@ -70,6 +71,12 @@
             return out;
         }
         const subD = id => { const d = subData()[id] = subData()[id] || {}; d.offers = d.offers || []; return d; };
+        /* Nº de pedido (PO) del paquete: la traza con Costes. Único en el proyecto; false si otro paquete ya lo tiene. */
+        function subPo(id, v) {
+            const po = clean(v || '').trim(), otro = po && Object.entries(subData()).find(([k, d]) => k !== id && d && d.po === po);
+            if (otro) { toast(`El pedido ${po} ya es de «${globalNodes[otro[0]]?.name || otro[0]}»: no se guarda.`); renderSub(); return false; }
+            subD(id).po = po; dbSave(); renderSub(); return true;
+        }
         function subSet(id, f, v) {
             const d = subD(id);
             d[f] = v;
@@ -99,6 +106,7 @@
             const d = subD(id);
             d.offers.forEach(x => { if (x.st === 'Adjudicada' || x.st === 'No adjudicada') x.st = 'Recibida'; });
             d.award = ''; d.st = SUB_ST[1];
+            if (d.po) toast(`El pedido ${d.po} se conserva: cámbialo o bórralo si ya no vale.`);
             dbSave(); renderSub();
         }
         function subDelOffer(id, k) { const d = subD(id), o = d.offers[k]; if (!o) return; if (o.st === 'Adjudicada') { subUnaward(id); } d.offers.splice(k, 1); if (!d.offers.length && SUB_ST.indexOf(d.st) === 1) d.st = SUB_ST[0]; dbSave(); renderSub(); }
@@ -156,7 +164,8 @@
                     <div class="mt-2 text-xs text-slate-300 space-y-0.5">${p.own ? '<div class="text-violet-300">◆ Nodo completo subcontratado</div>' : ''}${p.tasks.map(t => `<div>· ${esc(t.text)}</div>`).join('')}${p.acts.map(a => `<div>· <span class="text-slate-500">Plan:</span> ${esc(a.name)}</div>`).join('')}</div>
                     ${p.n.milestones.length ? `<div class="mt-1 text-[10px] text-slate-500">Hitos: ${p.n.milestones.map(m => esc(m.title) + (m.date ? ' (' + esc(m.date) + ')' : '')).join(' · ')}</div>` : ''}
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
-                        <label class="text-[10px] text-slate-500 flex flex-col gap-1">Estado<select onchange="subSet('${id}','st',this.value)" class="${INP} w-full">${SUB_ST.map(x => `<option ${x === s ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
+                        <label class="text-[10px] text-slate-500 flex flex-col gap-1">Estado<select onchange="subSet('${id}','st',this.value)" class="${INP} w-full">${SUB_ST.map(x => `<option ${x === s ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+                        ${k >= 2 || d.po ? `<label class="text-[10px] text-slate-500 flex flex-col gap-1" title="Número de pedido (PO): lo usa Costes para comprometer el coste y ligar las facturas">Nº de pedido (PO)<input value="${esc(d.po || '')}" onchange="subPo('${id}',this.value)" class="${INP} w-full font-mono" placeholder="p. ej. PO-2026-014"></label>` : ''}</div>
                     <div class="mt-2 text-xs">${provLine}</div>${offers}${req}
                     <div class="flex flex-wrap gap-2 mt-3"><button onclick="subRfq('${id}')" class="px-3 py-1 rounded border border-violet-500 text-violet-300 hover:bg-slate-700 text-[11px] font-bold">TEXTO DE LA SOLICITUD</button><button onclick="goNode('${id}')" class="px-3 py-1 rounded border border-slate-600 text-slate-300 hover:bg-slate-700 text-[11px] font-bold">VER NODO</button><button onclick="subRelease('${id}')" class="px-3 py-1 rounded border border-slate-600 text-slate-400 hover:bg-slate-700 text-[11px] font-bold">DEVOLVER A EQUIPO INTERNO</button></div>
                 </div>`;

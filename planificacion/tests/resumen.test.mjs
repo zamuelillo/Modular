@@ -50,3 +50,18 @@ test('resumen: tramos, calendario laboral y líneas base (sin hitos) para Costes
   assert.equal(lb.actividades[r.it].inicio, r.a.inicio);
   assert.ok(r.ms.length && r.ms.every(m => !lb.actividades[m]), 'sin hitos');
 });
+test('resumen: subcontratos con PO, proveedor, estado y actividades', async () => {
+  const r = await ev(() => {
+    const n = treeRoots.flatMap(allNodes).find(x => (nodePlans()[x.id] || []).some(i => i.type === 'task'));
+    n.owner = SUBC; const d = subD(n.id); d.offers = [{ prov: 'Acme', st: 'Recibida' }]; subAward(n.id, 0);
+    subPo(n.id, 'PO-2026-001'); subSet(n.id, 'st', 'Facturado');
+    return { r: resumenActividades(), id: n.id, propias: allNodes(n).flatMap(m => (nodePlans()[m.id] || []).filter(i => i.type === 'task').map(i => i.id)) };
+  });
+  const s = r.r.subcontratos.find(x => x.id === r.id);
+  assert.deepEqual({ po: s.po, proveedor: s.proveedor, estado: s.estado, nodo: s.nodo }, { po: 'PO-2026-001', proveedor: 'Acme', estado: 'Facturado', nodo: r.id });
+  assert.deepEqual([...s.actividades].sort(), [...r.propias].sort(), 'nodo entero: las actividades del nodo y sus descendientes');
+});
+test('resumen: un PO repetido no se guarda', async () => {
+  const ok = await ev(() => { const [a, b] = treeRoots.flatMap(allNodes).slice(1, 3); a.owner = b.owner = SUBC; subPo(a.id, 'PO-X'); return [subPo(b.id, 'PO-X'), subPo(b.id, 'PO-Y')]; });
+  assert.deepEqual(ok, [false, true]);
+});

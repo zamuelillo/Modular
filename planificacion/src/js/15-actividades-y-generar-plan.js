@@ -305,7 +305,12 @@
                 Object.entries(l.items || {}).forEach(([id, e]) => { if (ms.has(id) || !e || !e.s) return; acts[id] = { inicio: e.s, fin: e.e }; if (e.tramos) acts[id].tramos = e.tramos.map(t => [t[0], t[1]]); });
                 return { id: l.id, nombre: l.nombre, fecha: l.fecha, por: l.por, actividades: acts };
             });
-            return { edtNodos, actividades, calendario: { noLaborables: dias(k.off), laborables: dias(k.on) }, lineasBase };
+            // Subcontratos para Costes (sin importes): su PO es la traza. Si el paquete es el nodo entero o solo tareas de la PBS,
+            // sus actividades son todas las del nodo y sus descendientes.
+            const subcontratos = subPackages().map(p => ({ id: p.n.id, po: p.d.po || '', nombre: p.n.name, nodo: p.n.id,
+                actividades: p.acts.length ? p.acts.map(a => a.id) : allNodes(p.n).flatMap(m => (nodePlans()[m.id] || []).filter(i => i.type === 'task').map(i => i.id)),
+                proveedor: p.d.award || '', estado: SUB_ST.includes(p.d.st) ? p.d.st : SUB_ST[0] }));
+            return { edtNodos, actividades, calendario: { noLaborables: dias(k.off), laborables: dias(k.on) }, lineasBase, subcontratos };
         }
         const planFileBase = scopeId => 'planificacion-' + (scopeId && globalNodes[scopeId] ? slugFile(globalNodes[scopeId].id) + '-' : '') + today();
         const slugFile = s => String(s || '').replace(/[^\w-]+/g, '_');

@@ -285,7 +285,7 @@
             const prods = nodos.filter(n => n.tipo === 'Producto');
             const r = { formato: 'vertice-pbs-resumen', nodos, productos: prods.length, enRiesgo: nodos.filter(n => /risk|riesgo/i.test(n.estado)).length,
                 avance: prods.length ? Math.round(prods.reduce((s, n) => s + n.avance, 0) / prods.length) : null, actividades: ra.actividades,
-                calendario: ra.calendario || { noLaborables: [], laborables: [] }, lineasBase: ra.lineasBase || [] };
+                calendario: ra.calendario || { noLaborables: [], laborables: [] }, lineasBase: ra.lineasBase || [], subcontratos: ra.subcontratos || [] };
             const t = JSON.stringify(r); if (t === vxResUlt) return;
             try { const { publicarResumen } = await import('../../motor/almacen/resumen.js'); await publicarResumen(VX.io, vxDir() + '/resumen.json', r); vxResUlt = t; } catch (e) { console.warn('Resumen de Planificación:', e); }
         }
