@@ -244,10 +244,11 @@ export function rolesEn(R, cuenta, id) {
 /* Acceso de una persona a un módulo: 'rol' (tiene rol o es superusuario), 'lectura' (sin rol, con solo lectura concedida)
    o 'no' (no lo ve: ni en la pantalla inicial ni por un enlace). Sin registro de usuarios (proyectos antiguos), 'lectura'. */
 export function accesoModulo(R, cuenta, id) {
-  if (!R) return 'lectura';
+  const solo = MOD.soloRol(id);
+  if (!R) return solo ? 'no' : 'lectura';
   const u = usuarioDe(R, cuenta); if (!vigente(u)) return 'no';
   if (u.super || rolesDe(R, u, id).length) return 'rol';
-  return (u.lectura || []).includes(id) ? 'lectura' : 'no';
+  return !solo && (u.lectura || []).includes(id) ? 'lectura' : 'no';
 }
 /* Al arrancar un módulo (y al releer el registro): sin acceso, vuelve a la pantalla inicial, que explica por qué.
    Devuelve true si puede seguir. */
@@ -396,7 +397,7 @@ export function guardarUsuario(R, actor, datos) {
   const lecAntes = (n.lectura || []).slice();
   const campos = ['cuenta', 'nombre', 'acceso', 'activo', 'super', ...claves()];
   for (const k of campos) if (datos[k] !== undefined) n[k] = M.clone(datos[k]);
-  if (datos.lectura !== undefined) n.lectura = mods.map(m => m.id).filter(id => (datos.lectura || []).includes(id));
+  if (datos.lectura !== undefined) n.lectura = mods.map(m => m.id).filter(id => !MOD.soloRol(id) && (datos.lectura || []).includes(id));
   n.nombre = String(n.nombre || '').trim(); n.cuenta = n.acceso ? String(n.cuenta || '').trim() : (n.cuenta ? String(n.cuenta).trim() : null);
   if (!cur) { n.clave = n.acceso && n.cuenta ? 'c:' + bajo(n.cuenta) : 'p:' + slug(n.nombre); let k = n.clave, i = 2; while (R.usuarios[k]) k = n.clave + '-' + i++; n.clave = k; }
   n.ver = (cur?.ver || 0) + 1; R.usuarios[n.clave] = n;
@@ -449,7 +450,7 @@ function procesarCsv(C, actor, texto, modo) {
       const i = colMod(m); if (i < 0) continue;
       const roles = [];
       for (const t of v(i).split('|').map(sinTilde).filter(Boolean)) {
-        if (t === 'lectura' || t === 'solo lectura') { lectura.push(m.id); continue; }
+        if (t === 'lectura' || t === 'solo lectura') { if (MOD.soloRol(m.id)) errs.push(`${m.nombre}: es solo para quien tiene rol (no admite solo lectura)`); else lectura.push(m.id); continue; }
         const est = Object.entries(MOD.ROLES_ESTANDAR).find(([k, r]) => k === t || sinTilde(r.nombre) === t);
         const r = est ? MOD.idRol(m.id, est[0]) : MOD.catalogo(C, m.id).find(x => sinTilde(x.id) === t || sinTilde(x.nombre) === t)?.id;
         if (r) roles.push(r); else errs.push(`${m.nombre}: rol desconocido «${t}»`);

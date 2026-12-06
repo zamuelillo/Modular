@@ -17,6 +17,8 @@ export const modulos = () => LISTA;
 export const ids = () => LISTA.map(m => m.id);
 export const modulo = id => LISTA.find(m => m.id === id) || null;
 export const nombre = id => modulo(id)?.nombre || id;
+/* Módulo solo para quien tiene rol (manifiesto «acceso»: "rol", p. ej. Costes): sin rol no hay solo lectura. */
+export const soloRol = id => modulo(id)?.acceso === 'rol';
 /* Solo para pruebas: añadir o retirar un manifiesto en memoria. */
 export function registrar(m) { LISTA = LISTA.filter(x => x.id !== m.id).concat(m).sort((a, b) => String(a.tecla ?? '9').localeCompare(String(b.tecla ?? '9')) || a.id.localeCompare(b.id)); }
 export function olvidar(id) { LISTA = LISTA.filter(m => m.id !== id); }

@@ -69,3 +69,30 @@ test('CSV de usuarios: exportar, analizar con errores por línea, añadir, cambi
   R = await PR.modificarRegistro(io, P, ana, R => PR.guardarUsuario(R, ana.cuenta, { clave: PR.usuarioDe(R, luis.cuenta).clave, activo: true }));
   assert.match(PR.analizarCsvUsuarios(R, luis.cuenta, ajeno).filas[0].errores.join(), /Calificación/);
 });
+
+// Módulos con acceso solo para quien tiene rol (Costes): sin rol no hay solo lectura
+import * as MOD from '../../app/motor/modulos.js';
+const SOLO = { formato: 'vertice-modulo', id: 'reservado', nombre: 'Reservado', tecla: '8', datos: 'reservado', acceso: 'rol',
+  roles: { admin: 'admin', resp: 'resp' }, registro: { clave: 'rsv', siempre: false }, trazas: { prefijo: 'rsv' } };
+test('acceso solo con rol: sin rol no lo ve aunque tenga lectura; con rol o superusuario, sí', async () => {
+  MOD.registrar(SOLO);
+  try {
+    const io = await demo(); let R = await registro(io);
+    const k = PR.usuarioDe(R, marta.cuenta).clave;
+    PR.usuarioDe(R, marta.cuenta).lectura.push('reservado');   // aunque se colara en el registro
+    assert.equal(PR.accesoModulo(R, marta.cuenta, 'reservado'), 'no');
+    assert.equal(PR.accesoModulo(R, ana.cuenta, 'reservado'), 'rol', 'Ana es superusuaria en la demo');
+    PR.usuarioDe(R, luis.cuenta).rsv = ['resp'];
+    assert.equal(PR.accesoModulo(R, luis.cuenta, 'reservado'), 'rol');
+    assert.equal(PR.accesoModulo(null, 'DEMO\\nadie', 'reservado'), 'no', 'sin registro de usuarios, nadie');
+    assert.equal(PR.accesoModulo(null, 'DEMO\\nadie', 'requisitos'), 'lectura', 'los demás módulos, como siempre');
+    // Guardar una solo lectura de un módulo solo con rol no la concede
+    R = await PR.modificarRegistro(io, P, ana, R => PR.guardarUsuario(R, ana.cuenta, { clave: k, lectura: ['requisitos', 'reservado'] }));
+    assert.deepEqual(PR.usuarioDe(R, marta.cuenta).lectura, ['requisitos']);
+    // En el CSV de usuarios, «lectura» en ese módulo es un error
+    const csv = PR.usuariosACsv(R), cab = csv.split('\n')[0], cols = cab.split(';');
+    const fila = cols.map(c => c === 'cuenta' ? 'DEMO\\pablo' : c === 'nombre' ? 'Pablo Ortiz' : c === 'reservado' ? 'lectura' : '').join(';');
+    const a = PR.analizarCsvUsuarios(R, ana.cuenta, cab + '\n' + fila);
+    assert.ok(a.filas.some(f => (f.errores || []).some(e => /Reservado.*solo .*rol/i.test(e))) || (a.errores || []).some(e => /Reservado.*solo .*rol/i.test(String(e.texto || e))), JSON.stringify(a).slice(0, 400));
+  } finally { MOD.olvidar('reservado'); }
+});
