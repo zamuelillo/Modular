@@ -58,7 +58,7 @@ export function htmlActividad({ act, res, tarifas, puede, real = null }) {
     <td>${puede ? `<button class="btn sm" data-quitar="${esc(l.id)}" aria-label="Quitar línea">✕</button>` : ''}</td></tr>`;
   return `<div class="scrim" id="ventana"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="v-tit" style="width:min(1000px,100%)">
     <h3 id="v-tit" style="margin:0"><span class="mono">${esc(act.edt)}</span> · ${esc(act.nombre)}</h3>
-    <p class="small muted" style="margin:0">Actividad <span class="mono">${esc(act.id)}</span> · ${esc(act.inicio)} → ${esc(act.fin)} · ${esc(act.dias)} días hábiles. Las horas son las de la actividad completa; se valoran con la tarifa vigente el día de inicio.</p>
+    <p class="small muted" style="margin:0">Actividad <span class="mono">${esc(act.id)}</span> · ${esc(act.inicio)} → ${esc(act.fin)} · ${esc(act.dias)} días hábiles. Las horas son las de la actividad completa; se reparten en sus días hábiles y cada día se valora con su tarifa.</p>
     <div class="tablewrap"><table class="t" id="lineas"><thead><tr><th>Tipo</th><th>Categoría</th><th>Concepto</th><th>Cantidad</th><th class="num">Importe</th><th></th></tr></thead>
     <tbody>${res.lineas.map(fila).join('') || '<tr><td colspan="6" class="muted">Sin líneas de presupuesto.</td></tr>'}</tbody></table></div>
     <div class="row" style="justify-content:space-between"><div>${puede ? '<button class="btn sm" data-nueva="horas">+ Horas × tarifa</button> <button class="btn sm" data-nueva="importe">+ Importe</button>' : ''}</div>

@@ -7,7 +7,8 @@
    Al volver a cargar, una fila con referencia sustituye a la que ya tenía esa referencia; una sin referencia idéntica a
    otra ya anotada no se duplica. Las sumas van en céntimos enteros. */
 import { celdas, numero, fecha, llano, tarifaVigente } from './tarifas.js';
-import { CATEGORIAS, HORAS_DIA } from './presupuesto.js';
+import { CATEGORIAS } from './presupuesto.js';
+import { HORAS_DIA } from './reparto.js';
 
 export const CABECERA_REALES = 'Fecha;Actividad;Tipo;Categoría;Concepto;Tarifa;Horas;Importe;Referencia';
 const COLS = ['fecha', 'actividad', 'tipo', 'categoria', 'concepto', 'tarifa', 'horas', 'importe', 'referencia'];

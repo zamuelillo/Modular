@@ -14,6 +14,14 @@ export const PERFILES = ['uniforme', 'inicio', 'fin', 'fecha'];
 export const HORAS_DIA = 8;
 const cent = e => Math.round(e * 100), euros = c => c / 100;
 const nulo = incidencia => ({ importe: null, incidencia, nota: null, dias: [] });
+/* Reparte c céntimos enteros en proporción a «exacto» (céntimos con decimales): suelos y el resto, de uno en uno, a los de
+   mayor parte decimal (a igualdad, a los primeros). */
+function restosMayores(c, exacto) {
+  const suelo = exacto.map(Math.floor); let resto = c - suelo.reduce((s, x) => s + x, 0);
+  const orden = exacto.map((x, k) => [x - Math.floor(x), k]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (let i = 0; resto > 0; i = (i + 1) % orden.length, resto--) suelo[orden[i][1]]++;
+  return suelo;
+}
 const uniforme = (c, dias) => { const n = dias.length, base = Math.floor(c / n), resto = c - base * n; return dias.map((f, k) => [f, base + (k < resto ? 1 : 0)]); };
 
 /* { importe: euros | null, incidencia, nota, dias: [[fecha, céntimos]] } */
@@ -22,6 +30,7 @@ export function repartoLinea(l, act, tarifas, lab) {
   if (l.tipo === 'importe') {
     const v = Number(l.importe); if (l.importe === null || l.importe === '' || !Number.isFinite(v)) return nulo('Importe no válido');
     const c = cent(v), perfil = l.perfil || 'uniforme';
+    if (!act.inicio && perfil !== 'fecha') return { importe: euros(c), incidencia: null, nota: 'La actividad no tiene fechas: no se reparte en el tiempo', dias: [] };
     if (perfil === 'fecha') {
       if (!l.fechaReparto) return nulo('Falta la fecha del reparto');
       const f = laborableDesde(l.fechaReparto, lab);
@@ -37,14 +46,15 @@ export function repartoLinea(l, act, tarifas, lab) {
   if (!(tarifas || []).some(t => t.codigo === l.tarifa)) return nulo(`La tarifa ${l.tarifa || '(sin elegir)'} no está en el catálogo`);
   if (!act.inicio) return nulo('La actividad no tiene fechas en Planificación');
   if (!dias.length) return nulo('La actividad no tiene días hábiles');
-  const hDia = horas / dias.length, out = [];
+  const hDia = horas / dias.length, exacto = [];   // céntimos sin redondear de cada día
   for (const f of dias) {
     const t = tarifaVigente(tarifas, l.tarifa, f);
     if (!t) return nulo(`La tarifa ${l.tarifa} no está vigente el ${f}`);
     if (t.unidad === 'unidad') return nulo(`La tarifa ${l.tarifa} es por unidad: no se puede usar con horas`);
-    out.push([f, Math.round(cent(t.importe) * (t.unidad === 'día' ? hDia / HORAS_DIA : hDia))]);
+    exacto.push(cent(t.importe) * (t.unidad === 'día' ? hDia / HORAS_DIA : hDia));
   }
-  return { importe: euros(out.reduce((s, d) => s + d[1], 0)), incidencia: null, nota: null, dias: out };
+  const c = Math.round(exacto.reduce((s, x) => s + x, 0));
+  return { importe: euros(c), incidencia: null, nota: null, dias: restosMayores(c, exacto).map((x, k) => [dias[k], x]) };
 }
 
 /* { lineas: [l + { importe, incidencia, nota }], c: céntimos, incompleto, diario: Map<fecha, céntimos> } */

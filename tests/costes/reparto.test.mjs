@@ -54,3 +54,9 @@ test('reparto: actividad suma sus líneas por día', () => {
   assert.deepEqual(a.lineas.map(l => l.importe), [5000, 900]);
   assert.equal(repartoActividad([H('X', 9), I(900)], ACT, TARIFAS, lab).incompleto, true);
 });
+test('reparto: horas que no se dividen exacto suman el importe exacto', () => {
+  const r = repartoLinea(H('ING', 10), { inicio: '2026-12-28', fin: '2026-12-30' }, TARIFAS, lab);
+  assert.equal(r.importe, 500); assert.equal(suma(r.dias), 50000);
+  const m = repartoLinea(H('ING', 10), { inicio: '2026-12-31', fin: '2027-01-04' }, TARIFAS, lab);   // 3 días: 1 a 50 €, 2 a 60 €
+  assert.equal(m.importe, 566.67); assert.equal(suma(m.dias), 56667);
+});

@@ -14,6 +14,7 @@ import { leer, guardar, estado, rutaResumen } from './publico.js';
 import { leerTarifasCsv, incidenciasVigencia, fusionarTarifas } from './tarifas.js';
 import { construirEdt, huerfanas } from './edt.js';
 import { bac, importeLinea } from './presupuesto.js';
+import { laborableEn } from './calendario.js';
 import { resumenCostes } from './resumen.js';
 import { indicadores, cierreDe } from './indicadores.js';
 import { leerRealesCsv, fusionarReales, costesReales } from './reales.js';
@@ -79,7 +80,7 @@ async function cargar(errorFrase) {
   X.rev = e.revision;
   X.doc ||= await guardar(X.io, X.P, X.ident, () => { });
   X.resPlan = await resumenPlan(X.io, X.P); X.edt = construirEdt(X.resPlan); X.corte ||= hoy();
-  X.totales = bac(X.edt, X.doc.partidas, X.doc.tarifas);
+  X.totales = bac(X.edt, X.doc.partidas, X.doc.tarifas, X.resPlan?.calendario);
   pintar();
   if (puede()) publicarResumen(X.io, rutaResumen(X.P), resumenCostes(X.edt, X.totales, X.doc.ajustes)).catch(err => console.warn('Resumen de Costes:', err));
 }
@@ -113,7 +114,7 @@ function abrirActividad(id) { X.abierta = id; X.borrador = JSON.parse(JSON.strin
 function pintarActividad() {
   $('#ventana')?.remove();
   const act = X.edt.porActividad.get(X.abierta); if (!act) { X.abierta = null; return; }
-  const lineas = X.borrador.map(l => ({ ...l, ...importeLinea(l, X.doc.tarifas, act.inicio, act.fin) }));
+  const lab = laborableEn(X.resPlan?.calendario), lineas = X.borrador.map(l => ({ ...l, ...importeLinea(l, X.doc.tarifas, act, lab) }));
   const res = { lineas, bac: lineas.reduce((s, l) => s + Math.round((l.importe || 0) * 100), 0) / 100, incompleto: lineas.some(l => l.importe === null) };
   const real = cr(hoy()).porActividad.get(act.id) || null;
   $('#main').insertAdjacentHTML('beforeend', V.htmlActividad({ act, res, tarifas: X.doc.tarifas, puede: puede(), real }));
@@ -135,7 +136,7 @@ async function alPulsarVentana(ev) {
   else if (b.dataset.quitar) { leerBorrador(); X.borrador = X.borrador.filter(l => l.id !== b.dataset.quitar); pintarActividad(); }
   else if ('cerrar' in b.dataset) cerrarVentana();
   else if ('guardarLineas' in b.dataset) {
-    leerBorrador(); const id = X.abierta, ls = X.borrador.map(({ importe, incidencia, ...l }) => l.tipo === 'importe' ? { ...l, importe } : l);
+    leerBorrador(); const id = X.abierta, ls = X.borrador.map(({ importe, incidencia, nota, ...l }) => l.tipo === 'importe' ? { ...l, importe } : l);
     if (await cambiar(d => { if (ls.length) d.partidas[id] = ls; else delete d.partidas[id]; }, {}, 'Presupuesto guardado')) cerrarVentana();
   }
 }
