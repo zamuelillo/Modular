@@ -1,14 +1,19 @@
 # Módulo Costes
 
-Creado con `herramientas/nuevo-modulo.py`. Añadirlo no ha tocado el motor: el motor lo conoce por su manifiesto.
+Tarifas, presupuesto por actividad y (en fases siguientes) valor ganado y earned schedule, ligados a la EDT de
+Planificación. Manual: `docs/manuales/costes.md`. Diseño: `docs/superpowers/specs/2026-12-06-costes-valor-ganado-design.md`.
 
 | Fichero | Qué es |
 | --- | --- |
-| `modulo.json` | Manifiesto: nombre, icono y tecla de la pantalla inicial; carpeta de datos (`costes/`); los cuatro roles estándar (Administrador, Responsable, Técnico, Revisor); clave en el registro de usuarios (`cos`); prefijo de trazas (`cos:`); paquete; ganchos y API pública |
-| `index.html`, `js/app.js` | La página, con la cabecera, el buscador y el tutorial comunes |
-| `js/publico.js` | API pública (solo lectura para los demás módulos) |
-| `js/motor.js` | Ganchos para el motor: crear su parte del proyecto, demo, información y paquete |
+| `modulo.json` | Manifiesto: tecla 7, datos en `costes/`, solo roles Administrador y Responsable, `"acceso": "rol"` (sin solo lectura), trazas `cos:`, resumen `costes/resumen.json` |
+| `js/publico.js` | Documento `costes/costes.json` (bloqueo y revisión; en claro o cifrado) y lectura del resumen para otros módulos |
+| `js/cifrado.js` | AES-GCM con clave PBKDF2 de la frase de paso |
+| `js/tarifas.js` | CSV de tarifas, vigencias, tarifa vigente y carga sobre el catálogo |
+| `js/edt.js` | EDT desde el resumen de Planificación (nodos y actividades) y partidas huérfanas |
+| `js/presupuesto.js` | Importe de cada línea y BAC por actividad y nodo (en céntimos) |
+| `js/resumen.js` | Resumen agregado para Dirección (sin tarifas ni líneas) |
+| `js/vistas.js`, `js/app.js`, `index.html` | La página: Presupuesto, Tarifas y Ajustes |
+| `js/motor.js` | Ganchos del motor: crear, información, demo y paquete |
 
-Reglas: el módulo no lee las carpetas de otros; de otro módulo solo importa su `publico.js`. Para mensajes propios, decláralos en `mensajes` del manifiesto (`{ "tipo": { "nombre": "…", "para": "<id del módulo destino>" } }`) y, en el módulo destino, quién los atiende (`atienden`).
-
-Después de cambiar `modulo.json`, ejecuta `python3 herramientas/indice-modulos.py`.
+Reglas: Costes no guarda fechas ni avance (los lee del resumen de Planificación) y Planificación no sabe nada de Costes.
+Pruebas: `tests/costes/*.test.mjs` (lógica) y `tests/e2e/costes.test.mjs` (navegador).

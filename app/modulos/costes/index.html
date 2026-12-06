@@ -8,6 +8,18 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../motor/comun.css">
 <link rel="stylesheet" href="../../motor/interfaz/interfaz.css">
+<style>
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+table.t .num,table.t th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.t tr.nodo td{background:var(--surface2,rgba(0,0,0,.03))}
+.incompleto{font-size:11px;font-weight:600;color:var(--warn,#c27300);border:1px solid currentColor;border-radius:8px;padding:0 5px;margin-left:4px}
+.aviso{color:var(--warn,#c27300)}
+.kpi{font-size:15px}
+.enlace{background:none;border:0;padding:0;color:var(--accent,#0d6870);cursor:pointer;font:inherit;text-align:left;text-decoration:underline}
+.plegar{padding:0 6px;min-width:0}
+ul.incidencias{color:var(--fail,#cc2d27)} ul.avisos{color:var(--warn,#c27300)}
+#csv-texto{width:100%;box-sizing:border-box}
+</style>
 </head>
 <body class="pagina">
 <header class="top" id="cab"></header>

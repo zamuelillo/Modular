@@ -13,7 +13,7 @@ Vértice 2.0 es una plataforma de ingeniería para prototipos de sistemas aéreo
 | 3 | **Planificación** | Gestionar el árbol de producto (PBS) con tareas e hitos, avance técnico, Gantt, recursos, contrataciones y subcontratación |
 | 4 | **Calificación** | Construir la base de calificación: normas aplicables a cada elemento, métodos de cumplimiento, matriz y baselines, con un copiloto de IA local |
 
-La tecla **5** abre **Roadmap**: la estrategia de la cartera (familias de producto, nodos tecnológicos compartidos, decisiones con punto de no retorno, capacidades e IOC), adaptada de SinerMap y sin costes (sección 9 bis).
+La tecla **5** abre **Roadmap**: la estrategia de la cartera (familias de producto, nodos tecnológicos compartidos, decisiones con punto de no retorno, capacidades e IOC), adaptada de SinerMap y sin costes (sección 9 bis). La tecla **7** abre **Costes**: tarifas y presupuesto por actividad ligados a la EDT de Planificación, solo para su Administrador y su Responsable (sección 9 ter).
 
 El motor aporta lo que comparten los cuatro:
 
@@ -132,7 +132,7 @@ Arriba aparece el proyecto activo (código, nombre y carpeta) y sus acciones:
 
 Debajo aparece un módulo por línea, solo los que puedes ver: icono, tecla, nombre, descripción, tus roles en ese módulo y los mensajes pendientes. Si no tienes acceso a un módulo, no aparece; si llegas a él por un enlace, vuelves aquí con el aviso «No tienes acceso a…».
 
-- Se entra con un clic o pulsando la tecla del módulo: **1** Requisitos, **2** V&V, **3** Planificación, **4** Calificación, 5 Roadmap.
+- Se entra con un clic o pulsando la tecla del módulo: **1** Requisitos, **2** V&V, **3** Planificación, **4** Calificación, **5** Roadmap, **7** Costes (la 6 está reservada).
 - Con **Entrar siempre con este perfil en este equipo** activado, Vértice abre directamente ese módulo la próxima vez. Para volver a elegir, usa **Cambiar perfil** en la cabecera.
 
 ### Ajustes del proyecto
@@ -156,7 +156,7 @@ Cada persona ocupa una línea: nombre y cuenta, la insignia de superusuario si l
 - **Historial de cambios**: quién dio de alta, cambió o retiró cada rol y cuándo. El registro va firmado y su integridad se comprueba al leerlo.
 
 * **Solo lectura (sin rol)**: casilla por módulo. Sin rol ni esta casilla, la persona no ve el módulo. La concede el administrador de ese módulo.
-* **Exportar CSV** y **Cargar CSV…**: la lista de personas con sus roles en un fichero con las columnas `cuenta;nombre;superusuario;requisitos;vv;planificacion;calificacion;roadmap;funciones_vv`. En cada módulo, los roles (Administrador, Responsable, Técnico, Revisor) y/o `lectura`, separados por `|`; vacío es sin acceso. **Revisar** muestra qué hará cada línea (alta, cambio, sin cambios o error) y **Aplicar** solo se activa sin errores. El modo **Sustituir**, solo para el superusuario, da de baja a quien no está en el fichero.
+* **Exportar CSV** y **Cargar CSV…**: la lista de personas con sus roles en un fichero con las columnas `cuenta;nombre;superusuario;requisitos;vv;planificacion;calificacion;roadmap;costes;funciones_vv` (Costes no admite `lectura`). En cada módulo, los roles (Administrador, Responsable, Técnico, Revisor) y/o `lectura`, separados por `|`; vacío es sin acceso. **Revisar** muestra qué hará cada línea (alta, cambio, sin cambios o error) y **Aplicar** solo se activa sin errores. El modo **Sustituir**, solo para el superusuario, da de baja a quien no está en el fichero.
 
 Los cambios de usuarios y roles se guardan en el registro del proyecto y los aplican los cuatro módulos sin más pasos.
 
@@ -629,11 +629,23 @@ Las familias, los nodos y las decisiones se pueden enlazar desde el panel de tra
 
 Roadmap usa la tipografía y la paleta de Vértice, en claro y en oscuro según el sistema.
 
+## 9 ter. Módulo Costes
+
+Costes lleva el dinero sin duplicar la planificación: un catálogo de tarifas (CSV con vigencias), el presupuesto de cada actividad (horas de la actividad completa × tarifa, o importe directo) y el BAC de cada nodo de la EDT, que sale de la PBS y las actividades de Planificación con la misma numeración que la exportación a Project.
+
+- **Acceso**: solo el Administrador y el Responsable de Costes y el superusuario. No hay solo lectura.
+- **Presupuesto huérfano**: si una actividad desaparece de Planificación, su presupuesto se conserva aparte para reasignarlo o borrarlo.
+- **Cifrado opcional** del fichero de costes con una frase de paso, en Ajustes (si se olvida la frase, los datos no se recuperan).
+- **Resumen para Dirección** (`costes/resumen.json`): solo totales; con el fichero cifrado, «reservado» salvo que el Administrador lo permita.
+- Cierre de indicadores mensual. El valor ganado y el earned schedule llegan en las fases 2 y 3.
+
+Detalle en el [manual de Costes](manuales/costes.md).
+
 ## 10. Relaciones entre módulos
 
 Los módulos no se leen los datos unos a otros: se relacionan mediante **trazas**, **mensajes** y **resúmenes públicos**, que guarda el motor. Así un requisito, el nodo de la PBS que lo implementa, la actividad que lo verifica y el requisito normativo que respalda quedan unidos y se navega de uno a otro.
 
-Cada módulo tiene además su propio manual, con su uso y su relación con los demás: [Requisitos](manuales/requisitos.md), [V&V](manuales/vv.md), [Planificación](manuales/planificacion.md), [Calificación](manuales/calificacion.md) y [Roadmap](manuales/roadmap.md).
+Cada módulo tiene además su propio manual, con su uso y su relación con los demás: [Requisitos](manuales/requisitos.md), [V&V](manuales/vv.md), [Planificación](manuales/planificacion.md), [Calificación](manuales/calificacion.md), [Roadmap](manuales/roadmap.md) y [Costes](manuales/costes.md).
 
 Diagrama de cómo se relacionan los módulos desde el punto de vista del uso: [arquitectura-uso.html](arquitectura-uso.html) (ábrelo en el navegador).
 

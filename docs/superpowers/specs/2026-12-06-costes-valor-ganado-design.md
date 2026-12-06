@@ -1,6 +1,6 @@
-# Módulo COSTES: costes, valor ganado y earned schedule (propuesta, sin implementar)
+# Módulo COSTES: costes, valor ganado y earned schedule
 
-Estado: **propuesta para validar**. No se implementa nada hasta que se apruebe.
+Estado: **validada**; fase 1 implementada (plan `docs/superpowers/plans/2026-12-06-costes-fase1.md`).
 
 ## Por qué
 
@@ -21,6 +21,7 @@ propios permisos, y se amplía con **horas × tarifa**, un **catálogo de tarifa
 | 6 | Moneda | Euros |
 | 7 | Cifrado | **Opcional**: se activa o desactiva en los ajustes del fichero de costes (frase de paso) |
 | 8 | Cierres | **Mensuales**; más adelante se verá si se hacen dinámicos |
+| 9 | Dirección | Costes publica un **resumen agregado** (sin tarifas ni líneas) para un futuro módulo de Dirección con cuadro de mando; tecla 7 (la 6, reservada) |
 
 ## Principio: no duplicar Planificación
 

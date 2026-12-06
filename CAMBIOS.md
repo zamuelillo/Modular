@@ -2,6 +2,15 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Costes (nuevo módulo, fase 1, tecla 7) | Catálogo de tarifas desde CSV (Código;Nombre;Perfil;Unidad;Importe;Vigente desde;Vigente hasta) con tramos de vigencia, aviso de solapes y huecos, y tarifas en uso que no se borran (se cierra su vigencia). Presupuesto por actividad con líneas de horas × tarifa (horas de la actividad completa) o importe directo, con categoría, y BAC por nodo de la EDT. La EDT sale de la PBS y las actividades de Planificación, con su numeración; el presupuesto de una actividad que desaparece queda huérfano para reasignarlo o borrarlo. Euros, cierre mensual |
+| Costes: acceso | Solo el Administrador y el Responsable de Costes (y el superusuario). Sin rol no se ve, ni en solo lectura |
+| Costes: cifrado opcional | En Ajustes, el Administrador puede cifrar el fichero de costes con una frase de paso (AES-GCM). La frase no se guarda; al activarlo o cambiarla se borran las copias anteriores del historial |
+| Costes: resumen para Dirección | `costes/resumen.json` con totales (BAC total y por nodo raíz y primer nivel; sin tarifas ni líneas) para un futuro cuadro de mando de Dirección. Con el fichero cifrado, «reservado» salvo que el Administrador lo permita |
+| Motor: módulos solo con rol | Un módulo puede declarar `"acceso": "rol"`: sin rol no hay solo lectura (ni en Usuarios, ni en el CSV de usuarios, ni en la demostración) |
+| Planificación: resumen con actividades | El resumen público incluye las actividades (sin hitos) con su número EDT, fechas y días hábiles, y el número EDT de cada nodo, aunque la vista oculte algún producto |
+
 ## 2.0.20 · 6 de diciembre de 2026
 
 | Tema | Cambio |
