@@ -150,3 +150,25 @@ test('indicadores: un importe «en una fecha» en una actividad sin fechas entra
   const e = construirEdt(res), t = bac(e, part, [], res.calendario), b = indicadores(e, t, res, '2027-03-01');
   assert.equal(t.total, 3500); assert.equal(b.pv, 3500, 'al final, el VP es el BAC');
 });
+// Fase 3: comprometido pendiente y coste atado (no tocan CR, CPI ni EAC)
+import { compromisosA } from '../../app/modulos/costes/js/compromisos.js';
+test('indicadores: comprometido pendiente y coste atado; CPI y EAC no cambian', () => {
+  const corte = '2027-01-13', e = construirEdt(RES), t = bac(e, PART, []), cr = costesReales(e, REALES, [], corte);
+  const subs = [{ id: 'S1', po: 'PO-1', nombre: 'Sub', nodo: 'S1', actividades: ['A2'], proveedor: 'Acme', estado: 'En curso' }];
+  const comp = compromisosA(subs, { S1: { po: 'PO-1', importe: 5000, fecha: '2027-01-02', por: 'x' } }, [{ id: 'f', fecha: '2027-01-05', actividad: 'A2', tipo: 'importe', categoria: 'subcontratación', concepto: '', importe: 500.5, po: 'PO-1' }], [], corte);
+  const sin = indicadores(e, t, RES, corte, cr), con = indicadores(e, t, RES, corte, cr, null, comp);
+  assert.equal(con.comprometido, 5000); assert.equal(con.facturadoSub, 500.5); assert.equal(con.comprometidoPendiente, 4499.5);
+  assert.equal(con.atado, Math.round((con.ac + 4499.5) * 100) / 100);
+  assert.equal(con.porNodo.get('S1').comprometidoPendiente, 4499.5); assert.equal(con.porNodo.get('P1').comprometidoPendiente, 4499.5);
+  assert.deepEqual([con.ac, con.cpi, con.eac, con.vac], [sin.ac, sin.cpi, sin.eac, sin.vac]);
+  assert.equal(con.atadoSobreEac, con.atado > con.eac);
+  assert.deepEqual([sin.comprometidoPendiente, sin.atado, sin.atadoSobreEac], [0, sin.ac, false]);
+  const c = cierreDe(con, { cuenta: 'x' }, 'ahora');
+  assert.deepEqual([c.comprometido, c.facturado, c.comprometidoPendiente], [5000, 500.5, 4499.5]);
+});
+test('indicadores: con el coste atado por encima del EAC, se marca', () => {
+  const corte = '2027-01-13', e = construirEdt(RES), t = bac(e, PART, []), cr = costesReales(e, REALES, [], corte);
+  const subs = [{ id: 'S1', po: 'PO-1', nombre: 'Sub', nodo: 'S1', actividades: [], proveedor: '', estado: 'En curso' }];
+  const comp = compromisosA(subs, { S1: { po: 'PO-1', importe: 1e6, fecha: '2027-01-02', por: 'x' } }, [], [], corte);
+  assert.equal(indicadores(e, t, RES, corte, cr, null, comp).atadoSobreEac, true);
+});

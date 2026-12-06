@@ -20,6 +20,7 @@ const r3 = x => Math.round(x * 1000) / 1000, r2 = x => Math.round(x * 100) / 100
 const pct = (a, b) => b > 0 ? Math.round(100 * a / b) : null;
 
 import { laborableEn, diasDe, LABORABLE as LAB } from './calendario.js';
+import { pendientePorNodo } from './compromisos.js';
 import { repartoActividad } from './reparto.js';
 export { laborableEn, diasDe };
 /* Días hábiles entre dos fechas, ambas incluidas (0 si hasta < desde). */
@@ -30,7 +31,9 @@ export function diasHabiles(desde, hasta, lab = LAB) {
 }
 const hechosHasta = (dias, corte) => { let n = 0; while (n < dias.length && dias[n] <= corte) n++; return n; };
 
-export function indicadores(edt, totales, resumen, corte, reales = null, lb = null) {
+/* comp (fase 3): compromisosA(...) de compromisos.js. Añade comprometido, facturadoSub, comprometidoPendiente y el coste
+   atado (CR + pendiente); no cambia CR, CPI, EAC ni VP. */
+export function indicadores(edt, totales, resumen, corte, reales = null, lb = null, comp = null) {
   const hayCr = !!reales?.hay, lab = laborableEn(resumen?.calendario);
   const avanceDe = id => Number((resumen?.actividades || []).find(x => x.id === id)?.avance) || 0;
   // Actividades que entran en el VP: las de la línea base o, sin ella, las de la EDT (con fechas), con su BAC
@@ -107,7 +110,11 @@ export function indicadores(edt, totales, resumen, corte, reales = null, lb = nu
       const [a, b] = m.split('-').map(Number); m = b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, '0')}`;
     }
   }
-  return { corte, sinLineaBase: !lb, meses, lineaBase: lb ? { id: lb.id, nombre: lb.nombre, fechaPlan: lb.fechaPlan, fijada: lb.fijada } : null, bacActual: totales.total,
+  const pendNodo = comp ? pendientePorNodo(comp.filas, edt) : new Map();
+  for (const [id, n] of porNodo) n.comprometidoPendiente = pendNodo.get(id) || 0;
+  const cp = cent(comp?.total.pendiente || 0), atado = euros(cent(reales?.ac || 0) + cp), eacC = coste(T.bac, T.ev, cent(reales?.ac || 0)).eac;
+  return { corte, sinLineaBase: !lb, comprometido: comp?.total.comprometido || 0, facturadoSub: comp?.total.facturado || 0, comprometidoPendiente: euros(cp),
+    atado, atadoSobreEac: !!comp && cp > 0 && eacC !== null && cent(atado) > cent(eacC), meses, lineaBase: lb ? { id: lb.id, nombre: lb.nombre, fechaPlan: lb.fechaPlan, fijada: lb.fijada } : null, bacActual: totales.total,
     pendiente: hayCr ? null : CR_PENDIENTE, ...fin(T.bac, T.pv, T.ev), ...coste(T.bac, T.ev, cent(reales?.ac || 0)),
     porCategoriaReal: reales?.porCategoria || [], huerfanoReal: reales?.huerfano || 0, realesIncompletos: reales?.incompletos || 0,
     planificado: pct(T.pv, T.bac), avanceEconomico: pct(T.ev, T.bac), avanceTecnico: resumen?.avance ?? edt.raices.map(n => porNodo.get(n.id)?.avanceTecnico).find(x => x != null) ?? null,
@@ -124,5 +131,6 @@ function enesimoHabil(desde, n, lab = LAB) { let d = t(desde), k = 0; for (; ; d
 /* Cierre mensual: foto de los indicadores con el mes de la fecha de corte (uno por mes; el último sustituye). */
 export const cierreDe = (ind, ident, ahora = new Date().toISOString()) => ({ mes: ind.corte.slice(0, 7), corte: ind.corte, fecha: ahora, por: ident.cuenta,
   lineaBase: ind.lineaBase?.id || null, lineaBaseNombre: ind.lineaBase?.nombre || null,
-  bac: ind.bac, pv: ind.pv, ev: ind.ev, sv: ind.sv, spi: ind.spi, ac: ind.ac, cpi: ind.cpi, eac: ind.eac, spit: ind.es.spit, svt: ind.es.svt, finPrevisto: ind.es.finPrevisto,
+  bac: ind.bac, pv: ind.pv, ev: ind.ev, sv: ind.sv, spi: ind.spi, ac: ind.ac, cpi: ind.cpi, eac: ind.eac,
+  comprometido: ind.comprometido || 0, facturado: ind.facturadoSub || 0, comprometidoPendiente: ind.comprometidoPendiente || 0, spit: ind.es.spit, svt: ind.es.svt, finPrevisto: ind.es.finPrevisto,
   avanceTecnico: ind.avanceTecnico, avanceEconomico: ind.avanceEconomico, productos: ind.productos.map(p => ({ id: p.id, nombre: p.nombre, bac: p.bac, pv: p.pv, ev: p.ev, ...(p.ac === null ? {} : { ac: p.ac }) })) });
