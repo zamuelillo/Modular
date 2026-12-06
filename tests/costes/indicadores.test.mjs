@@ -1,7 +1,7 @@
 // Cuadro resumen de Costes: VP, VG, SV, SPI y earned schedule (SPI(t), SV(t), fin previsto) contra la planificación actual.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { diasHabiles, indicadores, cierreDe, CR_PENDIENTE } from '../../app/modulos/costes/js/indicadores.js';
+import { diasHabiles, laborableEn, indicadores, cierreDe, CR_PENDIENTE } from '../../app/modulos/costes/js/indicadores.js';
 import { construirEdt } from '../../app/modulos/costes/js/edt.js';
 import { bac } from '../../app/modulos/costes/js/presupuesto.js';
 import { costesReales } from '../../app/modulos/costes/js/reales.js';
@@ -84,4 +84,32 @@ test('indicadores con reales: CR, CV, CPI, EAC, VAC y TCPI', () => {
 test('indicadores con reales: sin CR a la fecha, el CPI no se calcula', () => {
   const a = conReales('2027-01-04');
   assert.equal(a.ac, 0); assert.equal(a.cpi, null); assert.equal(a.eac, null); assert.equal(a.pendiente, null);
+});
+
+// Coherencia con Planificación: mismos días hábiles (calendario y tramos) y línea base
+test('indicadores: el VP usa el calendario laboral de Planificación', () => {
+  const lab = laborableEn({ noLaborables: ['2027-01-06'], laborables: ['2027-01-09'] });
+  assert.equal(diasHabiles('2027-01-04', '2027-01-15', lab), 10, '−1 festivo, +1 sábado laborable');
+  assert.equal(diasHabiles('2027-01-04', '2027-01-15'), 10);
+  const res = { ...RES, calendario: { noLaborables: ['2027-01-06'], laborables: [] } };
+  const a = ind('2027-01-08', PART, res);
+  assert.equal(a.porNodo.get('P1').pv - a.porNodo.get('S1').pv, 444.44, 'A1: 4 de sus 9 días hábiles');
+  assert.equal(a.es.finPlan, '2027-01-22'); assert.equal(a.es.pd, 14, 'el festivo no cuenta');
+});
+test('indicadores: con tramos, el VP solo se reparte en los días de tramo', () => {
+  const res = { ...RES, actividades: RES.actividades.map(x => x.id === 'A1' ? { ...x, tramos: [['2027-01-04', '2027-01-05'], ['2027-01-11', '2027-01-15']] } : x) };
+  const a = ind('2027-01-08', PART, res);
+  assert.equal(a.porNodo.get('P1').pv - a.porNodo.get('S1').pv, 285.71, 'A1: 2 de sus 7 días de tramo');
+});
+const LB = { id: 'lb1', nombre: 'Aprobada CDR', fechaPlan: '2026-12-01', fijada: '2026-12-02T10:00:00Z', por: 'DEMO\\ana', bac: 3100,
+  actividades: { A1: { inicio: '2027-01-11', fin: '2027-01-22', bac: 1000 }, A2: { inicio: '2027-01-11', fin: '2027-01-22', bac: 1500 }, AX: { inicio: '2027-01-11', fin: '2027-01-22', bac: 600 } } };
+test('indicadores contra la línea base: BAC y fechas congelados, avance actual', () => {
+  const e = construirEdt(RES), b = indicadores(e, bac(e, PART, []), RES, '2027-01-13', null, LB);
+  assert.equal(b.bac, 3100, 'BAC de la línea base'); assert.equal(b.bacActual, 3000, 'presupuesto actual');
+  assert.equal(b.pv, 930, '3 de 10 días de la línea base'); assert.equal(b.ev, 500, 'A1 al 50 % de su BAC de línea base; AX ya no está: 0');
+  assert.equal(b.porNodo.get('P1').bac, 2500, 'los nodos suman lo que de la línea base sigue en la EDT');
+  assert.deepEqual(b.lineaBase, { id: 'lb1', nombre: 'Aprobada CDR', fechaPlan: '2026-12-01', fijada: '2026-12-02T10:00:00Z' });
+  assert.equal(b.sinLineaBase, false);
+  assert.equal(b.es.inicio, '2027-01-11'); assert.equal(b.es.finPlan, '2027-01-22');
+  assert.equal(cierreDe(b, { cuenta: 'x' }, 'ahora').lineaBase, 'lb1');
 });

@@ -1,40 +1,58 @@
-/* Indicadores del cuadro resumen de Costes, contra la planificación actual (aún no hay línea base de coste):
-   VP (valor planificado), VG (valor ganado), SV, SPI y earned schedule (ES, SPI(t), SV(t), fin previsto).
-   - VP: el BAC de cada actividad repartido por igual en sus días hábiles (lunes a viernes, sin festivos ni huecos de
-     tramos, que el resumen de Planificación no publica), hasta la fecha de corte incluida.
+/* Indicadores del cuadro resumen de Costes: VP (valor planificado), VG (valor ganado), SV, SPI, earned schedule (ES,
+   SPI(t), SV(t), fin previsto) y, con costes incurridos, CR, CV, CPI, EAC, VAC y TCPI.
+   Coherencia con Planificación: los días hábiles son los de su calendario laboral (lunes a viernes con sus no laborables
+   y laborables extra) y, si la actividad tiene tramos, solo los días de tramo.
+   - Con línea base de coste (js/lineabase.js): BAC y fechas de cada actividad congelados en la línea base (que es una
+     línea base de Planificación con el presupuesto de entonces); el avance es el actual. Lo que no está en la línea base
+     (alcance nuevo) no suma al VP ni al VG hasta que se fije otra; lo que salió de Planificación sigue en el VP con VG 0.
+   - Sin línea base: contra la planificación y el presupuesto actuales.
+   - VP: el BAC de cada actividad repartido por igual en sus días hábiles hasta la fecha de corte incluida.
    - VG: BAC × % de avance de la actividad en Planificación.
-   - CR (coste real) de los costes incurridos (js/reales.js) hasta la fecha de corte; con él, CV = VG − CR, CPI = VG / CR,
-     EAC = BAC / CPI, VAC = BAC − EAC y TCPI = (BAC − VG) / (BAC − CR). Sin ningún coste incurrido anotado quedan pendientes.
+   - CR: costes incurridos (js/reales.js) hasta la fecha de corte. EAC = BAC / CPI.
    Unidad de tiempo del earned schedule: días hábiles desde el inicio de la primera actividad con presupuesto.
    Sin dependencias del DOM. */
 export const CR_PENDIENTE = 'Sin costes incurridos anotados: CR, CV, CPI, EAC, VAC y TCPI quedan pendientes';
 const DIA = 864e5;
 const t = f => Date.parse(f + 'T00:00:00Z');
 const iso = ms => new Date(ms).toISOString().slice(0, 10);
-const laborable = ms => { const d = new Date(ms).getUTCDay(); return d !== 0 && d !== 6; };
 const cent = e => Math.round(e * 100), euros = c => c / 100;
 const r3 = x => Math.round(x * 1000) / 1000, r2 = x => Math.round(x * 100) / 100;
 const pct = (a, b) => b > 0 ? Math.round(100 * a / b) : null;
 
+/* Día laborable (aaaa-mm-dd) según el calendario que publica Planificación: { noLaborables: [], laborables: [] }. */
+export function laborableEn(cal) {
+  const off = new Set(cal?.noLaborables || []), on = new Set(cal?.laborables || []);
+  return f => on.has(f) || (!off.has(f) && ![0, 6].includes(new Date(t(f)).getUTCDay()));
+}
+const LAB = laborableEn();
 /* Días hábiles entre dos fechas, ambas incluidas (0 si hasta < desde). */
-export function diasHabiles(desde, hasta) {
+export function diasHabiles(desde, hasta, lab = LAB) {
   if (!desde || !hasta || hasta < desde) return 0;
-  let n = 0; for (let d = t(desde), f = t(hasta); d <= f; d += DIA) if (laborable(d)) n++;
+  let n = 0; for (let d = t(desde), f = t(hasta); d <= f; d += DIA) if (lab(iso(d))) n++;
   return n;
 }
-/* El n-ésimo día hábil desde «desde» (n = 1: el primer día hábil). */
-function enesimoHabil(desde, n) { let d = t(desde), k = 0; for (; ; d += DIA) if (laborable(d) && ++k >= n) return iso(d); }
+/* Días hábiles de trabajo de una actividad { inicio, fin, tramos? } (con tramos, solo los de tramo), ordenados. */
+export function diasDe(a, lab = LAB) {
+  const out = new Set();
+  for (const [s, e] of a.tramos?.length ? a.tramos : [[a.inicio, a.fin]]) {
+    if (!s || !e) continue;
+    for (let d = t(s), f = t(e); d <= f; d += DIA) { const x = iso(d); if (lab(x)) out.add(x); }
+  }
+  return [...out].sort();
+}
+const hechosHasta = (dias, corte) => { let n = 0; while (n < dias.length && dias[n] <= corte) n++; return n; };
 
-export function indicadores(edt, totales, resumen, corte, reales = null) {
-  const hayCr = !!reales?.hay;
-  const acts = [...edt.porActividad.values()].map(a => ({ a, bac: totales.porActividad.get(a.id)?.bac || 0 })).filter(x => x.a.inicio && x.a.fin);
-  const conBac = acts.filter(x => x.bac > 0);
+export function indicadores(edt, totales, resumen, corte, reales = null, lb = null) {
+  const hayCr = !!reales?.hay, lab = laborableEn(resumen?.calendario);
   const avanceDe = id => Number((resumen?.actividades || []).find(x => x.id === id)?.avance) || 0;
-  // Por actividad, en céntimos
+  // Actividades que entran en el VP: las de la línea base o, sin ella, las de la EDT (con fechas), con su BAC
+  const enArbol = []; const recorrer = n => { enArbol.push(...n.actividades); n.hijos.forEach(recorrer); }; edt.raices.forEach(recorrer);
+  const base = lb ? Object.entries(lb.actividades || {}).map(([id, a]) => ({ id, a, c: cent(a.bac || 0) }))
+    : enArbol.filter(a => a.inicio && a.fin).map(a => ({ id: a.id, a, c: cent(totales.porActividad.get(a.id)?.bac || 0) }));
   const porAct = new Map();
-  for (const { a, bac } of acts) {
-    const n = diasHabiles(a.inicio, a.fin), hechos = Math.min(n, diasHabiles(a.inicio, corte));
-    porAct.set(a.id, { bac: cent(bac), pv: n ? Math.round(cent(bac) * hechos / n) : 0, ev: Math.round(cent(bac) * avanceDe(a.id) / 100) });
+  for (const x of base) {
+    const dias = diasDe(x.a, lab), n = dias.length, hechos = hechosHasta(dias, corte);
+    porAct.set(x.id, { bac: x.c, pv: n ? Math.round(x.c * hechos / n) : 0, ev: edt.porActividad.has(x.id) ? Math.round(x.c * avanceDe(x.id) / 100) : 0, dias });
   }
   const fin = (bac, pv, ev) => ({ bac: euros(bac), pv: euros(pv), ev: euros(ev), sv: euros(ev - pv), spi: pv > 0 ? r3(ev / pv) : null });
   const coste = (bac, ev, ac) => {   // céntimos → indicadores de coste (null sin reales)
@@ -53,22 +71,21 @@ export function indicadores(edt, totales, resumen, corte, reales = null) {
       avanceTecnico: (resumen?.nodos || []).find(x => x.id === n.id)?.avance ?? null });
     return s;
   };
-  const T = { bac: 0, pv: 0, ev: 0 };
-  for (const n of edt.raices) { const x = nodo(n); T.bac += x.bac; T.pv += x.pv; T.ev += x.ev; }
+  for (const n of edt.raices) nodo(n);
+  const T = { bac: 0, pv: 0, ev: 0 }; for (const x of porAct.values()) { T.bac += x.bac; T.pv += x.pv; T.ev += x.ev; }
   const productos = [...porNodo.values()].filter(n => n.tipo === 'Producto');
-  // Por categoría (solo lo que cuelga de la EDT)
+  // Por categoría (presupuesto actual, solo lo que cuelga de la EDT)
   const cat = new Map();
   for (const id of edt.porActividad.keys()) for (const l of totales.porActividad.get(id)?.lineas || []) if (l.importe !== null) cat.set(l.categoria, (cat.get(l.categoria) || 0) + cent(l.importe));
-  // Curva VP diaria (días hábiles) y earned schedule
-  const curva = [];
+  // Curva VP diaria (días hábiles del calendario) y earned schedule
+  const curva = [], conBac = [...porAct.values()].filter(x => x.bac > 0 && x.dias.length);
   if (conBac.length) {
-    const ini = conBac.reduce((m, x) => x.a.inicio < m ? x.a.inicio : m, conBac[0].a.inicio), ult = conBac.reduce((m, x) => x.a.fin > m ? x.a.fin : m, conBac[0].a.fin);
-    const diario = conBac.map(x => ({ s: t(x.a.inicio), e: t(x.a.fin), c: cent(x.bac), n: diasHabiles(x.a.inicio, x.a.fin), h: 0 }));
+    const ini = conBac.reduce((m, x) => x.dias[0] < m ? x.dias[0] : m, conBac[0].dias[0]), ult = conBac.reduce((m, x) => x.dias.at(-1) > m ? x.dias.at(-1) : m, conBac[0].dias.at(-1));
+    const diario = conBac.map(x => ({ x, k: 0 }));
     for (let d = t(ini), f = t(ult); d <= f; d += DIA) {
-      if (!laborable(d)) continue;
-      let acum = 0;   // cada actividad: días hábiles ya hechos (h) de sus n
-      for (const x of diario) { if (x.n && d >= x.s && d <= x.e) x.h++; if (x.n) acum += Math.round(x.c * x.h / x.n); }
-      const fecha = iso(d);
+      const fecha = iso(d); if (!lab(fecha)) continue;
+      let acum = 0;   // cada actividad: días hechos (k) de los suyos
+      for (const y of diario) { while (y.k < y.x.dias.length && y.x.dias[y.k] <= fecha) y.k++; acum += Math.round(y.x.bac * y.k / y.x.dias.length); }
       curva.push(hayCr ? { fecha, pv: euros(acum), ac: fecha <= corte ? reales.acEn(fecha) : null } : { fecha, pv: euros(acum) });
     }
   }
@@ -77,13 +94,14 @@ export function indicadores(edt, totales, resumen, corte, reales = null) {
     const PV = k => k ? cent(curva[k - 1].pv) : 0, ev = T.ev;
     let C = 0; while (C < es.pd && PV(C + 1) <= ev) C++;
     es.es = C >= es.pd ? es.pd : r2(C + (ev - PV(C)) / (PV(C + 1) - PV(C)));
-    es.at = diasHabiles(es.inicio, corte);
+    es.at = diasHabiles(es.inicio, corte, lab);
     if (es.at > 0) {
       es.spit = r3(es.es / es.at); es.svt = r2(es.es - es.at);
-      if (es.spit > 0) es.finPrevisto = enesimoHabil(es.inicio, Math.ceil(es.at + (es.pd - es.es) / es.spit - 1e-9));
+      if (es.spit > 0) es.finPrevisto = enesimoHabil(es.inicio, Math.ceil(es.at + (es.pd - es.es) / es.spit - 1e-9), lab);
     }
   }
-  return { corte, sinLineaBase: true, pendiente: hayCr ? null : CR_PENDIENTE, ...fin(T.bac, T.pv, T.ev), ...coste(T.bac, T.ev, cent(reales?.ac || 0)),
+  return { corte, sinLineaBase: !lb, lineaBase: lb ? { id: lb.id, nombre: lb.nombre, fechaPlan: lb.fechaPlan, fijada: lb.fijada } : null, bacActual: totales.total,
+    pendiente: hayCr ? null : CR_PENDIENTE, ...fin(T.bac, T.pv, T.ev), ...coste(T.bac, T.ev, cent(reales?.ac || 0)),
     porCategoriaReal: reales?.porCategoria || [], huerfanoReal: reales?.huerfano || 0, realesIncompletos: reales?.incompletos || 0,
     planificado: pct(T.pv, T.bac), avanceEconomico: pct(T.ev, T.bac), avanceTecnico: resumen?.avance ?? edt.raices.map(n => porNodo.get(n.id)?.avanceTecnico).find(x => x != null) ?? null,
     porNodo, productos: productos.length ? productos : edt.raices.map(n => porNodo.get(n.id)),
@@ -93,8 +111,11 @@ export function indicadores(edt, totales, resumen, corte, reales = null) {
       sinPresupuesto: [...edt.porActividad.keys()].filter(id => !(totales.porActividad.get(id)?.lineas || []).length).length,
       incompletas: [...edt.porActividad.keys()].filter(id => totales.porActividad.get(id)?.incompleto).length } };
 }
+/* El n-ésimo día hábil desde «desde» (n = 1: el primer día hábil). */
+function enesimoHabil(desde, n, lab = LAB) { let d = t(desde), k = 0; for (; ; d += DIA) if (lab(iso(d)) && ++k >= n) return iso(d); }
 
 /* Cierre mensual: foto de los indicadores con el mes de la fecha de corte (uno por mes; el último sustituye). */
 export const cierreDe = (ind, ident, ahora = new Date().toISOString()) => ({ mes: ind.corte.slice(0, 7), corte: ind.corte, fecha: ahora, por: ident.cuenta,
+  lineaBase: ind.lineaBase?.id || null, lineaBaseNombre: ind.lineaBase?.nombre || null,
   bac: ind.bac, pv: ind.pv, ev: ind.ev, sv: ind.sv, spi: ind.spi, ac: ind.ac, cpi: ind.cpi, eac: ind.eac, spit: ind.es.spit, svt: ind.es.svt, finPrevisto: ind.es.finPrevisto,
   avanceTecnico: ind.avanceTecnico, avanceEconomico: ind.avanceEconomico, productos: ind.productos.map(p => ({ id: p.id, nombre: p.nombre, bac: p.bac, pv: p.pv, ev: p.ev, ...(p.ac === null ? {} : { ac: p.ac }) })) });

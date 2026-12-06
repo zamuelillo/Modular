@@ -30,11 +30,11 @@ function filasNodo(n, nivel, totales, plegados, out) {
   }
   for (const h of n.hijos) filasNodo(h, nivel + 1, totales, plegados, out);
 }
-export function htmlPresupuesto({ edt, totales, huer, plegados, puede }) {
+export function htmlPresupuesto({ edt, totales, huer, plegados, puede, lineaBase = '' }) {
   if (edt.estado === 'sin-resumen' || edt.estado === 'sin-actividades') return `<div class="note warn" id="sin-edt" role="status"><b>Planificación aún no ha publicado sus actividades.</b> La EDT de Costes sale de la PBS y sus actividades: abre Planificación una vez (con un rol que pueda editar) para que las publique. <a href="../planificacion/index.html">Abrir Planificación</a></div>`;
   const filas = []; for (const n of edt.raices) filasNodo(n, 0, totales, plegados, filas);
   const sueltas = edt.sueltas.length ? `<p class="small muted">Actividades de nodos que ya no están en la PBS: ${edt.sueltas.map(a => esc(a.id)).join(', ')}.</p>` : '';
-  return `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Presupuesto (BAC) por la EDT</h3><div class="kpi" id="bac-total">BAC total <b>${eur(totales.total)}</b>${inc(totales.incompleto)}</div></div>
+  return `${lineaBase}<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Presupuesto (BAC) por la EDT</h3><div class="kpi" id="bac-total">BAC total <b>${eur(totales.total)}</b>${inc(totales.incompleto)}</div></div>
     <p class="small muted" style="margin:4px 0 8px">Cuentas de control (nodos de la PBS) y paquetes de trabajo (actividades de Planificación). ${puede ? 'Pulsa una actividad para editar sus líneas.' : ''}</p>
     <div class="tablewrap"><table class="t" id="edt"><thead><tr><th style="width:110px">EDT</th><th>Nombre</th><th class="num" style="width:170px">BAC</th></tr></thead><tbody>${filas.join('')}</tbody></table></div>${sueltas}</div>
     ${huer.length ? htmlHuerfanas(huer, totales, edt, puede) : ''}`;
@@ -130,9 +130,9 @@ function curvaSvg(ind) {
       ${es !== null ? `<line x1="${es}" y1="${y(ind.ev)}" x2="${x(kc)}" y2="${y(ind.ev)}" class="c-es" vector-effect="non-scaling-stroke"/>` : ''}
       <circle cx="${x(kc)}" cy="${y(ind.ev)}" r="6" class="c-ev" vector-effect="non-scaling-stroke"/>` : ''}</svg>
     <div class="ejes small muted"><span>${esc(c[0].fecha)}</span><span>BAC ${eur(ind.bac)}</span><span>${esc(c[n - 1].fecha)}</span></div>
-    <div class="leyenda small"><span><i class="l-pv"></i>VP acumulado (planificación actual)</span>${lineaAc ? '<span><i class="l-ac"></i>CR acumulado (costes incurridos)</span>' : ''}<span><i class="l-ev"></i>VG a la fecha de corte</span><span><i class="l-es"></i>Earned schedule: dónde debería estar el VG</span></div>`;
+    <div class="leyenda small"><span><i class="l-pv"></i>VP acumulado (${ind.lineaBase ? `línea base «${esc(ind.lineaBase.nombre)}»` : 'planificación actual'})</span>${lineaAc ? '<span><i class="l-ac"></i>CR acumulado (costes incurridos)</span>' : ''}<span><i class="l-ev"></i>VG a la fecha de corte</span><span><i class="l-es"></i>Earned schedule: dónde debería estar el VG</span></div>`;
 }
-export function htmlResumen({ ind, edt, cierres, puede, corte }) {
+export function htmlResumen({ ind, edt, cierres, puede, corte, coh = null }) {
   if (edt.estado !== 'ok') return htmlPresupuesto({ edt, totales: null, huer: [], plegados: new Set(), puede });
   const ult = cierres.filter(c => c.mes < corte.slice(0, 7)).at(-1) || null, mesCorte = corte.slice(0, 7);
   const prodUlt = id => ult?.productos?.find(p => p.id === id);
@@ -140,6 +140,7 @@ export function htmlResumen({ ind, edt, cierres, puede, corte }) {
   const avisos = [
     ind.incompleto ? `${ind.actividades.incompletas} actividades con líneas sin importe: su BAC está incompleto.` : '',
     ind.huerfano ? `${eur(ind.huerfano)} de presupuesto huérfano (actividades que ya no están en Planificación).` : '',
+    ...avisosCoherencia(coh, edt),
     ind.huerfanoReal ? `${eur(ind.huerfanoReal)} de costes incurridos en actividades que ya no están en Planificación (no suman al CR).` : '',
     ind.realesIncompletos ? `${ind.realesIncompletos} costes incurridos sin importe (tarifa sin vigencia en su fecha o no válida).` : '',
     ind.cpi !== null && ind.cpi < 0.95 && ind.vac !== null ? `Al ritmo de coste actual (CPI ${f3(ind.cpi)}) el proyecto acabaría en ${eur(ind.eac)}, ${eur(-ind.vac)} por encima del BAC.` : '',
@@ -151,11 +152,11 @@ export function htmlResumen({ ind, edt, cierres, puede, corte }) {
   const maxBarra = Math.max(maxCat, ...(cr ? ind.porCategoriaReal.map(c => c.importe) : []));
   return `<div id="cuadro">
   <div class="card"><div class="row" style="justify-content:space-between;align-items:flex-end">
-    <div><h3 style="margin:0">Control de costes</h3><p class="small muted" style="margin:2px 0 0">Contra la planificación actual (sin línea base de coste) · VP repartido en días hábiles · VG = BAC × avance de Planificación · CR = costes incurridos hasta el corte</p></div>
+    <div><h3 style="margin:0">Control de costes</h3><p class="small muted" style="margin:2px 0 0" id="contra">${ind.lineaBase ? `Contra la línea base <b>«${esc(ind.lineaBase.nombre)}»</b> (Planificación ${esc(ind.lineaBase.fechaPlan || '')}; BAC y fechas congelados)` : 'Contra la planificación actual (sin línea base de coste: fíjala en Presupuesto)'} · VP repartido en días hábiles del calendario de Planificación · VG = BAC × avance de Planificación · CR = costes incurridos hasta el corte</p></div>
     <div class="row"><label class="small" for="corte">Fecha de corte</label><input class="inp" type="date" id="corte" value="${esc(corte)}" style="width:auto">
       ${puede ? `<button class="btn sm" id="guardar-cierre" title="Guarda la foto de los indicadores como cierre de ${esc(mesCorte)}">${yaCerrado ? 'Actualizar' : 'Guardar'} cierre de ${esc(mesCorte)}</button>` : ''}</div></div>
   <div class="kpis" id="kpis">
-    ${kpi('bac', 'Presupuesto (BAC)', eur(ind.bac), ind.incompleto ? 'incompleto' : `${ind.actividades.conPresupuesto} actividades`)}
+    ${kpi('bac', ind.lineaBase ? 'BAC (línea base)' : 'Presupuesto (BAC)', eur(ind.bac), ind.lineaBase ? (Math.round(ind.bacActual * 100) !== Math.round(ind.bac * 100) ? `presupuesto actual ${eur(ind.bacActual)}` : 'igual al presupuesto actual') : ind.incompleto ? 'incompleto' : `${ind.actividades.conPresupuesto} actividades`, ind.lineaBase && Math.round(ind.bacActual * 100) !== Math.round(ind.bac * 100) ? 'warn' : '')}
     ${kpi('pv', 'Valor planificado (VP)', eur(ind.pv), `${p100(ind.planificado)} del BAC`)}
     ${kpi('ev', 'Valor ganado (VG)', eur(ind.ev), delta(ind.ev, ult?.ev) || `${p100(ind.avanceEconomico)} del BAC`)}
     ${ind.ac === null ? kpi('ac', 'Coste real (CR)', '—', 'sin costes incurridos', 'pend', ind.pendiente) : kpi('ac', 'Coste real (CR)', eur(ind.ac), `CV = VG − CR: ${eur(ind.cv)}`, ind.cv < 0 ? 'fail' : '')}
@@ -185,8 +186,8 @@ export function htmlResumen({ ind, edt, cierres, puede, corte }) {
       ${ind.porCategoria.map(c => `<div class="barra" data-cat="${esc(c.categoria)}"><span>${esc(c.categoria)}</span><div class="pistas"><div><i style="width:${(100 * c.importe / maxBarra).toFixed(1)}%"></i></div>${cr ? `<div><i class="cr" style="width:${(100 * crDe(c.categoria) / maxBarra).toFixed(1)}%"></i></div>` : ''}</div><b>${eur(c.importe)}${crCat(c.categoria)}</b></div>`).join('') || '<p class="muted small">Sin líneas con importe.</p>'}
   </div></div>
   <div class="card"><h3>Cierres mensuales</h3>
-    ${cierres.length ? `<div class="tablewrap"><table class="t" id="cierres"><thead><tr><th>Mes</th><th>Corte</th><th class="num">BAC</th><th class="num">VP</th><th class="num">VG</th><th class="num">CR</th><th class="num">SPI</th><th class="num">CPI</th><th class="num">SPI(t)</th><th>Fin previsto</th><th class="num">Técnico</th><th class="num">Económico</th></tr></thead><tbody>
-      ${cierres.slice().reverse().map(c => `<tr data-mes="${esc(c.mes)}"><td><b>${esc(c.mes)}</b></td><td>${esc(c.corte)}</td><td class="num">${eur(c.bac)}</td><td class="num">${eur(c.pv)}</td><td class="num">${eur(c.ev)}</td><td class="num">${eur(c.ac ?? null)}</td><td class="num ${indice(c.spi)}">${f3(c.spi)}</td><td class="num ${indice(c.cpi)}">${f3(c.cpi ?? null)}</td><td class="num ${indice(c.spit)}">${f3(c.spit)}</td><td>${esc(c.finPrevisto || '—')}</td><td class="num">${p100(c.avanceTecnico)}</td><td class="num">${p100(c.avanceEconomico)}</td></tr>`).join('')}
+    ${cierres.length ? `<div class="tablewrap"><table class="t" id="cierres"><thead><tr><th>Mes</th><th>Corte</th><th>Línea base</th><th class="num">BAC</th><th class="num">VP</th><th class="num">VG</th><th class="num">CR</th><th class="num">SPI</th><th class="num">CPI</th><th class="num">SPI(t)</th><th>Fin previsto</th><th class="num">Técnico</th><th class="num">Económico</th></tr></thead><tbody>
+      ${cierres.slice().reverse().map(c => `<tr data-mes="${esc(c.mes)}"><td><b>${esc(c.mes)}</b></td><td>${esc(c.corte)}</td><td class="small">${esc(c.lineaBaseNombre || '—')}</td><td class="num">${eur(c.bac)}</td><td class="num">${eur(c.pv)}</td><td class="num">${eur(c.ev)}</td><td class="num">${eur(c.ac ?? null)}</td><td class="num ${indice(c.spi)}">${f3(c.spi)}</td><td class="num ${indice(c.cpi)}">${f3(c.cpi ?? null)}</td><td class="num ${indice(c.spit)}">${f3(c.spit)}</td><td>${esc(c.finPrevisto || '—')}</td><td class="num">${p100(c.avanceTecnico)}</td><td class="num">${p100(c.avanceEconomico)}</td></tr>`).join('')}
     </tbody></table></div>` : `<p class="small muted" id="cierres">Todavía no hay cierres. ${puede ? 'Guarda el cierre del mes con la fecha de corte a fin de mes para ver la tendencia.' : ''}</p>`}</div>
 </div>`;
 }
@@ -238,4 +239,34 @@ function htmlRevisionReales(r) {
   return `<div id="revision-reales" style="margin-top:10px"><p><b>${r.nuevos}</b> costes nuevos y <b>${r.sustituidos}</b> que sustituyen a otros con la misma referencia${r.repetidos ? `; ${r.repetidos} filas repetidas no se cargan` : ''}.</p>
     ${lista(r.incidencias.map(i => `Fila ${i.fila}: ${i.texto}`))}${lista(r.sinActividad.length ? [`Actividades que no están en Planificación (se cargan como huérfanas): ${r.sinActividad.join(', ')}`] : [])}
     ${listos ? '<button class="btn primary" id="reales-aplicar">Aplicar</button>' : ''} <button class="btn" id="reales-descartar">Descartar</button></div>`;
+}
+
+// ---------------------------------------------------------------- Línea base de coste (en Presupuesto)
+const nombreAct = (edt, id) => { const a = edt.porActividad.get(id); return a ? `${a.edt} ${a.nombre}` : id; };
+/* Avisos de coherencia entre la línea base de coste, el presupuesto actual y Planificación. */
+export function avisosCoherencia(coh, edt) {
+  if (!coh) return [];
+  const acts = n => n === 1 ? '1 actividad' : `${n} actividades`;
+  const lista = xs => xs.slice(0, 4).map(x => nombreAct(edt, x.id)).join(', ') + (xs.length > 4 ? ` y ${xs.length - 4} más` : '');
+  return [
+    coh.cambiadas.length ? `Presupuesto cambiado desde la línea base en ${acts(coh.cambiadas.length)} (${lista(coh.cambiadas)}): el cuadro sigue midiendo con el BAC congelado.` : '',
+    coh.nuevas.length ? `Alcance sin línea base: ${coh.nuevas.length === 1 ? '1 actividad con presupuesto que no estaba' : `${coh.nuevas.length} actividades con presupuesto que no estaban`} (${lista(coh.nuevas)}; ${eur(coh.nuevas.reduce((s, x) => s + x.bac, 0))}) ${coh.nuevas.length === 1 ? 'no cuenta' : 'no cuentan'} en VP ni VG. Guarda una línea base nueva en Planificación y fíjala aquí.` : '',
+    coh.eliminadas.length ? `${coh.eliminadas.length === 1 ? '1 actividad de la línea base ya no está' : `${coh.eliminadas.length} actividades de la línea base ya no están`} en Planificación (${lista(coh.eliminadas)}): ${coh.eliminadas.length === 1 ? 'sigue' : 'siguen'} en el VP con VG 0.` : '',
+    coh.planBorrada ? 'Planificación ya no tiene esta línea base (se borró allí): Costes conserva su copia de las fechas, pero el Gantt ya no puede compararse con ella.' : ''].filter(Boolean);
+}
+export function htmlLineasBase({ lbs, activa, planLbs, coh, edt, esAdmin }) {
+  const libres = planLbs.filter(p => !lbs.some(l => l.id === p.id));
+  const filas = lbs.slice().sort((a, b) => (b.fijada || '').localeCompare(a.fijada || '')).map(l => `<tr data-lb="${esc(l.id)}"${l.id === activa ? ' class="activa"' : ''}>
+    <td><b>${esc(l.nombre)}</b>${l.id === activa ? ' <span class="chip-lb">la que mide el cuadro</span>' : ''}</td><td>${esc(l.fechaPlan || '—')}${l.porPlan ? ` · ${esc(l.porPlan)}` : ''}</td>
+    <td>${esc((l.fijada || '').slice(0, 10))} · ${esc(l.por || '')}</td><td class="num">${eur(l.bac)}</td><td class="num">${Object.keys(l.actividades || {}).length}</td>
+    <td>${esAdmin ? `${l.id === activa ? `<button class="btn sm" data-usar-lb="">Medir sin línea base</button>` : `<button class="btn sm" data-usar-lb="${esc(l.id)}">Medir con esta</button>`} <button class="btn sm" data-borrar-lb="${esc(l.id)}" aria-label="Borrar la línea base ${esc(l.nombre)}">✕</button>` : ''}</td></tr>`).join('');
+  const av = avisosCoherencia(coh, edt);
+  return `<div class="card" id="lineas-base"><h3>Línea base de coste</h3>
+    <p class="small muted">Para que costes y planificación midan lo mismo, la línea base de coste se fija sobre una <b>línea base de Planificación</b> (sus fechas y tramos, con el mismo nombre) y congela el presupuesto de cada actividad en ese momento. El cuadro resumen mide el VP y el VG contra ella.</p>
+    ${lbs.length ? `<div class="tablewrap"><table class="t" id="tabla-lb"><thead><tr><th>Línea base</th><th>Planificación</th><th>Fijada</th><th class="num">BAC</th><th class="num">Actividades</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>` : '<p class="small" id="sin-lb">Todavía no hay línea base de coste: el cuadro mide contra la planificación y el presupuesto actuales.</p>'}
+    ${av.length ? `<ul class="avisos small" id="coherencia">${av.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : activa ? '<p class="small ok-txt" id="coherencia">Coherente: el presupuesto y las actividades coinciden con la línea base.</p>' : ''}
+    ${esAdmin ? (libres.length ? `<div class="row"><select class="inp" id="lb-plan" aria-label="Línea base de Planificación" style="width:auto">${libres.map(p => `<option value="${esc(p.id)}">${esc(p.nombre)} · ${esc(p.fecha || '')}</option>`).join('')}</select>
+        <button class="btn primary" id="fijar-lb">Fijar línea base de coste</button></div>`
+      : `<p class="small muted" id="lb-guia">${planLbs.length ? 'Todas las líneas base de Planificación ya están fijadas. ' : ''}Para una nueva, guarda primero una línea base en Planificación (Planificación › Línea base › Guardar…) y vuelve aquí. <a href="../planificacion/index.html">Abrir Planificación</a></p>`) : ''}
+  </div>`;
 }

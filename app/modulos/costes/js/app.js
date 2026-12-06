@@ -17,6 +17,7 @@ import { bac, importeLinea } from './presupuesto.js';
 import { resumenCostes } from './resumen.js';
 import { indicadores, cierreDe } from './indicadores.js';
 import { leerRealesCsv, fusionarReales, costesReales } from './reales.js';
+import { fijarLineaBase, coherencia } from './lineabase.js';
 import * as V from './vistas.js';
 
 const ID = 'costes', NOMBRE = 'Costes', INICIO = '../../inicio.html?elegir';
@@ -32,6 +33,9 @@ const esAdmin = () => roles().includes('admin');
 const hoy = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };   // fecha local
 const enUso = () => new Set([...Object.values(X.doc?.partidas || {}).flat(), ...(X.doc?.reales || [])].filter(l => l.tipo === 'horas' && l.tarifa).map(l => l.tarifa));
 const cr = corte => costesReales(X.edt, X.doc.reales, X.doc.tarifas, corte);
+const lbActiva = () => X.doc.lineasBase.find(l => l.id === X.doc.lineaBase) || null;
+const coh = () => { const lb = lbActiva(); return lb ? coherencia(lb, X.edt, X.totales, X.resPlan) : null; };
+const ind = () => indicadores(X.edt, X.totales, X.resPlan, X.corte, cr(X.corte), lbActiva());
 
 function buscar(q) {
   const t = String(q || '').toLowerCase(), ok = s => !t || String(s).toLowerCase().includes(t);
@@ -45,7 +49,7 @@ let tutorial = null;
 const ITINERARIOS = [{ id: 'basico', titulo: 'Primeros pasos', desc: 'Presupuesto por la EDT, tarifas y ajustes.', pasos: [
   { t: 'Costes', x: 'Tarifas y presupuesto por actividad, ligados a la EDT que sale de la PBS y las actividades de Planificación. Solo lo ven el Administrador y el Responsable de Costes.' },
   { t: 'Vistas', x: 'Resumen (cuadro de control de costes), Presupuesto (BAC por la EDT), Incurridos (costes reales a mano o desde CSV), Tarifas (catálogo desde CSV) y, para el Administrador, Ajustes (cifrado y resumen para Dirección).', sel: '#tabs' },
-  { t: 'Presupuesto', x: 'Cada actividad tiene líneas de horas × tarifa o de importe directo. Los nodos suman lo que cuelga de ellos.', sel: '#edt' },
+  { t: 'Presupuesto', x: 'Cada actividad tiene líneas de horas × tarifa o de importe directo. Los nodos suman lo que cuelga de ellos. Arriba, la línea base de coste: se fija sobre una línea base de Planificación.', sel: '#edt' },
   { t: 'Buscar', x: 'Pulsa «Buscar» o Ctrl K para encontrar una actividad o una tarifa.', sel: '#vx-buscar' }] }];
 
 async function iniciar() {
@@ -84,11 +88,12 @@ function pintar() {
   X.cab?.ponerCentro(centroComun({ ficha: X.ficha, P: X.P, dir: X.P + '/costes', estado: 'ok', texto: X.doc.ajustes.cifrado ? 'Cifrado · revisión ' + X.rev : 'Revisión ' + X.rev,
     usuario: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), roles: roles().map(r => PR.nombreRol(X.R, ID, r)), modulo: NOMBRE }));
   if (X.vista === 'ajustes' && !esAdmin()) X.vista = 'presupuesto';
-  const cuerpo = X.vista === 'resumen' ? V.htmlResumen({ ind: indicadores(X.edt, X.totales, X.resPlan, X.corte, cr(X.corte)), edt: X.edt, cierres: X.doc.cierres, puede: puede(), corte: X.corte })
+  const cuerpo = X.vista === 'resumen' ? V.htmlResumen({ ind: ind(), edt: X.edt, cierres: X.doc.cierres, puede: puede(), corte: X.corte, coh: coh() })
     : X.vista === 'reales' ? V.htmlReales({ cr: cr(hoy()), edt: X.edt, tarifas: X.doc.tarifas, puede: puede(), revision: X.revisionReales, filtro: X.filtroMes, hoy: hoy() })
     : X.vista === 'tarifas' ? V.htmlTarifas({ tarifas: X.doc.tarifas, enUso: enUso(), puede: puede(), revision: X.revision, hoy: hoy() })
     : X.vista === 'ajustes' ? V.htmlAjustes({ ajustes: X.doc.ajustes })
-    : V.htmlPresupuesto({ edt: X.edt, totales: X.totales, huer: huerfanas(X.doc.partidas, X.edt.porActividad), plegados: X.plegados, puede: puede() });
+    : V.htmlPresupuesto({ edt: X.edt, totales: X.totales, huer: huerfanas(X.doc.partidas, X.edt.porActividad), plegados: X.plegados, puede: puede(),
+        lineaBase: X.edt.estado === 'ok' ? V.htmlLineasBase({ lbs: X.doc.lineasBase, activa: X.doc.lineaBase, planLbs: X.resPlan?.lineasBase || [], coh: coh(), edt: X.edt, esAdmin: esAdmin() }) : '' });
   $('#main').innerHTML = `<div class="card cab-costes"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${NOMBRE}</h2>
       <p class="muted small" style="margin:2px 0 0">Revisión ${X.rev}${X.doc.ajustes.cifrado ? ' · <b>fichero cifrado</b>' : ''} · ${roles().map(r => V.esc(PR.nombreRol(X.R, ID, r))).join(', ')}</p></div>
       ${V.htmlTabs(X.vista, esAdmin())}</div></div>${cuerpo}`;
@@ -142,8 +147,19 @@ async function alPulsar(ev) {
   const d = b.dataset;
   if (d.vista) { X.vista = d.vista; X.revision = null; X.revisionReales = null; pintar(); }
   else if (b.id === 'guardar-cierre') {
-    const c = cierreDe(indicadores(X.edt, X.totales, X.resPlan, X.corte, cr(X.corte)), X.ident);
+    const c = cierreDe(ind(), X.ident);
     await cambiar(doc => { doc.cierres = [...doc.cierres.filter(x => x.mes !== c.mes), c].sort((a, b) => a.mes.localeCompare(b.mes)); }, {}, `Cierre de ${c.mes} guardado`);
+  }
+  else if (b.id === 'fijar-lb') {
+    const p = (X.resPlan?.lineasBase || []).find(x => x.id === $('#lb-plan').value); if (!p) return;
+    let lb; try { lb = fijarLineaBase(p, X.edt, X.totales, X.ident); } catch (e) { return toast(e.message); }
+    if (!confirm(`¿Fijar la línea base de coste «${lb.nombre}» con un BAC de ${V.eur(lb.bac)}? El cuadro resumen pasará a medir contra ella.`)) return;
+    await cambiar(doc => { doc.lineasBase = [...doc.lineasBase.filter(x => x.id !== lb.id), lb]; doc.lineaBase = lb.id; }, {}, `Línea base «${lb.nombre}» fijada`);
+  }
+  else if ('usarLb' in d) { const id = d.usarLb || null; await cambiar(doc => { doc.lineaBase = id; }, {}, id ? 'El cuadro mide contra esa línea base' : 'El cuadro mide sin línea base'); }
+  else if (d.borrarLb) {
+    const l = X.doc.lineasBase.find(x => x.id === d.borrarLb);
+    if (l && confirm(`¿Borrar la línea base de coste «${l.nombre}»? Los cierres guardados con ella se conservan.`)) await cambiar(doc => { doc.lineasBase = doc.lineasBase.filter(x => x.id !== d.borrarLb); if (doc.lineaBase === d.borrarLb) doc.lineaBase = null; }, {}, 'Línea base borrada');
   }
   else if (d.plegar) { X.plegados.has(d.plegar) ? X.plegados.delete(d.plegar) : X.plegados.add(d.plegar); pintar(); }
   else if (d.abrir) abrirActividad(d.abrir);

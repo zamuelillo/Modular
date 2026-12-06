@@ -41,17 +41,31 @@ Se cargan de un CSV (separador `;`), en **Tarifas › Cargar tarifas de un CSV**
 - Las filas con errores (unidad desconocida, importe no numérico, fechas al revés) salen con su número de fila y no se cargan.
 - Las tarifas del CSV sustituyen a las de su código. Una tarifa **en uso** que no viene en el CSV **no se borra**: se conserva con la vigencia cerrada el día anterior. También se puede cerrar a mano con **Cerrar vigencia**.
 
+## Línea base de coste
+
+Para que costes y planificación midan lo mismo, Costes **no tiene fechas propias**:
+
+- La línea base de coste se fija sobre una **línea base de Planificación** (Planificación › Línea base › Guardar…). Lleva su mismo nombre y sus fechas y tramos, y **congela el presupuesto** de cada actividad en ese momento. Así «Aprobada CDR» es la misma foto en el Gantt y en el cuadro de costes.
+- La fija el **Administrador** en **Presupuesto › Línea base de coste**: elige la línea base de Planificación y pulsa **Fijar línea base de coste**. No se puede fijar si alguna actividad con presupuesto no está en esa línea base de Planificación (hay que guardar allí una nueva) o tiene líneas sin importe.
+- Puede haber varias; el Administrador elige con cuál mide el cuadro (**Medir con esta**) o **Medir sin línea base**. Los cierres mensuales guardan con qué línea base se hicieron.
+- **Avisos de coherencia** (en Presupuesto y en el cuadro):
+  - **presupuesto cambiado** desde la línea base: el cuadro sigue midiendo con el BAC congelado;
+  - **alcance sin línea base**: actividades con presupuesto que no estaban no cuentan en VP ni VG hasta fijar una línea base nueva;
+  - **actividades quitadas** de Planificación: siguen en el VP con VG 0;
+  - **línea base borrada en Planificación**: Costes conserva su copia de las fechas.
+- Los días hábiles son siempre los del **calendario laboral de Planificación** (festivos y laborables extra) y, con tramos, solo los días de tramo, con o sin línea base.
+
 ## Resumen (cuadro de control de costes)
 
-Es la vista que se abre al entrar. Todo se calcula contra la **planificación actual** (aún no hay línea base de coste) y a una **fecha de corte** (hoy, o la que elijas):
+Es la vista que se abre al entrar. Todo se calcula a una **fecha de corte** (hoy, o la que elijas) contra la **línea base de coste** que esté elegida (BAC y fechas congelados; el avance es el actual) o, sin ella, contra la planificación y el presupuesto actuales:
 
-- **Indicadores**: BAC, **VP** (valor planificado: el BAC de cada actividad repartido por igual en sus días hábiles, de lunes a viernes, hasta el corte), **VG** (valor ganado: BAC × % de avance de la actividad en Planificación), **SV = VG − VP**, **SPI = VG / VP**, **CR** (coste real: lo incurrido hasta el corte), **CV = VG − CR**, **CPI = VG / CR**, **TCPI** (eficiencia necesaria en lo que queda para acabar en el BAC), **EAC = BAC / CPI** y **VAC = BAC − EAC**. Verde desde 0,95, ámbar desde 0,85, rojo por debajo. Sin ningún coste incurrido anotado, los de coste salen como «sin costes incurridos».
+- **Indicadores**: BAC, **VP** (valor planificado: el BAC de cada actividad repartido por igual en sus días hábiles hasta el corte), **VG** (valor ganado: BAC × % de avance de la actividad en Planificación), **SV = VG − VP**, **SPI = VG / VP**, **CR** (coste real: lo incurrido hasta el corte), **CV = VG − CR**, **CPI = VG / CR**, **TCPI** (eficiencia necesaria en lo que queda para acabar en el BAC), **EAC = BAC / CPI** y **VAC = BAC − EAC**. Verde desde 0,95, ámbar desde 0,85, rojo por debajo. Sin ningún coste incurrido anotado, los de coste salen como «sin costes incurridos».
 - **Curva S**: VP acumulado, CR acumulado hasta el corte, la fecha de corte, el VG y el punto del earned schedule.
 - **Plazo (earned schedule)**: ES (dónde debería estar el VG en la curva, en días hábiles), **SPI(t) = ES / AT** y **SV(t) = ES − AT** en días, fin planificado y **fin previsto**; avance técnico (Planificación) frente a económico (VG / BAC), y avisos (actividades sin presupuesto, líneas incompletas, presupuesto huérfano).
 - **Por producto** (ordenado por BAC, con CR y CPI) y **por categoría** (presupuesto frente a incurrido).
 - **Cierres mensuales**: el Administrador y el Responsable guardan la foto de los indicadores del mes de la fecha de corte (uno por mes; volver a guardarlo lo sustituye). La tabla muestra la tendencia y la vista de productos, la diferencia de VG con el cierre anterior.
 
-Aproximaciones de esta fase: el VP no descuenta festivos ni huecos entre tramos de una actividad (el resumen de Planificación no los publica).
+Aproximación de esta fase: el VP reparte el BAC de cada actividad por igual en sus días hábiles (aún sin perfiles de reparto por línea).
 
 ## Incurridos (costes reales)
 

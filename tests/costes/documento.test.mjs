@@ -14,7 +14,7 @@ test('documento: vacío por defecto, con ajustes de euros y cierre mensual', asy
   assert.equal(await leer(nuevo(), P), null);
   const v = documentoVacio();
   assert.deepEqual(v.ajustes, { moneda: 'EUR', cierre: 'mensual', cifrado: false, resumenDireccion: false });
-  assert.deepEqual(v.tarifas, []); assert.deepEqual(v.partidas, {}); assert.deepEqual(v.reales, []); assert.deepEqual(v.cierres, []);
+  assert.deepEqual(v.tarifas, []); assert.deepEqual(v.partidas, {}); assert.deepEqual(v.reales, []); assert.deepEqual(v.cierres, []); assert.deepEqual(v.lineasBase, []); assert.equal(v.lineaBase, null);
 });
 test('documento: guardar en claro y releer', async () => {
   const io = nuevo(); await guardar(io, P, ana, conTarifa);

@@ -22,7 +22,7 @@ export function construirEdt(resumen) {
   for (const n of resumen.nodos) e.porNodo.set(n.id, { id: n.id, edt: n.edt || '', nombre: n.nombre || n.id, tipo: n.tipo || '', padre: n.padre || null, hijos: [], actividades: [] });
   for (const n of e.porNodo.values()) { const p = n.padre && e.porNodo.get(n.padre); if (p) p.hijos.push(n); else e.raices.push(n); }
   for (const a of actividades(resumen)) {
-    const x = { id: a.id, edt: a.edt || '', nombre: a.nombre || a.id, nodo: a.nodo, inicio: a.inicio || '', fin: a.fin || '', dias: a.dias || 0 };
+    const x = { id: a.id, edt: a.edt || '', nombre: a.nombre || a.id, nodo: a.nodo, inicio: a.inicio || '', fin: a.fin || '', dias: a.dias || 0, ...(Array.isArray(a.tramos) && a.tramos.length ? { tramos: a.tramos } : {}) };
     e.porActividad.set(x.id, x);
     const n = e.porNodo.get(x.nodo); if (n) n.actividades.push(x); else e.sueltas.push(x);
   }

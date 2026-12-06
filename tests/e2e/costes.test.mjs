@@ -134,3 +134,29 @@ test('Costes: costes incurridos a mano y desde CSV suben el CR del cuadro', { ti
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Costes: línea base de coste fijada sobre una de Planificación, con avisos de coherencia', { timeout: 180000 }, async () => {
+  const page = await pagina(E);
+  page.on('dialog', d => d.accept());
+  await page.modulo(3, 3000);
+  await page.evaluate(() => guardarLineaBase('Aprobada CDR')); await page.waitForTimeout(5000);   // Planificación la publica en su resumen
+  await page.ir('modulos/costes/index.html'); await page.waitForSelector('#cuadro', { timeout: 20000 });
+  assert.match(await page.locator('#contra').innerText(), /sin línea base/);
+  await page.click('[data-vista="presupuesto"]'); await page.waitForSelector('#lineas-base');
+  await page.selectOption('#lb-plan', { label: await page.locator('#lb-plan option', { hasText: 'Aprobada CDR' }).first().innerText() });
+  await page.click('#fijar-lb'); await page.waitForSelector('#tabla-lb tr.activa');
+  assert.match(await page.locator('#coherencia').innerText(), /Coherente/);
+  // Presupuesto en una actividad que no estaba en la línea base: alcance sin línea base
+  await page.locator('tr.act[data-act="PROD-CRUISE-T1"] [data-abrir]').click();
+  await page.locator('[data-nueva="importe"]').click();
+  await page.locator('#lineas tr[data-linea]').last().locator('[data-c="importe"]').fill('5000');
+  await page.locator('#lineas tr[data-linea]').last().locator('[data-c="importe"]').dispatchEvent('change');
+  await page.locator('[data-guardar-lineas]').click(); await page.waitForSelector('#ventana', { state: 'detached' });
+  await page.waitForFunction(() => /Alcance sin línea base/.test(document.querySelector('#coherencia')?.textContent || ''));
+  await page.click('[data-vista="resumen"]'); await page.waitForSelector('#cuadro');
+  assert.match(await page.locator('#contra').innerText(), /Aprobada CDR/);
+  assert.match(await page.locator('[data-kpi="bac"]').innerText(), /BAC \(línea base\)[\s\S]*presupuesto actual/);
+  assert.match(await page.locator('#avisos-cuadro').innerText(), /Alcance sin línea base/);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

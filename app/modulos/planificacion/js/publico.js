@@ -46,3 +46,8 @@ export async function leerResumen(io, P) {
    anterior no las trae: tieneActividades() lo distingue de una PBS sin actividades. */
 export const tieneActividades = r => !!r && Array.isArray(r.actividades);
 export const actividades = r => tieneActividades(r) ? r.actividades : [];
+/* Calendario laboral de la planificación ({ noLaborables: [aaaa-mm-dd], laborables: [aaaa-mm-dd] }; lunes a viernes salvo
+   esos) y líneas base guardadas ([{ id, nombre, fecha, por, actividades: { [id]: { inicio, fin, tramos? } } }], sin hitos).
+   Costes reparte en el tiempo con este calendario y fija su línea base de coste sobre una de estas líneas base. */
+export const calendario = r => r?.calendario || { noLaborables: [], laborables: [] };
+export const lineasBase = r => Array.isArray(r?.lineasBase) ? r.lineasBase : [];
