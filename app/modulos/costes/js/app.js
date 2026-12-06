@@ -3,7 +3,7 @@
    según sus ajustes) y publica el resumen agregado para Dirección. La lógica está en tarifas.js, edt.js,
    presupuesto.js, resumen.js y publico.js; aquí solo se arranca, se pinta (vistas.js) y se atienden los eventos. */
 import * as PR from '../../../motor/proyecto.js';
-import { montarCabecera } from '../../../motor/interfaz/cabecera.js';
+import { montarCabecera, centroComun } from '../../../motor/interfaz/cabecera.js';
 import { abrirBuscador } from '../../../motor/interfaz/buscador.js';
 import { crearTutorial } from '../../../motor/interfaz/tutorial.js';
 import { crearBuzon } from '../../../motor/buzon.js';
@@ -55,7 +55,8 @@ async function iniciar() {
     tutorial: () => (tutorial ||= crearTutorial({ modulo: NOMBRE, intro: 'Visitas guiadas por Costes.', itinerarios: ITINERARIOS, clave: 'tutorial-' + ID })).abrirLista() });
   const buzon = crearBuzon({ perfil: ID, io: () => X.io, P: () => X.P, ident: () => X.ident, nombre: () => PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), mensajes: () => X.mensajes, enlaces: () => [],
     conRol: () => roles().length > 0, recargar: cargar, toast, claseBoton: 'btn sm' });
-  cab.ponerBuzon(buzon.boton);
+  cab.ponerBuzon(buzon.boton); X.cab = cab;
+  X.ficha = await PR.leerFicha(X.io, X.P).catch(() => null);
   $('#main').addEventListener('click', alPulsar); $('#main').addEventListener('submit', alEnviar); $('#main').addEventListener('change', alCambiar);
   await cargar(); buzon.actualizar();
   setInterval(() => { if (!document.hidden && X.io && !X.abierta) estado(X.io, X.P).then(e => { if (e.revision !== X.rev) cargar(); }).catch(() => { }); }, 5000);
@@ -77,6 +78,8 @@ async function cargar(errorFrase) {
 }
 function pintar() {
   if (!X.doc) return;
+  X.cab?.ponerCentro(centroComun({ ficha: X.ficha, P: X.P, dir: X.P + '/costes', estado: 'ok', texto: X.doc.ajustes.cifrado ? 'Cifrado · revisión ' + X.rev : 'Revisión ' + X.rev,
+    usuario: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), roles: roles().map(r => PR.nombreRol(X.R, ID, r)), modulo: NOMBRE }));
   if (X.vista === 'ajustes' && !esAdmin()) X.vista = 'presupuesto';
   const cuerpo = X.vista === 'tarifas' ? V.htmlTarifas({ tarifas: X.doc.tarifas, enUso: enUso(), puede: puede(), revision: X.revision, hoy: hoy() })
     : X.vista === 'ajustes' ? V.htmlAjustes({ ajustes: X.doc.ajustes })

@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.21 · 6 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Costes (nuevo módulo, fase 1, tecla 7) | Catálogo de tarifas desde CSV (Código;Nombre;Perfil;Unidad;Importe;Vigente desde;Vigente hasta) con tramos de vigencia, aviso de solapes y huecos, y tarifas en uso que no se borran (se cierra su vigencia). Presupuesto por actividad con líneas de horas × tarifa (horas de la actividad completa) o importe directo, con categoría, y BAC por nodo de la EDT. La EDT sale de la PBS y las actividades de Planificación, con su numeración; el presupuesto de una actividad que desaparece queda huérfano para reasignarlo o borrarlo. Euros, cierre mensual |
