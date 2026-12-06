@@ -285,16 +285,27 @@
         }
         // Para el resumen público (lo lee Costes): toda la PBS, sin el filtro de vista. Número EDT de cada nodo y
         // actividades sin hitos; dias = días hábiles de trabajo (con tramos, solo los de tramo).
+        // También los tramos de cada actividad (fechas de cada tramo), el calendario laboral y las líneas base (sin hitos), para
+        // que Costes reparta en el tiempo con los mismos días y fije su línea base de coste sobre la misma foto de fechas.
         function resumenActividades() {
-            const { rows } = planExportRows(null, { todos: true }), edtNodos = {}, actividades = [];
+            const { rows, sch } = planExportRows(null, { todos: true }), edtNodos = {}, actividades = [];
+            const trsDe = id => { const r = sch.res[id]; return r && r.tramos ? r.tramos.map(t => [fromDay(t.s), fromDay(t.e - 1)]) : null; };
             let nodo = null;   // las actividades van justo detrás de la fila de su nodo
             rows.forEach(r => {
                 if (r.kind === 'node') { edtNodos[r.n.id] = r.num; nodo = r.n.id; return; }
                 if (r.ms) return;
-                const trs = tramosDe(r.i);
-                actividades.push({ id: r.i.id, nodo, nombre: r.i.name, edt: r.num, inicio: fromDay(r.s), fin: fromDay(r.e), dias: trs ? trs.reduce((n, t) => n + t.dur, 0) : r.dur, avance: r.pr });
+                const trs = tramosDe(r.i), a = { id: r.i.id, nodo, nombre: r.i.name, edt: r.num, inicio: fromDay(r.s), fin: fromDay(r.e), dias: trs ? trs.reduce((n, t) => n + t.dur, 0) : r.dur, avance: r.pr };
+                const ft = trs && trsDe(r.i.id); if (ft) a.tramos = ft;
+                actividades.push(a);
             });
-            return { edtNodos, actividades };
+            const k = calSets(), dias = xs => [...xs].sort((a, b) => a - b).map(fromDay);
+            const ms = new Set(planItems().filter(i => i.type === 'ms').map(i => i.id));
+            const lineasBase = (cur().lineasBase || []).map(l => {
+                const acts = {};
+                Object.entries(l.items || {}).forEach(([id, e]) => { if (ms.has(id) || !e || !e.s) return; acts[id] = { inicio: e.s, fin: e.e }; if (e.tramos) acts[id].tramos = e.tramos.map(t => [t[0], t[1]]); });
+                return { id: l.id, nombre: l.nombre, fecha: l.fecha, por: l.por, actividades: acts };
+            });
+            return { edtNodos, actividades, calendario: { noLaborables: dias(k.off), laborables: dias(k.on) }, lineasBase };
         }
         const planFileBase = scopeId => 'planificacion-' + (scopeId && globalNodes[scopeId] ? slugFile(globalNodes[scopeId].id) + '-' : '') + today();
         const slugFile = s => String(s || '').replace(/[^\w-]+/g, '_');

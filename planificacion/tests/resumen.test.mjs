@@ -30,3 +30,23 @@ test('resumen: con tramos, dias cuenta solo los días de tramo', async () => {
   });
   assert.equal(r, 5);
 });
+test('resumen: tramos, calendario laboral y líneas base (sin hitos) para Costes', async () => {
+  const r = await ev(() => {
+    const it = Object.values(nodePlans()).flat().find(i => i.type !== 'ms' && tramosDe(i));
+    cur().calendar = { csv: 'Date;Name;Type\n2027-01-06;Reyes;Holiday\n2027-01-09;Sábado de recuperación;Work' };
+    delete cur().lineasBase; const id = guardarLineaBase('Aprobada CDR');
+    const ms = Object.values(nodePlans()).flat().filter(i => i.type === 'ms').map(i => i.id);
+    const x = resumenActividades();
+    try { return { id, it: it.id, ms, a: x.actividades.find(a => a.id === it.id), cal: x.calendario, lb: x.lineasBase }; } finally { delete cur().calendar; delete cur().lineasBase; }
+  });
+  assert.equal(r.a.tramos.length, 2, 'los tramos de la actividad, con sus fechas');
+  assert.ok(r.a.tramos.every(t => /^\d{4}-\d\d-\d\d$/.test(t[0]) && t[0] <= t[1]));
+  assert.equal(r.a.tramos[0][0], r.a.inicio); assert.equal(r.a.tramos[1][1], r.a.fin);
+  assert.deepEqual(r.cal, { noLaborables: ['2027-01-06'], laborables: ['2027-01-09'] });
+  assert.equal(r.lb.length, 1);
+  const lb = r.lb[0];
+  assert.deepEqual([lb.id, lb.nombre, !!lb.fecha, !!lb.por], [r.id, 'Aprobada CDR', true, true]);
+  assert.deepEqual(lb.actividades[r.it].tramos, r.a.tramos);
+  assert.equal(lb.actividades[r.it].inicio, r.a.inicio);
+  assert.ok(r.ms.length && r.ms.every(m => !lb.actividades[m]), 'sin hitos');
+});
