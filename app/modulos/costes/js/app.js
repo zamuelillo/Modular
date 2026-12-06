@@ -50,7 +50,7 @@ let tutorial = null;
 const ITINERARIOS = [{ id: 'basico', titulo: 'Primeros pasos', desc: 'Presupuesto por la EDT, tarifas y ajustes.', pasos: [
   { t: 'Costes', x: 'Tarifas y presupuesto por actividad, ligados a la EDT que sale de la PBS y las actividades de Planificación. Solo lo ven el Administrador y el Responsable de Costes.' },
   { t: 'Vistas', x: 'Resumen (cuadro de control de costes), Presupuesto (BAC por la EDT), Incurridos (costes reales a mano o desde CSV), Tarifas (catálogo desde CSV) y, para el Administrador, Ajustes (cifrado y resumen para Dirección).', sel: '#tabs' },
-  { t: 'Presupuesto', x: 'Cada actividad tiene líneas de horas × tarifa o de importe directo. Los nodos suman lo que cuelga de ellos. Arriba, la línea base de coste: se fija sobre una línea base de Planificación.', sel: '#edt' },
+  { t: 'Presupuesto', x: 'Cada actividad tiene líneas de horas × tarifa (repartidas en sus días hábiles, cada día con su tarifa) o de importe directo con su perfil de reparto (uniforme, al inicio, al final o en una fecha). Los nodos suman lo que cuelga de ellos. Arriba, la línea base de coste: se fija sobre una línea base de Planificación.', sel: '#edt' },
   { t: 'Buscar', x: 'Pulsa «Buscar» o Ctrl K para encontrar una actividad o una tarifa.', sel: '#vx-buscar' }] }];
 
 async function iniciar() {

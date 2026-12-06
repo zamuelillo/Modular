@@ -10,6 +10,8 @@
 | Costes: mismos días que Planificación | El VP se reparte en los días hábiles del calendario laboral de Planificación (festivos y laborables extra) y, con tramos, solo en los días de tramo |
 | Planificación: resumen para Costes | El resumen público incluye los tramos de cada actividad, el calendario laboral y las líneas base (sin hitos) |
 | Costes: costes incurridos | Nueva vista **Incurridos**: costes reales a mano o desde un CSV (Fecha;Actividad;Tipo;Categoría;Concepto;Tarifa;Horas;Importe;Referencia) con revisión antes de aplicar. Las horas se valoran con la tarifa vigente el día del coste; volver a cargar una referencia la sustituye y las filas idénticas sin referencia no se duplican. El cuadro calcula con ellos CR, CV, CPI, TCPI, EAC y VAC, pinta el CR acumulado en la curva S y lo desglosa por producto y por categoría; los cierres mensuales guardan CR, CPI y EAC |
+| Costes: reparto en el tiempo | Las horas de cada línea se reparten en los días hábiles de la actividad y cada día se valora con la tarifa vigente ese día (un cambio de tarifa a mitad de actividad ya no se aproxima con la del inicio). Las líneas de importe tienen perfil de reparto: uniforme, al inicio, al final o en una fecha. El VP suma lo repartido día a día y el Resumen añade una tabla **por meses** (VP y CR del mes y acumulados) |
+| Costes: línea base más completa | Congela las líneas, las tarifas usadas y el calendario laboral, así que su VP no cambia si después se toca el presupuesto, el catálogo o los festivos; las líneas base anteriores siguen valiendo con su BAC repartido por igual |
 
 ## 2.0.21 · 6 de diciembre de 2026
 

@@ -45,7 +45,7 @@ Se cargan de un CSV (separador `;`), en **Tarifas › Cargar tarifas de un CSV**
 
 Para que costes y planificación midan lo mismo, Costes **no tiene fechas propias**:
 
-- La línea base de coste se fija sobre una **línea base de Planificación** (Planificación › Línea base › Guardar…). Lleva su mismo nombre y sus fechas y tramos, y **congela el presupuesto** de cada actividad en ese momento. Así «Aprobada CDR» es la misma foto en el Gantt y en el cuadro de costes.
+- La línea base de coste se fija sobre una **línea base de Planificación** (Planificación › Línea base › Guardar…). Lleva su mismo nombre y sus fechas y tramos, y **congela el presupuesto** de cada actividad en ese momento. Así «Aprobada CDR» es la misma foto en el Gantt y en el cuadro de costes. Congela también las **líneas** de cada actividad, las **tarifas** que usan (con sus vigencias) y el **calendario laboral**, de modo que el VP de la línea base no cambia aunque luego se toquen el presupuesto, el catálogo o los festivos. Su BAC se calcula con las fechas de la línea base.
 - La fijan el **Administrador** o el **Responsable** en **Presupuesto › Línea base de coste**: elige la línea base de Planificación y pulsa **Fijar línea base de coste**. No se puede fijar si alguna actividad con presupuesto no está en esa línea base de Planificación (hay que guardar allí una nueva) o tiene líneas sin importe.
 - Puede haber varias; el Administrador o el Responsable eligen con cuál mide el cuadro (**Medir con esta**) o **Medir sin línea base**. Borrar una línea base es solo del Administrador. Los cierres mensuales guardan con qué línea base se hicieron.
 - **Avisos de coherencia** (en Presupuesto y en el cuadro):
@@ -59,19 +59,18 @@ Para que costes y planificación midan lo mismo, Costes **no tiene fechas propia
 
 Es la vista que se abre al entrar. Todo se calcula a una **fecha de corte** (hoy, o la que elijas) contra la **línea base de coste** que esté elegida (BAC y fechas congelados; el avance es el actual) o, sin ella, contra la planificación y el presupuesto actuales:
 
-- **Indicadores**: BAC, **VP** (valor planificado: el BAC de cada actividad repartido por igual en sus días hábiles hasta el corte), **VG** (valor ganado: BAC × % de avance de la actividad en Planificación), **SV = VG − VP**, **SPI = VG / VP**, **CR** (coste real: lo incurrido hasta el corte), **CV = VG − CR**, **CPI = VG / CR**, **TCPI** (eficiencia necesaria en lo que queda para acabar en el BAC), **EAC = BAC / CPI** y **VAC = BAC − EAC**. Verde desde 0,95, ámbar desde 0,85, rojo por debajo. Sin ningún coste incurrido anotado, los de coste salen como «sin costes incurridos».
+- **Indicadores**: BAC, **VP** (valor planificado: la suma, hasta el corte, de lo que el presupuesto reparte en cada día, línea a línea: las horas en los días hábiles de la actividad con la tarifa de cada día y los importes según su perfil de reparto), **VG** (valor ganado: BAC × % de avance de la actividad en Planificación), **SV = VG − VP**, **SPI = VG / VP**, **CR** (coste real: lo incurrido hasta el corte), **CV = VG − CR**, **CPI = VG / CR**, **TCPI** (eficiencia necesaria en lo que queda para acabar en el BAC), **EAC = BAC / CPI** y **VAC = BAC − EAC**. Verde desde 0,95, ámbar desde 0,85, rojo por debajo. Sin ningún coste incurrido anotado, los de coste salen como «sin costes incurridos».
 - **Curva S**: VP acumulado, CR acumulado hasta el corte, la fecha de corte, el VG y el punto del earned schedule.
 - **Plazo (earned schedule)**: ES (dónde debería estar el VG en la curva, en días hábiles), **SPI(t) = ES / AT** y **SV(t) = ES − AT** en días, fin planificado y **fin previsto**; avance técnico (Planificación) frente a económico (VG / BAC), y avisos (actividades sin presupuesto, líneas incompletas, presupuesto huérfano).
+- **Por meses**: VP del mes y acumulado, y CR del mes y acumulado hasta el mes del corte (el mes del corte, resaltado).
 - **Por producto** (ordenado por BAC, con CR y CPI) y **por categoría** (presupuesto frente a incurrido).
 - **Cierres mensuales**: el Administrador y el Responsable guardan la foto de los indicadores del mes de la fecha de corte (uno por mes; volver a guardarlo lo sustituye). La tabla muestra la tendencia y la vista de productos, la diferencia de VG con el cierre anterior.
-
-Aproximación de esta fase: el VP reparte el BAC de cada actividad por igual en sus días hábiles (aún sin perfiles de reparto por línea).
 
 ## Incurridos (costes reales)
 
 En **Incurridos**, la lista de costes incurridos (filtrable por mes) y dos formas de añadirlos:
 
-- **A mano**: fecha, actividad, tipo (**horas × tarifa** o **importe**), categoría, concepto y referencia (factura, parte…). Las horas se valoran con la tarifa **vigente el día del coste** (el presupuesto usa la del inicio de la actividad).
+- **A mano**: fecha, actividad, tipo (**horas × tarifa** o **importe**), categoría, concepto y referencia (factura, parte…). Las horas se valoran con la tarifa **vigente el día del coste** (el presupuesto, la de cada día planificado).
 - **Desde un CSV** (exportación de contabilidad o de partes de horas), separador «;», con la cabecera `Fecha;Actividad;Tipo;Categoría;Concepto;Tarifa;Horas;Importe;Referencia`. *Actividad* es el identificador de Planificación; *Tipo* vacío vale horas si solo hay horas; *Categoría* vacía vale mano de obra (horas) u otros (importe). Se revisa antes de aplicarlo. Al volver a cargar, una fila con la **misma referencia sustituye** a la anterior y una sin referencia idéntica a otra ya anotada no se duplica, así que se puede cargar cada mes el fichero acumulado.
 
 El CR solo suma lo anotado en actividades de la EDT; lo de actividades que ya no están en Planificación sale como huérfano, y un coste sin importe (tarifa sin vigencia ese día) se avisa en el cuadro. Las tarifas usadas en costes incurridos cuentan como en uso. La ficha de cada actividad en Presupuesto muestra también lo incurrido.
@@ -80,11 +79,11 @@ El CR solo suma lo anotado en actividades de la EDT; lo de actividades que ya no
 
 En **Presupuesto**, el árbol EDT con el BAC de cada nodo y de cada actividad. Pulsa una actividad para editar sus líneas:
 
-- **Horas × tarifa**: las horas de la **actividad completa** (las que convenga) y una tarifa del catálogo. Se valoran con la tarifa vigente el **día de inicio** de la actividad; si la tarifa cambia antes del fin, la línea lo avisa (la valoración día a día llegará con el reparto en el tiempo). Una tarifa por día cuenta 8 horas por día.
-- **Importe**: euros directos (material, subcontratación, viajes, otros).
+- **Horas × tarifa**: las horas de la **actividad completa** (las que convenga) y una tarifa del catálogo. Las horas se **reparten por igual en los días hábiles** de la actividad (calendario de Planificación y, con tramos, solo los días de tramo) y **cada día se valora con la tarifa vigente ese día**: si la tarifa cambia a mitad de la actividad, cada parte va a su precio. Si algún día no hay tarifa vigente, la línea queda sin importe y dice qué día. Una tarifa por día cuenta 8 horas por día.
+- **Importe**: euros directos (material, subcontratación, viajes, otros), con un **perfil de reparto** en el tiempo: **Uniforme** (por igual en los días hábiles), **Al inicio** (el primer día hábil), **Al final** (el último) o **En una fecha** (p. ej. la fecha prevista de una factura; si no es hábil, el siguiente día hábil; puede caer fuera de las fechas de la actividad, y la línea lo indica). El perfil no cambia el BAC, solo cuándo cuenta en el VP.
 - Cada línea lleva una **categoría**: mano de obra, material, subcontratación, viajes u otros.
 
-Una línea sin importe (tarifa sin elegir, sin vigencia en el inicio o retirada del catálogo) marca la actividad y sus nodos como **incompleto**: no se suma como cero sin avisar.
+Una línea sin importe (tarifa sin elegir, sin vigencia algún día de la actividad o retirada del catálogo; importe «En una fecha» sin fecha) marca la actividad y sus nodos como **incompleto**: no se suma como cero sin avisar.
 
 ## Ajustes (Administrador)
 
