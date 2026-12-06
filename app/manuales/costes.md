@@ -63,15 +63,27 @@ Es la vista que se abre al entrar. Todo se calcula a una **fecha de corte** (hoy
 - **Curva S**: VP acumulado, CR acumulado hasta el corte, la fecha de corte, el VG y el punto del earned schedule.
 - **Plazo (earned schedule)**: ES (dónde debería estar el VG en la curva, en días hábiles), **SPI(t) = ES / AT** y **SV(t) = ES − AT** en días, fin planificado y **fin previsto**; avance técnico (Planificación) frente a económico (VG / BAC), y avisos (actividades sin presupuesto, líneas incompletas, presupuesto huérfano).
 - **Por meses**: VP del mes y acumulado, y CR del mes y acumulado hasta el mes del corte (el mes del corte, resaltado).
-- **Por producto** (ordenado por BAC, con CR y CPI) y **por categoría** (presupuesto frente a incurrido).
-- **Cierres mensuales**: el Administrador y el Responsable guardan la foto de los indicadores del mes de la fecha de corte (uno por mes; volver a guardarlo lo sustituye). La tabla muestra la tendencia y la vista de productos, la diferencia de VG con el cierre anterior.
+- **Comprometido pendiente** y **coste atado** (CR + comprometido pendiente): lo que ya está atado aunque aún no haya llegado la factura (ver *Subcontratos*). No cambian el CR, el CPI ni el EAC; si el coste atado supera el EAC, se avisa.
+- **Por producto** (ordenado por BAC, con CR, CPI y el pendiente de sus subcontratos) y **por categoría** (presupuesto frente a incurrido).
+- **Cierres mensuales**: el Administrador y el Responsable guardan la foto de los indicadores del mes de la fecha de corte (uno por mes; volver a guardarlo lo sustituye). La tabla muestra la tendencia y la vista de productos, la diferencia de VG con el cierre anterior. Los cierres guardan también el comprometido, el facturado y el pendiente totales.
+- **Informe para Dirección**: documento con la cabecera (proyecto, fecha de corte, línea base y fecha de emisión), los indicadores, la curva S, las tablas por producto, por meses y de subcontratos, y los últimos 6 cierres con los avisos. **Imprimir / PDF** abre el diálogo del navegador (elige «Guardar como PDF»); se imprime siempre en claro, A4 vertical, sin partir las filas. **Volver** regresa al Resumen.
+- **Exportar CSV**: un fichero por tabla (indicadores por nodo de la EDT, por meses, cierres y subcontratos), con separador «;», coma decimal y UTF-8 con BOM, que se abre bien en Excel. Se llama `costes-<tabla>-<proyecto>-<corte>.csv`.
+
+## Subcontratos (coste comprometido)
+
+**Planificación gestiona el subcontrato** (paquete, ofertas, adjudicación y estado) y le pone el **número de pedido (PO)** al adjudicar. Costes lee esos subcontratos y **compromete su coste**: una provisión de la facturación que llegará, que no tiene por qué ser lo real. La traza con las facturas es el PO.
+
+- Cada fila: PO, paquete, proveedor, estado en Planificación, **comprometido**, **facturado** (incurridos con ese PO hasta el corte) y **pendiente** = comprometido − facturado (mínimo 0). Si se ha facturado de más, se indica el exceso. Al desplegar la fila se ven sus facturas.
+- **Comprometer** (Administrador o Responsable): importe y fecha (por defecto, hoy). Solo con PO. Se puede corregir mientras no esté finalizado. Un compromiso con fecha posterior al corte no cuenta.
+- **Finalizar** (Administrador o Responsable): solo cuando Planificación marca el subcontrato como **Facturado**. El pendiente pasa a **0**, se haya facturado lo previsto o no. **Reabrir**, solo el Administrador.
+- **Avisos** en el Resumen: subcontrato adjudicado con PO sin comprometer; factura con un PO que no existe en Planificación; factura con PO cuya actividad no es del paquete; subcontrato Facturado sin finalizar; compromiso de un paquete que ya no está en Planificación (se conserva); subcontrato finalizado que Planificación ya no tiene como Facturado.
 
 ## Incurridos (costes reales)
 
 En **Incurridos**, la lista de costes incurridos (filtrable por mes) y dos formas de añadirlos:
 
-- **A mano**: fecha, actividad, tipo (**horas × tasa** o **importe**), categoría, concepto y referencia (factura, parte…). Las horas se valoran con la tasa **vigente el día del coste** (el presupuesto, la de cada día planificado).
-- **Desde un CSV** (exportación de contabilidad o de partes de horas), separador «;», con la cabecera `Fecha;Actividad;Tipo;Categoría;Concepto;Tasa;Horas;Importe;Referencia`. (Un CSV con la columna con su nombre anterior, *Tarifa*, también vale.) *Actividad* es el identificador de Planificación; *Tipo* vacío vale horas si solo hay horas; *Categoría* vacía vale mano de obra (horas) u otros (importe). Se revisa antes de aplicarlo. Al volver a cargar, una fila con la **misma referencia sustituye** a la anterior y una sin referencia idéntica a otra ya anotada no se duplica, así que se puede cargar cada mes el fichero acumulado.
+- **A mano**: fecha, actividad, tipo (**horas × tasa** o **importe**), categoría, concepto, referencia (factura, parte…) y **pedido** (opcional: el PO del subcontrato al que pertenece la factura, entre los que tiene Planificación). Las horas se valoran con la tasa **vigente el día del coste** (el presupuesto, la de cada día planificado).
+- **Desde un CSV** (exportación de contabilidad o de partes de horas), separador «;», con la cabecera `Fecha;Actividad;Tipo;Categoría;Concepto;Tasa;Horas;Importe;Referencia;Pedido` (la columna *Pedido*, el PO, es opcional: los CSV sin ella siguen valiendo). (Un CSV con la columna con su nombre anterior, *Tarifa*, también vale.) *Actividad* es el identificador de Planificación; *Tipo* vacío vale horas si solo hay horas; *Categoría* vacía vale mano de obra (horas) u otros (importe). Se revisa antes de aplicarlo. Al volver a cargar, una fila con la **misma referencia sustituye** a la anterior y una sin referencia idéntica a otra ya anotada no se duplica, así que se puede cargar cada mes el fichero acumulado.
 
 El CR solo suma lo anotado en actividades de la EDT; lo de actividades que ya no están en Planificación sale como huérfano, y un coste sin importe (tasa sin vigencia ese día) se avisa en el cuadro. Las tasas usadas en costes incurridos cuentan como en uso. La ficha de cada actividad en Presupuesto muestra también lo incurrido.
 
@@ -96,6 +108,6 @@ Una línea sin importe (tasa sin elegir, sin vigencia algún día de la activida
 
 ## Relación con los demás módulos
 
-- **Planificación**: Costes lee su resumen público (nodos, actividades, fechas y número EDT). Planificación no sabe nada de Costes.
+- **Planificación**: Costes lee su resumen público (nodos, actividades, fechas, número EDT y subcontratos con su PO y estado, sin importes). Planificación no sabe nada de Costes.
 - **Trazas**: los paquetes de trabajo se pueden enlazar como `cos:<id de actividad>`.
 - **Dirección**: el resumen agregado está pensado para un futuro módulo de Dirección con cuadro de mando; el cuadro Resumen es solo para control de costes dentro del módulo; los indicadores para Dirección se añadirán al mismo resumen más adelante.

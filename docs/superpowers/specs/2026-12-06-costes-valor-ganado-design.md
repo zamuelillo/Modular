@@ -145,10 +145,10 @@ Unidad de tiempo: días hábiles del calendario de Planificación (agrupado por 
 - **Fase 1**: hecha.
 - **Fase 2**: hecha (línea base ligada a Planificación, VP por reparto diario con perfiles, reales, EV, CPI/SPI,
   EAC/VAC/TCPI, curva S, tabla por meses).
-- **Fase 3**: hechos el earned schedule (ES, SPI(t), SV(t)), el fin previsto y los cierres mensuales. Falta:
-  - techo de gasto I+D+I;
-  - compromisos de subcontratación (importe adjudicado como coste comprometido) y contrataciones propuestas;
-  - exportación (cuadro y cierres);
+- **Fase 3**: hechos el earned schedule (ES, SPI(t), SV(t)), el fin previsto, los cierres mensuales, los subcontratos
+  comprometidos (PO desde Planificación, pendiente y coste atado) y la exportación (informe para Dirección y CSV por
+  tabla; ver `2026-12-06-costes-fase3-design.md`). Falta:
+  - marca de I+D (sin techo de gasto) y contrataciones propuestas (fuera de esta fase por decisión del usuario);
   - lo que el diseño cita y no está: técnicas de EV por paquete (0/100, 50/50, hitos), EAC alternativos y TSPI(t),
     curva y ES por nodo, comparación del fin previsto con la ruta crítica, factor P (opcional).
 

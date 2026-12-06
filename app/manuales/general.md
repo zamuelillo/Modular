@@ -639,7 +639,10 @@ Costes lleva el dinero sin duplicar la planificación: un catálogo de tasas (CS
 - **Resumen para Dirección** (`costes/resumen.json`): solo totales; con el fichero cifrado, «reservado» salvo que el Administrador lo permita.
 - **Resumen** (vista inicial): cuadro de control de costes a una fecha de corte con BAC, valor planificado y ganado, coste real, SV, SPI, CV, CPI, EAC y VAC, curva S, earned schedule (SPI(t), SV(t), fin previsto), tabla por meses (VP y CR del mes y acumulados), reparto por producto y categoría, y cierres mensuales. Las horas del presupuesto se reparten en los días hábiles de la actividad con la tasa de cada día; los importes, según su perfil (uniforme, al inicio, al final o en una fecha).
 - **Línea base de coste** (en Presupuesto, la fijan el Administrador o el Responsable): se fija sobre una línea base de Planificación (mismo nombre, sus fechas y tramos) y congela el presupuesto (líneas, tasas y calendario); el cuadro mide contra ella y avisa de lo incoherente (presupuesto cambiado, alcance nuevo, actividades quitadas). Los días hábiles son los del calendario de Planificación.
-- **Incurridos**: costes reales a mano o desde un CSV (`Fecha;Actividad;Tipo;Categoría;Concepto;Tasa;Horas;Importe;Referencia`); las horas se valoran con la tasa vigente el día del coste y volver a cargar una referencia la sustituye.
+- **Incurridos**: costes reales a mano o desde un CSV (`Fecha;Actividad;Tipo;Categoría;Concepto;Tasa;Horas;Importe;Referencia;Pedido`, el pedido opcional); las horas se valoran con la tasa vigente el día del coste y volver a cargar una referencia la sustituye.
+
+- **Subcontratos**: Planificación gestiona el subcontrato y le pone el número de pedido (PO); Costes compromete su importe (provisión). Las facturas se ligan por el PO; el pendiente (comprometido − facturado) pasa a cero al finalizar, que solo se puede cuando Planificación lo marca como Facturado. El Resumen muestra el comprometido pendiente y el coste atado (CR + pendiente).
+- **Informe para Dirección** (imprimir o guardar en PDF desde el navegador) y **Exportar CSV**, un fichero por tabla, desde el Resumen.
 
 Detalle en el [manual de Costes](manuales/costes.md).
 
