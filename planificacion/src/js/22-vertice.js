@@ -279,11 +279,12 @@
             if (!VX.io || !VX.P || !vxCanWrite() || !vxLinked() || VX.estado === 'error') return;
             const T = { Portfolio: 'Portfolio', Product: 'Producto', System: 'Sistema', Subsystem: 'Subsistema', Component: 'Componente' }, ns = Object.values(globalNodes || {});
             if (!ns.length) return;
+            let ra = { edtNodos: {}, actividades: [] }; try { ra = resumenActividades(); } catch (e) { console.warn('Actividades del resumen:', e); }
             const nodos = ns.map(n => { const p = pctOf(agg(n)); return { id: n.id, padre: n.parentId || null, tipo: T[n.type] || n.type, nombre: n.name, responsable: n.owner || '', estado: n.status || '',
-                avance: p ?? (parseInt(n.progress) || 0), inicio: n.start || '', fin: n.due || '' }; }).sort((a, b) => String(a.id).localeCompare(String(b.id), 'es', { numeric: true }));
+                avance: p ?? (parseInt(n.progress) || 0), inicio: n.start || '', fin: n.due || '', edt: ra.edtNodos[n.id] || '' }; }).sort((a, b) => String(a.id).localeCompare(String(b.id), 'es', { numeric: true }));
             const prods = nodos.filter(n => n.tipo === 'Producto');
             const r = { formato: 'vertice-pbs-resumen', nodos, productos: prods.length, enRiesgo: nodos.filter(n => /risk|riesgo/i.test(n.estado)).length,
-                avance: prods.length ? Math.round(prods.reduce((s, n) => s + n.avance, 0) / prods.length) : null };
+                avance: prods.length ? Math.round(prods.reduce((s, n) => s + n.avance, 0) / prods.length) : null, actividades: ra.actividades };
             const t = JSON.stringify(r); if (t === vxResUlt) return;
             try { const { publicarResumen } = await import('../../motor/almacen/resumen.js'); await publicarResumen(VX.io, vxDir() + '/resumen.json', r); vxResUlt = t; } catch (e) { console.warn('Resumen de Planificación:', e); }
         }

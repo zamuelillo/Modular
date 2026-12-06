@@ -264,10 +264,10 @@
         // ---------- Exportar la planificación: PDF (Gantt) y Microsoft Project (XML) ----------
         // Filas en orden de la PBS: cada nodo es una fila resumen (con las fechas de sus actividades y subniveles) y debajo
         // sus actividades. Solo lo visible (productos activos) y, si se pide, solo un nodo y sus subniveles.
-        function planExportRows(scopeId) {
+        function planExportRows(scopeId, { todos = false } = {}) {
             const gp = gplan(), sch = schedule(gp), rows = [], scope = scopeId && globalNodes[scopeId] ? globalNodes[scopeId] : null;
             const walk = (n, lvl, num) => {
-                if (n !== scope && !visible(n)) return null;
+                if (!todos && n !== scope && !visible(n)) return null;
                 const its = nodePlans()[n.id] || [], row = { kind: 'node', n, lvl, num, s: null, e: null, pr: pctOf(agg(n)) ?? (parseInt(n.progress) || 0) };
                 rows.push(row);
                 let k = 0;
@@ -282,6 +282,19 @@
             };
             (scope ? [scope] : treeRoots).forEach((n, ix) => walk(n, 1, String(ix + 1)));
             return { rows: rows.filter(r => r.kind === 'act' || r.s !== null), sch };
+        }
+        // Para el resumen público (lo lee Costes): toda la PBS, sin el filtro de vista. Número EDT de cada nodo y
+        // actividades sin hitos; dias = días hábiles de trabajo (con tramos, solo los de tramo).
+        function resumenActividades() {
+            const { rows } = planExportRows(null, { todos: true }), edtNodos = {}, actividades = [];
+            let nodo = null;   // las actividades van justo detrás de la fila de su nodo
+            rows.forEach(r => {
+                if (r.kind === 'node') { edtNodos[r.n.id] = r.num; nodo = r.n.id; return; }
+                if (r.ms) return;
+                const trs = tramosDe(r.i);
+                actividades.push({ id: r.i.id, nodo, nombre: r.i.name, edt: r.num, inicio: fromDay(r.s), fin: fromDay(r.e), dias: trs ? trs.reduce((n, t) => n + t.dur, 0) : r.dur, avance: r.pr });
+            });
+            return { edtNodos, actividades };
         }
         const planFileBase = scopeId => 'planificacion-' + (scopeId && globalNodes[scopeId] ? slugFile(globalNodes[scopeId].id) + '-' : '') + today();
         const slugFile = s => String(s || '').replace(/[^\w-]+/g, '_');

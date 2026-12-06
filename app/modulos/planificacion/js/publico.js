@@ -42,3 +42,7 @@ export async function leerResumen(io, P) {
   const l = await io.leer(rutaResumen(P)); if (!l) return null;
   try { const d = JSON.parse(l.texto); return d && d.formato === FORMATO_RESUMEN ? d : null; } catch { return null; }
 }
+/* Actividades del resumen (2.0.21), sin hitos: [{ id, nodo, nombre, edt, inicio, fin, dias, avance }]. Un resumen
+   anterior no las trae: tieneActividades() lo distingue de una PBS sin actividades. */
+export const tieneActividades = r => !!r && Array.isArray(r.actividades);
+export const actividades = r => tieneActividades(r) ? r.actividades : [];

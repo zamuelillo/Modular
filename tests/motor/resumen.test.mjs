@@ -32,3 +32,13 @@ test('resumen: fichero corrupto o lectura que falla → se escribe', async () =>
   assert.equal(await publicarResumen(io, R, { formato: 'f', n: 3 }), true);
   io.leer = leerOrig; assert.equal((await leer(io)).n, 3);
 });
+
+// 2.0.21: actividades de Planificación en su resumen (las lee Costes)
+import { actividades, tieneActividades } from '../../app/modulos/planificacion/js/publico.js';
+test('resumen de Planificación: actividades y tieneActividades', () => {
+  assert.deepEqual(actividades(null), []);
+  assert.equal(tieneActividades(null), false);
+  assert.equal(tieneActividades({ formato: 'vertice-pbs-resumen', nodos: [] }), false);
+  assert.equal(tieneActividades({ formato: 'vertice-pbs-resumen', nodos: [], actividades: [] }), true);
+  assert.deepEqual(actividades({ actividades: [{ id: 'A' }] }), [{ id: 'A' }]);
+});
