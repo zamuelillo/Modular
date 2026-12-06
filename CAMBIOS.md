@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Costes: aspecto | Cabecera común con el proyecto, el estado y el usuario como en los demás módulos; importes con separador de miles también en cuatro cifras (6.720,00 €); en el móvil el BAC queda siempre a la vista |
+
 ## 2.0.21 · 6 de diciembre de 2026
 
 | Tema | Cambio |
