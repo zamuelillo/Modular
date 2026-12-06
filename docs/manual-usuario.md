@@ -13,7 +13,7 @@ Vértice 2.0 es una plataforma de ingeniería para prototipos de sistemas aéreo
 | 3 | **Planificación** | Gestionar el árbol de producto (PBS) con tareas e hitos, avance técnico, Gantt, recursos, contrataciones y subcontratación |
 | 4 | **Calificación** | Construir la base de calificación: normas aplicables a cada elemento, métodos de cumplimiento, matriz y baselines, con un copiloto de IA local |
 
-La tecla **5** abre **Roadmap**: la estrategia de la cartera (familias de producto, nodos tecnológicos compartidos, decisiones con punto de no retorno, capacidades e IOC), adaptada de SinerMap y sin costes (sección 9 bis). La tecla **7** abre **Costes**: tarifas y presupuesto por actividad ligados a la EDT de Planificación, solo para su Administrador y su Responsable (sección 9 ter).
+La tecla **5** abre **Roadmap**: la estrategia de la cartera (familias de producto, nodos tecnológicos compartidos, decisiones con punto de no retorno, capacidades e IOC), adaptada de SinerMap y sin costes (sección 9 bis). La tecla **7** abre **Costes**: tasas y presupuesto por actividad ligados a la EDT de Planificación, solo para su Administrador y su Responsable (sección 9 ter).
 
 El motor aporta lo que comparten los cuatro:
 
@@ -631,15 +631,15 @@ Roadmap usa la tipografía y la paleta de Vértice, en claro y en oscuro según 
 
 ## 9 ter. Módulo Costes
 
-Costes lleva el dinero sin duplicar la planificación: un catálogo de tarifas (CSV con vigencias), el presupuesto de cada actividad (horas de la actividad completa × tarifa, o importe directo) y el BAC de cada nodo de la EDT, que sale de la PBS y las actividades de Planificación con la misma numeración que la exportación a Project.
+Costes lleva el dinero sin duplicar la planificación: un catálogo de tasas (CSV con vigencias), el presupuesto de cada actividad (horas de la actividad completa × tasa, o importe directo) y el BAC de cada nodo de la EDT, que sale de la PBS y las actividades de Planificación con la misma numeración que la exportación a Project.
 
 - **Acceso**: solo el Administrador y el Responsable de Costes y el superusuario. No hay solo lectura.
 - **Presupuesto huérfano**: si una actividad desaparece de Planificación, su presupuesto se conserva aparte para reasignarlo o borrarlo.
 - **Cifrado opcional** del fichero de costes con una frase de paso, en Ajustes (si se olvida la frase, los datos no se recuperan).
 - **Resumen para Dirección** (`costes/resumen.json`): solo totales; con el fichero cifrado, «reservado» salvo que el Administrador lo permita.
-- **Resumen** (vista inicial): cuadro de control de costes a una fecha de corte con BAC, valor planificado y ganado, coste real, SV, SPI, CV, CPI, EAC y VAC, curva S, earned schedule (SPI(t), SV(t), fin previsto), tabla por meses (VP y CR del mes y acumulados), reparto por producto y categoría, y cierres mensuales. Las horas del presupuesto se reparten en los días hábiles de la actividad con la tarifa de cada día; los importes, según su perfil (uniforme, al inicio, al final o en una fecha).
-- **Línea base de coste** (en Presupuesto, la fijan el Administrador o el Responsable): se fija sobre una línea base de Planificación (mismo nombre, sus fechas y tramos) y congela el presupuesto (líneas, tarifas y calendario); el cuadro mide contra ella y avisa de lo incoherente (presupuesto cambiado, alcance nuevo, actividades quitadas). Los días hábiles son los del calendario de Planificación.
-- **Incurridos**: costes reales a mano o desde un CSV (`Fecha;Actividad;Tipo;Categoría;Concepto;Tarifa;Horas;Importe;Referencia`); las horas se valoran con la tarifa vigente el día del coste y volver a cargar una referencia la sustituye.
+- **Resumen** (vista inicial): cuadro de control de costes a una fecha de corte con BAC, valor planificado y ganado, coste real, SV, SPI, CV, CPI, EAC y VAC, curva S, earned schedule (SPI(t), SV(t), fin previsto), tabla por meses (VP y CR del mes y acumulados), reparto por producto y categoría, y cierres mensuales. Las horas del presupuesto se reparten en los días hábiles de la actividad con la tasa de cada día; los importes, según su perfil (uniforme, al inicio, al final o en una fecha).
+- **Línea base de coste** (en Presupuesto, la fijan el Administrador o el Responsable): se fija sobre una línea base de Planificación (mismo nombre, sus fechas y tramos) y congela el presupuesto (líneas, tasas y calendario); el cuadro mide contra ella y avisa de lo incoherente (presupuesto cambiado, alcance nuevo, actividades quitadas). Los días hábiles son los del calendario de Planificación.
+- **Incurridos**: costes reales a mano o desde un CSV (`Fecha;Actividad;Tipo;Categoría;Concepto;Tasa;Horas;Importe;Referencia`); las horas se valoran con la tasa vigente el día del coste y volver a cargar una referencia la sustituye.
 
 Detalle en el [manual de Costes](manuales/costes.md).
 

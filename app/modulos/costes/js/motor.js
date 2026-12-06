@@ -6,8 +6,8 @@ import { esSobre } from './cifrado.js';
 export async function crear(io, P, ident) { if (!(await estado(io, P)).hay) await guardar(io, P, ident, () => { }); return null; }
 export async function info(io, P) { const e = await estado(io, P); return e.hay ? { hay: true, revision: e.revision, cifrado: e.cifrado } : { hay: false }; }
 /* Demostración en el navegador: el documento vacío si falta. */
-/* Demostración en el navegador: un catálogo de tarifas y presupuesto en varias actividades de la PBS de ejemplo
-   (ids de actividad de Planificación). ING-SR cambia de tarifa en 2027: PORTFOLIO-T1 lo cruza y sale el aviso. */
+/* Demostración en el navegador: un catálogo de tasas y presupuesto en varias actividades de la PBS de ejemplo
+   (ids de actividad de Planificación). ING-SR cambia de tasa en 2027: PORTFOLIO-T1 lo cruza y sale el aviso. */
 const TARIFAS_DEMO = [
   { codigo: 'ING-SR', nombre: 'Ingeniero senior', perfil: 'Ingeniero senior', unidad: 'hora', importe: 62, desde: '2026-01-01', hasta: '2026-12-31' },
   { codigo: 'ING-SR', nombre: 'Ingeniero senior', perfil: 'Ingeniero senior', unidad: 'hora', importe: 65, desde: '2027-01-01', hasta: '' },
@@ -49,5 +49,5 @@ export function comprobarPaquete(por) {
   const f = por('costes/costes.json'); let d = null; try { d = f && JSON.parse(f.texto); } catch { }
   if (f && (!d || (d.formato !== FORMATO && !esSobre(d)))) return { problemas: ['costes/costes.json no es un documento de Costes'] };
   if (esSobre(d)) return { problemas: [], texto: 'Costes (fichero cifrado)' };
-  return { problemas: [], texto: d ? `${(d.tarifas || []).length} tarifas y ${Object.keys(d.partidas || {}).length} actividades con presupuesto` : '' };
+  return { problemas: [], texto: d ? `${(d.tarifas || []).length} tasas y ${Object.keys(d.partidas || {}).length} actividades con presupuesto` : '' };
 }

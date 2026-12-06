@@ -1,5 +1,5 @@
 /* Costes: página del módulo. Solo la abren el Administrador y el Responsable de Costes (y el superusuario).
-   Lee la EDT del resumen de Planificación, guarda tarifas y presupuesto en costes/costes.json (en claro o cifrado
+   Lee la EDT del resumen de Planificación, guarda tasas y presupuesto en costes/costes.json (en claro o cifrado
    según sus ajustes) y publica el resumen agregado para Dirección. La lógica está en tarifas.js, edt.js,
    presupuesto.js, resumen.js y publico.js; aquí solo se arranca, se pinta (vistas.js) y se atienden los eventos. */
 import * as PR from '../../../motor/proyecto.js';
@@ -43,15 +43,15 @@ function buscar(q) {
   const acts = [...(X.edt?.porActividad.values() || [])].filter(a => ok(a.id + ' ' + a.edt + ' ' + a.nombre)).slice(0, 40)
     .map(a => ({ id: 'a' + a.id, titulo: a.edt + ' · ' + a.nombre, sub: 'Paquete de trabajo', abrir: () => { X.vista = 'presupuesto'; abrirActividad(a.id); } }));
   const tars = [...new Map((X.doc?.tarifas || []).map(x => [x.codigo, x])).values()].filter(x => ok(x.codigo + ' ' + x.nombre + ' ' + x.perfil))
-    .map(x => ({ id: 't' + x.codigo, titulo: x.codigo + ' · ' + x.nombre, sub: 'Tarifa', abrir: () => { X.vista = 'tarifas'; pintar(); } }));
+    .map(x => ({ id: 't' + x.codigo, titulo: x.codigo + ' · ' + x.nombre, sub: 'Tasa', abrir: () => { X.vista = 'tarifas'; pintar(); } }));
   return [...acts, ...tars];
 }
 let tutorial = null;
-const ITINERARIOS = [{ id: 'basico', titulo: 'Primeros pasos', desc: 'Presupuesto por la EDT, tarifas y ajustes.', pasos: [
-  { t: 'Costes', x: 'Tarifas y presupuesto por actividad, ligados a la EDT que sale de la PBS y las actividades de Planificación. Solo lo ven el Administrador y el Responsable de Costes.' },
-  { t: 'Vistas', x: 'Resumen (cuadro de control de costes), Presupuesto (BAC por la EDT), Incurridos (costes reales a mano o desde CSV), Tarifas (catálogo desde CSV) y, para el Administrador, Ajustes (cifrado y resumen para Dirección).', sel: '#tabs' },
-  { t: 'Presupuesto', x: 'Cada actividad tiene líneas de horas × tarifa (repartidas en sus días hábiles, cada día con su tarifa) o de importe directo con su perfil de reparto (uniforme, al inicio, al final o en una fecha). Los nodos suman lo que cuelga de ellos. Arriba, la línea base de coste: se fija sobre una línea base de Planificación.', sel: '#edt' },
-  { t: 'Buscar', x: 'Pulsa «Buscar» o Ctrl K para encontrar una actividad o una tarifa.', sel: '#vx-buscar' }] }];
+const ITINERARIOS = [{ id: 'basico', titulo: 'Primeros pasos', desc: 'Presupuesto por la EDT, tasas y ajustes.', pasos: [
+  { t: 'Costes', x: 'Tasas y presupuesto por actividad, ligados a la EDT que sale de la PBS y las actividades de Planificación. Solo lo ven el Administrador y el Responsable de Costes.' },
+  { t: 'Vistas', x: 'Resumen (cuadro de control de costes), Presupuesto (BAC por la EDT), Incurridos (costes reales a mano o desde CSV), Tasas (catálogo desde CSV) y, para el Administrador, Ajustes (cifrado y resumen para Dirección).', sel: '#tabs' },
+  { t: 'Presupuesto', x: 'Cada actividad tiene líneas de horas × tasa (repartidas en sus días hábiles, cada día con su tasa) o de importe directo con su perfil de reparto (uniforme, al inicio, al final o en una fecha). Los nodos suman lo que cuelga de ellos. Arriba, la línea base de coste: se fija sobre una línea base de Planificación.', sel: '#edt' },
+  { t: 'Buscar', x: 'Pulsa «Buscar» o Ctrl K para encontrar una actividad o una tasa.', sel: '#vx-buscar' }] }];
 
 async function iniciar() {
   X.io = await PR.abrirIo(PR.ESCRITORIO ? null : PR.identidadDemo()); X.ident = await PR.identidad(X.io); X.P = await PR.carpetaProyecto(X.io);
@@ -59,7 +59,7 @@ async function iniciar() {
   X.R = await PR.leerRegistro(X.io, X.P).catch(() => null);
   if (!PR.exigirAcceso(X.R, X.ident.cuenta, ID)) return;
   const cab = montarCabecera($('#cab'), { modulo: NOMBRE, perfil: INICIO,
-    buscar: () => abrirBuscador({ placeholder: 'Buscar actividades y tarifas…', buscar, irA: IR_A }),
+    buscar: () => abrirBuscador({ placeholder: 'Buscar actividades y tasas…', buscar, irA: IR_A }),
     tutorial: () => (tutorial ||= crearTutorial({ modulo: NOMBRE, intro: 'Visitas guiadas por Costes.', itinerarios: ITINERARIOS, clave: 'tutorial-' + ID })).abrirLista() });
   const buzon = crearBuzon({ perfil: ID, io: () => X.io, P: () => X.P, ident: () => X.ident, nombre: () => PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), mensajes: () => X.mensajes, enlaces: () => [],
     conRol: () => roles().length > 0, recargar: cargar, toast, claseBoton: 'btn sm' });
@@ -181,7 +181,7 @@ async function alPulsar(ev) {
   } else if (b.id === 'csv-revisar') {
     const r = leerTarifasCsv($('#csv-texto').value), f = fusionarTarifas(X.doc.tarifas, r.tarifas, enUso(), hoy());
     X.revision = { ...r, tarifas: f.tarifas, nuevas: r.tarifas.length, avisos: f.avisos, vigencias: incidenciasVigencia(f.tarifas) }; pintar();
-  } else if (b.id === 'csv-aplicar') { const ts = X.revision.tarifas; X.revision = null; await cambiar(doc => { doc.tarifas = ts; }, {}, `${ts.length} tarifas en el catálogo`); }
+  } else if (b.id === 'csv-aplicar') { const ts = X.revision.tarifas; X.revision = null; await cambiar(doc => { doc.tarifas = ts; }, {}, `${ts.length} tasas en el catálogo`); }
   else if (b.id === 'csv-descartar') { X.revision = null; pintar(); }
   else if (d.borrarReal) { const r = X.doc.reales.find(x => x.id === d.borrarReal); if (r && confirm(`¿Borrar el coste del ${r.fecha} (${r.concepto || r.actividad})?`)) await cambiar(doc => { doc.reales = doc.reales.filter(x => x.id !== d.borrarReal); }, {}, 'Coste borrado'); }
   else if (b.id === 'reales-revisar') {

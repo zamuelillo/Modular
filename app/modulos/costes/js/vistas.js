@@ -8,9 +8,9 @@ const NOMBRE_PERFIL = { uniforme: 'Uniforme', inicio: 'Al inicio', fin: 'Al fina
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const FMT = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });   // 6.720,00 € (es-ES no agrupa 4 cifras por defecto)
 export const eur = n => n === null || n === undefined ? '—' : FMT.format(n);
-const inc = b => b ? ' <span class="incompleto" title="Alguna línea no tiene importe (tarifa sin vigencia, sin elegir o no válida)">incompleto</span>' : '';
+const inc = b => b ? ' <span class="incompleto" title="Alguna línea no tiene importe (tasa sin vigencia, sin elegir o no válida)">incompleto</span>' : '';
 
-export const VISTAS = [['resumen', 'Resumen'], ['presupuesto', 'Presupuesto'], ['reales', 'Incurridos'], ['tarifas', 'Tarifas'], ['ajustes', 'Ajustes']];
+export const VISTAS = [['resumen', 'Resumen'], ['presupuesto', 'Presupuesto'], ['reales', 'Incurridos'], ['tarifas', 'Tasas'], ['ajustes', 'Ajustes']];
 export const htmlTabs = (vista, esAdmin) => `<nav class="tabs" id="tabs" role="tablist">${VISTAS.filter(([v]) => v !== 'ajustes' || esAdmin)
   .map(([v, n]) => `<button class="btn sm${v === vista ? ' primary' : ''}" role="tab" aria-selected="${v === vista}" data-vista="${v}">${n}</button>`).join('')}</nav>`;
 
@@ -52,9 +52,9 @@ export function htmlActividad({ act, res, tarifas, puede, real = null }) {
   const codigos = [...new Set(tarifas.filter(t => t.unidad !== 'unidad').map(t => t.codigo))];
   const sel = (n, v, ops, lab) => `<select class="inp" data-c="${n}" aria-label="${lab}" ${puede ? '' : 'disabled'}>${ops.map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
   const fila = l => `<tr data-linea="${esc(l.id)}" data-tipo="${esc(l.tipo)}">
-    <td>${l.tipo === 'horas' ? 'Horas × tarifa' : 'Importe'}</td><td>${sel('categoria', l.categoria, CATEGORIAS, 'Categoría')}</td>
+    <td>${l.tipo === 'horas' ? 'Horas × tasa' : 'Importe'}</td><td>${sel('categoria', l.categoria, CATEGORIAS, 'Categoría')}</td>
     <td><input class="inp" data-c="concepto" value="${esc(l.concepto || '')}" aria-label="Concepto" ${puede ? '' : 'disabled'}></td>
-    <td>${l.tipo === 'horas' ? `${sel('tarifa', l.tarifa, ['', ...codigos], 'Tarifa')} <input class="inp" data-c="horas" type="number" min="0" step="0.5" value="${esc(l.horas ?? '')}" aria-label="Horas" style="width:90px" ${puede ? '' : 'disabled'}> h`
+    <td>${l.tipo === 'horas' ? `${sel('tarifa', l.tarifa, ['', ...codigos], 'Tasa')} <input class="inp" data-c="horas" type="number" min="0" step="0.5" value="${esc(l.horas ?? '')}" aria-label="Horas" style="width:90px" ${puede ? '' : 'disabled'}> h`
       : `<input class="inp" data-c="importe" type="number" min="0" step="0.01" value="${esc(('entrada' in l ? l.entrada : l.importe) ?? '')}" aria-label="Importe en euros" style="width:130px" ${puede ? '' : 'disabled'}> €
         <div class="reparto"><select class="inp" data-c="perfil" aria-label="Reparto en el tiempo" ${puede ? '' : 'disabled'}>${PERFILES.map(p => `<option value="${p}"${p === (l.perfil || 'uniforme') ? ' selected' : ''}>${NOMBRE_PERFIL[p]}</option>`).join('')}</select>
         <input class="inp" type="date" data-c="fechaReparto" value="${esc(l.fechaReparto || '')}" aria-label="Fecha del reparto" ${l.perfil === 'fecha' ? '' : 'hidden'} ${puede ? '' : 'disabled'}></div>`}</td>
@@ -62,32 +62,32 @@ export function htmlActividad({ act, res, tarifas, puede, real = null }) {
     <td>${puede ? `<button class="btn sm" data-quitar="${esc(l.id)}" aria-label="Quitar línea">✕</button>` : ''}</td></tr>`;
   return `<div class="scrim" id="ventana"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="v-tit" style="width:min(1000px,100%)">
     <h3 id="v-tit" style="margin:0"><span class="mono">${esc(act.edt)}</span> · ${esc(act.nombre)}</h3>
-    <p class="small muted" style="margin:0">Actividad <span class="mono">${esc(act.id)}</span> · ${esc(act.inicio)} → ${esc(act.fin)} · ${esc(act.dias)} días hábiles. Las horas son las de la actividad completa; se reparten en sus días hábiles y cada día se valora con su tarifa.</p>
+    <p class="small muted" style="margin:0">Actividad <span class="mono">${esc(act.id)}</span> · ${esc(act.inicio)} → ${esc(act.fin)} · ${esc(act.dias)} días hábiles. Las horas son las de la actividad completa; se reparten en sus días hábiles y cada día se valora con su tasa.</p>
     <div class="tablewrap"><table class="t" id="lineas"><thead><tr><th>Tipo</th><th>Categoría</th><th>Concepto</th><th>Cantidad</th><th class="num">Importe</th><th></th></tr></thead>
     <tbody>${res.lineas.map(fila).join('') || '<tr><td colspan="6" class="muted">Sin líneas de presupuesto.</td></tr>'}</tbody></table></div>
-    <div class="row" style="justify-content:space-between"><div>${puede ? '<button class="btn sm" data-nueva="horas">+ Horas × tarifa</button> <button class="btn sm" data-nueva="importe">+ Importe</button>' : ''}</div>
+    <div class="row" style="justify-content:space-between"><div>${puede ? '<button class="btn sm" data-nueva="horas">+ Horas × tasa</button> <button class="btn sm" data-nueva="importe">+ Importe</button>' : ''}</div>
       <div><b>BAC ${eur(res.bac)}</b>${inc(res.incompleto)}${real ? ` · <span id="incurrido-act">incurrido ${eur(real.total)} (${real.n} apuntes)</span>` : ''}</div></div>
     <div class="row" style="justify-content:flex-end"><button class="btn" data-cerrar>Cerrar</button>${puede ? '<button class="btn primary" data-guardar-lineas>Guardar</button>' : ''}</div></div></div>`;
 }
 
-// ---------------------------------------------------------------- Tarifas
+// ---------------------------------------------------------------- Tasas
 export function htmlTarifas({ tarifas, enUso, puede, revision, hoy }) {
   const filas = tarifas.slice().sort((a, b) => a.codigo.localeCompare(b.codigo) || (a.desde || '').localeCompare(b.desde || '')).map((t, k) => `<tr class="${vigenteEn(t, hoy) ? '' : 'baja'}">
     <td class="mono">${esc(t.codigo)}</td><td>${esc(t.nombre)}</td><td>${esc(t.perfil)}</td><td>${esc(t.unidad)}</td><td class="num">${eur(t.importe)}</td><td>${esc(t.desde || '—')}</td><td>${esc(t.hasta || '—')}</td>
     <td>${enUso.has(t.codigo) ? 'en uso' : ''}</td><td>${puede && !t.hasta ? `<button class="btn sm" data-cerrar-tarifa="${esc(t.codigo)}|${esc(t.desde)}" title="Cierra la vigencia el día anterior a hoy">Cerrar vigencia</button>` : ''}</td></tr>`).join('');
   const rev = revision ? htmlRevision(revision) : '';
-  return `<div class="card"><h3>Catálogo de tarifas</h3>
+  return `<div class="card"><h3>Catálogo de tasas</h3>
     <div class="tablewrap"><table class="t" id="tarifas"><thead><tr><th>Código</th><th>Nombre</th><th>Perfil</th><th>Unidad</th><th class="num">Importe</th><th>Vigente desde</th><th>Hasta</th><th></th><th></th></tr></thead>
-    <tbody>${filas || '<tr><td colspan="9" class="muted">Todavía no hay tarifas: cárgalas de un CSV.</td></tr>'}</tbody></table></div></div>
-    ${puede ? `<div class="card" id="carga"><h3>Cargar tarifas de un CSV</h3>
-      <p class="small muted">Separador «;». Cabecera: <span class="mono">${esc(CABECERA)}</span>. Unidad: ${UNIDADES.join(', ')}. Fechas aaaa-mm-dd o dd/mm/aaaa; vacía = sin límite. Las tarifas del CSV sustituyen a las de su código; las que están en uso y no vienen se conservan con la vigencia cerrada.</p>
-      <div class="row"><input type="file" id="csv-fichero" accept=".csv,text/csv" aria-label="Fichero CSV de tarifas"></div>
-      <textarea class="inp mono" id="csv-texto" rows="6" aria-label="Contenido CSV de tarifas" placeholder="${esc(CABECERA)}"></textarea>
+    <tbody>${filas || '<tr><td colspan="9" class="muted">Todavía no hay tasas: cárgalas de un CSV.</td></tr>'}</tbody></table></div></div>
+    ${puede ? `<div class="card" id="carga"><h3>Cargar tasas de un CSV</h3>
+      <p class="small muted">Separador «;». Cabecera: <span class="mono">${esc(CABECERA)}</span>. Unidad: ${UNIDADES.join(', ')}. Fechas aaaa-mm-dd o dd/mm/aaaa; vacía = sin límite. Las tasas del CSV sustituyen a las de su código; las que están en uso y no vienen se conservan con la vigencia cerrada.</p>
+      <div class="row"><input type="file" id="csv-fichero" accept=".csv,text/csv" aria-label="Fichero CSV de tasas"></div>
+      <textarea class="inp mono" id="csv-texto" rows="6" aria-label="Contenido CSV de tasas" placeholder="${esc(CABECERA)}"></textarea>
       <div class="row"><button class="btn" id="csv-revisar">Revisar</button></div>${rev}</div>` : ''}`;
 }
 function htmlRevision(r) {
   const lista = (xs, cls) => xs.length ? `<ul class="small ${cls}">${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
-  return `<div id="revision" style="margin-top:10px"><p><b>${r.nuevas}</b> tarifas del CSV listas para cargar (el catálogo quedará con ${r.tarifas.length}).</p>
+  return `<div id="revision" style="margin-top:10px"><p><b>${r.nuevas}</b> tasas del CSV listas para cargar (el catálogo quedará con ${r.tarifas.length}).</p>
     ${lista(r.incidencias.map(i => `Fila ${i.fila}: ${i.texto}`), 'incidencias')}${lista(r.vigencias.map(i => i.texto), 'incidencias')}${lista(r.avisos, 'avisos')}
     ${r.nuevas ? '<button class="btn primary" id="csv-aplicar">Aplicar</button>' : ''} <button class="btn" id="csv-descartar">Descartar</button></div>`;
 }
@@ -105,7 +105,7 @@ export function htmlAjustes({ ajustes }) {
       <button class="btn primary" id="${c ? 'cambiar-frase' : 'activar-cifrado'}">${c ? 'Cambiar la frase' : 'Activar el cifrado'}</button></div>
     ${c ? '<div class="row"><button class="btn" id="desactivar-cifrado">Desactivar el cifrado</button></div>' : ''}
     <h4>Resumen para Dirección</h4>
-    <p class="small muted">Costes publica un resumen con totales (BAC por producto y primer nivel; nunca tarifas ni líneas) para el cuadro de mando de Dirección. Con el fichero cifrado se publica solo «reservado», salvo que lo permitas aquí.</p>
+    <p class="small muted">Costes publica un resumen con totales (BAC por producto y primer nivel; nunca tasas ni líneas) para el cuadro de mando de Dirección. Con el fichero cifrado se publica solo «reservado», salvo que lo permitas aquí.</p>
     <label class="small"><input type="checkbox" id="resumen-direccion" ${ajustes.resumenDireccion ? 'checked' : ''} ${c ? '' : 'disabled'}> Publicar el resumen para Dirección aunque el fichero esté cifrado</label></div>`;
 }
 
@@ -146,7 +146,7 @@ export function htmlResumen({ ind, edt, cierres, puede, corte, coh = null }) {
     ind.huerfano ? `${eur(ind.huerfano)} de presupuesto huérfano (actividades que ya no están en Planificación).` : '',
     ...avisosCoherencia(coh, edt),
     ind.huerfanoReal ? `${eur(ind.huerfanoReal)} de costes incurridos en actividades que ya no están en Planificación (no suman al CR).` : '',
-    ind.realesIncompletos ? `${ind.realesIncompletos} costes incurridos sin importe (tarifa sin vigencia en su fecha o no válida).` : '',
+    ind.realesIncompletos ? `${ind.realesIncompletos} costes incurridos sin importe (tasa sin vigencia en su fecha o no válida).` : '',
     ind.cpi !== null && ind.cpi < 0.95 && ind.vac !== null ? `Al ritmo de coste actual (CPI ${f3(ind.cpi)}) el proyecto acabaría en ${eur(ind.eac)}, ${eur(-ind.vac)} por encima del BAC.` : '',
     ind.actividades.sinPresupuesto ? `${ind.actividades.sinPresupuesto} de ${ind.actividades.total} actividades sin presupuesto.` : '',
     ind.es.finPrevisto && ind.es.finPlan && ind.es.finPrevisto > ind.es.finPlan ? `Al ritmo actual (SPI(t) ${f3(ind.es.spit)}) el fin previsto es el ${ind.es.finPrevisto}, después del planificado (${ind.es.finPlan}).` : ''].filter(Boolean);
@@ -214,13 +214,13 @@ export function htmlReales({ cr, edt, tarifas, puede, revision, filtro, hoy }) {
   const suma = todas.reduce((s, l) => s + Math.round((l.importe || 0) * 100), 0) / 100;
   const codigos = [...new Set(tarifas.filter(t => t.unidad !== 'unidad').map(t => t.codigo))];
   const form = puede ? `<div class="card" id="nuevo-real-card"><h3>Anotar un coste incurrido</h3>
-    <p class="small muted">Horas de un parte (se valoran con la tarifa vigente ese día) o un importe (factura de material, subcontratación, viajes…).</p>
+    <p class="small muted">Horas de un parte (se valoran con la tasa vigente ese día) o un importe (factura de material, subcontratación, viajes…).</p>
     <form id="nuevo-real" class="form-real">
       <label>Fecha<input class="inp" type="date" id="r-fecha" value="${esc(hoy)}" required></label>
       <label class="ancho">Actividad<select class="inp" id="r-actividad" required><option value="">Elige la actividad…</option>${acts.map(a => `<option value="${esc(a.id)}">${esc(a.edt)} · ${esc(a.nombre)}</option>`).join('')}</select></label>
-      <label>Tipo<select class="inp" id="r-tipo"><option value="horas">Horas × tarifa</option><option value="importe">Importe</option></select></label>
+      <label>Tipo<select class="inp" id="r-tipo"><option value="horas">Horas × tasa</option><option value="importe">Importe</option></select></label>
       <label>Categoría<select class="inp" id="r-categoria">${CATEGORIAS.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>
-      <label class="solo-horas">Tarifa<select class="inp" id="r-tarifa"><option value="">—</option>${codigos.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>
+      <label class="solo-horas">Tasa<select class="inp" id="r-tarifa"><option value="">—</option>${codigos.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>
       <label class="solo-horas">Horas<input class="inp" type="number" id="r-horas" min="0" step="0.25"></label>
       <label class="solo-importe" hidden>Importe (€)<input class="inp" type="number" id="r-importe" step="0.01"></label>
       <label class="ancho">Concepto<input class="inp" id="r-concepto"></label>

@@ -1,16 +1,16 @@
 /* Costes incurridos (reales) de Costes. Sin dependencias del DOM.
    Real = { id, fecha: aaaa-mm-dd, actividad, tipo: 'horas' | 'importe', categoria, concepto, tarifa?, horas?, importe?,
             ref?: referencia (factura, parte de horas…), origen: 'manual' | 'csv' }
-   Las horas se valoran con la tarifa vigente el día del coste (a diferencia del presupuesto, que usa la del inicio de la
+   Las horas se valoran con la tasa vigente el día del coste (a diferencia del presupuesto, que usa la del inicio de la
    actividad). Se anotan a mano o se cargan de un CSV:
-     Fecha;Actividad;Tipo;Categoría;Concepto;Tarifa;Horas;Importe;Referencia
+     Fecha;Actividad;Tipo;Categoría;Concepto;Tasa;Horas;Importe;Referencia
    Al volver a cargar, una fila con referencia sustituye a la que ya tenía esa referencia; una sin referencia idéntica a
    otra ya anotada no se duplica. Las sumas van en céntimos enteros. */
 import { celdas, numero, fecha, llano, tarifaVigente } from './tarifas.js';
 import { CATEGORIAS } from './presupuesto.js';
 import { HORAS_DIA } from './reparto.js';
 
-export const CABECERA_REALES = 'Fecha;Actividad;Tipo;Categoría;Concepto;Tarifa;Horas;Importe;Referencia';
+export const CABECERA_REALES = 'Fecha;Actividad;Tipo;Categoría;Concepto;Tasa;Horas;Importe;Referencia';
 const COLS = ['fecha', 'actividad', 'tipo', 'categoria', 'concepto', 'tarifa', 'horas', 'importe', 'referencia'];
 const cent = e => Math.round(e * 100), euros = c => c / 100;
 const CAT = new Map(CATEGORIAS.map(c => [llano(c), c]));
@@ -20,7 +20,8 @@ export function leerRealesCsv(texto) {
   const lineas = String(texto || '').replace(/^﻿/, '').split(/\r?\n/), reales = [], incidencias = [];
   const k0 = lineas.findIndex(l => l.trim());
   if (k0 < 0) return { reales, incidencias: [{ fila: 1, texto: 'El fichero está vacío' }] };
-  const cab = celdas(lineas[k0]).map(llano), ix = COLS.map(c => cab.indexOf(c));
+  // «Tarifa», el nombre anterior de la columna «Tasa», también vale
+  const cab = celdas(lineas[k0]).map(llano).map(c => c === 'tasa' ? 'tarifa' : c), ix = COLS.map(c => cab.indexOf(c));
   if (ix.some(i => i < 0)) return { reales, incidencias: [{ fila: k0 + 1, texto: `La cabecera debe ser: ${CABECERA_REALES}` }] };
   for (let k = k0 + 1; k < lineas.length; k++) {
     if (!lineas[k].trim()) continue;
@@ -54,10 +55,10 @@ export function importeReal(r, tarifas) {
   if (r.tipo === 'importe') { const v = Number(r.importe); return Number.isFinite(v) ? { importe: euros(cent(v)), incidencia: null } : { importe: null, incidencia: 'Importe no válido' }; }
   const horas = Number(r.horas);
   if (!Number.isFinite(horas) || horas < 0) return { importe: null, incidencia: 'Horas no válidas' };
-  if (!(tarifas || []).some(t => t.codigo === r.tarifa)) return { importe: null, incidencia: `La tarifa ${r.tarifa || '(sin elegir)'} no está en el catálogo` };
+  if (!(tarifas || []).some(t => t.codigo === r.tarifa)) return { importe: null, incidencia: `La tasa ${r.tarifa || '(sin elegir)'} no está en el catálogo` };
   const t = tarifaVigente(tarifas, r.tarifa, r.fecha);
-  if (!t) return { importe: null, incidencia: `La tarifa ${r.tarifa} no está vigente el ${r.fecha}` };
-  if (t.unidad === 'unidad') return { importe: null, incidencia: `La tarifa ${r.tarifa} es por unidad: no se puede usar con horas` };
+  if (!t) return { importe: null, incidencia: `La tasa ${r.tarifa} no está vigente el ${r.fecha}` };
+  if (t.unidad === 'unidad') return { importe: null, incidencia: `La tasa ${r.tarifa} es por unidad: no se puede usar con horas` };
   return { importe: euros(Math.round(cent(t.importe) * (t.unidad === 'día' ? horas / HORAS_DIA : horas))), incidencia: null };
 }
 

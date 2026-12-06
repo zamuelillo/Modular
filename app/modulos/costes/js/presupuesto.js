@@ -1,6 +1,6 @@
 /* Presupuesto de Costes por actividad y BAC por nodo de la EDT. Sin dependencias del DOM.
    Linea = { id, tipo: 'horas' | 'importe', categoria, concepto, tarifa?, horas?, importe?, perfil?, fechaReparto? }
-   Cada línea se reparte día a día en los días hábiles de su actividad (js/reparto.js): las horas, con la tarifa vigente
+   Cada línea se reparte día a día en los días hábiles de su actividad (js/reparto.js): las horas, con la tasa vigente
    cada día; los importes, según su perfil. El BAC es la suma de lo repartido. Las sumas van en céntimos enteros. */
 import { repartoLinea, repartoActividad, HORAS_DIA } from './reparto.js';
 import { laborableEn } from './calendario.js';

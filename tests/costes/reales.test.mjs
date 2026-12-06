@@ -69,3 +69,9 @@ test('reales: coste real a la fecha de corte por actividad, nodo y categoría; h
   assert.equal(c.acEn('2026-12-31'), 500);
   assert.equal(costesReales(edt, [], TARIFAS, '2027-01-10').hay, false);
 });
+test('reales: la cabecera muestra «Tasa» y un CSV con la cabecera antigua «Tarifa» se sigue cargando', () => {
+  assert.match(CABECERA_REALES, /;Tasa;/);
+  const viejo = 'Fecha;Actividad;Tipo;Categoría;Concepto;Tarifa;Horas;Importe;Referencia\n2026-12-15;A1;horas;mano de obra;x;ING;8;;';
+  const { reales, incidencias } = leerRealesCsv(viejo);
+  assert.deepEqual(incidencias, []); assert.equal(reales[0].tarifa, 'ING');
+});

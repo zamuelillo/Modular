@@ -11,7 +11,7 @@ const cent = e => Math.round(e * 100), euros = c => c / 100;
 const error = (code, msg, ids = []) => Object.assign(new Error(msg), { code, ids });
 
 /* lbPlan: una de las lineasBase del resumen de Planificación; totales: bac() del presupuesto actual. */
-/* extra = { partidas, tarifas, calendario } (fase 2): se congelan las líneas de cada actividad, las tarifas usadas (con
+/* extra = { partidas, tarifas, calendario } (fase 2): se congelan las líneas de cada actividad, las tasas usadas (con
    todos sus tramos) y el calendario, y el BAC de cada actividad se calcula con las fechas de la línea base. Sin extra,
    como antes: el BAC actual de cada actividad. */
 export function fijarLineaBase(lbPlan, edt, totales, ident, ahora = new Date().toISOString(), extra = null) {
@@ -24,7 +24,7 @@ export function fijarLineaBase(lbPlan, edt, totales, ident, ahora = new Date().t
   const soloLb = incompletas.filter(id => !totales.porActividad.get(id).incompleto);
   if (soloLb.length && soloLb.length === incompletas.length) {
     const det = soloLb.map(id => `${id}: ${enLb.get(id).lineas.find(l => l.importe === null)?.incidencia}`).join('; ');
-    throw error('incompleto', `Con las fechas de la línea base «${lbPlan.nombre}» hay líneas sin importe (${det}). Revisa las vigencias de las tarifas en esas fechas.`, soloLb);
+    throw error('incompleto', `Con las fechas de la línea base «${lbPlan.nombre}» hay líneas sin importe (${det}). Revisa las vigencias de las tasas en esas fechas.`, soloLb);
   }
   if (incompletas.length) throw error('incompleto', `Hay actividades con líneas sin importe (${incompletas.join(', ')}): complétalas antes de fijar la línea base`, incompletas);
   const sinFechas = sinFechas0;

@@ -3,7 +3,7 @@
   "version": 3,
   "id": "costes",
   "nombre": "Costes",
-  "descripcion": "Tarifas, presupuesto por actividad y valor ganado, ligados a la EDT de Planificación.",
+  "descripcion": "Tasas, presupuesto por actividad y valor ganado, ligados a la EDT de Planificación.",
   "icono": "documento",
   "entrada": "index.html",
   "tecla": "7",
@@ -11,8 +11,8 @@
   "acceso": "rol",
   "tarjeta": {
     "puntos": [
-      "Catálogo de tarifas desde CSV, con vigencias",
-      "Presupuesto por actividad: horas × tarifa o importe",
+      "Catálogo de tasas desde CSV, con vigencias",
+      "Presupuesto por actividad: horas × tasa o importe",
       "EDT ligada a Planificación y coste total por nodo"
     ]
   },
@@ -22,7 +22,7 @@
   },
   "ayudaRoles": {
     "admin": "Configura Costes (ajustes y cifrado del fichero) y asigna sus roles.",
-    "resp": "Carga las tarifas y edita el presupuesto."
+    "resp": "Carga las tasas y edita el presupuesto."
   },
   "registro": {
     "clave": "cos",

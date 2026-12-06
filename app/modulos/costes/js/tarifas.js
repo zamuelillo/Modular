@@ -1,7 +1,7 @@
-/* Catálogo de tarifas de Costes, cargado de un CSV:
+/* Catálogo de tasas de Costes, cargado de un CSV:
      Código;Nombre;Perfil;Unidad;Importe;Vigente desde;Vigente hasta
    Unidad: hora, día o unidad. Importe en euros (coma o punto decimal). Fechas aaaa-mm-dd o dd/mm/aaaa; vacía = sin
-   límite. Varias filas con el mismo código son tramos de vigencia de la misma tarifa. Sin dependencias del DOM. */
+   límite. Varias filas con el mismo código son tramos de vigencia de la misma tasa. Sin dependencias del DOM. */
 export const CABECERA = 'Código;Nombre;Perfil;Unidad;Importe;Vigente desde;Vigente hasta';
 export const UNIDADES = ['hora', 'día', 'unidad'];
 const COLS = ['codigo', 'nombre', 'perfil', 'unidad', 'importe', 'vigente desde', 'vigente hasta'];
@@ -63,7 +63,7 @@ export function incidenciasVigencia(tarifas) {
     for (let i = 1; i < o.length; i++) {
       const a = o[i - 1], b = o[i];
       if (!a.hasta || (b.desde || '') <= a.hasta) out.push({ codigo, texto: `${codigo}: los tramos de vigencia se solapan (${a.desde || '…'} a ${a.hasta || '…'} y desde ${b.desde || '…'})` });
-      else if (b.desde !== diaSig(a.hasta)) out.push({ codigo, texto: `${codigo}: hueco sin tarifa entre ${a.hasta} y ${b.desde}` });
+      else if (b.desde !== diaSig(a.hasta)) out.push({ codigo, texto: `${codigo}: hueco sin tasa entre ${a.hasta} y ${b.desde}` });
     }
   }
   return out;
@@ -71,14 +71,14 @@ export function incidenciasVigencia(tarifas) {
 export const vigenteEn = (t, f) => (!t.desde || t.desde <= f) && (!t.hasta || f <= t.hasta);
 export const tarifaVigente = (tarifas, codigo, f) => (tarifas || []).find(t => t.codigo === codigo && vigenteEn(t, f)) || null;
 
-/* Carga de un CSV sobre el catálogo: las tarifas del CSV sustituyen a las de su código; un código en uso que no viene en
-   el CSV se conserva con su vigencia cerrada el día anterior a hoy (las tarifas en uso no se borran); uno sin uso, se va. */
+/* Carga de un CSV sobre el catálogo: las tasas del CSV sustituyen a las de su código; un código en uso que no viene en
+   el CSV se conserva con su vigencia cerrada el día anterior a hoy (las tasas en uso no se borran); uno sin uso, se va. */
 export function fusionarTarifas(actuales, nuevas, enUso, hoy) {
   const enCsv = new Set(nuevas.map(t => t.codigo)), avisos = [], cerrar = diaAnt(hoy), quedan = [];
   for (const t of actuales) {
     if (enCsv.has(t.codigo) || !enUso.has(t.codigo)) continue;
     const hasta = t.hasta && t.hasta < cerrar ? t.hasta : cerrar;
-    if (t.desde && t.desde > hasta) continue;   // tramo futuro de una tarifa que se retira
+    if (t.desde && t.desde > hasta) continue;   // tramo futuro de una tasa que se retira
     quedan.push({ ...t, hasta });
     if (!avisos.some(a => a.startsWith(t.codigo + ':'))) avisos.push(`${t.codigo}: no viene en el CSV y está en uso; se conserva con la vigencia cerrada el ${hasta}`);
   }
