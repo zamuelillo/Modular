@@ -19,7 +19,7 @@ import { resumenCostes } from './resumen.js';
 import { indicadores, cierreDe } from './indicadores.js';
 import { leerRealesCsv, fusionarReales, costesReales } from './reales.js';
 import { fijarLineaBase, coherencia } from './lineabase.js';
-import { compromisosA, comprometer, finalizar, reabrir } from './compromisos.js';
+import { compromisosA, comprometer, finalizar, reabrir, quitarHuerfano } from './compromisos.js';
 import { subcontratos } from '../../planificacion/js/publico.js';
 import { csvIndicadores, csvMeses, csvCierres, csvSubcontratos, nombreCsv } from './exportar.js';
 import * as V from './vistas.js';
@@ -190,9 +190,17 @@ async function alPulsar(ev) {
   else if (d.finalizar) {
     if (!puede()) return toast('Solo el Administrador o el Responsable finalizan un subcontrato');
     const s = subDe(d.finalizar); if (!s) return;
-    let c; try { c = finalizar(X.doc.compromisos, s, X.ident, hoy()); } catch (e) { return toast(e.message); }
+    try { finalizar(X.doc.compromisos, s, X.ident, hoy()); } catch (e) { return toast(e.message); }
     if (!confirm(`¿Finalizar el subcontrato ${s.po}? Lo pendiente de facturar pasará a cero.`)) return;
-    await cambiar(doc => { doc.compromisos = { ...doc.compromisos, [s.id]: c[s.id] }; }, {}, `Subcontrato ${s.po} finalizado`);
+    // Sobre el documento recién leído: no pisa lo que otro haya cambiado mientras tanto
+    await cambiar(doc => { doc.compromisos = finalizar(doc.compromisos, s, X.ident, hoy()); }, {}, `Subcontrato ${s.po} finalizado`);
+  }
+  else if (d.quitar) {
+    if (!esAdmin()) return toast('Solo el Administrador quita un compromiso');
+    const id = d.quitar, subs = subcontratos(X.resPlan);
+    try { quitarHuerfano(X.doc.compromisos, subs, id); } catch (e) { return toast(e.message); }
+    if (!confirm('¿Quitar el compromiso de un subcontrato que ya no está en Planificación? Su pendiente deja de contar.')) return;
+    await cambiar(doc => { doc.compromisos = quitarHuerfano(doc.compromisos, subs, id); }, {}, 'Compromiso quitado');
   }
   else if (d.reabrir) {
     if (!esAdmin()) return toast('Solo el Administrador reabre un subcontrato');
@@ -276,9 +284,10 @@ function alEnviar(ev) {
   if (ev.target.id === 'f-comprometer') {
     ev.preventDefault(); if (!puede()) return toast('Solo el Administrador o el Responsable comprometen costes');
     const s = subDe(ev.target.dataset.sub); if (!s) return;
-    let c; try { c = comprometer(X.doc.compromisos, s, $('#c-importe').value === '' ? NaN : Number($('#c-importe').value), $('#c-fecha').value, X.ident); } catch (e) { return toast(e.message); }
+    const importe = $('#c-importe').value === '' ? NaN : Number($('#c-importe').value), fecha = $('#c-fecha').value;
+    let c; try { c = comprometer(X.doc.compromisos, s, importe, fecha, X.ident); } catch (e) { return toast(e.message); }
     X.comprometiendo = null;
-    cambiar(doc => { doc.compromisos = { ...doc.compromisos, [s.id]: c[s.id] }; }, {}, `${V.eur(c[s.id].importe)} comprometidos en ${s.po}`);
+    cambiar(doc => { doc.compromisos = comprometer(doc.compromisos, s, importe, fecha, X.ident); }, {}, `${V.eur(c[s.id].importe)} comprometidos en ${s.po}`);
     return;
   }
   if (ev.target.id !== 'frase-form') return;

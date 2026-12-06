@@ -5,7 +5,7 @@
 | Tema | Cambio |
 | --- | --- |
 | Planificación: pedido y Facturado | El paquete de subcontratación tiene **número de pedido (PO)**, único en el proyecto, desde que está adjudicado, y un estado nuevo, **Facturado**, tras Entregado. El resumen público publica los subcontratos (sin importes) |
-| Costes: subcontratos comprometidos | Nueva vista **Subcontratos**: Costes lee los de Planificación y compromete su importe (provisión). Las facturas se ligan por su PO (campo **Pedido** en Incurridos y columna opcional *Pedido* en el CSV). Pendiente = comprometido − facturado; al **finalizar** (solo si Planificación lo tiene Facturado) pasa a cero. Reabrir, solo el Administrador |
+| Costes: subcontratos comprometidos | Nueva vista **Subcontratos**: Costes lee los de Planificación y compromete su importe (provisión). Las facturas se ligan por su PO (campo **Pedido** en Incurridos y columna opcional *Pedido* en el CSV). Pendiente = comprometido − facturado; al **finalizar** (solo si Planificación lo tiene Facturado) pasa a cero. Reabrir, y quitar el compromiso de un paquete que ya no está en Planificación, solo el Administrador |
 | Costes: coste atado | El Resumen añade **comprometido pendiente** y **coste atado** (CR + pendiente), el pendiente por producto, avisos de subcontratos y facturas que no cuadran, y los cierres guardan comprometido, facturado y pendiente. El CR, el CPI y el EAC no cambian |
 | Costes: informe y CSV para Dirección | **Informe para Dirección** listo para imprimir o guardar en PDF (en claro, A4) y **Exportar CSV** con un fichero por tabla (indicadores, meses, cierres y subcontratos) |
 

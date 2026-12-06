@@ -297,3 +297,33 @@ test('Costes: el informe para Dirección cabe en el móvil sin desbordar', { tim
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Costes: finalizar no pisa una corrección hecha en otra pestaña; el Administrador quita un compromiso huérfano', { timeout: 240000 }, async () => {
+  const page = await pagina(E);
+  page.on('dialog', d => d.accept());
+  await subcontratoEnPlan(page, 'Facturado');
+  await page.ir('modulos/costes/index.html'); await page.waitForSelector('#cuadro', { timeout: 20000 });
+  await page.click('[data-vista="subcontratos"]'); await page.waitForSelector('#subcontratos');
+  await page.click('[data-comprometer="AERO-FUS"]'); await page.fill('#c-importe', '10000'); await page.fill('#c-fecha', '2026-07-01');
+  await page.click('#f-comprometer [type="submit"]'); await page.waitForTimeout(800);
+  // Otra pestaña corrige el importe; la primera, sin recargar, finaliza
+  const otra = await page.context().newPage(); otra.on('dialog', d => d.accept());
+  await otra.goto(page.url()); await otra.waitForSelector('#cuadro', { timeout: 20000 });
+  await otra.click('[data-vista="subcontratos"]'); await otra.waitForSelector('#subcontratos');
+  await otra.click('[data-comprometer="AERO-FUS"]'); await otra.fill('#c-importe', '20000');
+  await otra.click('#f-comprometer [type="submit"]'); await otra.waitForTimeout(800); await otra.close();
+  await page.click('[data-finalizar="AERO-FUS"]'); await page.waitForTimeout(800);
+  const fila = page.locator('tr[data-sub="AERO-FUS"]');
+  assert.match(await fila.innerText(), /Finalizado/);
+  assert.match(await fila.innerText(), /20\.000,00/, 'la corrección de la otra pestaña se conserva');
+  // El paquete vuelve a medios propios en Planificación: su compromiso queda huérfano y el Administrador lo quita
+  await page.modulo(3, 3000);
+  await page.evaluate(() => { delete subData()['AERO-FUS']; update('AERO-FUS', x => { x.owner = ''; }); });
+  await page.waitForTimeout(5000);
+  await page.ir('modulos/costes/index.html'); await page.waitForSelector('#cuadro', { timeout: 20000 });
+  await page.click('[data-vista="subcontratos"]'); await page.waitForSelector('#subcontratos');
+  await page.click('[data-quitar="AERO-FUS"]'); await page.waitForTimeout(800);
+  assert.equal(await page.locator('tr[data-sub="AERO-FUS"]').count(), 0);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

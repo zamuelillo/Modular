@@ -1,7 +1,7 @@
 // Subcontratos comprometidos: lo adjudicado se provisiona como facturación pendiente hasta que se finaliza.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compromisosA, pendientePorNodo, comprometer, finalizar, reabrir } from '../../app/modulos/costes/js/compromisos.js';
+import { compromisosA, pendientePorNodo, comprometer, finalizar, reabrir, quitarHuerfano } from '../../app/modulos/costes/js/compromisos.js';
 import { construirEdt } from '../../app/modulos/costes/js/edt.js';
 
 const SUBS = [{ id: 'N1', po: 'PO-1', nombre: 'Ensayo', nodo: 'N1', actividades: ['A1'], proveedor: 'Acme', estado: 'En curso' },
@@ -71,4 +71,19 @@ test('compromisos: pendiente por nodo, en el nodo y sus ancestros', () => {
   const edt = construirEdt({ formato: 'vertice-pbs-resumen', nodos: [{ id: 'P', padre: null, nombre: 'P', edt: '1', tipo: 'Producto' }, { id: 'N1', padre: 'P', nombre: 'N1', edt: '1.1' }], actividades: [] });
   const m = pendientePorNodo(a(C1, [F(3000, 'PO-1')]).filas, edt);
   assert.equal(m.get('N1'), 7000); assert.equal(m.get('P'), 7000);
+});
+
+test('compromisos: un PO que pasa a otro paquete no cuenta sus facturas dos veces', () => {
+  // N1 (PO-1, 10.000 comprometidos) vuelve a medios propios y PO-1 se da al paquete N4
+  const subs = [{ id: 'N4', po: 'PO-1', nombre: 'Nuevo', nodo: 'N4', actividades: [], proveedor: 'Delta', estado: 'Adjudicado' }];
+  const r = a(C1, [F(400, 'PO-1')], '2027-01-31', subs);
+  assert.equal(fila(r, 'N1').huerfano, true);
+  assert.equal(fila(r, 'N1').facturado, 0, 'las facturas del PO van al paquete que lo tiene ahora');
+  assert.equal(fila(r, 'N4').facturado, 400);
+  assert.equal(r.total.facturado, 400);
+});
+
+test('compromisos: el Administrador quita un compromiso huérfano, no uno vigente', () => {
+  assert.deepEqual(quitarHuerfano(C1, [], 'N1'), {});
+  assert.throws(() => quitarHuerfano(C1, SUBS, 'N1'), e => e.code === 'no-huerfano');
 });

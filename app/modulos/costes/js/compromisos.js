@@ -18,9 +18,11 @@ export function compromisosA(subs, compromisos, reales, tarifas, corte) {
   const deSub = new Map(lista.map(s => [s.id, s]));
   const base = [...lista.map(s => ({ s, c: comp[s.id] || null })),
     ...Object.entries(comp).filter(([id]) => !deSub.has(id)).map(([id, c]) => ({ s: { id, po: c.po, nombre: id, nodo: id, actividades: [], proveedor: '', estado: '' }, c, huerfano: true }))];
+  const vigentes = new Set(lista.map(s => s.po).filter(Boolean));
   const filas = base.map(({ s, c, huerfano = false }) => {
     const po = s.po || c?.po || '';
-    const facturas = po ? valorados.filter(r => r.po === po && r.fecha <= corte) : [];
+    // Un huérfano cuyo PO tiene ahora otro paquete no se lleva sus facturas: van al paquete vigente
+    const facturas = po && !(huerfano && vigentes.has(po)) ? valorados.filter(r => r.po === po && r.fecha <= corte) : [];
     const fc = facturas.reduce((t, r) => t + cent(r.importe), 0);
     const cc = c && c.fecha <= corte ? cent(c.importe) : 0;
     const finalizado = !!(c?.finalizado && c.finalizado.fecha <= corte);
@@ -66,6 +68,11 @@ export function finalizar(compromisos, sub, ident, ahora) {
   if (!c) throw error('sin-compromiso', 'No hay coste comprometido que finalizar');
   if (sub.estado !== 'Facturado') throw error('no-facturado', 'Solo se finaliza cuando Planificación marca el subcontrato como Facturado');
   return { ...compromisos, [sub.id]: { ...c, finalizado: { fecha: ahora, por: ident.cuenta } } };
+}
+/* Solo el compromiso de un paquete que ya no está en Planificación (el Administrador lo comprueba en el manejador). */
+export function quitarHuerfano(compromisos, subs, id) {
+  if ((subs || []).some(s => s.id === id)) throw error('no-huerfano', 'Ese subcontrato sigue en Planificación: se corrige o se finaliza, no se quita');
+  const { [id]: _, ...resto } = compromisos || {}; return resto;
 }
 export function reabrir(compromisos, id) {
   const c = compromisos?.[id]; if (!c) return compromisos;

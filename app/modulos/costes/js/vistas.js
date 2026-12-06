@@ -259,7 +259,8 @@ export function htmlSubcontratos({ comp, puede, esAdmin, editando = null, hoy })
       puede && f.po && !cerrado && !f.huerfano ? `<button class="btn sm" data-comprometer="${esc(f.id)}">${comprometido ? 'Corregir' : 'Comprometer'}</button>` : '',
       puede && comprometido && !cerrado ? `<button class="btn sm" data-finalizar="${esc(f.id)}"${f.estado === 'Facturado' ? '' : ' disabled title="Solo cuando Planificación lo marque como Facturado"'}>Finalizar</button>` : '',
       cerrado ? `<span class="small ok-txt">Finalizado ${esc(f.cerrado.fecha)}</span>` : '',
-      cerrado && esAdmin ? `<button class="btn sm" data-reabrir="${esc(f.id)}">Reabrir</button>` : ''].filter(Boolean).join(' ');
+      cerrado && esAdmin ? `<button class="btn sm" data-reabrir="${esc(f.id)}">Reabrir</button>` : '',
+      f.huerfano && esAdmin ? `<button class="btn sm" data-quitar="${esc(f.id)}" title="Ya no está en Planificación: deja de contar su pendiente">Quitar</button>` : ''].filter(Boolean).join(' ');
     const fact = f.facturas.length ? `<details class="small"><summary>${f.facturas.length} ${f.facturas.length === 1 ? 'factura' : 'facturas'}</summary><ul>${f.facturas.map(r => `<li>${esc(r.fecha)} · ${esc(r.concepto || r.ref || '')} · ${eur(r.importe)}</li>`).join('')}</ul></details>` : '';
     const form = editando === f.id ? `<tr class="edicion"><td colspan="8"><form id="f-comprometer" data-sub="${esc(f.id)}" class="row">
         <label class="small">Importe comprometido (€)<input class="inp" type="number" id="c-importe" min="0" step="0.01" value="${esc(f.comprometidoEl ?? '')}" required></label>

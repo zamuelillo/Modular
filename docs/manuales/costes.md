@@ -76,7 +76,7 @@ Es la vista que se abre al entrar. Todo se calcula a una **fecha de corte** (hoy
 - Cada fila: PO, paquete, proveedor, estado en Planificación, **comprometido**, **facturado** (incurridos con ese PO hasta el corte) y **pendiente** = comprometido − facturado (mínimo 0). Si se ha facturado de más, se indica el exceso. Al desplegar la fila se ven sus facturas.
 - **Comprometer** (Administrador o Responsable): importe y fecha (por defecto, hoy). Solo con PO. Se puede corregir mientras no esté finalizado. Un compromiso con fecha posterior al corte no cuenta.
 - **Finalizar** (Administrador o Responsable): solo cuando Planificación marca el subcontrato como **Facturado**. El pendiente pasa a **0**, se haya facturado lo previsto o no. **Reabrir**, solo el Administrador.
-- **Avisos** en el Resumen: subcontrato adjudicado con PO sin comprometer; factura con un PO que no existe en Planificación; factura con PO cuya actividad no es del paquete; subcontrato Facturado sin finalizar; compromiso de un paquete que ya no está en Planificación (se conserva); subcontrato finalizado que Planificación ya no tiene como Facturado.
+- **Avisos** en el Resumen: subcontrato adjudicado con PO sin comprometer; factura con un PO que no existe en Planificación; factura con PO cuya actividad no es del paquete; subcontrato Facturado sin finalizar; compromiso de un paquete que ya no está en Planificación (se conserva; si su PO lo tiene ahora otro paquete, las facturas van a ese; el Administrador puede **quitarlo**); subcontrato finalizado que Planificación ya no tiene como Facturado.
 
 ## Incurridos (costes reales)
 
