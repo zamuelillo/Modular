@@ -19,8 +19,8 @@ const dir = P => carpetaDatos(P, 'costes');
 export const rutaDocumento = P => dir(P) + '/' + F;
 const error = (code, msg) => Object.assign(new Error(msg), { code });
 export const documentoVacio = () => ({ formato: FORMATO, version: 1, revision: 0,
-  ajustes: { moneda: 'EUR', cierre: 'mensual', cifrado: false, resumenDireccion: false }, tarifas: [], partidas: {}, reales: [], cierres: [], lineasBase: [], lineaBase: null });
-const completar = d => { const v = documentoVacio(); return { ...v, ...d, ajustes: { ...v.ajustes, ...(d.ajustes || {}) }, tarifas: d.tarifas || [], partidas: d.partidas || {}, reales: d.reales || [], cierres: d.cierres || [], lineasBase: d.lineasBase || [], lineaBase: d.lineaBase ?? null }; };
+  ajustes: { moneda: 'EUR', cierre: 'mensual', cifrado: false, resumenDireccion: false }, tarifas: [], partidas: {}, reales: [], cierres: [], lineasBase: [], lineaBase: null, compromisos: {} });
+const completar = d => { const v = documentoVacio(); return { ...v, ...d, ajustes: { ...v.ajustes, ...(d.ajustes || {}) }, tarifas: d.tarifas || [], partidas: d.partidas || {}, reales: d.reales || [], cierres: d.cierres || [], lineasBase: d.lineasBase || [], lineaBase: d.lineaBase ?? null, compromisos: d.compromisos || {} }; };
 
 // ---------------------------------------------------------------- resumen para los demás módulos (Dirección)
 export { FORMATO_RESUMEN };

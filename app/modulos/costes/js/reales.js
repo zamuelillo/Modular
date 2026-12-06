@@ -1,6 +1,6 @@
 /* Costes incurridos (reales) de Costes. Sin dependencias del DOM.
    Real = { id, fecha: aaaa-mm-dd, actividad, tipo: 'horas' | 'importe', categoria, concepto, tarifa?, horas?, importe?,
-            ref?: referencia (factura, parte de horas…), origen: 'manual' | 'csv' }
+            ref?: referencia (factura, parte de horas…), po?: pedido del subcontrato (Pedido en el CSV, opcional), origen: 'manual' | 'csv' }
    Las horas se valoran con la tasa vigente el día del coste (a diferencia del presupuesto, que usa la del inicio de la
    actividad). Se anotan a mano o se cargan de un CSV:
      Fecha;Actividad;Tipo;Categoría;Concepto;Tasa;Horas;Importe;Referencia
@@ -10,8 +10,10 @@ import { celdas, numero, fecha, llano, tarifaVigente } from './tarifas.js';
 import { CATEGORIAS } from './presupuesto.js';
 import { HORAS_DIA } from './reparto.js';
 
-export const CABECERA_REALES = 'Fecha;Actividad;Tipo;Categoría;Concepto;Tasa;Horas;Importe;Referencia';
-const COLS = ['fecha', 'actividad', 'tipo', 'categoria', 'concepto', 'tarifa', 'horas', 'importe', 'referencia'];
+export const CABECERA_REALES = 'Fecha;Actividad;Tipo;Categoría;Concepto;Tasa;Horas;Importe;Referencia;Pedido';
+// Pedido (PO del subcontrato) es opcional: un CSV sin esa columna sigue valiendo
+const OPCIONALES = new Set(['pedido']);
+const COLS = ['fecha', 'actividad', 'tipo', 'categoria', 'concepto', 'tarifa', 'horas', 'importe', 'referencia', 'pedido'];
 const cent = e => Math.round(e * 100), euros = c => c / 100;
 const CAT = new Map(CATEGORIAS.map(c => [llano(c), c]));
 const tipoDe = t => ({ horas: 'horas', hora: 'horas', importe: 'importe', importes: 'importe' })[llano(t)] ?? (llano(t) ? null : '');
@@ -22,7 +24,7 @@ export function leerRealesCsv(texto) {
   if (k0 < 0) return { reales, incidencias: [{ fila: 1, texto: 'El fichero está vacío' }] };
   // «Tarifa», el nombre anterior de la columna «Tasa», también vale
   const cab = celdas(lineas[k0]).map(llano).map(c => c === 'tasa' ? 'tarifa' : c), ix = COLS.map(c => cab.indexOf(c));
-  if (ix.some(i => i < 0)) return { reales, incidencias: [{ fila: k0 + 1, texto: `La cabecera debe ser: ${CABECERA_REALES}` }] };
+  if (ix.some((i, k) => i < 0 && !OPCIONALES.has(COLS[k]))) return { reales, incidencias: [{ fila: k0 + 1, texto: `La cabecera debe ser: ${CABECERA_REALES}` }] };
   for (let k = k0 + 1; k < lineas.length; k++) {
     if (!lineas[k].trim()) continue;
     const c = celdas(lineas[k]), v = i => c[ix[i]] ?? '', fila = k + 1, mal = t => incidencias.push({ fila, texto: t });
@@ -45,6 +47,7 @@ export function leerRealesCsv(texto) {
       r.importe = euros(cent(r.importe));
     }
     if (v(8)) r.ref = v(8);
+    if (ix[9] >= 0 && v(9)) r.po = v(9);
     reales.push(r);
   }
   return { reales, incidencias };
@@ -62,7 +65,7 @@ export function importeReal(r, tarifas) {
   return { importe: euros(Math.round(cent(t.importe) * (t.unidad === 'día' ? horas / HORAS_DIA : horas))), incidencia: null };
 }
 
-const firma = r => [r.fecha, r.actividad, r.tipo, r.categoria, r.concepto, r.tarifa ?? '', r.horas ?? '', r.importe ?? ''].join('|');
+const firma = r => [r.fecha, r.actividad, r.tipo, r.categoria, r.concepto, r.tarifa ?? '', r.horas ?? '', r.importe ?? '', r.po ?? ''].join('|');
 /* Carga de un CSV sobre los reales anotados. nuevoId() da el id de cada fila nueva. */
 export function fusionarReales(actuales, nuevos, nuevoId) {
   const reales = actuales.map(r => ({ ...r })), firmas = new Set(reales.map(firma));

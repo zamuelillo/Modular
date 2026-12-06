@@ -75,3 +75,9 @@ test('reales: la cabecera muestra «Tasa» y un CSV con la cabecera antigua «Ta
   const { reales, incidencias } = leerRealesCsv(viejo);
   assert.deepEqual(incidencias, []); assert.equal(reales[0].tarifa, 'ING');
 });
+test('reales: columna opcional Pedido (PO) al final', () => {
+  assert.equal(CABECERA_REALES, 'Fecha;Actividad;Tipo;Categoría;Concepto;Tasa;Horas;Importe;Referencia;Pedido');
+  const { reales, incidencias } = leerRealesCsv(`${CABECERA_REALES}\n2027-01-05;A1;importe;subcontratación;Factura 1;;;1000;F-1;PO-7\n2027-01-06;A1;importe;otros;x;;;5;;`);
+  assert.deepEqual(incidencias, []); assert.equal(reales[0].po, 'PO-7'); assert.equal('po' in reales[1], false);
+  assert.equal(leerRealesCsv('Fecha;Actividad;Tipo;Categoría;Concepto;Tasa;Horas;Importe;Referencia\n2027-01-05;A1;importe;otros;x;;;5;').reales.length, 1, 'sin la columna sigue valiendo');
+});
