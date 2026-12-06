@@ -100,18 +100,18 @@ almacén del motor (`escribirDirecto`, bloqueo y revisión), `node:test`, Playwr
 
 **Ficheros:**
 - Crear (generador): `app/modulos/costes/` con
-  `python3 herramientas/nuevo-modulo.py costes --nombre "Costes" --prefijo cos --tecla 6 --icono documento --descripcion "Tarifas, presupuesto por actividad y valor ganado, ligados a la EDT de Planificación."`
+  `python3 herramientas/nuevo-modulo.py costes --nombre "Costes" --prefijo cos --tecla 7 --icono documento --descripcion "Tarifas, presupuesto por actividad y valor ganado, ligados a la EDT de Planificación."`
 - Modificar: `app/modulos/costes/modulo.json`
 - Prueba: `tests/costes/manifiesto.test.mjs` (nuevo; añadir `tests/costes` al script `pruebas` si no recoge la carpeta)
 
 **Interfaces:**
 - Produce: manifiesto con `roles: { admin: 'admin', resp: 'resp' }` (sin `tec` ni `rev`), `acceso: 'rol'`,
   `registro.clave: 'cos'`, `datos: 'costes'`, `trazas.prefijo: 'cos'` con `objetos: { paquete: 'Paquete de trabajo
-  (actividad de Planificación), p. ej. cos:A12' }`, `resumen: null` (Costes no publica nada legible por otros),
-  `exportaPaquete: false`.
+  (actividad de Planificación), p. ej. cos:A12' }`, `resumen` declarado (lo publica la tarea 7b para el futuro módulo
+  de Dirección), `exportaPaquete: false`. La tecla 6 queda reservada para otro módulo.
 
 - [ ] **Paso 1: prueba que falla** `tests/costes/manifiesto.test.mjs`: el manifiesto existe, roles exactamente
-  `['admin','resp']`, `acceso === 'rol'`, `resumen === null`; y `tests/motor/manifiestos.test.mjs` sigue validando todos.
+  `['admin','resp']`, `acceso === 'rol'`, `tecla === '7'`; y `tests/motor/manifiestos.test.mjs` sigue validando todos.
 - [ ] **Paso 2:** `npm run pruebas` → FALLA (no existe el módulo).
 - [ ] **Paso 3:** ejecutar el generador y ajustar `modulo.json` como arriba; `ayudaRoles`: admin «Configura Costes
   (ajustes, cifrado) y asigna sus roles», resp «Carga tarifas y edita el presupuesto».
@@ -238,6 +238,31 @@ almacén del motor (`escribirDirecto`, bloqueo y revisión), `node:test`, Playwr
 - [ ] **Paso 4:** `npm run pruebas` → PASA.
 - [ ] **Paso 5: commit** `feat(costes): presupuesto por actividad y BAC por nodo`.
 
+### Tarea 7b: resumen público para Dirección (cuadro de mando)
+
+**Ficheros:**
+- Crear: `app/modulos/costes/js/resumen.js`
+- Modificar: `app/modulos/costes/js/publico.js` (`leerResumen`, `rutaResumen`)
+- Prueba: `tests/costes/resumen.test.mjs`
+
+**Interfaces:**
+- Consume: `bac` (tarea 7), `construirEdt` (tarea 6), `publicarResumen(io, ruta, r)` del motor.
+- Produce `costes/resumen.json` (lo leerá un módulo de Dirección con un cuadro de mando; Costes no depende de él):
+  `{ formato: 'vertice-costes-resumen', version: 1, moneda: 'EUR', cierre: 'mensual', estado: 'ok'|'sin-actividades'|'reservado',
+  bac, incompleto, huerfano, nodos: [{ id, edt, nombre, tipo, bac, incompleto }], indicadores: null }`.
+  - Solo agregados: **nunca** tarifas, importes unitarios ni líneas por actividad. `nodos` = raíces y su primer nivel.
+  - `indicadores: null` en fase 1; la fase 2 lo rellena con `{ corte, pv, ev, ac, cpi, spi, eac, vac }` y la 3 con el
+    earned schedule, sin cambiar el resto del formato.
+  - Con el fichero cifrado, se publica `estado: 'reservado'` sin cifras, salvo que el Administrador active en Ajustes
+    «Publicar el resumen para Dirección aunque el fichero esté cifrado» (`ajustes.resumenDireccion: true`).
+  - `resumenCostes(edt, totales, ajustes) -> objeto` (puro) y `leerResumen(io, P)` en `publico.js` (null si no hay).
+
+- [ ] **Paso 1: pruebas que fallan**: el resumen no contiene ningún código de tarifa ni concepto de línea; con
+  `cifrado: true` y sin `resumenDireccion` → `estado: 'reservado'` y sin `bac` ni `nodos`; con `resumenDireccion` →
+  cifras; `indicadores === null`; `leerResumen` devuelve null si no hay fichero y el objeto si lo hay.
+- [ ] **Paso 2:** `npm run pruebas` → FALLAN. **Paso 3:** implementar; la página lo publica al guardar.
+- [ ] **Paso 4:** `npm run pruebas` → PASA. **Paso 5: commit** `feat(costes): resumen agregado para Dirección`.
+
 ### Tarea 8: página de Costes (Tarifas, Presupuesto, Ajustes)
 
 **Ficheros:**
@@ -257,7 +282,7 @@ almacén del motor (`escribirDirecto`, bloqueo y revisión), `node:test`, Playwr
     huérfanas con «Reasignar a…» y «Borrar»; aviso de `sin-resumen` / `sin-actividades`.
   - **Ajustes** (solo Administrador): «Cifrar el fichero de costes con una frase de paso» (activar pide la frase dos
     veces y avisa de que **si se olvida, los datos no se pueden recuperar**; desactivar pide la frase; «Cambiar frase»);
-    «Cierre: mensual» como texto informativo.
+    «Publicar el resumen para Dirección aunque el fichero esté cifrado»; «Cierre: mensual» como texto informativo.
   - Con el fichero cifrado, al abrir el módulo se pide la frase antes de mostrar nada; frase incorrecta → mensaje y
     se vuelve a pedir.
 - Demo (`demo.porCuenta` del generador): en la carpeta de demostración, 4 tarifas y partidas en 3 actividades de la
