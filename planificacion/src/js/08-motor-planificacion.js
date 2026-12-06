@@ -392,8 +392,10 @@
         // fila: sobre un nodo, el hito pasa a ese nodo; sobre una actividad, pasa al nodo de la actividad y queda ANCLADO a su
         // fin (predecesora fin-inicio). Un hito anclado que se mueve en horizontal conserva el ancla con un desfase en días
         // hábiles; si se lleva antes del fin de la actividad, se desancla (con aviso). «Desanclar» en la ficha del hito.
-        const ancla = i => i && i.type === 'ms' && (i.pred || []).length === 1 && tipoDep(i.pred[0]) === 'FI' && !i.pred[0].de ? i.pred[0] : null;   // solo fin-inicio con la tarea entera
-        const anclaTxt = i => { const a = ancla(i), q = a && planItems().find(x => x.id === a.id); return q ? `${q.name}${+a.lag ? ` + ${a.lag} d háb.` : ''}` : ''; };
+        // Ancla de un hito: una sola predecesora, a la tarea entera, al fin (FI) o al inicio (II), con desfase de cualquier signo
+        const ancla = i => { const p = i && i.type === 'ms' && (i.pred || []).length === 1 ? i.pred[0] : null; return p && !p.de && ['FI', 'II'].includes(tipoDep(p)) ? p : null; };
+        const extremoAncla = a => tipoDep(a) === 'II' ? 'inicio' : 'fin';
+        const anclaTxt = i => { const a = ancla(i), q = a && planItems().find(x => x.id === a.id); return q ? `${extremoAncla(a)} de «${q.name}»${+a.lag ? ` ${a.lag > 0 ? '+' : '−'} ${Math.abs(a.lag)} d háb.` : ''}` : ''; };
         const idxDia = (days, d) => { let lo = 0, hi = days.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (days[m] >= d) hi = m; else lo = m + 1; } return lo; };
         // Soltar un hito sobre una actividad: queda donde se suelta. Después del fin (o a ±2 días hábiles, imán) se ancla
         // al fin con el desfase correspondiente; antes del fin solo pasa a esa fila con fecha fija.
@@ -457,10 +459,14 @@
             } else if (d.delta) {
                 const a = ancla(it), sch = schedule(gplan()), q = a && sch.res[a.id];
                 if (q) {
-                    const lag = idxDia(sch.days, dia) - (q.ef - 1);
-                    if (lag < 0) { it.pred = []; it.start = fromDay(dia); toast(`Hito «${it.name}» desanclado: queda antes del fin de la actividad.`); }
+                    const ini = extremoAncla(a) === 'inicio', lag = idxDia(sch.days, dia) - (ini ? q.es : q.ef - 1);
+                    if (lag < 0) { it.pred = []; it.start = fromDay(dia); toast(`Hito «${it.name}» desanclado: queda antes del ${ini ? 'inicio' : 'fin'} de la actividad.`); }
                     else { a.lag = lag; it.start = ''; }
-                } else it.start = fromDay(dia);
+                } else {
+                    it.start = fromDay(dia);
+                    const r = (it.pred || []).length && schedule(gplan()).res[it.id];
+                    if (r && r.s > dia) toast(`«${it.name}» no puede ir antes del ${fromDay(r.s)}: lo retienen sus predecesoras.`);
+                }
             }
             dbSave(); refreshPlanView();
         }

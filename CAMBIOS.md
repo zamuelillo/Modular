@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.18 · 6 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Planificación: cuatro tipos de relación | Además de fin-inicio (FI): inicio-inicio (II), fin-fin (FF) e inicio-fin (IF), con desfase positivo o negativo. Entran en las fechas, la ruta crítica y las holguras. Las líneas del Gantt salen y llegan por el extremo que marca el tipo |
@@ -9,7 +11,10 @@
 | Planificación: dependencias entre cualquier nodo | Las predecesoras pueden ser de cualquier actividad de la PBS (también al mover actividades y al importar de MS Project). La ficha las agrupa por nodo, con buscador |
 | Planificación: tramos | Una tarea se puede dividir en tramos con nombre (diseño, pruebas de fabricación, retrofits…), con huecos entre ellos. Una fila, un bloque por tramo; una dependencia puede salir de un tramo o llegar a un tramo concreto. La carga de recursos solo cuenta los días de tramo |
 | Planificación: línea base | Guardar la planificación con nombre, elegir con cuál comparar (cada equipo la suya) y borrarla. Con línea base, la fila no crece: mitad superior la barra actual, mitad inferior la línea base. Columna «Desvío» con el retraso del fin en días hábiles |
-| Planificación: fecha límite | Por actividad: rombo en el Gantt, en rojo si el fin calculado la sobrepasa, y aviso en la validación |
+| Planificación: fecha límite | Por actividad: triángulo arriba de la fila en el Gantt, en rojo si el fin calculado la sobrepasa, y aviso en la validación |
+| Planificación: hitos anclados al inicio o al fin | Un hito se ancla al inicio o al fin de una tarea con desfase positivo o negativo (fin − 10 d), desde su ficha. El arrastre de hitos sigue igual; si sus predecesoras no le dejan ir donde se suelta, se avisa |
+| Planificación: ficha desde la vista del nodo | Cada tarea y cada hito de la planificación del nodo tiene «FICHA ›»; en visualización se ve sin poder cambiarla |
+| Planificación: % de avance legible | Con línea base o con tramos, el % va junto al responsable; los tramos no llevan rótulo en la barra |
 | Planificación: CSV y MS Project | Columna *Predecessors* con el tipo (`T1:2:II`; también se leen FS, SS, SF). MS Project exporta e importa los cuatro tipos sin convertirlos; los tramos salen en las notas de la tarea |
 | **Actualizar todos los equipos a la vez** | Una versión anterior ve todos los tipos como fin-inicio y las tareas con tramos como continuas, y al guardar (mover una actividad, cargar un CSV) puede borrar tipos, tramos o dependencias entre nodos |
 

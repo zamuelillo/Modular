@@ -280,9 +280,9 @@ test('la línea base guarda los tramos', async () => {
   const r = await ev(() => { const id = guardarLineaBase('Con tramos'); return cur().lineasBase.find(l => l.id === id).items['C2-T1']; });
   assert.deepEqual(r, { s: '2027-03-01', e: '2027-03-12', tramos: [['2027-03-01', '2027-03-03'], ['2027-03-11', '2027-03-12']] });
 });
-test('un hito con una sola predecesora que no es fin-inicio no está anclado', async () => {
+test('un hito con una sola predecesora que es FF o IF (o va a un tramo) no está anclado', async () => {
   await fresh();
-  const r = await ev(() => { const h = { id: 'H9', type: 'ms', name: 'H', start: '', dur: 0, pred: [{ id: 'C1-T2', lag: 0, tipo: 'II' }], res: [] }; const a = ancla(h); h.pred = [{ id: 'C1-T2', lag: 0 }]; return [a, !!ancla(h)]; });
+  const r = await ev(() => { const h = { id: 'H9', type: 'ms', name: 'H', start: '', dur: 0, pred: [{ id: 'C1-T2', lag: 0, tipo: 'FF' }], res: [] }; const a = ancla(h); h.pred = [{ id: 'C1-T2', lag: 0 }]; return [a, !!ancla(h)]; });
   assert.deepEqual(r, [null, true]);
 });
 test('cambiar las fechas de la tarea en la PBS no descuadra sus tramos', async () => {
@@ -294,4 +294,91 @@ test('cambiar las fechas de la tarea en la PBS no descuadra sus tramos', async (
     const x = planItems().find(i => i.id === 'C2-T1'); return [x.dur, (x.tramos || []).map(t => t.dur), t.e];
   });
   assert.deepEqual(r, [10, [3, 2], '2027-03-12']);
+});
+
+// ---------- Correcciones tras la primera validación: hitos anclados a inicio o fin, fecha límite, %, tramos, ficha desde el nodo
+const conHito = pred => ev(pred => { nodeItems('C2').push({ id: 'H9', nodeId: 'C2', type: 'ms', name: 'Kick-off', start: '', dur: 0, pred, res: [], pr: 0, w: 1 }); const s = schedule(gplan()); const h = planItems().find(i => i.id === 'H9'); return { dia: fromDay(s.res.H9.s), idx: s.days.indexOf(s.res.H9.s), ancla: !!ancla(h), txt: anclaTxt(h) }; }, pred);
+test('hito anclado al inicio de una tarea, también con desfase negativo', async () => {
+  await fresh();
+  const a = await conHito([{ id: 'C2-T1', lag: 0, tipo: 'II' }]);
+  assert.deepEqual([a.dia, a.ancla], ['2027-03-01', true]);
+  assert.match(a.txt, /inicio de «?Pruebas/);
+  await fresh();
+  const b = await conHito([{ id: 'C2-T1', lag: -2, tipo: 'II' }]);
+  assert.equal(b.dia, '2027-02-25');
+});
+test('hito anclado al fin con desfase negativo (fin − 10 d)', async () => {
+  await fresh();
+  const a = await conHito([{ id: 'C2-T1', lag: 0 }]);
+  await fresh();
+  const b = await conHito([{ id: 'C2-T1', lag: -10 }]);
+  assert.equal(a.idx - b.idx, 10);
+  assert.equal(b.ancla, true);
+  assert.match(b.txt, /fin de «?Pruebas.*− ?10/);
+});
+test('arrastrar un hito anclado al inicio: a la derecha cambia el desfase; antes del inicio se desancla (reglas de siempre)', async () => {
+  await fresh();
+  await conHito([{ id: 'C2-T1', lag: 0, tipo: 'II' }]);
+  const r = await ev(() => {
+    const d0 = schedule(gplan()).res.H9.s;
+    moverHito({ kind: 'plan', id: 'H9', d: d0, delta: 2, destino: null });
+    const a = JSON.parse(JSON.stringify(planItems().find(i => i.id === 'H9').pred));
+    moverHito({ kind: 'plan', id: 'H9', d: schedule(gplan()).res.H9.s, delta: -6, destino: null });
+    const h = planItems().find(i => i.id === 'H9'); return [a, h.pred, h.start];
+  });
+  assert.deepEqual(r, [[{ id: 'C2-T1', lag: 2, tipo: 'II' }], [], '2027-02-25']);
+});
+test('arrastrar antes de lo que permiten sus predecesoras avisa', async () => {
+  await fresh();
+  await conHito([{ id: 'C2-T1', lag: 0 }, { id: 'C1-T2', lag: 0 }]);
+  const r = await ev(() => { const d0 = schedule(gplan()).res.H9.s; moverHito({ kind: 'plan', id: 'H9', d: d0, delta: -7, destino: null }); return [...document.querySelectorAll('body > div.fixed.bottom-4')].map(t => t.textContent).join(' | '); });
+  assert.match(r, /predecesoras/);
+});
+test('la ficha del hito ancla a inicio o fin con desfase', async () => {
+  await fresh();
+  await conHito([]);
+  const r = await ev(() => {
+    openAct('H9'); const t = document.getElementById('ah-t'), x = document.getElementById('ah-x'), l = document.getElementById('ah-l');
+    t.value = 'C2-T1'; x.value = 'inicio'; l.value = '-2'; saveAct();
+    const a = planItems().find(i => i.id === 'H9').pred;
+    openAct('H9'); const pre = [document.getElementById('ah-t').value, document.getElementById('ah-x').value, document.getElementById('ah-l').value];
+    document.getElementById('ah-x').value = 'fin'; saveAct();
+    return [a, pre, planItems().find(i => i.id === 'H9').pred];
+  });
+  assert.deepEqual(r, [[{ id: 'C2-T1', lag: -2, tipo: 'II' }], ['C2-T1', 'inicio', '-2'], [{ id: 'C2-T1', lag: -2 }]]);
+});
+test('la fecha límite es un triángulo arriba de la fila: media fila, un cuarto con línea base', async () => {
+  await fresh();
+  const r = await ev(() => {
+    planItems().find(i => i.id === 'C2-T1').limite = '2027-03-05';
+    openPlan(); ganttOf = treeRoots[0].id; refreshPlanView();
+    const m = () => { const e = document.querySelector('[data-fila="a:C2-T1"] [data-limite]'); return [e.getBoundingClientRect().height, e.style.clipPath.replace(/\s/g, ''), e.classList.contains('bg-red-500'), e.getBoundingClientRect().top - e.closest('[data-fila]').getBoundingClientRect().top]; };
+    const a = m(); elegirLineaBase(guardarLineaBase('LB')); const b = m(); return [a, b];
+  });
+  assert.deepEqual(r[0], [16, 'polygon(0%0%,100%0%,50%100%)', true, 0]);
+  assert.equal(r[1][0], 8);
+});
+test('el % de avance se lee fuera de la barra con línea base o con tramos; los tramos no llevan rótulo', async () => {
+  await fresh();
+  await conTramos('2027-03-01', T2);
+  const r = await ev(() => {
+    planItems().find(i => i.id === 'C2-T1').pr = 50; openPlan(); ganttOf = treeRoots[0].id; refreshPlanView();
+    const fila = () => document.querySelector('[data-fila="a:C2-T1"]');
+    const a = [[...fila().querySelectorAll('[data-tramo]')].map(e => e.textContent).join(''), fila().querySelector('[data-pct]')?.textContent];
+    nodeItems('C2').find(i => i.id === 'C2-T1').tramos = undefined; aplicarTramos(planItems().find(i => i.id === 'C2-T1'), []); elegirLineaBase(guardarLineaBase('LB'));
+    return [a, fila().querySelector('[data-pct]')?.textContent, fila().querySelectorAll('[data-drag="move"] ~ span.h-2, [data-drag="move"] ~ span.h-4').length];
+  });
+  assert.deepEqual(r, [['', '50%'], '50%', 0]);
+});
+test('la ficha de una tarea se abre desde la vista del nodo (en visualización, de solo lectura)', async () => {
+  await fresh();
+  await conHito([{ id: 'C2-T1', lag: 0 }]);
+  const r = await ev(() => {
+    if (editMode) toggleMode(); goNode('C2');
+    const b = document.querySelector('[data-ficha="C2-T1"]'), h = document.querySelector('[data-ficha="H9"]'); if (!b) return 'sin botón';
+    b.click(); const m = document.getElementById('act-modal');
+    const out = [!m.classList.contains('hidden'), document.getElementById('ac-name').disabled, document.getElementById('act-save').classList.contains('hidden'), !!h];
+    closeAct(); return out;
+  });
+  assert.deepEqual(r, [true, true, true, true]);
 });

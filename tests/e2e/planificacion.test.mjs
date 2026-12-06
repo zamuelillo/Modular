@@ -151,7 +151,7 @@ test('Planificación: arrastrar hitos — de fecha, a otro nodo y anclados al fi
   await page.cerrar();
 });
 
-test('Planificación: importar de Project (XML) — vista previa, ida y vuelta por ID, nodos nuevos, dependencias convertidas y festivos', { timeout: 150000 }, async () => {
+test('Planificación: importar de Project (XML) — vista previa, ida y vuelta por ID, nodos nuevos, los cuatro tipos de dependencia y festivos', { timeout: 150000 }, async () => {
   const page = await pagina(E);
   await page.modulo(3, 6000); await page.evaluate(() => openPlan()); await page.waitForTimeout(500);
   await page.click('#mode-btn'); await page.waitForTimeout(400);
@@ -177,7 +177,7 @@ test('Planificación: importar de Project (XML) — vista previa, ida y vuelta p
   const n = async t => +(await page.locator(`#imp-body [data-imp="${t}"]`).textContent());
   assert.equal(await n('Actividades nuevas'), 3); assert.equal(await n('Nodos nuevos en la PBS'), 1); assert.equal(await n('Días nuevos del calendario laboral'), 1);
   const avisos = await page.locator('#imp-avisos').textContent();
-  assert.match(avisos, /comienzo-comienzo/); assert.match(avisos, /comienzo-fin/); assert.match(avisos, /40 % redondeado a 50 %/);
+  assert.doesNotMatch(avisos, /convertida|no se admite/, 'los cuatro tipos se importan sin convertir (2.0.18)'); assert.match(avisos, /40 % redondeado a 50 %/);
   // Todas al nodo elegido: no se crean nodos
   await page.locator('#imp-body input[type=radio]').nth(1).check(); await page.waitForTimeout(200);
   assert.equal(await n('Nodos nuevos en la PBS'), 0);
@@ -185,12 +185,12 @@ test('Planificación: importar de Project (XML) — vista previa, ida y vuelta p
   await page.click('#imp-ok'); await page.waitForTimeout(600);
   const r = await page.evaluate(id => {
     const it = planItems().find(x => x.id === id), t = planItems().find(x => x.name === 'Trabajo nuevo'), h = planItems().find(x => x.name === 'Hito nuevo'), o = planItems().find(x => x.name === 'Otra');
-    return { dur: it.dur, pr: it.pr, nodo: globalNodes[t.nodeId]?.name, tipo: globalNodes[t.nodeId]?.type, start: t.start, dur2: t.dur, hPred: h.pred.map(p => [p.id === t.id, p.lag]), oPred: o.pred, mismo: h.nodeId === t.nodeId, fest: calSets().off.has(toDay('2027-08-16')) };
+    return { dur: it.dur, pr: it.pr, nodo: globalNodes[t.nodeId]?.name, tipo: globalNodes[t.nodeId]?.type, start: t.start, dur2: t.dur, hPred: h.pred.map(p => [p.id === t.id, p.lag, p.tipo]), oPred: o.pred.map(p => [p.id === t.id, p.lag, p.tipo]), mismo: h.nodeId === t.nodeId, fest: calSets().off.has(toDay('2027-08-16')) };
   }, a.id);
   assert.equal(r.dur, a.dur + 3); assert.equal(r.pr, 50);
   assert.equal(r.nodo, 'Fase importada'); assert.ok(r.tipo); assert.equal(r.start, '2027-02-01'); assert.equal(r.dur2, 5);
-  assert.deepEqual(r.hPred, [[true, -3]], 'comienzo-comienzo +2 con una tarea de 5 días → fin-inicio −3'); assert.ok(r.mismo);
-  assert.deepEqual(r.oPred, [], 'comienzo-fin se omite');
+  assert.deepEqual(r.hPred, [[true, 2, 'II']], 'comienzo-comienzo +2 se conserva como II +2'); assert.ok(r.mismo);
+  assert.deepEqual(r.oPred, [[true, 0, 'IF']], 'comienzo-fin se conserva como IF');
   assert.ok(r.fest, 'festivo importado al calendario laboral');
   // Un fichero que no es de Project se rechaza con un aviso
   await page.locator('input[type=file][accept=".xml"]').setInputFiles({ name: 'x.xml', mimeType: 'text/xml', buffer: Buffer.from('<a/>') });
@@ -214,14 +214,14 @@ test('Planificación: reordenar actividades arrastrando en el Gantt y llevarlas 
   await page.mouse.move(t.x + 200, t.y + 5, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(600);
   assert.deepEqual(await orden(n), [o0[2], o0[0], o0[1], ...o0.slice(3)]);
   assert.deepEqual((await page.evaluate(n => globalNodes[n].tasks.map(t => t.id), n)).slice(0, 3), [o0[2], o0[0], o0[1]], 'mismo orden en las tareas de la PBS');
-  // A otro nodo (sin relación): pasa allí con su tarea y pierde las dependencias que ya no valen
+  // A otro nodo (sin relación): pasa allí con su tarea y conserva sus dependencias (valen entre cualquier nodo desde la 2.0.18)
   const r = await page.evaluate(([n, id]) => {
     const otro = Object.keys(globalNodes).find(k => k !== n && k !== globalNodes[n].parentId && globalNodes[k].parentId !== n && !globalNodes[k].children.length);
     const vecino = nodePlans()[n].find(x => x.id !== id); vecino.pred = [{ id, lag: 0 }];
     moverActividad(id, 'n:' + otro, 'dentro');
     return { otro, nodo: planItems().find(x => x.id === id).nodeId, tarea: globalNodes[otro].tasks.some(t => t.id === id), fuera: !globalNodes[n].tasks.some(t => t.id === id), predVecino: planItems().find(x => x.id === vecino.id).pred };
   }, [n, o0[2]]);
-  assert.equal(r.nodo, r.otro); assert.ok(r.tarea && r.fuera, 'la tarea de la PBS pasa al otro nodo'); assert.deepEqual(r.predVecino, []);
+  assert.equal(r.nodo, r.otro); assert.ok(r.tarea && r.fuera, 'la tarea de la PBS pasa al otro nodo'); assert.deepEqual(r.predVecino, [{ id: o0[2], lag: 0 }]);
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });

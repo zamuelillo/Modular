@@ -8,13 +8,13 @@
         const TITULO_TIPO = { FI: 'Fin → inicio', II: 'Inicio → inicio', FF: 'Fin → fin', IF: 'Inicio → fin' };
         // Predecesoras de toda la PBS agrupadas por nodo (en el orden del árbol); por cada una: tipo, desfase y, con tramos,
         // el tramo de la predecesora del que sale (#ad-k) y el tramo propio al que llega (#aa2-k).
-        function predList(nodeId, it) {
+        function predList(nodeId, it, sinAncla = null) {
             const orden = {}; treeRoots.flatMap(allNodes).forEach((n, k) => { orden[n.id] = k; });
             const cands = planItems().filter(x => x !== it).sort((a, b) => (orden[a.nodeId] ?? 1e9) - (orden[b.nodeId] ?? 1e9));
             actCtx.others = cands.map(x => x.id);
             let grupo = null;
             return cands.map((o, k) => {
-                const p = ((it && it.pred) || []).find(x => x.id === o.id), nn = globalNodes[o.nodeId], tq = tramosDe(o), t = tipoDep(p);
+                const p = o.id === sinAncla ? null : ((it && it.pred) || []).find(x => x.id === o.id), nn = globalNodes[o.nodeId], tq = tramosDe(o), t = tipoDep(p);
                 const cab = o.nodeId !== grupo ? `<div data-grupo="${esc(o.nodeId)}" class="text-[10px] uppercase tracking-wide text-slate-500 pt-1">${esc(nn ? nn.name : o.nodeId)}${o.nodeId === nodeId ? ' · este nodo' : ''}</div>` : '';
                 grupo = o.nodeId;
                 return cab + `<div data-pred="${k}" data-grupo-de="${esc(o.nodeId)}" data-q="${esc((o.name + ' ' + (nn ? nn.name : '') + ' ' + o.id).toLowerCase())}" class="flex flex-wrap items-center gap-2 text-xs"><input type="checkbox" id="ap-${k}" ${p ? 'checked' : ''} class="accent-cyan-500"><span class="flex-1 min-w-[8rem] truncate text-slate-300" title="${esc(o.name)}">${o.type === 'ms' ? '◆ ' : ''}${esc(o.name)}</span>`
@@ -96,18 +96,27 @@
                     <label class="${lab}" title="Aviso en el Gantt y en la validación si el fin calculado la sobrepasa">Fecha límite<input id="ac-lim" type="date" value="${esc(it ? it.limite || '' : '')}" class="${inp}"></label>
                 </div>
                 ${type === 'ms' ? '' : `<div id="ac-tramos" class="space-y-1">${htmlTramos()}</div>`}
+                ${type === 'ms' ? (() => { const an = ancla(it); return `<div class="grid gap-2" style="grid-template-columns:minmax(0,1fr) 6rem 6rem">
+                    <label class="${lab}">Anclado a la tarea<select id="ah-t" class="${inp}"><option value="">— sin ancla —</option>${planItems().filter(x => x !== it && x.type === 'task').map(x => `<option value="${esc(x.id)}" ${an && an.id === x.id ? 'selected' : ''}>${esc(x.name)} (${esc((globalNodes[x.nodeId] || {}).name || x.nodeId)})</option>`).join('')}</select></label>
+                    <label class="${lab}">Extremo<select id="ah-x" class="${inp}"><option value="fin" ${an && extremoAncla(an) === 'inicio' ? '' : 'selected'}>fin</option><option value="inicio" ${an && extremoAncla(an) === 'inicio' ? 'selected' : ''}>inicio</option></select></label>
+                    <label class="${lab}" title="Días hábiles; negativo = antes (p. ej. fin − 10)">Desfase<input id="ah-l" type="number" value="${an ? +an.lag || 0 : 0}" class="${inp}"></label></div>`; })() : ''}
                 ${type === 'ms' ? '' : `<div class="grid grid-cols-2 gap-2">
                     <label class="${lab}">Avance<select id="ac-pr" class="${inp}">${[0, 25, 50, 75, 100].map(v => `<option value="${v}" ${it && it.pr === v ? 'selected' : ''}>${v}%</option>`).join('')}</select></label>
                     <label class="${lab}">Peso (reparte el esfuerzo)<input id="ac-w" type="number" min="0" step="0.05" value="${it && it.w !== undefined ? it.w : 1}" class="${inp}"></label></div>`}
                 <div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs text-slate-400" title="FI fin-inicio · II inicio-inicio · FF fin-fin · IF inicio-fin">${type === 'ms' ? 'Actividades de las que depende el hito' : 'Predecesoras'} · de cualquier nodo de la PBS · tipo y desfase en días hábiles</div><input id="ac-pbus" oninput="filtrarPreds()" placeholder="Buscar…" class="${INP} w-36 text-xs"></div>
-                <div id="ac-preds" class="max-h-40 overflow-y-auto space-y-1 bg-slate-900 border border-slate-700 rounded p-2">${predList(nid, it)}</div>
-                ${it && ancla(it) ? `<div class="flex items-center gap-2 text-xs text-cyan-300">⚓ Anclado al fin de «${esc(anclaTxt(it))}»<button onclick="closeAct();desanclarHito('${esc(it.id)}')" class="px-2 py-1 rounded border border-cyan-600 text-cyan-300 hover:bg-cyan-900/30">DESANCLAR</button></div>` : ''}
+                <div id="ac-preds" class="max-h-40 overflow-y-auto space-y-1 bg-slate-900 border border-slate-700 rounded p-2">${predList(nid, it, type === 'ms' && ancla(it) ? ancla(it).id : null)}</div>
+                ${it && ancla(it) ? `<div class="flex items-center gap-2 text-xs text-cyan-300">⚓ Anclado al ${esc(anclaTxt(it))}<button onclick="closeAct();desanclarHito('${esc(it.id)}')" class="px-2 py-1 rounded border border-cyan-600 text-cyan-300 hover:bg-cyan-900/30">DESANCLAR</button></div>` : ''}
                 <div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs text-slate-400">Recursos${type === 'ms' ? '' : ' y % de dedicación diaria'}</div>${type === 'ms' ? '' : `<button onclick="closeAct();proposeAlloc()" class="px-3 py-1 rounded border border-cyan-600 text-cyan-300 hover:bg-slate-700 text-[11px] font-bold">PROPONER REPARTO</button>`}</div>
                 <div class="space-y-1">${team.map((m, k) => `<div class="flex items-center gap-2 text-xs text-slate-300"><label class="flex items-center gap-2 flex-1"><input type="checkbox" id="ar-${k}" ${it && (it.res || []).includes(m.name) ? 'checked' : ''} class="accent-cyan-500">${esc(m.name)}</label>${type === 'ms' ? '' : `<input id="aa-${k}" type="number" min="1" max="100" value="${it ? allocOf(it, m.name) : 100}" title="% de dedicación" class="${INP} w-16"><span class="text-slate-500">%</span>`}</div>`).join('') || '<span class="italic text-[10px] text-slate-500">Añade personas en ⚙ CONFIGURACIÓN → EQUIPO</span>'}
                 ${((it && it.res) || []).filter(x => !team.some(m => m.name === x) && !isSub(x)).map((x, k) => `<label class="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" id="ak-${k}" data-n="${esc(x)}" checked class="accent-cyan-500">${esc(x)} <span class="text-slate-500">(${isHire(x) ? 'contratación' : 'fuera del equipo del área'})</span></label>`).join('')}
                 <label class="flex items-center gap-2 text-xs text-violet-300"><input type="checkbox" id="ar-sub" ${it && (it.res || []).includes(SUBC) ? 'checked' : ''} class="accent-violet-500">🤝 ${SUBC} (capacidad externa, sin límite)</label>
                 ${it && (it.res || []).filter(isHire).length ? `<div class="text-[11px] text-amber-300">Contratación propuesta: ${esc((it.res || []).filter(isHire).join(', '))}</div>` : ''}</div>`;
             if (type !== 'ms') tramosEditados();
+            // sin modo edición la ficha se ve pero no se cambia (se abre desde la vista del nodo)
+            const ro = !editMode;
+            document.querySelectorAll('#act-body input, #act-body select, #act-body button').forEach(e => { e.disabled = ro; });
+            document.getElementById('act-save').classList.toggle('hidden', ro);
+            if (ro) { document.getElementById('act-del').classList.add('hidden'); document.getElementById('act-title').textContent = 'Ficha · ' + (it ? it.name : ''); }
             document.getElementById('act-modal').classList.remove('hidden');
         }
         function closeAct() { document.getElementById('act-modal').classList.add('hidden'); }
@@ -127,6 +136,11 @@
                 if (a && propios.has(a)) p.a = a;
                 pred.push(p);
             });
+            if (type === 'ms' && g('ah-t')) {   // el ancla del hito va primera y sustituye a la misma tarea marcada en la lista
+                const a = { id: g('ah-t'), lag: parseInt(g('ah-l')) || 0 }; if (g('ah-x') === 'inicio') a.tipo = 'II';
+                const k = pred.findIndex(p => p.id === a.id); if (k >= 0) pred.splice(k, 1);
+                pred.unshift(a);
+            }
             ((old && old.pred) || []).filter(p => !actCtx.others.includes(p.id)).forEach(p => pred.push(p));
             const keep = [...document.querySelectorAll('#act-body input[id^="ak-"]')].filter(c => c.checked).map(c => c.dataset.n), alloc = {};   // asignados fuera del equipo: se quitan desmarcándolos
             keep.forEach(x => { alloc[x] = allocOf(old, x); });

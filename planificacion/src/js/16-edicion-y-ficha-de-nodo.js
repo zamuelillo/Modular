@@ -111,6 +111,8 @@
             });
             document.getElementById('new-task').focus();
         }
+        // Botón para abrir la ficha de la actividad (dependencias, tramos, fecha límite) desde la vista del nodo
+        const fichaBtn = aid => aid ? `<button type="button" data-ficha="${esc(aid)}" onclick="event.stopPropagation();openAct('${esc(aid)}')" title="Ficha de la actividad: dependencias, tramos, fecha límite y recursos" class="text-[10px] font-bold text-cyan-400 hover:text-cyan-300 hover:underline">FICHA ›</button>` : '';
         function setTask(id, i, f, v) {
             update(id, n => {
                 const t = n.tasks[i];
@@ -165,7 +167,7 @@
                         <button onclick="delTask('${id}',${i})" class="text-slate-600 hover:text-red-400 text-xs" title="Eliminar">✕</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1" style="padding-left:5rem">
-                        <label class="${lab2}" title="${t.pr === 100 ? 'Track record: quién realizó la tarea' : 'Responsable'}">${t.pr === 100 ? '✔ Realizada por' : '👤'}${ownerSelect(t.o, `setTask('${id}',${i},'o',this.value)`, inp + ' w-32')}</label>
+                        <label class="${lab2}" title="${t.pr === 100 ? 'Track record: quién realizó la tarea' : 'Responsable'}">${t.pr === 100 ? '✔ Realizada por' : '👤'}${ownerSelect(t.o, `setTask('${id}',${i},'o',this.value)`, inp + ' w-32')}</label>${fichaBtn(t.id)}
                     </div>
                 </div>` : `
                 <div class="p-2 rounded hover:bg-slate-800/60">
@@ -175,7 +177,7 @@
                         <span class="text-right text-xs font-mono text-slate-400" title="Peso en el avance del nodo">${Math.round(t.w * 100)}%</span>
                         <span class="text-xs font-mono text-slate-400">${esc(t.s || '—')}</span><span class="text-xs font-mono text-slate-400">${esc(t.e || '—')}</span>
                     </div>
-                    <div class="text-[10px] text-slate-500 mt-0.5" style="padding-left:3.5rem">${t.o ? `<span class="${t.pr === 100 ? 'text-green-400/80' : ''}">${t.pr === 100 ? '✔ Realizada por ' : '👤 '}${esc(t.o)}</span>` : ''}</div>
+                    <div class="flex flex-wrap items-center gap-3 text-[10px] text-slate-500 mt-0.5" style="padding-left:3.5rem">${t.o ? `<span class="${t.pr === 100 ? 'text-green-400/80' : ''}">${t.pr === 100 ? '✔ Realizada por ' : '👤 '}${esc(t.o)}</span>` : ''}${fichaBtn(t.id)}</div>
                 </div>`).join('') : '<div class="text-slate-500 text-xs italic p-2">Sin tareas asociadas.</div>';
 
             const msHTML = n.milestones.length ? n.milestones.map((m, i) => E ? `
@@ -188,6 +190,11 @@
                     <span class="text-cyan-400 font-bold text-xs">${esc(m.title)}</span>
                     <span class="text-slate-300 text-xs font-mono">${esc(m.date)}</span>
                 </div>`).join('') : '<div class="text-slate-500 text-xs italic mb-2">Sin hitos definidos.</div>';
+            // hitos de la planificación de este nodo (anclados a una tarea o con fecha), con su ficha
+            const msPlan = (nodePlans()[id] || []).filter(x => x.type === 'ms'), schN = msPlan.length ? schedule(gplan()) : null;
+            const msPlanHTML = msPlan.map(x => `<div class="flex flex-wrap justify-between items-center gap-2 bg-slate-800/50 p-2 rounded border-l-2 border-cyan-700 mb-2">
+                    <span class="text-cyan-300 text-xs font-bold">◆ ${esc(x.name)}</span>
+                    <span class="flex items-center gap-3 text-[10px] text-slate-400"><span class="font-mono text-slate-300">${schN && schN.res[x.id] ? esc(fromDay(schN.res[x.id].s)) : '—'}</span>${ancla(x) ? `<span>⚓ ${esc(anclaTxt(x))}</span>` : ''}${fichaBtn(x.id)}</span></div>`).join('');
 
             const kidsHTML = n.children.length ? `
                 <div class="${card}">
@@ -248,7 +255,7 @@
 
                             <div class="${card} flex-1">
                                 <div class="flex justify-between items-center mb-4 gap-2"><h3 class="${h3}">Línea de Tiempo (Hitos)</h3>${`<button onclick="showGantt('${id}')" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-400 text-[10px] font-bold px-2 py-1 rounded whitespace-nowrap">📊 PLANIFICACIÓN</button>`}</div>
-                                ${msHTML}
+                                ${msHTML}${msPlanHTML}
                                 ${E ? `<div class="flex flex-wrap gap-2 mt-3">
                                     <input id="new-ms-title" class="${inp} flex-1 min-w-[90px]" placeholder="Nuevo hito">
                                     <input id="new-ms-date" type="date" class="${inp}">
