@@ -139,10 +139,11 @@ export function highlight(){
     const t=S.ensayos.find(x=>x.id===id); if(!t) return null; ids.add(id);
     const imp=impactOfTest(id); imp.reqs.forEach(r=>ids.add(r));
     t.verifica.forEach(r=>links.add(r+">"+id));
-    imp.reqs.forEach(r=>{if(C.R[r].padre&&imp.reqs.has(C.R[r].padre)) links.add("d:"+r);});
+    imp.reqs.forEach(r=>{if(C.R[r]?.padre&&imp.reqs.has(C.R[r].padre)) links.add("d:"+r);});
   } else if(kind==="req"){
+    if(!C.R[id]) return null;   // seleccionado un requisito que ya no está (p. ej. tras sincronizar con Requisitos)
     const fam=[id,...ancestorsReq(id),...descendantsReq(id)]; fam.forEach(r=>ids.add(r));
-    fam.forEach(r=>{if(C.R[r].padre&&ids.has(C.R[r].padre)) links.add("d:"+r);});
+    fam.forEach(r=>{if(C.R[r]?.padre&&ids.has(C.R[r].padre)) links.add("d:"+r);});
     [id,...descendantsReq(id)].forEach(r=>(C.testsOfReq[r]||[]).forEach(t=>{ids.add(t); links.add(r+">"+t);}));
   } else return null;
   return {ids,links};

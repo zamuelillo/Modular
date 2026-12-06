@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.22 · 6 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Costes: aspecto | Cabecera común con el proyecto, el estado y el usuario como en los demás módulos; importes con separador de miles también en cuatro cifras (6.720,00 €); en el móvil el BAC queda siempre a la vista |
@@ -14,6 +16,7 @@
 | Costes: línea base más completa | Congela las líneas, las tasas usadas y el calendario laboral, así que su VP no cambia si después se toca el presupuesto, el catálogo o los festivos; las líneas base anteriores siguen valiendo con su BAC repartido por igual |
 | Costes: casos límite del reparto | Un abono (importe negativo) se reparte con su signo; una fecha de reparto mal escrita o sin días hábiles por delante deja la línea sin importe con su aviso en vez de bloquear la página; un importe «en una fecha» en una actividad sin fechas cuenta en el VP; con línea base, la curva S y el earned schedule cuentan los días con su calendario congelado; y si al fijar la línea base falta tasa solo en sus fechas, el aviso lo dice con la fecha |
 | Costes: «Tasa» en vez de «Tarifa» | Solo cambia el nombre en pantalla, manuales y CSV de incurridos (columna *Tasa*); un CSV con la columna *Tarifa* se sigue cargando y los datos guardados no cambian |
+| V&V: Vista V tras sincronizar | Si el requisito resaltado en la Vista V desaparece al sincronizar con Requisitos, la vista se repinta sin resaltarlo en vez de fallar |
 
 ## 2.0.21 · 6 de diciembre de 2026
 
