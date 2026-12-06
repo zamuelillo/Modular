@@ -21,6 +21,7 @@ import { leerRealesCsv, fusionarReales, costesReales } from './reales.js';
 import { fijarLineaBase, coherencia } from './lineabase.js';
 import { compromisosA, comprometer, finalizar, reabrir } from './compromisos.js';
 import { subcontratos } from '../../planificacion/js/publico.js';
+import { csvIndicadores, csvMeses, csvCierres, csvSubcontratos, nombreCsv } from './exportar.js';
 import * as V from './vistas.js';
 
 const ID = 'costes', NOMBRE = 'Costes', INICIO = '../../inicio.html?elegir';
@@ -106,6 +107,21 @@ function pintar() {
   if (X.abierta) pintarActividad();
 }
 
+// ---------------------------------------------------------------- exportar
+/* Descarga un texto: en el escritorio, con el diálogo de guardar; en el navegador, como enlace (como en Requisitos). */
+async function descargar(nombre, texto, tipo = 'text/csv;charset=utf-8') {
+  if (X.io?.tipo === 'escritorio' && window.__TAURI__?.dialog?.save) {
+    const ruta = await window.__TAURI__.dialog.save({ defaultPath: nombre }); if (!ruta) return;
+    await X.io.escribir(ruta, texto); toast('Guardado en ' + ruta); return;
+  }
+  const url = URL.createObjectURL(new Blob([texto], { type: tipo })), a = document.createElement('a');
+  a.href = url; a.download = nombre; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function exportarCsv(tabla) {
+  const i = ind(), texto = tabla === 'indicadores' ? csvIndicadores(i, X.edt) : tabla === 'meses' ? csvMeses(i) : tabla === 'cierres' ? csvCierres(X.doc.cierres) : csvSubcontratos(comp());
+  return descargar(nombreCsv(tabla, X.ficha?.codigo || 'proyecto', X.corte), texto);
+}
+
 // ---------------------------------------------------------------- guardar
 async function cambiar(fn, opts = {}, ok) {
   try { await guardar(X.io, X.P, X.ident, fn, { frase: X.frase, ...opts }); if (opts.fraseNueva) X.frase = opts.fraseNueva; if (ok) toast(ok); await cargar(); return true; }
@@ -157,6 +173,7 @@ async function alPulsar(ev) {
   const b = ev.target.closest('button'); if (!b || b.closest('#ventana')) return;
   const d = b.dataset;
   if (d.vista) { X.vista = d.vista; X.revision = null; X.revisionReales = null; pintar(); }
+  else if (d.csv) { await exportarCsv(d.csv).catch(e => toast(e.message)); }
   else if (d.comprometer) { if (!puede()) return; X.comprometiendo = d.comprometer; pintar(); $('#c-importe')?.focus(); }
   else if (b.id === 'c-cancelar') { X.comprometiendo = null; pintar(); }
   else if (d.finalizar) {
