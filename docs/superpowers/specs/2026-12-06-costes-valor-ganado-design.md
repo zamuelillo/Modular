@@ -19,6 +19,8 @@ propios permisos, y se amplía con **horas × tarifa**, un **catálogo de tarifa
 | 4 | Reales | **Pendiente de definir** (origen y formato) |
 | 5 | Quién lo ve | Solo **Administrador** y **Responsable** del módulo (y el superusuario) |
 | 6 | Moneda | Euros |
+| 7 | Cifrado | **Opcional**: se activa o desactiva en los ajustes del fichero de costes (frase de paso) |
+| 8 | Cierres | **Mensuales**; más adelante se verá si se hacen dinámicos |
 
 ## Principio: no duplicar Planificación
 
@@ -110,18 +112,20 @@ Unidad de tiempo: días hábiles del calendario de Planificación (agrupado por 
 
 - Solo **Administrador** y **Responsable** del módulo Costes (y el superusuario) abren el módulo. A diferencia del
   resto de módulos, quien no tiene rol **no** lo ve en solo lectura.
-- **Riesgo a decidir**: `costes/costes.json` está en la carpeta compartida del proyecto; quien tenga acceso a la
-  carpeta puede abrir el fichero. Para que la restricción sea real, el fichero iría **cifrado** con una clave que solo
-  tienen Administrador y Responsable. Propuesta: cifrado AES-GCM con clave derivada de una frase de paso del módulo.
+- `costes/costes.json` está en la carpeta compartida del proyecto: sin cifrar, quien tenga acceso a la carpeta puede
+  abrirlo. Por eso el **cifrado es opcional** (decisión 7) y se activa en los **ajustes del fichero de costes** (solo el
+  Administrador): AES-GCM con clave derivada (PBKDF2) de una frase de paso que conocen Administrador y Responsable.
+  La frase no se guarda en ningún sitio; si se olvida, los datos no se recuperan (se avisa al activarlo).
 
 ## Fases
 
-1. Tarifas + EDT ligada + presupuesto por actividad (horas × tarifa o importe) + BAC por nodo + acceso restringido.
+1. Tarifas + EDT ligada + presupuesto por actividad (horas × tarifa o importe) + BAC por nodo + acceso restringido + cifrado opcional.
 2. Línea base de coste ligada a la de Planificación + PV en el tiempo + reales + EV, CPI/SPI, EAC/VAC/TCPI + curva S.
 3. Earned schedule + previsión de fin + cierres + techo I+D+I + compromisos de subcontratación + exportación.
 
 ## Pendiente de decidir
 
 - Origen y formato de los reales (decisión 4).
-- Cifrado del fichero de costes para que el acceso restringido sea efectivo.
-- Periodo de cierre (mensual por defecto).
+- Si los cierres pasan a ser dinámicos (decisión 8).
+
+Plan de la fase 1: `docs/superpowers/plans/2026-12-06-costes-fase1.md`.
