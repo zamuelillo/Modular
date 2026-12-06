@@ -202,3 +202,60 @@ test('Costes: perfil de reparto de una línea y tabla por meses', { timeout: 180
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+/* Fase 3: subcontrato en Planificación (PO y estado) → comprometer en Costes, facturar con su PO y finalizar. */
+async function subcontratoEnPlan(page, estado) {
+  await page.modulo(3, 3000);
+  await page.evaluate(est => { const n = globalNodes['AERO-FUS']; n.owner = SUBC; const d = subD(n.id);
+    if (!d.award) { d.offers = [{ prov: 'Acme', st: 'Recibida' }]; subAward(n.id, 0); }
+    subPo(n.id, 'PO-PRUEBA'); subSet(n.id, 'st', est); }, estado);
+  await page.waitForTimeout(5000);   // Planificación publica su resumen
+}
+const kpiVal = async (page, k) => euros(await page.locator(`[data-kpi="${k}"] b`).innerText());
+test('Costes: comprometer un subcontrato, facturar con su PO y finalizar', { timeout: 240000 }, async () => {
+  const page = await pagina(E);
+  page.on('dialog', d => d.accept());
+  await subcontratoEnPlan(page, 'Entregado');
+  await page.ir('modulos/costes/index.html'); await page.waitForSelector('#cuadro', { timeout: 20000 });
+  await page.click('[data-vista="subcontratos"]'); await page.waitForSelector('#subcontratos');
+  const fila = page.locator('tr[data-sub="AERO-FUS"]');
+  assert.match(await fila.innerText(), /PO-PRUEBA/);
+  await page.click('[data-comprometer="AERO-FUS"]'); await page.waitForSelector('#f-comprometer');
+  await page.fill('#c-importe', '10000'); await page.fill('#c-fecha', '2026-07-01');
+  await page.click('#f-comprometer [type="submit"]'); await page.waitForTimeout(500);
+  await page.click('[data-vista="resumen"]'); await page.waitForSelector('#cuadro');
+  const cr0 = await kpiVal(page, 'ac');
+  assert.equal(await kpiVal(page, 'comp-pendiente'), 10000);
+  // Factura de 4.000 con su PO
+  await page.click('[data-vista="reales"]'); await page.waitForSelector('#nuevo-real');
+  await page.fill('#r-fecha', '2026-08-03'); await page.selectOption('#r-actividad', 'AERO-FUS-T3');
+  await page.selectOption('#r-tipo', 'importe'); await page.locator('#r-tipo').dispatchEvent('change');
+  await page.selectOption('#r-categoria', 'subcontratación'); await page.fill('#r-importe', '4000'); await page.fill('#r-concepto', 'Factura 1');
+  await page.selectOption('#r-po', 'PO-PRUEBA');
+  await page.click('#nuevo-real [type="submit"]'); await page.waitForTimeout(500);
+  await page.click('[data-vista="resumen"]'); await page.waitForSelector('#cuadro');
+  assert.equal(await kpiVal(page, 'comp-pendiente'), 6000);
+  assert.equal(await kpiVal(page, 'atado'), Math.round((cr0 + 4000 + 6000) * 100) / 100, 'coste atado = CR + pendiente');
+  // Sin Facturado en Planificación no se finaliza, ni forzando el botón
+  await page.click('[data-vista="subcontratos"]'); await page.waitForSelector('#subcontratos');
+  assert.equal(await page.locator('[data-finalizar="AERO-FUS"]').isDisabled(), true);
+  await page.evaluate(() => { const b = document.querySelector('[data-finalizar="AERO-FUS"]'); b.disabled = false; b.click(); });
+  await page.waitForTimeout(500);
+  assert.match(await page.locator('#toast').innerText(), /Facturado/);
+  await page.click('[data-vista="resumen"]'); await page.waitForSelector('#cuadro');
+  assert.equal(await kpiVal(page, 'comp-pendiente'), 6000, 'sigue pendiente');
+  // Planificación lo marca como Facturado: ya se puede finalizar y el pendiente pasa a 0
+  await subcontratoEnPlan(page, 'Facturado');
+  await page.ir('modulos/costes/index.html'); await page.waitForSelector('#cuadro', { timeout: 20000 });
+  await page.click('[data-vista="subcontratos"]'); await page.waitForSelector('#subcontratos');
+  await page.click('[data-finalizar="AERO-FUS"]'); await page.waitForTimeout(500);
+  assert.ok(await page.locator('[data-reabrir="AERO-FUS"]').count(), 'el Administrador puede reabrir');
+  await page.click('[data-vista="resumen"]'); await page.waitForSelector('#cuadro');
+  assert.equal(await kpiVal(page, 'comp-pendiente'), 0);
+  assert.deepEqual(erroresReales(page), []);
+  // El Responsable no reabre
+  await page.ir('modulos/costes/index.html?usuario=' + encodeURIComponent('DEMO\\eva')); await page.waitForSelector('#cuadro', { timeout: 20000 });
+  await page.click('[data-vista="subcontratos"]'); await page.waitForSelector('#subcontratos');
+  assert.equal(await page.locator('[data-reabrir="AERO-FUS"]').count(), 0);
+  await page.cerrar();
+});

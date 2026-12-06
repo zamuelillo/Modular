@@ -26,7 +26,7 @@ export function compromisosA(subs, compromisos, reales, tarifas, corte) {
     const finalizado = !!(c?.finalizado && c.finalizado.fecha <= corte);
     return { id: s.id, po, nombre: s.nombre, nodo: s.nodo, proveedor: s.proveedor, estado: s.estado, huerfano,
       comprometido: euros(cc), facturado: euros(fc), pendiente: euros(cc && !finalizado ? Math.max(0, cc - fc) : 0), exceso: euros(cc ? Math.max(0, fc - cc) : 0),
-      fecha: c?.fecha || null, finalizado, facturas };
+      fecha: c?.fecha || null, finalizado, cerrado: c?.finalizado || null, comprometidoEl: c ? c.importe : null, facturas };
   });
   const suma = k => euros(filas.reduce((t, f) => t + cent(f[k]), 0));
   const conocidos = new Set(filas.map(f => f.po).filter(Boolean));

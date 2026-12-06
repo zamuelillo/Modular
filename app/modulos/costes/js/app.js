@@ -19,13 +19,15 @@ import { resumenCostes } from './resumen.js';
 import { indicadores, cierreDe } from './indicadores.js';
 import { leerRealesCsv, fusionarReales, costesReales } from './reales.js';
 import { fijarLineaBase, coherencia } from './lineabase.js';
+import { compromisosA, comprometer, finalizar, reabrir } from './compromisos.js';
+import { subcontratos } from '../../planificacion/js/publico.js';
 import * as V from './vistas.js';
 
 const ID = 'costes', NOMBRE = 'Costes', INICIO = '../../inicio.html?elegir';
 const $ = s => document.querySelector(s);
 const toast = m => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3500); };
 const X = { io: null, ident: null, P: '', R: null, doc: null, rev: 0, frase: null, edt: null, totales: null, mensajes: [],
-  vista: 'resumen', corte: '', resPlan: null, filtroMes: '', revisionReales: null, plegados: new Set(), abierta: null, borrador: null, revision: null };
+  vista: 'resumen', corte: '', resPlan: null, filtroMes: '', revisionReales: null, plegados: new Set(), abierta: null, borrador: null, revision: null, comprometiendo: null };
 const IR_A = [{ titulo: 'Pantalla inicial', sub: 'Proyecto, usuario y módulos', href: INICIO }, { titulo: 'Planificación', sub: 'PBS, actividades y Gantt', href: '../planificacion/index.html' },
   { titulo: 'Usuarios y roles', sub: 'Registro de usuarios del proyecto', href: '../../usuarios.html?volver=modulos/' + ID + '/index.html' }];
 const roles = () => PR.rolesEn(X.R, X.ident.cuenta, ID);
@@ -36,7 +38,9 @@ const enUso = () => new Set([...Object.values(X.doc?.partidas || {}).flat(), ...
 const cr = corte => costesReales(X.edt, X.doc.reales, X.doc.tarifas, corte);
 const lbActiva = () => X.doc.lineasBase.find(l => l.id === X.doc.lineaBase) || null;
 const coh = () => { const lb = lbActiva(); return lb ? coherencia(lb, X.edt, X.totales, X.resPlan, X.doc.partidas) : null; };
-const ind = () => indicadores(X.edt, X.totales, X.resPlan, X.corte, cr(X.corte), lbActiva());
+const comp = () => compromisosA(subcontratos(X.resPlan), X.doc.compromisos, X.doc.reales, X.doc.tarifas, X.corte);
+const ind = () => indicadores(X.edt, X.totales, X.resPlan, X.corte, cr(X.corte), lbActiva(), comp());
+const subDe = id => subcontratos(X.resPlan).find(s => s.id === id);
 
 function buscar(q) {
   const t = String(q || '').toLowerCase(), ok = s => !t || String(s).toLowerCase().includes(t);
@@ -49,7 +53,7 @@ function buscar(q) {
 let tutorial = null;
 const ITINERARIOS = [{ id: 'basico', titulo: 'Primeros pasos', desc: 'Presupuesto por la EDT, tasas y ajustes.', pasos: [
   { t: 'Costes', x: 'Tasas y presupuesto por actividad, ligados a la EDT que sale de la PBS y las actividades de Planificación. Solo lo ven el Administrador y el Responsable de Costes.' },
-  { t: 'Vistas', x: 'Resumen (cuadro de control de costes), Presupuesto (BAC por la EDT), Incurridos (costes reales a mano o desde CSV), Tasas (catálogo desde CSV) y, para el Administrador, Ajustes (cifrado y resumen para Dirección).', sel: '#tabs' },
+  { t: 'Vistas', x: 'Resumen (cuadro de control de costes), Presupuesto (BAC por la EDT), Incurridos (costes reales a mano o desde CSV), Subcontratos (coste comprometido de los subcontratos de Planificación), Tasas (catálogo desde CSV) y, para el Administrador, Ajustes (cifrado y resumen para Dirección).', sel: '#tabs' },
   { t: 'Presupuesto', x: 'Cada actividad tiene líneas de horas × tasa (repartidas en sus días hábiles, cada día con su tasa) o de importe directo con su perfil de reparto (uniforme, al inicio, al final o en una fecha). Los nodos suman lo que cuelga de ellos. Arriba, la línea base de coste: se fija sobre una línea base de Planificación.', sel: '#edt' },
   { t: 'Buscar', x: 'Pulsa «Buscar» o Ctrl K para encontrar una actividad o una tasa.', sel: '#vx-buscar' }] }];
 
@@ -89,8 +93,9 @@ function pintar() {
   X.cab?.ponerCentro(centroComun({ ficha: X.ficha, P: X.P, dir: X.P + '/costes', estado: 'ok', texto: X.doc.ajustes.cifrado ? 'Cifrado · revisión ' + X.rev : 'Revisión ' + X.rev,
     usuario: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), roles: roles().map(r => PR.nombreRol(X.R, ID, r)), modulo: NOMBRE }));
   if (X.vista === 'ajustes' && !esAdmin()) X.vista = 'presupuesto';
-  const cuerpo = X.vista === 'resumen' ? V.htmlResumen({ ind: ind(), edt: X.edt, cierres: X.doc.cierres, puede: puede(), corte: X.corte, coh: coh() })
-    : X.vista === 'reales' ? V.htmlReales({ cr: cr(hoy()), edt: X.edt, tarifas: X.doc.tarifas, puede: puede(), revision: X.revisionReales, filtro: X.filtroMes, hoy: hoy() })
+  const cuerpo = X.vista === 'resumen' ? V.htmlResumen({ ind: ind(), edt: X.edt, cierres: X.doc.cierres, puede: puede(), corte: X.corte, coh: coh(), comp: comp() })
+    : X.vista === 'subcontratos' ? V.htmlSubcontratos({ comp: comp(), puede: puede(), esAdmin: esAdmin(), editando: X.comprometiendo, hoy: hoy() })
+    : X.vista === 'reales' ? V.htmlReales({ cr: cr(hoy()), edt: X.edt, tarifas: X.doc.tarifas, puede: puede(), revision: X.revisionReales, filtro: X.filtroMes, hoy: hoy(), pos: subcontratos(X.resPlan).map(s => s.po).filter(Boolean) })
     : X.vista === 'tarifas' ? V.htmlTarifas({ tarifas: X.doc.tarifas, enUso: enUso(), puede: puede(), revision: X.revision, hoy: hoy() })
     : X.vista === 'ajustes' ? V.htmlAjustes({ ajustes: X.doc.ajustes })
     : V.htmlPresupuesto({ edt: X.edt, totales: X.totales, huer: huerfanas(X.doc.partidas, X.edt.porActividad), plegados: X.plegados, puede: puede(),
@@ -152,6 +157,19 @@ async function alPulsar(ev) {
   const b = ev.target.closest('button'); if (!b || b.closest('#ventana')) return;
   const d = b.dataset;
   if (d.vista) { X.vista = d.vista; X.revision = null; X.revisionReales = null; pintar(); }
+  else if (d.comprometer) { if (!puede()) return; X.comprometiendo = d.comprometer; pintar(); $('#c-importe')?.focus(); }
+  else if (b.id === 'c-cancelar') { X.comprometiendo = null; pintar(); }
+  else if (d.finalizar) {
+    if (!puede()) return toast('Solo el Administrador o el Responsable finalizan un subcontrato');
+    const s = subDe(d.finalizar); if (!s) return;
+    let c; try { c = finalizar(X.doc.compromisos, s, X.ident, hoy()); } catch (e) { return toast(e.message); }
+    if (!confirm(`¿Finalizar el subcontrato ${s.po}? Lo pendiente de facturar pasará a cero.`)) return;
+    await cambiar(doc => { doc.compromisos = { ...doc.compromisos, [s.id]: c[s.id] }; }, {}, `Subcontrato ${s.po} finalizado`);
+  }
+  else if (d.reabrir) {
+    if (!esAdmin()) return toast('Solo el Administrador reabre un subcontrato');
+    const id = d.reabrir; await cambiar(doc => { doc.compromisos = reabrir(doc.compromisos, id); }, {}, 'Subcontrato reabierto');
+  }
   else if (b.id === 'guardar-cierre') {
     const c = cierreDe(ind(), X.ident);
     await cambiar(doc => { doc.cierres = [...doc.cierres.filter(x => x.mes !== c.mes), c].sort((a, b) => a.mes.localeCompare(b.mes)); }, {}, `Cierre de ${c.mes} guardado`);
@@ -222,10 +240,19 @@ async function anotarReal() {
   if (tipo === 'horas') { r.tarifa = v('r-tarifa'); r.horas = Number(v('r-horas')); if (!r.tarifa) return toast('Elige la tarifa'); if (v('r-horas') === '' || !(r.horas >= 0)) return toast('Escribe las horas'); }
   else { r.importe = Number(v('r-importe')); if (v('r-importe') === '' || !Number.isFinite(r.importe)) return toast('Escribe el importe'); r.importe = Math.round(r.importe * 100) / 100; }
   if (v('r-ref').trim()) r.ref = v('r-ref').trim();
+  if ($('#r-po')?.value) r.po = $('#r-po').value;
   await cambiar(doc => { doc.reales = [...doc.reales, r]; }, {}, 'Coste anotado');
 }
 function alEnviar(ev) {
   if (ev.target.id === 'nuevo-real') { ev.preventDefault(); anotarReal().catch(e => toast(e.message)); return; }
+  if (ev.target.id === 'f-comprometer') {
+    ev.preventDefault(); if (!puede()) return toast('Solo el Administrador o el Responsable comprometen costes');
+    const s = subDe(ev.target.dataset.sub); if (!s) return;
+    let c; try { c = comprometer(X.doc.compromisos, s, $('#c-importe').value === '' ? NaN : Number($('#c-importe').value), $('#c-fecha').value, X.ident); } catch (e) { return toast(e.message); }
+    X.comprometiendo = null;
+    cambiar(doc => { doc.compromisos = { ...doc.compromisos, [s.id]: c[s.id] }; }, {}, `${V.eur(c[s.id].importe)} comprometidos en ${s.po}`);
+    return;
+  }
   if (ev.target.id !== 'frase-form') return;
   ev.preventDefault(); X.frase = $('#frase').value || null; cargar().catch(e => toast(e.message));
 }

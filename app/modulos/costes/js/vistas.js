@@ -10,7 +10,7 @@ const FMT = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR',
 export const eur = n => n === null || n === undefined ? '—' : FMT.format(n);
 const inc = b => b ? ' <span class="incompleto" title="Alguna línea no tiene importe (tasa sin vigencia, sin elegir o no válida)">incompleto</span>' : '';
 
-export const VISTAS = [['resumen', 'Resumen'], ['presupuesto', 'Presupuesto'], ['reales', 'Incurridos'], ['tarifas', 'Tasas'], ['ajustes', 'Ajustes']];
+export const VISTAS = [['resumen', 'Resumen'], ['presupuesto', 'Presupuesto'], ['reales', 'Incurridos'], ['subcontratos', 'Subcontratos'], ['tarifas', 'Tasas'], ['ajustes', 'Ajustes']];
 export const htmlTabs = (vista, esAdmin) => `<nav class="tabs" id="tabs" role="tablist">${VISTAS.filter(([v]) => v !== 'ajustes' || esAdmin)
   .map(([v, n]) => `<button class="btn sm${v === vista ? ' primary' : ''}" role="tab" aria-selected="${v === vista}" data-vista="${v}">${n}</button>`).join('')}</nav>`;
 
@@ -136,7 +136,7 @@ function curvaSvg(ind) {
     <div class="ejes small muted"><span>${esc(c[0].fecha)}</span><span>BAC ${eur(ind.bac)}</span><span>${esc(c[n - 1].fecha)}</span></div>
     <div class="leyenda small"><span><i class="l-pv"></i>VP acumulado (${ind.lineaBase ? `línea base «${esc(ind.lineaBase.nombre)}»` : 'planificación actual'})</span>${lineaAc ? '<span><i class="l-ac"></i>CR acumulado (costes incurridos)</span>' : ''}<span><i class="l-ev"></i>VG a la fecha de corte</span><span><i class="l-es"></i>Earned schedule: dónde debería estar el VG</span></div>`;
 }
-export function htmlResumen({ ind, edt, cierres, puede, corte, coh = null }) {
+export function htmlResumen({ ind, edt, cierres, puede, corte, coh = null, comp = null }) {
   if (edt.estado !== 'ok') return htmlPresupuesto({ edt, totales: null, huer: [], plegados: new Set(), puede });
   const ult = cierres.filter(c => c.mes < corte.slice(0, 7)).at(-1) || null, mesCorte = corte.slice(0, 7);
   const prodUlt = id => ult?.productos?.find(p => p.id === id);
@@ -148,6 +148,8 @@ export function htmlResumen({ ind, edt, cierres, puede, corte, coh = null }) {
     ind.huerfanoReal ? `${eur(ind.huerfanoReal)} de costes incurridos en actividades que ya no están en Planificación (no suman al CR).` : '',
     ind.realesIncompletos ? `${ind.realesIncompletos} costes incurridos sin importe (tasa sin vigencia en su fecha o no válida).` : '',
     ind.cpi !== null && ind.cpi < 0.95 && ind.vac !== null ? `Al ritmo de coste actual (CPI ${f3(ind.cpi)}) el proyecto acabaría en ${eur(ind.eac)}, ${eur(-ind.vac)} por encima del BAC.` : '',
+    ...avisosCompromisos(comp),
+    ind.atadoSobreEac ? `El coste atado (CR + comprometido pendiente, ${eur(ind.atado)}) ya supera el EAC (${eur(ind.eac)}).` : '',
     ind.actividades.sinPresupuesto ? `${ind.actividades.sinPresupuesto} de ${ind.actividades.total} actividades sin presupuesto.` : '',
     ind.es.finPrevisto && ind.es.finPlan && ind.es.finPrevisto > ind.es.finPlan ? `Al ritmo actual (SPI(t) ${f3(ind.es.spit)}) el fin previsto es el ${ind.es.finPrevisto}, después del planificado (${ind.es.finPlan}).` : ''].filter(Boolean);
   const maxCat = Math.max(1, ...ind.porCategoria.map(c => c.importe)), cr = ind.ac !== null;
@@ -168,6 +170,8 @@ export function htmlResumen({ ind, edt, cierres, puede, corte, coh = null }) {
     ${kpi('spi', 'SPI = VG / VP', f3(ind.spi), ult ? `cierre ${esc(ult.mes)}: ${f3(ult.spi)}` : '', indice(ind.spi))}
     ${ind.ac === null ? kpi('cpi', 'CPI = VG / CR', '—', 'sin costes incurridos', 'pend', ind.pendiente) : kpi('cpi', 'CPI = VG / CR', f3(ind.cpi), `${ind.tcpi === null ? 'el CR ya supera el BAC' : 'TCPI ' + f3(ind.tcpi)}${ult?.cpi != null ? ` · cierre ${esc(ult.mes)}: ${f3(ult.cpi)}` : ''}`, indice(ind.cpi), 'TCPI: eficiencia necesaria en lo que queda para acabar en el BAC')}
     ${ind.ac === null ? kpi('eac', 'EAC · VAC', '—', 'sin costes incurridos', 'pend', ind.pendiente) : kpi('eac', 'EAC = BAC / CPI', eur(ind.eac), ind.vac === null ? 'sin CPI' : `VAC = BAC − EAC: ${eur(ind.vac)}`, ind.vac === null ? '' : ind.vac < 0 ? 'fail' : 'ok')}
+    ${kpi('comp-pendiente', 'Comprometido pendiente', eur(ind.comprometidoPendiente), `subcontratos: comprometido ${eur(ind.comprometido)} · facturado ${eur(ind.facturadoSub)}`, '', 'Provisión de la facturación pendiente de los subcontratos comprometidos (no entra en el CR ni en el CPI)')}
+    ${kpi('atado', 'Coste atado', eur(ind.atado), ind.atadoSobreEac ? 'por encima del EAC' : 'CR + comprometido pendiente', ind.atadoSobreEac ? 'fail' : '')}
   </div></div>
   <div class="cuadro-2">
     <div class="card" id="curva"><h3>Curva S</h3>${curvaSvg(ind)}</div>
@@ -182,9 +186,9 @@ export function htmlResumen({ ind, edt, cierres, puede, corte, coh = null }) {
       </div>
       ${avisos.length ? `<ul class="avisos small" id="avisos-cuadro">${avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : '<p class="small muted">Sin avisos.</p>'}</div>
   </div>
-  <div class="card"><h3>Por producto</h3><div class="tablewrap"><table class="t" id="productos"><thead><tr><th>Producto</th><th class="num">BAC</th><th class="num">VP</th><th class="num">VG</th><th class="num">SV</th><th class="num">SPI</th>${cr ? '<th class="num">CR</th><th class="num">CPI</th>' : ''}<th class="num">Técnico</th><th class="num">Económico</th></tr></thead><tbody>
+  <div class="card"><h3>Por producto</h3><div class="tablewrap"><table class="t" id="productos"><thead><tr><th>Producto</th><th class="num">BAC</th><th class="num">VP</th><th class="num">VG</th><th class="num">SV</th><th class="num">SPI</th>${cr ? '<th class="num">CR</th><th class="num">CPI</th>' : ''}<th class="num">Pendiente</th><th class="num">Técnico</th><th class="num">Económico</th></tr></thead><tbody>
       ${ind.productos.slice().sort((a, b) => b.bac - a.bac).map(p => `<tr data-producto="${esc(p.id)}"><td><b>${esc(p.nombre)}</b> <span class="muted small mono">${esc(p.edt)}</span>${p.incompleto ? inc(true) : ''}</td><td class="num">${eur(p.bac)}</td><td class="num">${eur(p.pv)}</td><td class="num">${eur(p.ev)}${prodUlt(p.id) ? `<div class="delta small">${p.ev - prodUlt(p.id).ev >= 0 ? '+' : '−'}${eur(Math.abs(p.ev - prodUlt(p.id).ev))}</div>` : ''}</td>
-        <td class="num ${p.sv < 0 ? 'fail' : ''}">${eur(p.sv)}</td><td class="num ${indice(p.spi)}">${f3(p.spi)}</td>${cr ? `<td class="num">${eur(p.ac)}</td><td class="num ${indice(p.cpi)}">${f3(p.cpi)}</td>` : ''}<td class="num">${p100(p.avanceTecnico)}</td><td class="num">${p100(p.bac ? Math.round(100 * p.ev / p.bac) : null)}</td></tr>`).join('')}
+        <td class="num ${p.sv < 0 ? 'fail' : ''}">${eur(p.sv)}</td><td class="num ${indice(p.spi)}">${f3(p.spi)}</td>${cr ? `<td class="num">${eur(p.ac)}</td><td class="num ${indice(p.cpi)}">${f3(p.cpi)}</td>` : ''}<td class="num">${p.comprometidoPendiente ? eur(p.comprometidoPendiente) : '<span class="muted">—</span>'}</td><td class="num">${p100(p.avanceTecnico)}</td><td class="num">${p100(p.bac ? Math.round(100 * p.ev / p.bac) : null)}</td></tr>`).join('')}
       </tbody></table></div></div>
   <div class="card"><h3>Por categoría</h3><div id="categorias">
       ${ind.porCategoria.map(c => `<div class="barra" data-cat="${esc(c.categoria)}"><span>${esc(c.categoria)}</span><div class="pistas"><div><i style="width:${(100 * c.importe / maxBarra).toFixed(1)}%"></i></div>${cr ? `<div><i class="cr" style="width:${(100 * crDe(c.categoria) / maxBarra).toFixed(1)}%"></i></div>` : ''}</div><b>${eur(c.importe)}${crCat(c.categoria)}</b></div>`).join('') || '<p class="muted small">Sin líneas con importe.</p>'}
@@ -194,22 +198,61 @@ export function htmlResumen({ ind, edt, cierres, puede, corte, coh = null }) {
       ${ind.meses.map(m => `<tr data-mes="${esc(m.mes)}"${m.mes === corte.slice(0, 7) ? ' class="mes-corte"' : ''}><td><b>${esc(m.mes)}</b></td><td class="num">${eur(m.pv)}</td><td class="num">${eur(m.pvAcum)}</td><td class="num">${m.mes > corte.slice(0, 7) ? '<span class="muted">—</span>' : eur(m.ac)}</td><td class="num">${m.mes > corte.slice(0, 7) ? '<span class="muted">—</span>' : eur(m.acAcum)}</td></tr>`).join('')}
     </tbody></table></div>` : '<p class="small muted" id="meses">Sin presupuesto repartido en el tiempo.</p>'}</div>
   <div class="card"><h3>Cierres mensuales</h3>
-    ${cierres.length ? `<div class="tablewrap"><table class="t" id="cierres"><thead><tr><th>Mes</th><th>Corte</th><th>Línea base</th><th class="num">BAC</th><th class="num">VP</th><th class="num">VG</th><th class="num">CR</th><th class="num">SPI</th><th class="num">CPI</th><th class="num">SPI(t)</th><th>Fin previsto</th><th class="num">Técnico</th><th class="num">Económico</th></tr></thead><tbody>
-      ${cierres.slice().reverse().map(c => `<tr data-mes="${esc(c.mes)}"><td><b>${esc(c.mes)}</b></td><td>${esc(c.corte)}</td><td class="small">${esc(c.lineaBaseNombre || '—')}</td><td class="num">${eur(c.bac)}</td><td class="num">${eur(c.pv)}</td><td class="num">${eur(c.ev)}</td><td class="num">${eur(c.ac ?? null)}</td><td class="num ${indice(c.spi)}">${f3(c.spi)}</td><td class="num ${indice(c.cpi)}">${f3(c.cpi ?? null)}</td><td class="num ${indice(c.spit)}">${f3(c.spit)}</td><td>${esc(c.finPrevisto || '—')}</td><td class="num">${p100(c.avanceTecnico)}</td><td class="num">${p100(c.avanceEconomico)}</td></tr>`).join('')}
+    ${cierres.length ? `<div class="tablewrap"><table class="t" id="cierres"><thead><tr><th>Mes</th><th>Corte</th><th>Línea base</th><th class="num">BAC</th><th class="num">VP</th><th class="num">VG</th><th class="num">CR</th><th class="num">SPI</th><th class="num">CPI</th><th class="num">Pendiente</th><th class="num">SPI(t)</th><th>Fin previsto</th><th class="num">Técnico</th><th class="num">Económico</th></tr></thead><tbody>
+      ${cierres.slice().reverse().map(c => `<tr data-mes="${esc(c.mes)}"><td><b>${esc(c.mes)}</b></td><td>${esc(c.corte)}</td><td class="small">${esc(c.lineaBaseNombre || '—')}</td><td class="num">${eur(c.bac)}</td><td class="num">${eur(c.pv)}</td><td class="num">${eur(c.ev)}</td><td class="num">${eur(c.ac ?? null)}</td><td class="num ${indice(c.spi)}">${f3(c.spi)}</td><td class="num ${indice(c.cpi)}">${f3(c.cpi ?? null)}</td><td class="num">${c.comprometidoPendiente == null ? '<span class="muted">—</span>' : eur(c.comprometidoPendiente)}</td><td class="num ${indice(c.spit)}">${f3(c.spit)}</td><td>${esc(c.finPrevisto || '—')}</td><td class="num">${p100(c.avanceTecnico)}</td><td class="num">${p100(c.avanceEconomico)}</td></tr>`).join('')}
     </tbody></table></div>` : `<p class="small muted" id="cierres">Todavía no hay cierres. ${puede ? 'Guarda el cierre del mes con la fecha de corte a fin de mes para ver la tendencia.' : ''}</p>`}</div>
 </div>`;
 }
 
+// ---------------------------------------------------------------- Subcontratos (compromisos)
+/* Avisos de los compromisos de subcontratos (los usan el Resumen y la vista Subcontratos). */
+export function avisosCompromisos(comp) {
+  if (!comp) return [];
+  const a = comp.avisos, n = (k, uno, varios) => k === 1 ? uno : varios;
+  return [
+    a.sinComprometer.length ? `${n(a.sinComprometer.length, 'Un subcontrato adjudicado', `${a.sinComprometer.length} subcontratos adjudicados`)} sin coste comprometido: ${a.sinComprometer.map(s => s.po).join(', ')}.` : '',
+    a.poDesconocido.length ? `${n(a.poDesconocido.length, 'Una factura lleva', `${a.poDesconocido.length} facturas llevan`)} un pedido que no está en Planificación: ${[...new Set(a.poDesconocido.map(r => r.po))].join(', ')}.` : '',
+    a.fueraDePaquete.length ? `${n(a.fueraDePaquete.length, 'Una factura de subcontrato está', `${a.fueraDePaquete.length} facturas de subcontrato están`)} en una actividad que no es de su paquete.` : '',
+    a.facturadoSinFinalizar.length ? `${n(a.facturadoSinFinalizar.length, 'Un subcontrato está', `${a.facturadoSinFinalizar.length} subcontratos están`)} como Facturado en Planificación y sin finalizar aquí: ${a.facturadoSinFinalizar.map(s => s.po).join(', ')}.` : '',
+    a.huerfanos.length ? `${n(a.huerfanos.length, 'Un compromiso es', `${a.huerfanos.length} compromisos son`)} de subcontratos que ya no están en Planificación: ${a.huerfanos.map(f => f.po).join(', ')}.` : '',
+    a.finalizadoSinFacturado.length ? `${n(a.finalizadoSinFacturado.length, 'Un subcontrato finalizado ya no está', `${a.finalizadoSinFacturado.length} subcontratos finalizados ya no están`)} como Facturado en Planificación: ${a.finalizadoSinFacturado.map(s => s.po).join(', ')}.` : ''].filter(Boolean);
+}
+export function htmlSubcontratos({ comp, puede, esAdmin, editando = null, hoy }) {
+  const filas = comp.filas.map(f => {
+    const comprometido = f.comprometidoEl !== null, cerrado = !!f.cerrado;
+    const acc = [
+      puede && f.po && !cerrado && !f.huerfano ? `<button class="btn sm" data-comprometer="${esc(f.id)}">${comprometido ? 'Corregir' : 'Comprometer'}</button>` : '',
+      puede && comprometido && !cerrado ? `<button class="btn sm" data-finalizar="${esc(f.id)}"${f.estado === 'Facturado' ? '' : ' disabled title="Solo cuando Planificación lo marque como Facturado"'}>Finalizar</button>` : '',
+      cerrado ? `<span class="small ok-txt">Finalizado ${esc(f.cerrado.fecha)}</span>` : '',
+      cerrado && esAdmin ? `<button class="btn sm" data-reabrir="${esc(f.id)}">Reabrir</button>` : ''].filter(Boolean).join(' ');
+    const fact = f.facturas.length ? `<details class="small"><summary>${f.facturas.length} ${f.facturas.length === 1 ? 'factura' : 'facturas'}</summary><ul>${f.facturas.map(r => `<li>${esc(r.fecha)} · ${esc(r.concepto || r.ref || '')} · ${eur(r.importe)}</li>`).join('')}</ul></details>` : '';
+    const form = editando === f.id ? `<tr class="edicion"><td colspan="8"><form id="f-comprometer" data-sub="${esc(f.id)}" class="row">
+        <label class="small">Importe comprometido (€)<input class="inp" type="number" id="c-importe" min="0" step="0.01" value="${esc(f.comprometidoEl ?? '')}" required></label>
+        <label class="small">Fecha<input class="inp" type="date" id="c-fecha" value="${esc(f.fecha || hoy)}" required></label>
+        <button class="btn primary sm" type="submit">Comprometer</button> <button class="btn sm" type="button" id="c-cancelar">Cancelar</button></form></td></tr>` : '';
+    return `<tr data-sub="${esc(f.id)}"${f.huerfano ? ' class="baja"' : ''}><td class="mono">${f.po ? esc(f.po) : '<span class="muted">sin pedido</span>'}</td><td><b>${esc(f.nombre)}</b>${fact}</td><td>${esc(f.proveedor || '—')}</td>
+      <td>${f.huerfano ? '<span class="incompleto">ya no está en Planificación</span>' : esc(f.estado)}</td><td class="num">${comprometido ? eur(f.comprometidoEl) : '<span class="muted">—</span>'}</td><td class="num">${eur(f.facturado)}</td>
+      <td class="num">${eur(f.pendiente)}${f.exceso ? `<div class="small aviso">${eur(f.exceso)} por encima</div>` : ''}</td><td>${acc}</td></tr>${form}`;
+  }).join('');
+  const av = avisosCompromisos(comp);
+  return `<div class="card"><h3>Subcontratos</h3>
+    <p class="small muted">Los gestiona Planificación (paquete, proveedor, estado y número de pedido). Aquí se compromete su coste: una provisión de la facturación que llegará. Las facturas (en Incurridos, con su pedido) la van rebajando; al finalizar, lo pendiente pasa a cero. Solo se finaliza cuando Planificación lo marca como Facturado.</p>
+    ${comp.filas.length ? `<div class="tablewrap"><table class="t" id="subcontratos"><thead><tr><th>Pedido</th><th>Paquete</th><th>Proveedor</th><th>Estado</th><th class="num">Comprometido</th><th class="num">Facturado</th><th class="num">Pendiente</th><th></th></tr></thead><tbody>${filas}</tbody>
+      <tfoot><tr><td colspan="4"><b>Total</b></td><td class="num"><b>${eur(comp.total.comprometido)}</b></td><td class="num"><b>${eur(comp.total.facturado)}</b></td><td class="num"><b>${eur(comp.total.pendiente)}</b></td><td></td></tr></tfoot></table></div>`
+      : '<p class="small muted" id="subcontratos">Planificación no tiene subcontratos. Se crean allí, en Subcontratación.</p>'}
+    ${av.length ? `<ul class="avisos small" id="avisos-sub">${av.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}</div>`;
+}
+
 // ---------------------------------------------------------------- Incurridos (costes reales)
 const MAX_FILAS = 400;
-export function htmlReales({ cr, edt, tarifas, puede, revision, filtro, hoy }) {
+export function htmlReales({ cr, edt, tarifas, puede, revision, filtro, hoy, pos = [] }) {
   const acts = [...edt.porActividad.values()].sort((a, b) => a.edt.localeCompare(b.edt, 'es', { numeric: true }));
   const nombre = id => { const a = edt.porActividad.get(id); return a ? `<span class="mono">${esc(a.edt)}</span> ${esc(a.nombre)}` : `<span class="mono">${esc(id)}</span> <span class="incompleto" title="Ya no está en Planificación: no suma al CR">huérfano</span>`; };
   const meses = [...new Set(cr.lineas.map(l => l.fecha.slice(0, 7)))].sort().reverse();
   const todas = cr.lineas.filter(l => !filtro || l.fecha.startsWith(filtro)).sort((a, b) => b.fecha.localeCompare(a.fecha) || a.actividad.localeCompare(b.actividad));
   const filas = todas.slice(0, MAX_FILAS).map(l => `<tr data-real="${esc(l.id)}"><td>${esc(l.fecha)}</td><td>${nombre(l.actividad)}</td><td>${esc(l.categoria)}</td><td>${esc(l.concepto)}</td>
     <td>${l.tipo === 'horas' ? `${esc(String(l.horas).replace('.', ','))} h × <span class="mono">${esc(l.tarifa)}</span>` : '—'}</td>
-    <td class="num">${eur(l.importe)}${l.incidencia ? `<div class="small aviso">${esc(l.incidencia)}</div>` : ''}</td><td class="small mono">${esc(l.ref || '')}</td><td class="small muted">${l.origen === 'csv' ? 'CSV' : 'a mano'}</td>
+    <td class="num">${eur(l.importe)}${l.incidencia ? `<div class="small aviso">${esc(l.incidencia)}</div>` : ''}</td><td class="small mono">${esc(l.ref || '')}${l.po ? `<div class="muted">PO ${esc(l.po)}</div>` : ''}</td><td class="small muted">${l.origen === 'csv' ? 'CSV' : 'a mano'}</td>
     <td>${puede ? `<button class="btn sm" data-borrar-real="${esc(l.id)}" aria-label="Borrar el coste del ${esc(l.fecha)}">✕</button>` : ''}</td></tr>`).join('');
   const suma = todas.reduce((s, l) => s + Math.round((l.importe || 0) * 100), 0) / 100;
   const codigos = [...new Set(tarifas.filter(t => t.unidad !== 'unidad').map(t => t.codigo))];
@@ -225,6 +268,7 @@ export function htmlReales({ cr, edt, tarifas, puede, revision, filtro, hoy }) {
       <label class="solo-importe" hidden>Importe (€)<input class="inp" type="number" id="r-importe" step="0.01"></label>
       <label class="ancho">Concepto<input class="inp" id="r-concepto"></label>
       <label>Referencia<input class="inp" id="r-ref" placeholder="factura, parte…"></label>
+      <label>Pedido (PO)<select class="inp" id="r-po" title="Si es una factura de un subcontrato, su número de pedido"><option value="">—</option>${pos.map(p => `<option>${esc(p)}</option>`).join('')}</select></label>
       <div><button class="btn primary" type="submit">Anotar</button></div>
     </form></div>` : '';
   const csv = puede ? `<div class="card" id="carga-reales"><h3>Cargar costes incurridos de un CSV</h3>
