@@ -172,3 +172,24 @@ test('indicadores: con el coste atado por encima del EAC, se marca', () => {
   const comp = compromisosA(subs, { S1: { po: 'PO-1', importe: 1e6, fecha: '2027-01-02', por: 'x' } }, [], [], corte);
   assert.equal(indicadores(e, t, RES, corte, cr, null, comp).atadoSobreEac, true);
 });
+
+test('indicadores: EAC alternativos y TSPI(t)', () => {
+  const b = conReales('2027-01-13');   // BAC 3000, VG 500, CR 1000, CPI 0,5, SPI(t) 0,625; ES 5, AT 8, PD 15
+  assert.deepEqual(b.eacs, { cpi: 6000, plan: 3500, cpiSpit: 9000 });
+  assert.equal(b.es.tspit, 1.429, '(PD − ES) / (PD − AT)');
+  const s = ind('2027-01-13');
+  assert.equal(s.eacs, null, 'sin costes incurridos no hay EAC');
+  assert.equal(s.es.tspit, 1.429);
+  assert.equal(ind('2027-02-10').es.tspit, null, 'pasado el fin planificado no se calcula');
+});
+
+test('indicadores: curva S y earned schedule de un nodo', () => {
+  const b = conReales('2027-01-13'), s = b.curvaDe('S1');
+  assert.equal(s.nombre, 'Sistema');
+  assert.deepEqual({ inicio: s.es.inicio, pd: s.es.pd, at: s.es.at, es: s.es.es, spit: s.es.spit }, { inicio: '2027-01-11', pd: 10, at: 3, es: 0, spit: 0 });
+  assert.equal(s.curva.at(-1).pv, 2000, 'solo el VP de su rama');
+  assert.equal(s.curva.find(p => p.fecha === '2027-01-13').ac, 600, 'solo el CR de su rama');
+  const p = b.curvaDe('P1');
+  assert.deepEqual(p.es, b.es, 'el nodo raíz es todo el proyecto');
+  assert.equal(b.curvaDe('NO-EXISTE'), null);
+});

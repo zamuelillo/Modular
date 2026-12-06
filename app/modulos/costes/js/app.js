@@ -102,7 +102,7 @@ function pintar() {
   }
   X.informe = false; document.body.classList.remove('modo-informe');
   if (X.vista === 'ajustes' && !esAdmin()) X.vista = 'presupuesto';
-  const cuerpo = X.vista === 'resumen' ? V.htmlResumen({ ind: ind(), edt: X.edt, cierres: X.doc.cierres, puede: puede(), corte: X.corte, coh: coh(), comp: comp() })
+  const cuerpo = X.vista === 'resumen' ? V.htmlResumen({ ind: ind(), edt: X.edt, cierres: X.doc.cierres, puede: puede(), corte: X.corte, coh: coh(), comp: comp(), ambito: X.ambito && X.edt.porNodo.has(X.ambito) ? X.ambito : '' })
     : X.vista === 'subcontratos' ? V.htmlSubcontratos({ comp: comp(), puede: puede(), esAdmin: esAdmin(), editando: X.comprometiendo, hoy: hoy(), corte: X.corte })
     : X.vista === 'reales' ? V.htmlReales({ cr: cr(hoy()), edt: X.edt, tarifas: X.doc.tarifas, puede: puede(), revision: X.revisionReales, filtro: X.filtroMes, hoy: hoy(), pos: subcontratos(X.resPlan).map(s => s.po).filter(Boolean) })
     : X.vista === 'tarifas' ? V.htmlTarifas({ tarifas: X.doc.tarifas, enUso: enUso(), puede: puede(), revision: X.revision, hoy: hoy() })
@@ -257,6 +257,7 @@ async function alPulsar(ev) {
   }
 }
 async function alCambiar(ev) {
+  if (ev.target.id === 'ambito') { X.ambito = ev.target.value; pintar(); return; }
   if (ev.target.id === 'corte') { if (ev.target.value) { X.corte = ev.target.value; pintar(); } }
   else if (ev.target.id === 'filtro-mes') { X.filtroMes = ev.target.value; pintar(); }
   else if (ev.target.id === 'r-tipo') {

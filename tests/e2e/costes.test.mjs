@@ -327,3 +327,29 @@ test('Costes: finalizar no pisa una corrección hecha en otra pestaña; el Admin
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Costes: EAC alternativos, TSPI(t) y curva S y plazo por nodo', { timeout: 120000 }, async () => {
+  const page = await pagina(E);
+  await abrirCostes(page);
+  await page.click('[data-vista="resumen"]'); await page.waitForSelector('#cuadro');
+  await page.fill('#corte', '2026-10-31'); await page.locator('#corte').dispatchEvent('change'); await page.waitForTimeout(300);
+  for (const k of ['eac-plan', 'eac-cpispit', 'tspit']) assert.equal(await page.locator(`[data-kpi="${k}"]`).count(), 1, k);
+  const finProyecto = await page.locator('[data-kpi="fin-plan"] b').innerText();
+  const opciones = await page.locator('#ambito option').evaluateAll(os => os.map(o => o.value));
+  assert.equal(opciones[0], '', 'la primera opción es todo el proyecto');
+  assert.ok(opciones.length > 3, 'un nodo por opción');
+  // Un producto sin presupuesto: su curva lo dice y el plazo no se calcula
+  const vacio = await page.locator('#productos tr[data-producto]').evaluateAll(trs => trs.map(tr => tr.dataset.producto).at(-1));
+  await page.selectOption('#ambito', vacio); await page.waitForTimeout(300);
+  assert.equal(await page.locator('#ambito').inputValue(), vacio, 'el ámbito se conserva al repintar');
+  assert.match(await page.locator('#curva').innerText(), /Sin presupuesto repartido/);
+  // El producto con presupuesto tiene su propia curva y fin planificado
+  const lleno = await page.locator('#productos tr[data-producto]').evaluateAll(trs => trs[0].dataset.producto);
+  await page.selectOption('#ambito', lleno); await page.waitForTimeout(300);
+  assert.equal(await page.locator('#curva svg').count(), 1);
+  assert.ok(await page.locator('[data-kpi="fin-plan"] b').innerText(), finProyecto);
+  await page.selectOption('#ambito', ''); await page.waitForTimeout(300);
+  assert.equal(await page.locator('[data-kpi="fin-plan"] b').innerText(), finProyecto);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

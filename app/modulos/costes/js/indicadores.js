@@ -74,29 +74,45 @@ export function indicadores(edt, totales, resumen, corte, reales = null, lb = nu
   // Por categoría (presupuesto actual, solo lo que cuelga de la EDT)
   const cat = new Map();
   for (const id of edt.porActividad.keys()) for (const l of totales.porActividad.get(id)?.lineas || []) if (l.importe !== null) cat.set(l.categoria, (cat.get(l.categoria) || 0) + cent(l.importe));
-  // Curva VP diaria (días hábiles del calendario) y earned schedule
-  const curva = [], conBac = [...porAct.values()].filter(x => x.dias.length);
-  if (conBac.length) {
-    const ini = conBac.reduce((m, x) => x.dias[0] < m ? x.dias[0] : m, conBac[0].dias[0]), ult = conBac.reduce((m, x) => x.dias.at(-1) > m ? x.dias.at(-1) : m, conBac[0].dias.at(-1));
-    const porDia = new Map(); for (const x of conBac) for (const [f, c] of x.diario) porDia.set(f, (porDia.get(f) || 0) + c);
-    let acum = 0;
-    for (let d = t(ini), f = t(ult); d <= f; d += DIA) {
-      const fecha = iso(d); acum += porDia.get(fecha) || 0;
-      if (!labLb(fecha) && !porDia.has(fecha)) continue;   // días hábiles del calendario y cualquier día con importe
-      curva.push(hayCr ? { fecha, pv: euros(acum), ac: fecha <= corte ? reales.acEn(fecha) : null } : { fecha, pv: euros(acum) });
+  // Curva VP diaria (días hábiles del calendario) y earned schedule de un conjunto de actividades (el proyecto o la rama
+  // de un nodo), con su VG en céntimos y su CR acumulado a una fecha
+  const curvaYEs = (xs, ev, acEn) => {
+    const curva = [], conBac = xs.filter(x => x.dias.length);
+    if (conBac.length) {
+      const ini = conBac.reduce((m, x) => x.dias[0] < m ? x.dias[0] : m, conBac[0].dias[0]), ult = conBac.reduce((m, x) => x.dias.at(-1) > m ? x.dias.at(-1) : m, conBac[0].dias.at(-1));
+      const porDia = new Map(); for (const x of conBac) for (const [f, c] of x.diario) porDia.set(f, (porDia.get(f) || 0) + c);
+      let acum = 0;
+      for (let d = t(ini), f = t(ult); d <= f; d += DIA) {
+        const fecha = iso(d); acum += porDia.get(fecha) || 0;
+        if (!labLb(fecha) && !porDia.has(fecha)) continue;   // días hábiles del calendario y cualquier día con importe
+        curva.push(hayCr ? { fecha, pv: euros(acum), ac: fecha <= corte ? acEn(fecha) : null } : { fecha, pv: euros(acum) });
+      }
     }
-  }
-  const es = { inicio: curva[0]?.fecha || null, finPlan: curva.at(-1)?.fecha || null, pd: curva.length, at: 0, es: 0, spit: null, svt: null, finPrevisto: null };
-  if (curva.length) {
-    const PV = k => k ? cent(curva[k - 1].pv) : 0, ev = T.ev;
-    let C = 0; while (C < es.pd && PV(C + 1) <= ev) C++;
-    es.es = C >= es.pd ? es.pd : r2(C + (ev - PV(C)) / (PV(C + 1) - PV(C)));
-    es.at = diasHabiles(es.inicio, corte, labLb);
-    if (es.at > 0) {
-      es.spit = r3(es.es / es.at); es.svt = r2(es.es - es.at);
-      if (es.spit > 0) es.finPrevisto = enesimoHabil(es.inicio, Math.ceil(es.at + (es.pd - es.es) / es.spit - 1e-9), labLb);
+    const es = { inicio: curva[0]?.fecha || null, finPlan: curva.at(-1)?.fecha || null, pd: curva.length, at: 0, es: 0, spit: null, svt: null, tspit: null, finPrevisto: null };
+    if (curva.length) {
+      const PV = k => k ? cent(curva[k - 1].pv) : 0;
+      let C = 0; while (C < es.pd && PV(C + 1) <= ev) C++;
+      es.es = C >= es.pd ? es.pd : r2(C + (ev - PV(C)) / (PV(C + 1) - PV(C)));
+      es.at = diasHabiles(es.inicio, corte, labLb);
+      if (es.pd - es.at > 0) es.tspit = r3((es.pd - es.es) / (es.pd - es.at));   // eficiencia de plazo necesaria para acabar en fecha
+      if (es.at > 0) {
+        es.spit = r3(es.es / es.at); es.svt = r2(es.es - es.at);
+        if (es.spit > 0) es.finPrevisto = enesimoHabil(es.inicio, Math.ceil(es.at + (es.pd - es.es) / es.spit - 1e-9), labLb);
+      }
     }
-  }
+    return { curva, es };
+  };
+  const { curva, es } = curvaYEs([...porAct.values()], T.ev, f => reales.acEn(f));
+  const curvaDe = id => {
+    const n = edt.porNodo.get(id); if (!n) return null;
+    const ids = new Set(); const rama = m => { m.actividades.forEach(a => ids.add(a.id)); m.hijos.forEach(rama); }; rama(n);
+    const xs = [...porAct].filter(([k]) => ids.has(k)).map(([, x]) => x);
+    return { id, nombre: n.nombre, edt: n.edt, ...curvaYEs(xs, xs.reduce((s, x) => s + x.ev, 0), hayCr ? reales.acEnDe(ids) : null) };
+  };
+  // EAC alternativos: al ritmo de coste (BAC / CPI), el resto según el presupuesto (CR + BAC − VG) y con coste y plazo (CR + (BAC − VG) / (CPI × SPI(t)))
+  const acT = cent(reales?.ac || 0), cpiT = hayCr && acT > 0 ? T.ev / acT : null;
+  const eacs = cpiT ? { cpi: euros(Math.round(T.bac * acT / T.ev)), plan: euros(acT + T.bac - T.ev),
+    cpiSpit: es.spit > 0 ? euros(Math.round(acT + (T.bac - T.ev) / (cpiT * es.spit))) : null } : null;
   // Por meses: VP del mes y acumulado (de la curva) y CR del mes y acumulado (hasta el corte)
   const meses = [], finMes = m => { const [a, b] = m.split('-').map(Number); return new Date(Date.UTC(a, b, 0)).toISOString().slice(0, 10); };
   if (curva.length) {
@@ -120,7 +136,7 @@ export function indicadores(edt, totales, resumen, corte, reales = null, lb = nu
     planificado: pct(T.pv, T.bac), avanceEconomico: pct(T.ev, T.bac), avanceTecnico: resumen?.avance ?? edt.raices.map(n => porNodo.get(n.id)?.avanceTecnico).find(x => x != null) ?? null,
     porNodo, productos: productos.length ? productos : edt.raices.map(n => porNodo.get(n.id)),
     porCategoria: [...cat].sort((a, b) => b[1] - a[1]).map(([categoria, c]) => ({ categoria, importe: euros(c) })),
-    curva, es, incompleto: totales.incompleto, huerfano: totales.huerfano,
+    curva, es, curvaDe, eacs, incompleto: totales.incompleto, huerfano: totales.huerfano,
     actividades: { total: edt.porActividad.size, conPresupuesto: [...edt.porActividad.keys()].filter(id => (totales.porActividad.get(id)?.lineas || []).length).length,
       sinPresupuesto: [...edt.porActividad.keys()].filter(id => !(totales.porActividad.get(id)?.lineas || []).length).length,
       incompletas: [...edt.porActividad.keys()].filter(id => totales.porActividad.get(id)?.incompleto).length } };

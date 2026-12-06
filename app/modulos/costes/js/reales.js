@@ -94,7 +94,7 @@ export function costesReales(edt, reales, tarifas, corte) {
     if (!edt.porActividad.has(l.actividad)) { if (antes) huerfano += c; continue; }
     const a = porActividad.get(l.actividad) || { ac: 0, total: 0, n: 0 };
     a.total += c; a.n++; if (antes) a.ac += c; else posteriores++;
-    porActividad.set(l.actividad, a); enEdt.push({ fecha: l.fecha, c });
+    porActividad.set(l.actividad, a); enEdt.push({ fecha: l.fecha, c, actividad: l.actividad });
     if (antes) cat.set(l.categoria, (cat.get(l.categoria) || 0) + c);
   }
   const porNodo = new Map();
@@ -109,7 +109,9 @@ export function costesReales(edt, reales, tarifas, corte) {
   for (const a of porActividad.values()) { a.ac = euros(a.ac); a.total = euros(a.total); }
   enEdt.sort((a, b) => a.fecha.localeCompare(b.fecha));
   const acEn = f => euros(enEdt.reduce((s, x) => x.fecha <= f ? s + x.c : s, 0));
+  // CR acumulado de un conjunto de actividades (la rama de un nodo) a una fecha
+  const acEnDe = ids => f => euros(enEdt.reduce((s, x) => x.fecha <= f && ids.has(x.actividad) ? s + x.c : s, 0));
   return { hay: lineas.length > 0, ac: euros(ac), total: euros(total), porActividad, porNodo,
     porCategoria: [...cat].sort((a, b) => b[1] - a[1]).map(([categoria, c]) => ({ categoria, importe: euros(c) })),
-    huerfano: euros(huerfano), incompletos, posteriores, lineas, acEn };
+    huerfano: euros(huerfano), incompletos, posteriores, lineas, acEn, acEnDe };
 }
