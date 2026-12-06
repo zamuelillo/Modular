@@ -418,7 +418,7 @@ export function usuariosACsv(R) {
   const fila = u => cols.map(c => {
     if (c === 'cuenta') return u.cuenta || ''; if (c === 'nombre') return u.nombre; if (c === 'superusuario') return u.super ? 'sí' : '';
     if (c.startsWith('funciones_')) return (u[claveF(c.slice(10))] || []).join('|');
-    return [...(u[clave(c)] || []), ...((u.lectura || []).includes(c) ? ['lectura'] : [])].join('|');
+    return [...(u[clave(c)] || []), ...(!MOD.soloRol(c) && (u.lectura || []).includes(c) ? ['lectura'] : [])].join('|');
   }).map(q).join(';');
   return [cols.join(';'), ...Object.values(R.usuarios).filter(u => u.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(fila)].join('\n') + '\n';
 }
@@ -563,7 +563,7 @@ export function crearRegistroDemo(io, P) {
     for (const d of DEMO_USUARIOS) {
       const c = 'c:' + bajo(d.cuenta), u = usuarioVacio({ clave: c, cuenta: d.cuenta, nombre: d.nombre, super: d === ana, alta: M.ahora(), ver: 1 });
       for (const m of MOD.modulos()) u[clave(m.id)] = (m.demo?.porCuenta?.[d.cuenta] || []).map(e => MOD.idRol(m.id, e)).filter(Boolean);
-      u.lectura = MOD.modulos().map(m => m.id); // en la demostración todos recorren los cuatro módulos (sin rol: solo lectura)
+      u.lectura = MOD.modulos().filter(m => !MOD.soloRol(m.id)).map(m => m.id); // en la demostración todos recorren los cuatro módulos (sin rol: solo lectura)
       porNombre.set(d.nombre, R.usuarios[c] = u);
     }
     for (const m of MOD.modulos()) for (const [rol, ps] of Object.entries(m.demo?.porNombre || {})) for (const p of ps) {

@@ -1,0 +1,65 @@
+{
+  "formato": "vertice-modulo",
+  "version": 3,
+  "id": "costes",
+  "nombre": "Costes",
+  "descripcion": "Tarifas, presupuesto por actividad y valor ganado, ligados a la EDT de Planificación.",
+  "icono": "documento",
+  "entrada": "index.html",
+  "tecla": "7",
+  "datos": "costes",
+  "acceso": "rol",
+  "tarjeta": {
+    "puntos": [
+      "Catálogo de tarifas desde CSV, con vigencias",
+      "Presupuesto por actividad: horas × tarifa o importe",
+      "EDT ligada a Planificación y coste total por nodo"
+    ]
+  },
+  "roles": {
+    "admin": "admin",
+    "resp": "resp"
+  },
+  "ayudaRoles": {
+    "admin": "Configura Costes (ajustes y cifrado del fichero) y asigna sus roles.",
+    "resp": "Carga las tarifas y edita el presupuesto."
+  },
+  "registro": {
+    "clave": "cos",
+    "siempre": false
+  },
+  "exportaPaquete": false,
+  "mensajes": {},
+  "atienden": {},
+  "trazas": {
+    "prefijo": "cos",
+    "objetos": {
+      "paquete": "Paquete de trabajo (actividad de Planificación), p. ej. cos:A12"
+    }
+  },
+  "resumen": "costes/resumen.json",
+  "marcadores": [
+    "costes/costes.json"
+  ],
+  "paquete": {
+    "incluir": [
+      "costes/**"
+    ],
+    "excluir": [
+      "**/*.lock"
+    ],
+    "documentos": [
+      "costes/costes.json"
+    ]
+  },
+  "navegador": [],
+  "ganchos": "js/motor.js",
+  "publico": "js/publico.js",
+  "demo": {
+    "porCuenta": {
+      "DEMO\\ana": [
+        "admin"
+      ]
+    }
+  }
+}

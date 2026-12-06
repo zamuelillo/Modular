@@ -15,7 +15,7 @@ const ids = fs.readdirSync(MODULOS, { withFileTypes: true }).filter(d => d.isDir
 const leer = id => JSON.parse(fs.readFileSync(path.join(MODULOS, id, 'modulo.json'), 'utf8'));
 
 test('hay manifiesto en cada módulo, el id coincide con la carpeta y el índice está al día', () => {
-  assert.deepEqual(ids, ['calificacion', 'planificacion', 'requisitos', 'roadmap', 'vv'].filter(x => fs.existsSync(path.join(MODULOS, x))));
+  assert.deepEqual(ids, ['calificacion', 'costes', 'planificacion', 'requisitos', 'roadmap', 'vv'].filter(x => fs.existsSync(path.join(MODULOS, x))));
   for (const id of ids) assert.equal(leer(id).id, id);
   execFileSync('python3', [path.join(RAIZ, 'herramientas/indice-modulos.py'), '--comprobar'], { stdio: 'pipe' });
   assert.deepEqual(MOD.ids().slice().sort(), ids);
@@ -31,9 +31,12 @@ test('los manifiestos cumplen el contrato', () => {
     for (const k of ['nombre', 'descripcion', 'icono', 'entrada', 'datos', 'tecla']) assert.ok(typeof m[k] === 'string' && m[k], `${id}.${k}`);
     for (const f of [m.entrada, m.ganchos, m.publico].filter(Boolean)) assert.ok(fs.existsSync(path.join(dir, f)), `${id}: no existe ${f}`);
     assert.ok(Array.isArray(m.tarjeta?.puntos) && m.tarjeta.puntos.length, `${id}: tarjeta.puntos`);
-    // Roles: los cuatro estándar, y solo esos (el manifiesto dice con qué id los guarda)
-    assert.deepEqual(Object.keys(m.roles).sort(), [...STD].sort(), `${id}: roles estándar (admin, resp, tec, rev)`);
-    assert.equal(new Set(Object.values(m.roles)).size, 4, `${id}: ids de rol repetidos`);
+    // Roles: los estándar, y solo esos (el manifiesto dice con qué id los guarda). Todos los cuatro, salvo un módulo solo
+    // para quien tiene rol (acceso «rol», p. ej. Costes), que puede usar menos; siempre con Administrador.
+    if (m.acceso === 'rol') assert.ok(Object.keys(m.roles).every(r => STD.includes(r)) && m.roles.admin, `${id}: roles estándar con Administrador`);
+    else assert.deepEqual(Object.keys(m.roles).sort(), [...STD].sort(), `${id}: roles estándar (admin, resp, tec, rev)`);
+    assert.ok([undefined, 'rol', 'lectura'].includes(m.acceso), `${id}: acceso «rol» o «lectura»`);
+    assert.equal(new Set(Object.values(m.roles)).size, Object.keys(m.roles).length, `${id}: ids de rol repetidos`);
     for (const e of Object.keys(m.ayudaRoles || {})) assert.ok(STD.includes(e), `${id}: ayudaRoles.${e}`);
     for (const k of ['gestionaRoles', 'textoGestor']) assert.ok(!(k in m), `${id}: ${k} ya no se usa (el administrador gestiona)`);
     assert.ok(/^[a-z]+$/.test(m.registro?.clave || ''), `${id}: registro.clave`);

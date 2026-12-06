@@ -5,7 +5,7 @@
   "description": "Vértice: motor común y módulos Requisitos, V&V, Planificación y Calificación. Este package.json solo sirve para las pruebas en navegador (tests/e2e).",
   "scripts": {
     "e2e": "node --test --test-concurrency=1 tests/e2e/*.test.mjs",
-    "pruebas": "node --test tests/motor/*.test.mjs tests/requisitos/*.test.mjs tests/vv/*.test.mjs tests/roadmap/*.test.mjs"
+    "pruebas": "node --test tests/motor/*.test.mjs tests/requisitos/*.test.mjs tests/vv/*.test.mjs tests/roadmap/*.test.mjs tests/costes/*.test.mjs"
   },
   "devDependencies": {
     "playwright": "1.63.0"
