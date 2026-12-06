@@ -19,26 +19,13 @@ const cent = e => Math.round(e * 100), euros = c => c / 100;
 const r3 = x => Math.round(x * 1000) / 1000, r2 = x => Math.round(x * 100) / 100;
 const pct = (a, b) => b > 0 ? Math.round(100 * a / b) : null;
 
-/* Día laborable (aaaa-mm-dd) según el calendario que publica Planificación: { noLaborables: [], laborables: [] }. */
-export function laborableEn(cal) {
-  const off = new Set(cal?.noLaborables || []), on = new Set(cal?.laborables || []);
-  return f => on.has(f) || (!off.has(f) && ![0, 6].includes(new Date(t(f)).getUTCDay()));
-}
-const LAB = laborableEn();
+import { laborableEn, diasDe, LABORABLE as LAB } from './calendario.js';
+export { laborableEn, diasDe };
 /* Días hábiles entre dos fechas, ambas incluidas (0 si hasta < desde). */
 export function diasHabiles(desde, hasta, lab = LAB) {
   if (!desde || !hasta || hasta < desde) return 0;
   let n = 0; for (let d = t(desde), f = t(hasta); d <= f; d += DIA) if (lab(iso(d))) n++;
   return n;
-}
-/* Días hábiles de trabajo de una actividad { inicio, fin, tramos? } (con tramos, solo los de tramo), ordenados. */
-export function diasDe(a, lab = LAB) {
-  const out = new Set();
-  for (const [s, e] of a.tramos?.length ? a.tramos : [[a.inicio, a.fin]]) {
-    if (!s || !e) continue;
-    for (let d = t(s), f = t(e); d <= f; d += DIA) { const x = iso(d); if (lab(x)) out.add(x); }
-  }
-  return [...out].sort();
 }
 const hechosHasta = (dias, corte) => { let n = 0; while (n < dias.length && dias[n] <= corte) n++; return n; };
 
