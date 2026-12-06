@@ -60,3 +60,17 @@ test('reparto: horas que no se dividen exacto suman el importe exacto', () => {
   const m = repartoLinea(H('ING', 10), { inicio: '2026-12-31', fin: '2027-01-04' }, TARIFAS, lab);   // 3 días: 1 a 50 €, 2 a 60 €
   assert.equal(m.importe, 566.67); assert.equal(suma(m.dias), 56667);
 });
+test('reparto: un importe negativo (abono) reparte el resto en los primeros días con su signo', () => {
+  const r = repartoLinea(I(-1, 'uniforme'), { inicio: '2027-01-11', fin: '2027-01-13' }, TARIFAS, lab);
+  assert.deepEqual(r.dias.map(d => d[1]), [-34, -33, -33]); assert.equal(suma(r.dias), -100);
+});
+test('reparto: una fecha de reparto mal formada da incidencia, no un error', () => {
+  const r = repartoLinea(I(100, 'fecha', 'abc'), ACT, TARIFAS, lab);
+  assert.equal(r.importe, null); assert.match(r.incidencia, /abc/);
+  assert.equal(repartoLinea(I(100, 'fecha', '2027-02-31'), ACT, TARIFAS, lab).importe, null, 'fecha inexistente');
+});
+test('reparto: sin ningún día hábil por delante, incidencia en vez de quedarse colgado', () => {
+  const nunca = () => false;
+  const r = repartoLinea(I(100, 'fecha', '2027-01-11'), ACT, TARIFAS, nunca);
+  assert.equal(r.importe, null); assert.match(r.incidencia, /día hábil/);
+});

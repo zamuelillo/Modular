@@ -74,3 +74,10 @@ test('coherencia: con líneas congeladas, mover fechas en Planificación no es �
   const otra = { A1: [{ ...PART2.A1[0], horas: 120 }] }, t2 = bac(e, otra, TAR2, RES2.calendario);
   assert.deepEqual(coherencia(lb, e, t2, RES2, otra).cambiadas, [{ id: 'A1', bacLb: 5000, bac: 7200 }]);
 });
+test('línea base: si falta tarifa solo en las fechas de la línea base, el error lo dice y nombra la fecha', () => {
+  const tar = [{ codigo: 'ING', unidad: 'hora', importe: 60, desde: '2027-01-01', hasta: '' }];
+  const e = construirEdt(RES2), t = bac(e, PART2, tar, RES2.calendario);
+  assert.equal(t.porActividad.get('A1').incompleto, false, 'con las fechas actuales (enero) está completa');
+  assert.throws(() => fijarLineaBase(RES2.lineasBase[0], e, t, { cuenta: 'x' }, 'ahora', { partidas: PART2, tarifas: tar, calendario: RES2.calendario }),
+    err => err.code === 'incompleto' && /fechas de la línea base/.test(err.message) && /2026-12-14/.test(err.message) && !/complétalas/.test(err.message));
+});

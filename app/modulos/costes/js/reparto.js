@@ -6,7 +6,7 @@
    - Importe, según su perfil: uniforme (por igual), inicio (primer día hábil), fin (último) o fecha (fechaReparto; si
      no es laborable, el siguiente laborable; puede caer fuera de la actividad, con una nota).
    Todo en céntimos; la suma de los días es exactamente el importe (el resto del redondeo, a los primeros días). */
-import { diasDe, laborableDesde } from './calendario.js';
+import { diasDe, laborableDesde, fechaValida } from './calendario.js';
 import { tarifaVigente } from './tarifas.js';
 
 
@@ -22,7 +22,8 @@ function restosMayores(c, exacto) {
   for (let i = 0; resto > 0; i = (i + 1) % orden.length, resto--) suelo[orden[i][1]]++;
   return suelo;
 }
-const uniforme = (c, dias) => { const n = dias.length, base = Math.floor(c / n), resto = c - base * n; return dias.map((f, k) => [f, base + (k < resto ? 1 : 0)]); };
+/* Por igual; el resto, de céntimo en céntimo a los primeros días (con el signo del importe: un abono también). */
+const uniforme = (c, dias) => { const s = c < 0 ? -1 : 1, a = Math.abs(c), n = dias.length, base = Math.floor(a / n), resto = a - base * n; return dias.map((f, k) => [f, s * (base + (k < resto ? 1 : 0)) || 0]); };
 
 /* { importe: euros | null, incidencia, nota, dias: [[fecha, céntimos]] } */
 export function repartoLinea(l, act, tarifas, lab) {
@@ -33,7 +34,9 @@ export function repartoLinea(l, act, tarifas, lab) {
     if (!act.inicio && perfil !== 'fecha') return { importe: euros(c), incidencia: null, nota: 'La actividad no tiene fechas: no se reparte en el tiempo', dias: [] };
     if (perfil === 'fecha') {
       if (!l.fechaReparto) return nulo('Falta la fecha del reparto');
+      if (!fechaValida(l.fechaReparto)) return nulo(`Fecha del reparto «${l.fechaReparto}» no válida (aaaa-mm-dd)`);
       const f = laborableDesde(l.fechaReparto, lab);
+      if (!f) return nulo(`No hay ningún día hábil en el año siguiente al ${l.fechaReparto}`);
       return { importe: euros(c), incidencia: null, nota: act.inicio && act.fin && (f < act.inicio || f > act.fin) ? `Se imputa el ${f}, fuera de las fechas de la actividad` : null, dias: [[f, c]] };
     }
     if (!dias.length) return nulo('La actividad no tiene días hábiles');

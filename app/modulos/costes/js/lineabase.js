@@ -21,6 +21,11 @@ export function fijarLineaBase(lbPlan, edt, totales, ident, ahora = new Date().t
   const lab = laborableEn(extra?.calendario), conFechas = id => { const p = lbPlan.actividades[id]; return { inicio: p.inicio, fin: p.fin, ...(p.tramos?.length ? { tramos: p.tramos.map(x => [x[0], x[1]]) } : {}) }; };
   const enLb = extra ? new Map(conLineas.filter(id => !sinFechas0.includes(id)).map(id => [id, repartoActividad(extra.partidas[id], conFechas(id), extra.tarifas, lab)])) : null;
   const incompletas = conLineas.filter(id => enLb?.has(id) ? enLb.get(id).incompleto : totales.porActividad.get(id).incompleto);
+  const soloLb = incompletas.filter(id => !totales.porActividad.get(id).incompleto);
+  if (soloLb.length && soloLb.length === incompletas.length) {
+    const det = soloLb.map(id => `${id}: ${enLb.get(id).lineas.find(l => l.importe === null)?.incidencia}`).join('; ');
+    throw error('incompleto', `Con las fechas de la línea base «${lbPlan.nombre}» hay líneas sin importe (${det}). Revisa las vigencias de las tarifas en esas fechas.`, soloLb);
+  }
   if (incompletas.length) throw error('incompleto', `Hay actividades con líneas sin importe (${incompletas.join(', ')}): complétalas antes de fijar la línea base`, incompletas);
   const sinFechas = sinFechas0;
   if (sinFechas.length) throw error('sin-fechas', `Estas actividades con presupuesto no están en la línea base «${lbPlan.nombre}» de Planificación: ${sinFechas.join(', ')}. Guarda allí una línea base nueva y fíjala aquí.`, sinFechas);

@@ -36,7 +36,7 @@ export function indicadores(edt, totales, resumen, corte, reales = null, lb = nu
   // Actividades que entran en el VP: las de la línea base o, sin ella, las de la EDT (con fechas), con su BAC
   const enArbol = []; const recorrer = n => { enArbol.push(...n.actividades); n.hijos.forEach(recorrer); }; edt.raices.forEach(recorrer);
   const base = lb ? Object.entries(lb.actividades || {}).map(([id, a]) => ({ id, a, c: cent(a.bac || 0) }))
-    : enArbol.filter(a => a.inicio && a.fin).map(a => ({ id: a.id, a, c: cent(totales.porActividad.get(a.id)?.bac || 0) }));
+    : enArbol.filter(a => (a.inicio && a.fin) || totales.porActividad.get(a.id)?.diario?.size).map(a => ({ id: a.id, a, c: cent(totales.porActividad.get(a.id)?.bac || 0) }));
   // Reparto diario de cada actividad: el de la línea base (sus líneas, tarifas, calendario y fechas), el uniforme de su BAC
   // (líneas base anteriores a la fase 2, sin líneas) o el del presupuesto actual
   const labLb = lb?.calendario ? laborableEn(lb.calendario) : lab;
@@ -79,7 +79,7 @@ export function indicadores(edt, totales, resumen, corte, reales = null, lb = nu
     let acum = 0;
     for (let d = t(ini), f = t(ult); d <= f; d += DIA) {
       const fecha = iso(d); acum += porDia.get(fecha) || 0;
-      if (!lab(fecha) && !porDia.has(fecha)) continue;   // días hábiles del calendario y cualquier día con importe
+      if (!labLb(fecha) && !porDia.has(fecha)) continue;   // días hábiles del calendario y cualquier día con importe
       curva.push(hayCr ? { fecha, pv: euros(acum), ac: fecha <= corte ? reales.acEn(fecha) : null } : { fecha, pv: euros(acum) });
     }
   }
@@ -88,10 +88,10 @@ export function indicadores(edt, totales, resumen, corte, reales = null, lb = nu
     const PV = k => k ? cent(curva[k - 1].pv) : 0, ev = T.ev;
     let C = 0; while (C < es.pd && PV(C + 1) <= ev) C++;
     es.es = C >= es.pd ? es.pd : r2(C + (ev - PV(C)) / (PV(C + 1) - PV(C)));
-    es.at = diasHabiles(es.inicio, corte, lab);
+    es.at = diasHabiles(es.inicio, corte, labLb);
     if (es.at > 0) {
       es.spit = r3(es.es / es.at); es.svt = r2(es.es - es.at);
-      if (es.spit > 0) es.finPrevisto = enesimoHabil(es.inicio, Math.ceil(es.at + (es.pd - es.es) / es.spit - 1e-9), lab);
+      if (es.spit > 0) es.finPrevisto = enesimoHabil(es.inicio, Math.ceil(es.at + (es.pd - es.es) / es.spit - 1e-9), labLb);
     }
   }
   // Por meses: VP del mes y acumulado (de la curva) y CR del mes y acumulado (hasta el corte)

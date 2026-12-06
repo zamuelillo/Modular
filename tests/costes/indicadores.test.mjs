@@ -137,3 +137,16 @@ test('indicadores: tabla por meses', () => {
   assert.equal(b.meses.at(-1).pvAcum, b.bac); assert.equal(b.meses.at(-1).acAcum, b.ac); assert.equal(b.meses[0].ac, 1050); assert.equal(b.meses[1].ac, 0);
   assert.equal(ind('2027-01-13').meses[0].ac, null, 'sin costes incurridos');
 });
+test('indicadores: con línea base, la curva y el ES usan su calendario congelado', () => {
+  const res = { ...RES, calendario: { noLaborables: [], laborables: [] } };
+  const lb = { ...LB, actividades: { A1: { inicio: '2027-01-11', fin: '2027-01-22', bac: 1000 } }, bac: 1000, calendario: { noLaborables: ['2027-01-13'], laborables: [] }, tarifas: [] };
+  const e = construirEdt(res), b = indicadores(e, bac(e, PART, [], res.calendario), res, '2027-01-15', null, lb);
+  assert.ok(!b.curva.some(p => p.fecha === '2027-01-13'), 'el festivo de la línea base no es un punto de la curva');
+  assert.equal(b.es.at, 4, '11, 12, 14 y 15 de enero');
+});
+test('indicadores: un importe «en una fecha» en una actividad sin fechas entra en el VP', () => {
+  const res = { ...RES, actividades: [...RES.actividades, { id: 'A4', nodo: 'P1', nombre: 'Cuatro', edt: '1.2', inicio: '', fin: '', avance: 0 }] };
+  const part = { ...PART, A4: [{ id: 'f', tipo: 'importe', categoria: 'material', concepto: '', importe: 500, perfil: 'fecha', fechaReparto: '2027-01-12' }] };
+  const e = construirEdt(res), t = bac(e, part, [], res.calendario), b = indicadores(e, t, res, '2027-03-01');
+  assert.equal(t.total, 3500); assert.equal(b.pv, 3500, 'al final, el VP es el BAC');
+});

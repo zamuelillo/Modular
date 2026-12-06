@@ -19,5 +19,11 @@ export function diasDe(a, lab = LABORABLE) {
   }
   return [...out].sort();
 }
-/* El primer día laborable desde f (incluido). */
-export function laborableDesde(f, lab = LABORABLE) { let d = t(f); while (!lab(iso(d))) d += DIA; return iso(d); }
+/* ¿aaaa-mm-dd y existe? */
+export const fechaValida = f => /^\d{4}-\d{2}-\d{2}$/.test(f || '') && !Number.isNaN(t(f)) && iso(t(f)) === f;
+/* El primer día laborable desde f (incluido); null si no hay ninguno en un año. */
+export function laborableDesde(f, lab = LABORABLE) {
+  let d = t(f);
+  for (let k = 0; k < 366; k++, d += DIA) if (lab(iso(d))) return iso(d);
+  return null;
+}
