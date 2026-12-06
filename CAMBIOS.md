@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.19 · 6 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Planificación: dependencias desde y hacia tramos intermedios | Con tramos, cada tramo tiene sus asas de inicio y fin en el Gantt. Una dependencia arrastrada desde un tramo o hasta un tramo sale o llega a ese tramo, y la línea sale o llega a su extremo |
