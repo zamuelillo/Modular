@@ -254,18 +254,18 @@ export function avisosCoherencia(coh, edt) {
     coh.eliminadas.length ? `${coh.eliminadas.length === 1 ? '1 actividad de la línea base ya no está' : `${coh.eliminadas.length} actividades de la línea base ya no están`} en Planificación (${lista(coh.eliminadas)}): ${coh.eliminadas.length === 1 ? 'sigue' : 'siguen'} en el VP con VG 0.` : '',
     coh.planBorrada ? 'Planificación ya no tiene esta línea base (se borró allí): Costes conserva su copia de las fechas, pero el Gantt ya no puede compararse con ella.' : ''].filter(Boolean);
 }
-export function htmlLineasBase({ lbs, activa, planLbs, coh, edt, esAdmin }) {
+export function htmlLineasBase({ lbs, activa, planLbs, coh, edt, puede, puedeBorrar }) {
   const libres = planLbs.filter(p => !lbs.some(l => l.id === p.id));
   const filas = lbs.slice().sort((a, b) => (b.fijada || '').localeCompare(a.fijada || '')).map(l => `<tr data-lb="${esc(l.id)}"${l.id === activa ? ' class="activa"' : ''}>
     <td><b>${esc(l.nombre)}</b>${l.id === activa ? ' <span class="chip-lb">la que mide el cuadro</span>' : ''}</td><td>${esc(l.fechaPlan || '—')}${l.porPlan ? ` · ${esc(l.porPlan)}` : ''}</td>
     <td>${esc((l.fijada || '').slice(0, 10))} · ${esc(l.por || '')}</td><td class="num">${eur(l.bac)}</td><td class="num">${Object.keys(l.actividades || {}).length}</td>
-    <td>${esAdmin ? `${l.id === activa ? `<button class="btn sm" data-usar-lb="">Medir sin línea base</button>` : `<button class="btn sm" data-usar-lb="${esc(l.id)}">Medir con esta</button>`} <button class="btn sm" data-borrar-lb="${esc(l.id)}" aria-label="Borrar la línea base ${esc(l.nombre)}">✕</button>` : ''}</td></tr>`).join('');
+    <td>${puede ? `${l.id === activa ? `<button class="btn sm" data-usar-lb="">Medir sin línea base</button>` : `<button class="btn sm" data-usar-lb="${esc(l.id)}">Medir con esta</button>`}${puedeBorrar ? ` <button class="btn sm" data-borrar-lb="${esc(l.id)}" aria-label="Borrar la línea base ${esc(l.nombre)}">✕</button>` : ''}` : ''}</td></tr>`).join('');
   const av = avisosCoherencia(coh, edt);
   return `<div class="card" id="lineas-base"><h3>Línea base de coste</h3>
-    <p class="small muted">Para que costes y planificación midan lo mismo, la línea base de coste se fija sobre una <b>línea base de Planificación</b> (sus fechas y tramos, con el mismo nombre) y congela el presupuesto de cada actividad en ese momento. El cuadro resumen mide el VP y el VG contra ella.</p>
+    <p class="small muted">Para que costes y planificación midan lo mismo, la línea base de coste se fija sobre una <b>línea base de Planificación</b> (sus fechas y tramos, con el mismo nombre) y congela el presupuesto de cada actividad en ese momento. El cuadro resumen mide el VP y el VG contra ella. La fijan el Administrador o el Responsable; borrarla, solo el Administrador.</p>
     ${lbs.length ? `<div class="tablewrap"><table class="t" id="tabla-lb"><thead><tr><th>Línea base</th><th>Planificación</th><th>Fijada</th><th class="num">BAC</th><th class="num">Actividades</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>` : '<p class="small" id="sin-lb">Todavía no hay línea base de coste: el cuadro mide contra la planificación y el presupuesto actuales.</p>'}
     ${av.length ? `<ul class="avisos small" id="coherencia">${av.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : activa ? '<p class="small ok-txt" id="coherencia">Coherente: el presupuesto y las actividades coinciden con la línea base.</p>' : ''}
-    ${esAdmin ? (libres.length ? `<div class="row"><select class="inp" id="lb-plan" aria-label="Línea base de Planificación" style="width:auto">${libres.map(p => `<option value="${esc(p.id)}">${esc(p.nombre)} · ${esc(p.fecha || '')}</option>`).join('')}</select>
+    ${puede ? (libres.length ? `<div class="row"><select class="inp" id="lb-plan" aria-label="Línea base de Planificación" style="width:auto">${libres.map(p => `<option value="${esc(p.id)}">${esc(p.nombre)} · ${esc(p.fecha || '')}</option>`).join('')}</select>
         <button class="btn primary" id="fijar-lb">Fijar línea base de coste</button></div>`
       : `<p class="small muted" id="lb-guia">${planLbs.length ? 'Todas las líneas base de Planificación ya están fijadas. ' : ''}Para una nueva, guarda primero una línea base en Planificación (Planificación › Línea base › Guardar…) y vuelve aquí. <a href="../planificacion/index.html">Abrir Planificación</a></p>`) : ''}
   </div>`;

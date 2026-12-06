@@ -160,3 +160,18 @@ test('Costes: línea base de coste fijada sobre una de Planificación, con aviso
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Costes: el Responsable fija la línea base; borrarla es del Administrador', { timeout: 180000 }, async () => {
+  const page = await pagina(E);
+  page.on('dialog', d => d.accept());
+  await page.modulo(3, 3000);
+  await page.evaluate(() => guardarLineaBase('Revisión PDR')); await page.waitForTimeout(5000);
+  await page.ir('modulos/costes/index.html?usuario=' + encodeURIComponent('DEMO\\eva')); await page.waitForSelector('#cuadro', { timeout: 20000 });
+  await page.click('[data-vista="presupuesto"]'); await page.waitForSelector('#lineas-base');
+  await page.selectOption('#lb-plan', { label: await page.locator('#lb-plan option', { hasText: 'Revisión PDR' }).first().innerText() });
+  await page.click('#fijar-lb'); await page.waitForSelector('#tabla-lb tr.activa');
+  assert.match(await page.locator('#tabla-lb tr.activa').innerText(), /Revisión PDR/);
+  assert.equal(await page.locator('#tabla-lb [data-borrar-lb]').count(), 0, 'el Responsable no borra líneas base');
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

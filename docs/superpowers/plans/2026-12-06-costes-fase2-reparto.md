@@ -48,7 +48,7 @@
 
 ---
 
-### Tarea 1: el Responsable fija y elige la línea base
+### Task 1: el Responsable fija y elige la línea base
 
 **Ficheros:**
 - Modificar: `app/modulos/costes/js/vistas.js` (`htmlLineasBase`: parámetro `esAdmin` → `puede`, y nuevo `puedeBorrar`).
@@ -69,7 +69,7 @@
 - [ ] **Paso 4:** `node --test tests/e2e/costes.test.mjs`. Resultado esperado: todos pasan.
 - [ ] **Paso 5:** commit «Costes: el Responsable también fija la línea base de coste».
 
-### Tarea 2: reparto de una línea en el tiempo
+### Task 2: reparto de una línea en el tiempo
 
 **Ficheros:**
 - Crear: `app/modulos/costes/js/calendario.js`. Mover aquí `laborableEn(cal)` y `diasDe(a, lab)` desde `indicadores.js`, que los reexporta para no romper las importaciones actuales.
@@ -104,7 +104,7 @@
 - [ ] **Paso 4:** `node --test tests/costes/*.test.mjs`. Resultado esperado: todos pasan (las pruebas existentes de indicadores siguen importando de `indicadores.js`).
 - [ ] **Paso 5:** commit «Costes: reparto de cada línea en los días hábiles (tarifa de cada día, perfiles de importe)».
 
-### Tarea 3: el BAC sale del reparto
+### Task 3: el BAC sale del reparto
 
 **Ficheros:**
 - Modificar: `app/modulos/costes/js/presupuesto.js`. `importeLinea` y `bac` usan `reparto.js`.
@@ -128,7 +128,7 @@
 - [ ] **Paso 4:** `npm run pruebas` y `node --test tests/e2e/costes.test.mjs`. Resultado esperado: todo pasa. El texto de la ventana de la actividad dirá: «Las horas son las de la actividad completa; se reparten en sus días hábiles y cada día se valora con su tarifa».
 - [ ] **Paso 5:** commit «Costes: el BAC sale del reparto diario».
 
-### Tarea 4: VP del reparto, línea base congelada y meses
+### Task 4: VP del reparto, línea base congelada y meses
 
 **Ficheros:**
 - Modificar: `app/modulos/costes/js/lineabase.js`.
@@ -160,7 +160,7 @@
 - [ ] **Paso 4:** `npm run pruebas`. Resultado esperado: todo pasa.
 - [ ] **Paso 5:** commit «Costes: VP del reparto diario, línea base que congela líneas y tarifas, y meses».
 
-### Tarea 5: interfaz de perfiles y tabla por meses
+### Task 5: interfaz de perfiles y tabla por meses
 
 **Ficheros:**
 - Modificar: `app/modulos/costes/js/vistas.js`.
@@ -179,7 +179,7 @@
 - [ ] **Paso 4:** `node --test tests/e2e/costes.test.mjs tests/e2e/modulos.test.mjs`. Resultado esperado: todo pasa, sin errores de consola.
 - [ ] **Paso 5:** commit «Costes: perfil de reparto en las líneas de importe y tabla por meses».
 
-### Tarea 6: manuales, cambios y revisión visual
+### Task 6: manuales, cambios y revisión visual
 
 **Ficheros:** `docs/manuales/costes.md`, `docs/manual-usuario.md` (9 ter), `CAMBIOS.md` («Sin publicar») y el tutorial de `app.js`.
 

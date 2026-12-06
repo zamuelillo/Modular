@@ -46,8 +46,8 @@ Se cargan de un CSV (separador `;`), en **Tarifas › Cargar tarifas de un CSV**
 Para que costes y planificación midan lo mismo, Costes **no tiene fechas propias**:
 
 - La línea base de coste se fija sobre una **línea base de Planificación** (Planificación › Línea base › Guardar…). Lleva su mismo nombre y sus fechas y tramos, y **congela el presupuesto** de cada actividad en ese momento. Así «Aprobada CDR» es la misma foto en el Gantt y en el cuadro de costes.
-- La fija el **Administrador** en **Presupuesto › Línea base de coste**: elige la línea base de Planificación y pulsa **Fijar línea base de coste**. No se puede fijar si alguna actividad con presupuesto no está en esa línea base de Planificación (hay que guardar allí una nueva) o tiene líneas sin importe.
-- Puede haber varias; el Administrador elige con cuál mide el cuadro (**Medir con esta**) o **Medir sin línea base**. Los cierres mensuales guardan con qué línea base se hicieron.
+- La fijan el **Administrador** o el **Responsable** en **Presupuesto › Línea base de coste**: elige la línea base de Planificación y pulsa **Fijar línea base de coste**. No se puede fijar si alguna actividad con presupuesto no está en esa línea base de Planificación (hay que guardar allí una nueva) o tiene líneas sin importe.
+- Puede haber varias; el Administrador o el Responsable eligen con cuál mide el cuadro (**Medir con esta**) o **Medir sin línea base**. Borrar una línea base es solo del Administrador. Los cierres mensuales guardan con qué línea base se hicieron.
 - **Avisos de coherencia** (en Presupuesto y en el cuadro):
   - **presupuesto cambiado** desde la línea base: el cuadro sigue midiendo con el BAC congelado;
   - **alcance sin línea base**: actividades con presupuesto que no estaban no cuentan en VP ni VG hasta fijar una línea base nueva;

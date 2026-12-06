@@ -93,7 +93,7 @@ function pintar() {
     : X.vista === 'tarifas' ? V.htmlTarifas({ tarifas: X.doc.tarifas, enUso: enUso(), puede: puede(), revision: X.revision, hoy: hoy() })
     : X.vista === 'ajustes' ? V.htmlAjustes({ ajustes: X.doc.ajustes })
     : V.htmlPresupuesto({ edt: X.edt, totales: X.totales, huer: huerfanas(X.doc.partidas, X.edt.porActividad), plegados: X.plegados, puede: puede(),
-        lineaBase: X.edt.estado === 'ok' ? V.htmlLineasBase({ lbs: X.doc.lineasBase, activa: X.doc.lineaBase, planLbs: X.resPlan?.lineasBase || [], coh: coh(), edt: X.edt, esAdmin: esAdmin() }) : '' });
+        lineaBase: X.edt.estado === 'ok' ? V.htmlLineasBase({ lbs: X.doc.lineasBase, activa: X.doc.lineaBase, planLbs: X.resPlan?.lineasBase || [], coh: coh(), edt: X.edt, puede: puede(), puedeBorrar: esAdmin() }) : '' });
   $('#main').innerHTML = `<div class="card cab-costes"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${NOMBRE}</h2>
       <p class="muted small" style="margin:2px 0 0">Revisión ${X.rev}${X.doc.ajustes.cifrado ? ' · <b>fichero cifrado</b>' : ''} · ${roles().map(r => V.esc(PR.nombreRol(X.R, ID, r))).join(', ')}</p></div>
       ${V.htmlTabs(X.vista, esAdmin())}</div></div>${cuerpo}`;
@@ -151,13 +151,15 @@ async function alPulsar(ev) {
     await cambiar(doc => { doc.cierres = [...doc.cierres.filter(x => x.mes !== c.mes), c].sort((a, b) => a.mes.localeCompare(b.mes)); }, {}, `Cierre de ${c.mes} guardado`);
   }
   else if (b.id === 'fijar-lb') {
+    if (!puede()) return;
     const p = (X.resPlan?.lineasBase || []).find(x => x.id === $('#lb-plan').value); if (!p) return;
     let lb; try { lb = fijarLineaBase(p, X.edt, X.totales, X.ident); } catch (e) { return toast(e.message); }
     if (!confirm(`¿Fijar la línea base de coste «${lb.nombre}» con un BAC de ${V.eur(lb.bac)}? El cuadro resumen pasará a medir contra ella.`)) return;
     await cambiar(doc => { doc.lineasBase = [...doc.lineasBase.filter(x => x.id !== lb.id), lb]; doc.lineaBase = lb.id; }, {}, `Línea base «${lb.nombre}» fijada`);
   }
-  else if ('usarLb' in d) { const id = d.usarLb || null; await cambiar(doc => { doc.lineaBase = id; }, {}, id ? 'El cuadro mide contra esa línea base' : 'El cuadro mide sin línea base'); }
+  else if ('usarLb' in d) { if (!puede()) return; const id = d.usarLb || null; await cambiar(doc => { doc.lineaBase = id; }, {}, id ? 'El cuadro mide contra esa línea base' : 'El cuadro mide sin línea base'); }
   else if (d.borrarLb) {
+    if (!esAdmin()) return;
     const l = X.doc.lineasBase.find(x => x.id === d.borrarLb);
     if (l && confirm(`¿Borrar la línea base de coste «${l.nombre}»? Los cierres guardados con ella se conservan.`)) await cambiar(doc => { doc.lineasBase = doc.lineasBase.filter(x => x.id !== d.borrarLb); if (doc.lineaBase === d.borrarLb) doc.lineaBase = null; }, {}, 'Línea base borrada');
   }
