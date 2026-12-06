@@ -287,3 +287,13 @@ test('Costes: informe para Dirección y CSV por tabla', { timeout: 180000 }, asy
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Costes: el informe para Dirección cabe en el móvil sin desbordar', { timeout: 120000 }, async () => {
+  const page = await pagina(E, { ancho: 400, alto: 900 });
+  await abrirCostes(page);
+  await page.click('[data-vista="resumen"]'); await page.waitForSelector('#cuadro');
+  await page.click('#informe'); await page.waitForSelector('#doc-informe');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 400, 'sin desbordamiento horizontal a 400 px');
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
