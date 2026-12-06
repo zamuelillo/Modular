@@ -16,20 +16,22 @@ import { construirEdt, huerfanas } from './edt.js';
 import { bac, importeLinea } from './presupuesto.js';
 import { resumenCostes } from './resumen.js';
 import { indicadores, cierreDe } from './indicadores.js';
+import { leerRealesCsv, fusionarReales, costesReales } from './reales.js';
 import * as V from './vistas.js';
 
 const ID = 'costes', NOMBRE = 'Costes', INICIO = '../../inicio.html?elegir';
 const $ = s => document.querySelector(s);
 const toast = m => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3500); };
 const X = { io: null, ident: null, P: '', R: null, doc: null, rev: 0, frase: null, edt: null, totales: null, mensajes: [],
-  vista: 'resumen', corte: '', resPlan: null, plegados: new Set(), abierta: null, borrador: null, revision: null };
+  vista: 'resumen', corte: '', resPlan: null, filtroMes: '', revisionReales: null, plegados: new Set(), abierta: null, borrador: null, revision: null };
 const IR_A = [{ titulo: 'Pantalla inicial', sub: 'Proyecto, usuario y módulos', href: INICIO }, { titulo: 'Planificación', sub: 'PBS, actividades y Gantt', href: '../planificacion/index.html' },
   { titulo: 'Usuarios y roles', sub: 'Registro de usuarios del proyecto', href: '../../usuarios.html?volver=modulos/' + ID + '/index.html' }];
 const roles = () => PR.rolesEn(X.R, X.ident.cuenta, ID);
 const puede = () => roles().some(r => ['admin', 'resp'].includes(r));
 const esAdmin = () => roles().includes('admin');
 const hoy = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };   // fecha local
-const enUso = () => new Set(Object.values(X.doc?.partidas || {}).flat().filter(l => l.tipo === 'horas' && l.tarifa).map(l => l.tarifa));
+const enUso = () => new Set([...Object.values(X.doc?.partidas || {}).flat(), ...(X.doc?.reales || [])].filter(l => l.tipo === 'horas' && l.tarifa).map(l => l.tarifa));
+const cr = corte => costesReales(X.edt, X.doc.reales, X.doc.tarifas, corte);
 
 function buscar(q) {
   const t = String(q || '').toLowerCase(), ok = s => !t || String(s).toLowerCase().includes(t);
@@ -42,7 +44,7 @@ function buscar(q) {
 let tutorial = null;
 const ITINERARIOS = [{ id: 'basico', titulo: 'Primeros pasos', desc: 'Presupuesto por la EDT, tarifas y ajustes.', pasos: [
   { t: 'Costes', x: 'Tarifas y presupuesto por actividad, ligados a la EDT que sale de la PBS y las actividades de Planificación. Solo lo ven el Administrador y el Responsable de Costes.' },
-  { t: 'Vistas', x: 'Presupuesto (BAC por la EDT), Tarifas (catálogo desde CSV) y, para el Administrador, Ajustes (cifrado y resumen para Dirección).', sel: '#tabs' },
+  { t: 'Vistas', x: 'Resumen (cuadro de control de costes), Presupuesto (BAC por la EDT), Incurridos (costes reales a mano o desde CSV), Tarifas (catálogo desde CSV) y, para el Administrador, Ajustes (cifrado y resumen para Dirección).', sel: '#tabs' },
   { t: 'Presupuesto', x: 'Cada actividad tiene líneas de horas × tarifa o de importe directo. Los nodos suman lo que cuelga de ellos.', sel: '#edt' },
   { t: 'Buscar', x: 'Pulsa «Buscar» o Ctrl K para encontrar una actividad o una tarifa.', sel: '#vx-buscar' }] }];
 
@@ -82,7 +84,8 @@ function pintar() {
   X.cab?.ponerCentro(centroComun({ ficha: X.ficha, P: X.P, dir: X.P + '/costes', estado: 'ok', texto: X.doc.ajustes.cifrado ? 'Cifrado · revisión ' + X.rev : 'Revisión ' + X.rev,
     usuario: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), roles: roles().map(r => PR.nombreRol(X.R, ID, r)), modulo: NOMBRE }));
   if (X.vista === 'ajustes' && !esAdmin()) X.vista = 'presupuesto';
-  const cuerpo = X.vista === 'resumen' ? V.htmlResumen({ ind: indicadores(X.edt, X.totales, X.resPlan, X.corte), edt: X.edt, cierres: X.doc.cierres, puede: puede(), corte: X.corte })
+  const cuerpo = X.vista === 'resumen' ? V.htmlResumen({ ind: indicadores(X.edt, X.totales, X.resPlan, X.corte, cr(X.corte)), edt: X.edt, cierres: X.doc.cierres, puede: puede(), corte: X.corte })
+    : X.vista === 'reales' ? V.htmlReales({ cr: cr(hoy()), edt: X.edt, tarifas: X.doc.tarifas, puede: puede(), revision: X.revisionReales, filtro: X.filtroMes, hoy: hoy() })
     : X.vista === 'tarifas' ? V.htmlTarifas({ tarifas: X.doc.tarifas, enUso: enUso(), puede: puede(), revision: X.revision, hoy: hoy() })
     : X.vista === 'ajustes' ? V.htmlAjustes({ ajustes: X.doc.ajustes })
     : V.htmlPresupuesto({ edt: X.edt, totales: X.totales, huer: huerfanas(X.doc.partidas, X.edt.porActividad), plegados: X.plegados, puede: puede() });
@@ -107,7 +110,8 @@ function pintarActividad() {
   const act = X.edt.porActividad.get(X.abierta); if (!act) { X.abierta = null; return; }
   const lineas = X.borrador.map(l => ({ ...l, ...importeLinea(l, X.doc.tarifas, act.inicio, act.fin) }));
   const res = { lineas, bac: lineas.reduce((s, l) => s + Math.round((l.importe || 0) * 100), 0) / 100, incompleto: lineas.some(l => l.importe === null) };
-  $('#main').insertAdjacentHTML('beforeend', V.htmlActividad({ act, res, tarifas: X.doc.tarifas, puede: puede() }));
+  const real = cr(hoy()).porActividad.get(act.id) || null;
+  $('#main').insertAdjacentHTML('beforeend', V.htmlActividad({ act, res, tarifas: X.doc.tarifas, puede: puede(), real }));
   $('#ventana').addEventListener('click', alPulsarVentana);
   $('#ventana').addEventListener('change', () => { leerBorrador(); setTimeout(() => { if (X.abierta) pintarActividad(); }); });   // repintar fuera del evento (el blur llega después)
 }
@@ -136,9 +140,9 @@ function cerrarVentana() { X.abierta = null; X.borrador = null; $('#ventana')?.r
 async function alPulsar(ev) {
   const b = ev.target.closest('button'); if (!b || b.closest('#ventana')) return;
   const d = b.dataset;
-  if (d.vista) { X.vista = d.vista; X.revision = null; pintar(); }
+  if (d.vista) { X.vista = d.vista; X.revision = null; X.revisionReales = null; pintar(); }
   else if (b.id === 'guardar-cierre') {
-    const c = cierreDe(indicadores(X.edt, X.totales, X.resPlan, X.corte), X.ident);
+    const c = cierreDe(indicadores(X.edt, X.totales, X.resPlan, X.corte, cr(X.corte)), X.ident);
     await cambiar(doc => { doc.cierres = [...doc.cierres.filter(x => x.mes !== c.mes), c].sort((a, b) => a.mes.localeCompare(b.mes)); }, {}, `Cierre de ${c.mes} guardado`);
   }
   else if (d.plegar) { X.plegados.has(d.plegar) ? X.plegados.delete(d.plegar) : X.plegados.add(d.plegar); pintar(); }
@@ -155,6 +159,14 @@ async function alPulsar(ev) {
     X.revision = { ...r, tarifas: f.tarifas, nuevas: r.tarifas.length, avisos: f.avisos, vigencias: incidenciasVigencia(f.tarifas) }; pintar();
   } else if (b.id === 'csv-aplicar') { const ts = X.revision.tarifas; X.revision = null; await cambiar(doc => { doc.tarifas = ts; }, {}, `${ts.length} tarifas en el catálogo`); }
   else if (b.id === 'csv-descartar') { X.revision = null; pintar(); }
+  else if (d.borrarReal) { const r = X.doc.reales.find(x => x.id === d.borrarReal); if (r && confirm(`¿Borrar el coste del ${r.fecha} (${r.concepto || r.actividad})?`)) await cambiar(doc => { doc.reales = doc.reales.filter(x => x.id !== d.borrarReal); }, {}, 'Coste borrado'); }
+  else if (b.id === 'reales-revisar') {
+    const r = leerRealesCsv($('#reales-texto').value), f = fusionarReales(X.doc.reales, r.reales, idLinea);
+    X.revisionReales = { incidencias: r.incidencias, filas: r.reales, nuevos: f.nuevos, sustituidos: f.sustituidos, repetidos: f.repetidos, sinActividad: [...new Set(r.reales.map(x => x.actividad).filter(a => !X.edt.porActividad.has(a)))] }; pintar();
+  } else if (b.id === 'reales-aplicar') {
+    const r = X.revisionReales; X.revisionReales = null;   // se fusiona sobre el documento oficial al guardar
+    await cambiar(doc => { doc.reales = fusionarReales(doc.reales, r.filas, idLinea).reales; }, {}, `${r.nuevos + r.sustituidos} costes incurridos cargados`);
+  } else if (b.id === 'reales-descartar') { X.revisionReales = null; pintar(); }
   else if (b.id === 'activar-cifrado' || b.id === 'cambiar-frase') {
     const f1 = $('#frase1').value, f2 = $('#frase2').value;
     if (f1.length < 8) return toast('La frase debe tener al menos 8 caracteres');
@@ -168,10 +180,28 @@ async function alPulsar(ev) {
 }
 async function alCambiar(ev) {
   if (ev.target.id === 'corte') { if (ev.target.value) { X.corte = ev.target.value; pintar(); } }
+  else if (ev.target.id === 'filtro-mes') { X.filtroMes = ev.target.value; pintar(); }
+  else if (ev.target.id === 'r-tipo') {
+    const h = ev.target.value === 'horas';
+    document.querySelectorAll('#nuevo-real .solo-horas').forEach(e => e.hidden = !h); document.querySelectorAll('#nuevo-real .solo-importe').forEach(e => e.hidden = h);
+    $('#r-categoria').value = h ? 'mano de obra' : 'material';
+  }
+  else if (ev.target.id === 'reales-fichero') { const f = ev.target.files?.[0]; if (f) $('#reales-texto').value = await f.text(); }
   else if (ev.target.id === 'csv-fichero') { const f = ev.target.files?.[0]; if (f) $('#csv-texto').value = await f.text(); }
   else if (ev.target.id === 'resumen-direccion') { const v = ev.target.checked; await cambiar(doc => { doc.ajustes.resumenDireccion = v; }, {}, v ? 'El resumen para Dirección se publica' : 'El resumen para Dirección queda reservado'); }
 }
+async function anotarReal() {
+  const v = id => $('#' + id).value, tipo = v('r-tipo');
+  const r = { id: idLinea(), fecha: v('r-fecha'), actividad: v('r-actividad'), tipo, categoria: v('r-categoria'), concepto: v('r-concepto').trim(), origen: 'manual' };
+  if (!r.fecha) return toast('Falta la fecha');
+  if (!r.actividad) return toast('Elige la actividad');
+  if (tipo === 'horas') { r.tarifa = v('r-tarifa'); r.horas = Number(v('r-horas')); if (!r.tarifa) return toast('Elige la tarifa'); if (v('r-horas') === '' || !(r.horas >= 0)) return toast('Escribe las horas'); }
+  else { r.importe = Number(v('r-importe')); if (v('r-importe') === '' || !Number.isFinite(r.importe)) return toast('Escribe el importe'); r.importe = Math.round(r.importe * 100) / 100; }
+  if (v('r-ref').trim()) r.ref = v('r-ref').trim();
+  await cambiar(doc => { doc.reales = [...doc.reales, r]; }, {}, 'Coste anotado');
+}
 function alEnviar(ev) {
+  if (ev.target.id === 'nuevo-real') { ev.preventDefault(); anotarReal().catch(e => toast(e.message)); return; }
   if (ev.target.id !== 'frase-form') return;
   ev.preventDefault(); X.frase = $('#frase').value || null; cargar().catch(e => toast(e.message));
 }

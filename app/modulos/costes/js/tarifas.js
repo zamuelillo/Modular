@@ -5,9 +5,9 @@
 export const CABECERA = 'Código;Nombre;Perfil;Unidad;Importe;Vigente desde;Vigente hasta';
 export const UNIDADES = ['hora', 'día', 'unidad'];
 const COLS = ['codigo', 'nombre', 'perfil', 'unidad', 'importe', 'vigente desde', 'vigente hasta'];
-const llano = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+export const llano = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 
-function celdas(linea) {
+export function celdas(linea) {
   const out = []; let cur = '', q = false;
   for (let i = 0; i < linea.length; i++) {
     const c = linea[i];
@@ -17,13 +17,13 @@ function celdas(linea) {
   out.push(cur); return out.map(x => x.trim());
 }
 /* «45,50» → 45.5 · «1.234,5» → 1234.5 · «12.5» → 12.5; no numérico → NaN. */
-function numero(t) {
+export function numero(t) {
   let s = String(t).replace(/\s|€/g, ''); if (!s) return NaN;
   if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
   return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
 }
 /* '' → '' · aaaa-mm-dd o dd/mm/aaaa → aaaa-mm-dd · otra cosa → null. */
-function fecha(t) {
+export function fecha(t) {
   if (!t) return '';
   let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t), a, me, d;
   if (m) [, a, me, d] = m; else if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t))) [, d, me, a] = m; else return null;

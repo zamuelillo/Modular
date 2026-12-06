@@ -91,8 +91,8 @@ test('Costes: el cuadro resumen abre primero, con indicadores, curva, productos 
   await page.ir('modulos/costes/index.html'); await page.waitForSelector('#cuadro', { timeout: 20000 });
   const kpi = id => page.locator(`[data-kpi="${id}"] b`).innerText();
   assert.match(await kpi('bac'), /€/); assert.match(await kpi('pv'), /€/); assert.match(await kpi('ev'), /€/);
-  assert.match(await page.locator('[data-kpi="ac"]').innerText(), /pendiente/i);
-  assert.ok(await page.locator('#curva svg path').count() >= 1, 'curva S');
+  assert.match(await kpi('ac'), /€/, 'la demo trae costes incurridos'); assert.match(await kpi('cpi'), /^\d,\d\d$/); assert.match(await kpi('eac'), /€/);
+  assert.equal(await page.locator('#curva svg path.c-ac').count(), 1, 'curva S con el CR acumulado');
   assert.ok(await page.locator('#productos tbody tr').count() >= 1, 'tabla por producto');
   assert.ok(await page.locator('#categorias [data-cat]').count() >= 2, 'reparto por categoría');
   // La fecha de corte mueve el VP
@@ -101,6 +101,36 @@ test('Costes: el cuadro resumen abre primero, con indicadores, curva, productos 
   assert.notEqual(await kpi('pv'), pv1);
   // Cierre del mes de la fecha de corte
   await page.click('#guardar-cierre'); await page.waitForSelector('#cierres tbody tr[data-mes="2026-08"]');
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
+
+test('Costes: costes incurridos a mano y desde CSV suben el CR del cuadro', { timeout: 180000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 4000); await page.waitForTimeout(2500);
+  await page.ir('modulos/costes/index.html'); await page.waitForSelector('#cuadro', { timeout: 20000 });
+  const cr = async () => euros(await page.locator('[data-kpi="ac"] b').innerText());
+  const ac0 = await cr();
+  await page.click('[data-vista="reales"]'); await page.waitForSelector('#reales');
+  const filas0 = await page.locator('#reales tbody tr[data-real]').count();
+  assert.ok(filas0 > 10, 'apuntes de la demo');
+  // A mano: un importe de 1.000 € en una actividad de la EDT, con fecha anterior al corte
+  await page.fill('#r-fecha', '2026-11-02'); await page.selectOption('#r-actividad', 'AERO-FUS-T3');
+  await page.selectOption('#r-tipo', 'importe'); await page.locator('#r-tipo').dispatchEvent('change');
+  assert.equal(await page.locator('#r-importe').isVisible(), true); assert.equal(await page.locator('#r-horas').isVisible(), false);
+  await page.fill('#r-importe', '1000'); await page.fill('#r-concepto', 'Galgas extensométricas');
+  await page.click('#nuevo-real button[type="submit"]');
+  await page.waitForFunction(n => document.querySelectorAll('#reales tbody tr[data-real]').length === n + 1, filas0);
+  // CSV: 8 h de ING-JR (42 €/h) con referencia; volver a cargarlo no duplica
+  const csv = 'Fecha;Actividad;Tipo;Categoría;Concepto;Tarifa;Horas;Importe;Referencia\n03/11/2026;AERO-FUS-T3;horas;mano de obra;Parte;ING-JR;8;;PH-PRUEBA';
+  await page.fill('#reales-texto', csv); await page.click('#reales-revisar'); await page.waitForSelector('#revision-reales');
+  assert.match(await page.locator('#revision-reales').innerText(), /1 costes nuevos/);
+  await page.click('#reales-aplicar'); await page.waitForFunction(n => document.querySelectorAll('#reales tbody tr[data-real]').length === n + 2, filas0);
+  await page.fill('#reales-texto', csv); await page.click('#reales-revisar'); await page.waitForSelector('#revision-reales');
+  assert.match(await page.locator('#revision-reales').innerText(), /0 costes nuevos y 1 que sustituyen/);
+  await page.click('#reales-descartar');
+  await page.click('[data-vista="resumen"]'); await page.waitForSelector('#cuadro');
+  assert.equal(Math.round((await cr() - ac0) * 100) / 100, 1336, '1.000 € + 8 h × 42 €');
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });

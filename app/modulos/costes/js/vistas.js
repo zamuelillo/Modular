@@ -1,13 +1,14 @@
 /* Pintado de las vistas de Costes (texto HTML; app.js monta los eventos). Sin estado propio. */
 import { CABECERA, UNIDADES, vigenteEn } from './tarifas.js';
 import { CATEGORIAS } from './presupuesto.js';
+import { CABECERA_REALES } from './reales.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const FMT = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });   // 6.720,00 € (es-ES no agrupa 4 cifras por defecto)
 export const eur = n => n === null || n === undefined ? '—' : FMT.format(n);
 const inc = b => b ? ' <span class="incompleto" title="Alguna línea no tiene importe (tarifa sin vigencia, sin elegir o no válida)">incompleto</span>' : '';
 
-export const VISTAS = [['resumen', 'Resumen'], ['presupuesto', 'Presupuesto'], ['tarifas', 'Tarifas'], ['ajustes', 'Ajustes']];
+export const VISTAS = [['resumen', 'Resumen'], ['presupuesto', 'Presupuesto'], ['reales', 'Incurridos'], ['tarifas', 'Tarifas'], ['ajustes', 'Ajustes']];
 export const htmlTabs = (vista, esAdmin) => `<nav class="tabs" id="tabs" role="tablist">${VISTAS.filter(([v]) => v !== 'ajustes' || esAdmin)
   .map(([v, n]) => `<button class="btn sm${v === vista ? ' primary' : ''}" role="tab" aria-selected="${v === vista}" data-vista="${v}">${n}</button>`).join('')}</nav>`;
 
@@ -45,7 +46,7 @@ function htmlHuerfanas(huer, totales, edt, puede) {
     <table class="t"><tbody>${huer.map(id => `<tr data-huerfana="${esc(id)}"><td class="mono">${esc(id)}</td><td class="num">${eur(totales.porActividad.get(id)?.bac)}</td><td>${puede ? `<select class="inp" data-destino="${esc(id)}" aria-label="Reasignar ${esc(id)} a"><option value="">Reasignar a…</option>${opts}</select> <button class="btn sm" data-reasignar="${esc(id)}">Reasignar</button> <button class="btn sm" data-borrar-huerfana="${esc(id)}">Borrar</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 /* Ventana de una actividad: sus líneas, editables. */
-export function htmlActividad({ act, res, tarifas, puede }) {
+export function htmlActividad({ act, res, tarifas, puede, real = null }) {
   const codigos = [...new Set(tarifas.filter(t => t.unidad !== 'unidad').map(t => t.codigo))];
   const sel = (n, v, ops, lab) => `<select class="inp" data-c="${n}" aria-label="${lab}" ${puede ? '' : 'disabled'}>${ops.map(o => `<option${o === v ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
   const fila = l => `<tr data-linea="${esc(l.id)}" data-tipo="${esc(l.tipo)}">
@@ -61,7 +62,7 @@ export function htmlActividad({ act, res, tarifas, puede }) {
     <div class="tablewrap"><table class="t" id="lineas"><thead><tr><th>Tipo</th><th>Categoría</th><th>Concepto</th><th>Cantidad</th><th class="num">Importe</th><th></th></tr></thead>
     <tbody>${res.lineas.map(fila).join('') || '<tr><td colspan="6" class="muted">Sin líneas de presupuesto.</td></tr>'}</tbody></table></div>
     <div class="row" style="justify-content:space-between"><div>${puede ? '<button class="btn sm" data-nueva="horas">+ Horas × tarifa</button> <button class="btn sm" data-nueva="importe">+ Importe</button>' : ''}</div>
-      <div><b>BAC ${eur(res.bac)}</b>${inc(res.incompleto)}</div></div>
+      <div><b>BAC ${eur(res.bac)}</b>${inc(res.incompleto)}${real ? ` · <span id="incurrido-act">incurrido ${eur(real.total)} (${real.n} apuntes)</span>` : ''}</div></div>
     <div class="row" style="justify-content:flex-end"><button class="btn" data-cerrar>Cerrar</button>${puede ? '<button class="btn primary" data-guardar-lineas>Guardar</button>' : ''}</div></div></div>`;
 }
 
@@ -114,20 +115,22 @@ const delta = (a, b) => b === undefined || b === null || a === null ? '' : `<sma
 
 function curvaSvg(ind) {
   const c = ind.curva; if (!c.length) return '<p class="muted small">Sin presupuesto repartido en el tiempo.</p>';
-  const W = 1000, H = 240, n = c.length, max = Math.max(ind.bac, ind.ev, 1), x = k => (k / Math.max(1, n - 1)) * W, y = v => H - (v / max) * H;
+  const W = 1000, H = 240, n = c.length, max = Math.max(ind.bac, ind.ev, ind.ac || 0, 1), x = k => (k / Math.max(1, n - 1)) * W, y = v => H - (v / max) * H;
   let kc = -1; for (let k = 0; k < n && c[k].fecha <= ind.corte; k++) kc = k;   // último día hábil hasta la fecha de corte
   const linea = c.map((p, k) => `${k ? 'L' : 'M'}${x(k).toFixed(1)},${y(p.pv).toFixed(1)}`).join('');
   const area = `${linea}L${W},${H}L0,${H}Z`;
+  const conAc = c.filter(p => p.ac !== undefined && p.ac !== null);
+  const lineaAc = conAc.length ? conAc.map((p, k) => `${k ? 'L' : 'M'}${x(k).toFixed(1)},${y(p.ac).toFixed(1)}`).join('') : '';
   const enCorte = kc >= 0;
   const es = ind.es.es > 0 ? x(Math.min(n - 1, ind.es.es - 1)) : null;
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Curva S: valor planificado acumulado; valor ganado a la fecha de corte">
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Curva S: valor planificado acumulado, coste real acumulado y valor ganado a la fecha de corte">
     <line x1="0" y1="${y(ind.bac)}" x2="${W}" y2="${y(ind.bac)}" class="c-bac" vector-effect="non-scaling-stroke"/>
-    <path d="${area}" class="c-area"/><path d="${linea}" class="c-pv" vector-effect="non-scaling-stroke"/>
+    <path d="${area}" class="c-area"/><path d="${linea}" class="c-pv" vector-effect="non-scaling-stroke"/>${lineaAc ? `<path d="${lineaAc}" class="c-ac" vector-effect="non-scaling-stroke"/>` : ''}
     ${enCorte ? `<line x1="${x(kc)}" y1="0" x2="${x(kc)}" y2="${H}" class="c-corte" vector-effect="non-scaling-stroke"/>
       ${es !== null ? `<line x1="${es}" y1="${y(ind.ev)}" x2="${x(kc)}" y2="${y(ind.ev)}" class="c-es" vector-effect="non-scaling-stroke"/>` : ''}
       <circle cx="${x(kc)}" cy="${y(ind.ev)}" r="6" class="c-ev" vector-effect="non-scaling-stroke"/>` : ''}</svg>
     <div class="ejes small muted"><span>${esc(c[0].fecha)}</span><span>BAC ${eur(ind.bac)}</span><span>${esc(c[n - 1].fecha)}</span></div>
-    <div class="leyenda small"><span><i class="l-pv"></i>VP acumulado (planificación actual)</span><span><i class="l-ev"></i>VG a la fecha de corte</span><span><i class="l-es"></i>Earned schedule: dónde debería estar el VG</span></div>`;
+    <div class="leyenda small"><span><i class="l-pv"></i>VP acumulado (planificación actual)</span>${lineaAc ? '<span><i class="l-ac"></i>CR acumulado (costes incurridos)</span>' : ''}<span><i class="l-ev"></i>VG a la fecha de corte</span><span><i class="l-es"></i>Earned schedule: dónde debería estar el VG</span></div>`;
 }
 export function htmlResumen({ ind, edt, cierres, puede, corte }) {
   if (edt.estado !== 'ok') return htmlPresupuesto({ edt, totales: null, huer: [], plegados: new Set(), puede });
@@ -137,23 +140,29 @@ export function htmlResumen({ ind, edt, cierres, puede, corte }) {
   const avisos = [
     ind.incompleto ? `${ind.actividades.incompletas} actividades con líneas sin importe: su BAC está incompleto.` : '',
     ind.huerfano ? `${eur(ind.huerfano)} de presupuesto huérfano (actividades que ya no están en Planificación).` : '',
+    ind.huerfanoReal ? `${eur(ind.huerfanoReal)} de costes incurridos en actividades que ya no están en Planificación (no suman al CR).` : '',
+    ind.realesIncompletos ? `${ind.realesIncompletos} costes incurridos sin importe (tarifa sin vigencia en su fecha o no válida).` : '',
+    ind.cpi !== null && ind.cpi < 0.95 && ind.vac !== null ? `Al ritmo de coste actual (CPI ${f3(ind.cpi)}) el proyecto acabaría en ${eur(ind.eac)}, ${eur(-ind.vac)} por encima del BAC.` : '',
     ind.actividades.sinPresupuesto ? `${ind.actividades.sinPresupuesto} de ${ind.actividades.total} actividades sin presupuesto.` : '',
     ind.es.finPrevisto && ind.es.finPlan && ind.es.finPrevisto > ind.es.finPlan ? `Al ritmo actual (SPI(t) ${f3(ind.es.spit)}) el fin previsto es el ${ind.es.finPrevisto}, después del planificado (${ind.es.finPlan}).` : ''].filter(Boolean);
-  const maxCat = Math.max(1, ...ind.porCategoria.map(c => c.importe));
+  const maxCat = Math.max(1, ...ind.porCategoria.map(c => c.importe)), cr = ind.ac !== null;
+  const crDe = c => ind.porCategoriaReal.find(x => x.categoria === c)?.importe || 0;
+  const crCat = c => cr ? `<small>CR ${eur(crDe(c))}</small>` : '';
+  const maxBarra = Math.max(maxCat, ...(cr ? ind.porCategoriaReal.map(c => c.importe) : []));
   return `<div id="cuadro">
   <div class="card"><div class="row" style="justify-content:space-between;align-items:flex-end">
-    <div><h3 style="margin:0">Control de costes</h3><p class="small muted" style="margin:2px 0 0">Contra la planificación actual (sin línea base de coste) · VP repartido en días hábiles · VG = BAC × avance de Planificación</p></div>
+    <div><h3 style="margin:0">Control de costes</h3><p class="small muted" style="margin:2px 0 0">Contra la planificación actual (sin línea base de coste) · VP repartido en días hábiles · VG = BAC × avance de Planificación · CR = costes incurridos hasta el corte</p></div>
     <div class="row"><label class="small" for="corte">Fecha de corte</label><input class="inp" type="date" id="corte" value="${esc(corte)}" style="width:auto">
       ${puede ? `<button class="btn sm" id="guardar-cierre" title="Guarda la foto de los indicadores como cierre de ${esc(mesCorte)}">${yaCerrado ? 'Actualizar' : 'Guardar'} cierre de ${esc(mesCorte)}</button>` : ''}</div></div>
   <div class="kpis" id="kpis">
     ${kpi('bac', 'Presupuesto (BAC)', eur(ind.bac), ind.incompleto ? 'incompleto' : `${ind.actividades.conPresupuesto} actividades`)}
     ${kpi('pv', 'Valor planificado (VP)', eur(ind.pv), `${p100(ind.planificado)} del BAC`)}
     ${kpi('ev', 'Valor ganado (VG)', eur(ind.ev), delta(ind.ev, ult?.ev) || `${p100(ind.avanceEconomico)} del BAC`)}
-    ${kpi('ac', 'Coste real (CR)', '—', 'pendiente de reales', 'pend', ind.pendiente)}
+    ${ind.ac === null ? kpi('ac', 'Coste real (CR)', '—', 'sin costes incurridos', 'pend', ind.pendiente) : kpi('ac', 'Coste real (CR)', eur(ind.ac), `CV = VG − CR: ${eur(ind.cv)}`, ind.cv < 0 ? 'fail' : '')}
     ${kpi('sv', 'SV = VG − VP', eur(ind.sv), '', ind.sv < 0 ? 'fail' : 'ok')}
     ${kpi('spi', 'SPI = VG / VP', f3(ind.spi), ult ? `cierre ${esc(ult.mes)}: ${f3(ult.spi)}` : '', indice(ind.spi))}
-    ${kpi('cpi', 'CPI = VG / CR', '—', 'pendiente de reales', 'pend', ind.pendiente)}
-    ${kpi('eac', 'EAC · VAC', '—', 'pendiente de reales', 'pend', ind.pendiente)}
+    ${ind.ac === null ? kpi('cpi', 'CPI = VG / CR', '—', 'sin costes incurridos', 'pend', ind.pendiente) : kpi('cpi', 'CPI = VG / CR', f3(ind.cpi), `${ind.tcpi === null ? 'el CR ya supera el BAC' : 'TCPI ' + f3(ind.tcpi)}${ult?.cpi != null ? ` · cierre ${esc(ult.mes)}: ${f3(ult.cpi)}` : ''}`, indice(ind.cpi), 'TCPI: eficiencia necesaria en lo que queda para acabar en el BAC')}
+    ${ind.ac === null ? kpi('eac', 'EAC · VAC', '—', 'sin costes incurridos', 'pend', ind.pendiente) : kpi('eac', 'EAC = BAC / CPI', eur(ind.eac), ind.vac === null ? 'sin CPI' : `VAC = BAC − EAC: ${eur(ind.vac)}`, ind.vac === null ? '' : ind.vac < 0 ? 'fail' : 'ok')}
   </div></div>
   <div class="cuadro-2">
     <div class="card" id="curva"><h3>Curva S</h3>${curvaSvg(ind)}</div>
@@ -168,16 +177,65 @@ export function htmlResumen({ ind, edt, cierres, puede, corte }) {
       </div>
       ${avisos.length ? `<ul class="avisos small" id="avisos-cuadro">${avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : '<p class="small muted">Sin avisos.</p>'}</div>
   </div>
-  <div class="card"><h3>Por producto</h3><div class="tablewrap"><table class="t" id="productos"><thead><tr><th>Producto</th><th class="num">BAC</th><th class="num">VP</th><th class="num">VG</th><th class="num">SV</th><th class="num">SPI</th><th class="num">Técnico</th><th class="num">Económico</th></tr></thead><tbody>
+  <div class="card"><h3>Por producto</h3><div class="tablewrap"><table class="t" id="productos"><thead><tr><th>Producto</th><th class="num">BAC</th><th class="num">VP</th><th class="num">VG</th><th class="num">SV</th><th class="num">SPI</th>${cr ? '<th class="num">CR</th><th class="num">CPI</th>' : ''}<th class="num">Técnico</th><th class="num">Económico</th></tr></thead><tbody>
       ${ind.productos.slice().sort((a, b) => b.bac - a.bac).map(p => `<tr data-producto="${esc(p.id)}"><td><b>${esc(p.nombre)}</b> <span class="muted small mono">${esc(p.edt)}</span>${p.incompleto ? inc(true) : ''}</td><td class="num">${eur(p.bac)}</td><td class="num">${eur(p.pv)}</td><td class="num">${eur(p.ev)}${prodUlt(p.id) ? `<div class="delta small">${p.ev - prodUlt(p.id).ev >= 0 ? '+' : '−'}${eur(Math.abs(p.ev - prodUlt(p.id).ev))}</div>` : ''}</td>
-        <td class="num ${p.sv < 0 ? 'fail' : ''}">${eur(p.sv)}</td><td class="num ${indice(p.spi)}">${f3(p.spi)}</td><td class="num">${p100(p.avanceTecnico)}</td><td class="num">${p100(p.bac ? Math.round(100 * p.ev / p.bac) : null)}</td></tr>`).join('')}
+        <td class="num ${p.sv < 0 ? 'fail' : ''}">${eur(p.sv)}</td><td class="num ${indice(p.spi)}">${f3(p.spi)}</td>${cr ? `<td class="num">${eur(p.ac)}</td><td class="num ${indice(p.cpi)}">${f3(p.cpi)}</td>` : ''}<td class="num">${p100(p.avanceTecnico)}</td><td class="num">${p100(p.bac ? Math.round(100 * p.ev / p.bac) : null)}</td></tr>`).join('')}
       </tbody></table></div></div>
   <div class="card"><h3>Por categoría</h3><div id="categorias">
-      ${ind.porCategoria.map(c => `<div class="barra" data-cat="${esc(c.categoria)}"><span>${esc(c.categoria)}</span><div><i style="width:${(100 * c.importe / maxCat).toFixed(1)}%"></i></div><b>${eur(c.importe)}</b></div>`).join('') || '<p class="muted small">Sin líneas con importe.</p>'}
+      ${ind.porCategoria.map(c => `<div class="barra" data-cat="${esc(c.categoria)}"><span>${esc(c.categoria)}</span><div class="pistas"><div><i style="width:${(100 * c.importe / maxBarra).toFixed(1)}%"></i></div>${cr ? `<div><i class="cr" style="width:${(100 * crDe(c.categoria) / maxBarra).toFixed(1)}%"></i></div>` : ''}</div><b>${eur(c.importe)}${crCat(c.categoria)}</b></div>`).join('') || '<p class="muted small">Sin líneas con importe.</p>'}
   </div></div>
   <div class="card"><h3>Cierres mensuales</h3>
-    ${cierres.length ? `<div class="tablewrap"><table class="t" id="cierres"><thead><tr><th>Mes</th><th>Corte</th><th class="num">BAC</th><th class="num">VP</th><th class="num">VG</th><th class="num">SPI</th><th class="num">SPI(t)</th><th>Fin previsto</th><th class="num">Técnico</th><th class="num">Económico</th></tr></thead><tbody>
-      ${cierres.slice().reverse().map(c => `<tr data-mes="${esc(c.mes)}"><td><b>${esc(c.mes)}</b></td><td>${esc(c.corte)}</td><td class="num">${eur(c.bac)}</td><td class="num">${eur(c.pv)}</td><td class="num">${eur(c.ev)}</td><td class="num ${indice(c.spi)}">${f3(c.spi)}</td><td class="num ${indice(c.spit)}">${f3(c.spit)}</td><td>${esc(c.finPrevisto || '—')}</td><td class="num">${p100(c.avanceTecnico)}</td><td class="num">${p100(c.avanceEconomico)}</td></tr>`).join('')}
+    ${cierres.length ? `<div class="tablewrap"><table class="t" id="cierres"><thead><tr><th>Mes</th><th>Corte</th><th class="num">BAC</th><th class="num">VP</th><th class="num">VG</th><th class="num">CR</th><th class="num">SPI</th><th class="num">CPI</th><th class="num">SPI(t)</th><th>Fin previsto</th><th class="num">Técnico</th><th class="num">Económico</th></tr></thead><tbody>
+      ${cierres.slice().reverse().map(c => `<tr data-mes="${esc(c.mes)}"><td><b>${esc(c.mes)}</b></td><td>${esc(c.corte)}</td><td class="num">${eur(c.bac)}</td><td class="num">${eur(c.pv)}</td><td class="num">${eur(c.ev)}</td><td class="num">${eur(c.ac ?? null)}</td><td class="num ${indice(c.spi)}">${f3(c.spi)}</td><td class="num ${indice(c.cpi)}">${f3(c.cpi ?? null)}</td><td class="num ${indice(c.spit)}">${f3(c.spit)}</td><td>${esc(c.finPrevisto || '—')}</td><td class="num">${p100(c.avanceTecnico)}</td><td class="num">${p100(c.avanceEconomico)}</td></tr>`).join('')}
     </tbody></table></div>` : `<p class="small muted" id="cierres">Todavía no hay cierres. ${puede ? 'Guarda el cierre del mes con la fecha de corte a fin de mes para ver la tendencia.' : ''}</p>`}</div>
 </div>`;
+}
+
+// ---------------------------------------------------------------- Incurridos (costes reales)
+const MAX_FILAS = 400;
+export function htmlReales({ cr, edt, tarifas, puede, revision, filtro, hoy }) {
+  const acts = [...edt.porActividad.values()].sort((a, b) => a.edt.localeCompare(b.edt, 'es', { numeric: true }));
+  const nombre = id => { const a = edt.porActividad.get(id); return a ? `<span class="mono">${esc(a.edt)}</span> ${esc(a.nombre)}` : `<span class="mono">${esc(id)}</span> <span class="incompleto" title="Ya no está en Planificación: no suma al CR">huérfano</span>`; };
+  const meses = [...new Set(cr.lineas.map(l => l.fecha.slice(0, 7)))].sort().reverse();
+  const todas = cr.lineas.filter(l => !filtro || l.fecha.startsWith(filtro)).sort((a, b) => b.fecha.localeCompare(a.fecha) || a.actividad.localeCompare(b.actividad));
+  const filas = todas.slice(0, MAX_FILAS).map(l => `<tr data-real="${esc(l.id)}"><td>${esc(l.fecha)}</td><td>${nombre(l.actividad)}</td><td>${esc(l.categoria)}</td><td>${esc(l.concepto)}</td>
+    <td>${l.tipo === 'horas' ? `${esc(String(l.horas).replace('.', ','))} h × <span class="mono">${esc(l.tarifa)}</span>` : '—'}</td>
+    <td class="num">${eur(l.importe)}${l.incidencia ? `<div class="small aviso">${esc(l.incidencia)}</div>` : ''}</td><td class="small mono">${esc(l.ref || '')}</td><td class="small muted">${l.origen === 'csv' ? 'CSV' : 'a mano'}</td>
+    <td>${puede ? `<button class="btn sm" data-borrar-real="${esc(l.id)}" aria-label="Borrar el coste del ${esc(l.fecha)}">✕</button>` : ''}</td></tr>`).join('');
+  const suma = todas.reduce((s, l) => s + Math.round((l.importe || 0) * 100), 0) / 100;
+  const codigos = [...new Set(tarifas.filter(t => t.unidad !== 'unidad').map(t => t.codigo))];
+  const form = puede ? `<div class="card" id="nuevo-real-card"><h3>Anotar un coste incurrido</h3>
+    <p class="small muted">Horas de un parte (se valoran con la tarifa vigente ese día) o un importe (factura de material, subcontratación, viajes…).</p>
+    <form id="nuevo-real" class="form-real">
+      <label>Fecha<input class="inp" type="date" id="r-fecha" value="${esc(hoy)}" required></label>
+      <label class="ancho">Actividad<select class="inp" id="r-actividad" required><option value="">Elige la actividad…</option>${acts.map(a => `<option value="${esc(a.id)}">${esc(a.edt)} · ${esc(a.nombre)}</option>`).join('')}</select></label>
+      <label>Tipo<select class="inp" id="r-tipo"><option value="horas">Horas × tarifa</option><option value="importe">Importe</option></select></label>
+      <label>Categoría<select class="inp" id="r-categoria">${CATEGORIAS.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>
+      <label class="solo-horas">Tarifa<select class="inp" id="r-tarifa"><option value="">—</option>${codigos.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>
+      <label class="solo-horas">Horas<input class="inp" type="number" id="r-horas" min="0" step="0.25"></label>
+      <label class="solo-importe" hidden>Importe (€)<input class="inp" type="number" id="r-importe" step="0.01"></label>
+      <label class="ancho">Concepto<input class="inp" id="r-concepto"></label>
+      <label>Referencia<input class="inp" id="r-ref" placeholder="factura, parte…"></label>
+      <div><button class="btn primary" type="submit">Anotar</button></div>
+    </form></div>` : '';
+  const csv = puede ? `<div class="card" id="carga-reales"><h3>Cargar costes incurridos de un CSV</h3>
+    <p class="small muted">Por ejemplo, la exportación de contabilidad o de partes de horas. Separador «;». Cabecera: <span class="mono">${esc(CABECERA_REALES)}</span>. Tipo: horas o importe (vacío: horas si solo hay horas). Categoría: ${CATEGORIAS.join(', ')}. Actividad: el identificador de Planificación. Al volver a cargar, una fila con la misma referencia sustituye a la anterior y las filas sin referencia idénticas a otra ya anotada no se duplican.</p>
+    <div class="row"><input type="file" id="reales-fichero" accept=".csv,text/csv" aria-label="Fichero CSV de costes incurridos"></div>
+    <textarea class="inp mono" id="reales-texto" rows="6" aria-label="Contenido CSV de costes incurridos" placeholder="${esc(CABECERA_REALES)}"></textarea>
+    <div class="row"><button class="btn" id="reales-revisar">Revisar</button></div>${revision ? htmlRevisionReales(revision) : ''}</div>` : '';
+  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-end"><div><h3 style="margin:0">Costes incurridos</h3>
+      <p class="small muted" style="margin:2px 0 0">El coste real (CR) del cuadro resumen es la suma de lo anotado hasta la fecha de corte en actividades de la EDT.</p></div>
+      <div class="kpi" id="cr-total">Incurrido <b>${eur(cr.total)}</b></div></div>
+    <div class="row" style="margin-top:8px"><label class="small" for="filtro-mes">Mes</label><select class="inp" id="filtro-mes" style="width:auto"><option value="">Todos</option>${meses.map(m => `<option${m === filtro ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
+      <span class="small muted">${todas.length} apuntes · ${eur(suma)}${todas.length > MAX_FILAS ? ` · se muestran los ${MAX_FILAS} más recientes` : ''}</span></div>
+    <div class="tablewrap"><table class="t" id="reales"><thead><tr><th>Fecha</th><th>Actividad</th><th>Categoría</th><th>Concepto</th><th>Cantidad</th><th class="num">Importe</th><th>Ref.</th><th>Origen</th><th></th></tr></thead>
+    <tbody>${filas || `<tr><td colspan="9" class="muted">Todavía no hay costes incurridos${puede ? ': anótalos abajo o cárgalos de un CSV' : ''}.</td></tr>`}</tbody></table></div></div>
+    ${form}${csv}`;
+}
+function htmlRevisionReales(r) {
+  const lista = xs => xs.length ? `<ul class="small incidencias">${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  const listos = r.nuevos + r.sustituidos;
+  return `<div id="revision-reales" style="margin-top:10px"><p><b>${r.nuevos}</b> costes nuevos y <b>${r.sustituidos}</b> que sustituyen a otros con la misma referencia${r.repetidos ? `; ${r.repetidos} filas repetidas no se cargan` : ''}.</p>
+    ${lista(r.incidencias.map(i => `Fila ${i.fila}: ${i.texto}`))}${lista(r.sinActividad.length ? [`Actividades que no están en Planificación (se cargan como huérfanas): ${r.sinActividad.join(', ')}`] : [])}
+    ${listos ? '<button class="btn primary" id="reales-aplicar">Aplicar</button>' : ''} <button class="btn" id="reales-descartar">Descartar</button></div>`;
 }

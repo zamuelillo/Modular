@@ -10,7 +10,7 @@ Vértice 2.0 · manual del módulo Costes · [manual general](../manual-usuario.
 
 ## Para qué sirve
 
-Costes lleva el dinero del proyecto sin duplicar la planificación: un **catálogo de tarifas**, el **presupuesto de cada actividad** (horas × tarifa o importe directo) y el **BAC** (presupuesto a la conclusión) de cada nodo. Las fechas, el avance y la estructura los pone Planificación; Costes solo guarda lo económico. El cuadro **Resumen** da el valor planificado, el valor ganado y el earned schedule; lo que depende del coste real llegará cuando se definan los reales.
+Costes lleva el dinero del proyecto sin duplicar la planificación: un **catálogo de tarifas**, el **presupuesto de cada actividad** (horas × tarifa o importe directo) y el **BAC** (presupuesto a la conclusión) de cada nodo. Las fechas, el avance y la estructura los pone Planificación; Costes solo guarda lo económico. Los **costes incurridos** se anotan a mano o se cargan de un CSV. El cuadro **Resumen** da el valor planificado, el valor ganado, el coste real y el earned schedule.
 
 ## La EDT
 
@@ -45,13 +45,22 @@ Se cargan de un CSV (separador `;`), en **Tarifas › Cargar tarifas de un CSV**
 
 Es la vista que se abre al entrar. Todo se calcula contra la **planificación actual** (aún no hay línea base de coste) y a una **fecha de corte** (hoy, o la que elijas):
 
-- **Indicadores**: BAC, **VP** (valor planificado: el BAC de cada actividad repartido por igual en sus días hábiles, de lunes a viernes, hasta el corte), **VG** (valor ganado: BAC × % de avance de la actividad en Planificación), **SV = VG − VP** y **SPI = VG / VP**. Verde desde 0,95, ámbar desde 0,85, rojo por debajo. **CR, CPI, EAC y VAC** aparecen como «pendiente de reales».
-- **Curva S**: VP acumulado, la fecha de corte, el VG y el punto del earned schedule.
+- **Indicadores**: BAC, **VP** (valor planificado: el BAC de cada actividad repartido por igual en sus días hábiles, de lunes a viernes, hasta el corte), **VG** (valor ganado: BAC × % de avance de la actividad en Planificación), **SV = VG − VP**, **SPI = VG / VP**, **CR** (coste real: lo incurrido hasta el corte), **CV = VG − CR**, **CPI = VG / CR**, **TCPI** (eficiencia necesaria en lo que queda para acabar en el BAC), **EAC = BAC / CPI** y **VAC = BAC − EAC**. Verde desde 0,95, ámbar desde 0,85, rojo por debajo. Sin ningún coste incurrido anotado, los de coste salen como «sin costes incurridos».
+- **Curva S**: VP acumulado, CR acumulado hasta el corte, la fecha de corte, el VG y el punto del earned schedule.
 - **Plazo (earned schedule)**: ES (dónde debería estar el VG en la curva, en días hábiles), **SPI(t) = ES / AT** y **SV(t) = ES − AT** en días, fin planificado y **fin previsto**; avance técnico (Planificación) frente a económico (VG / BAC), y avisos (actividades sin presupuesto, líneas incompletas, presupuesto huérfano).
-- **Por producto** (ordenado por BAC) y **por categoría**.
+- **Por producto** (ordenado por BAC, con CR y CPI) y **por categoría** (presupuesto frente a incurrido).
 - **Cierres mensuales**: el Administrador y el Responsable guardan la foto de los indicadores del mes de la fecha de corte (uno por mes; volver a guardarlo lo sustituye). La tabla muestra la tendencia y la vista de productos, la diferencia de VG con el cierre anterior.
 
 Aproximaciones de esta fase: el VP no descuenta festivos ni huecos entre tramos de una actividad (el resumen de Planificación no los publica).
+
+## Incurridos (costes reales)
+
+En **Incurridos**, la lista de costes incurridos (filtrable por mes) y dos formas de añadirlos:
+
+- **A mano**: fecha, actividad, tipo (**horas × tarifa** o **importe**), categoría, concepto y referencia (factura, parte…). Las horas se valoran con la tarifa **vigente el día del coste** (el presupuesto usa la del inicio de la actividad).
+- **Desde un CSV** (exportación de contabilidad o de partes de horas), separador «;», con la cabecera `Fecha;Actividad;Tipo;Categoría;Concepto;Tarifa;Horas;Importe;Referencia`. *Actividad* es el identificador de Planificación; *Tipo* vacío vale horas si solo hay horas; *Categoría* vacía vale mano de obra (horas) u otros (importe). Se revisa antes de aplicarlo. Al volver a cargar, una fila con la **misma referencia sustituye** a la anterior y una sin referencia idéntica a otra ya anotada no se duplica, así que se puede cargar cada mes el fichero acumulado.
+
+El CR solo suma lo anotado en actividades de la EDT; lo de actividades que ya no están en Planificación sale como huérfano, y un coste sin importe (tarifa sin vigencia ese día) se avisa en el cuadro. Las tarifas usadas en costes incurridos cuentan como en uso. La ficha de cada actividad en Presupuesto muestra también lo incurrido.
 
 ## Presupuesto
 

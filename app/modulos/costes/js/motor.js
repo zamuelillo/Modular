@@ -22,9 +22,27 @@ const PARTIDAS_DEMO = {
   'CRUISE-AERO-T2': [H('d5', 'ING-JR', 160, 'Preparación del ensayo'), I('d6', 'subcontratación', 38000, 'Túnel de viento (10 días)'), I('d7', 'viajes', 2400, 'Desplazamientos al túnel')],
   'AERO-FUS-T1': [H('d8', 'ING-SR', 400, 'Diseño estructural'), H('d9', 'ING-JR', 240, 'Planos y cálculo')],
   'AERO-FUS-T2': [H('d10', 'TEC-TALLER', 320, 'Fabricación de utillaje'), I('d11', 'material', 12800, 'Material del utillaje')] };
+/* Costes incurridos de ejemplo (julio a noviembre de 2026): el túnel de viento sale más caro que lo presupuestado, así que
+   el CPI queda algo por debajo de 1 y el EAC por encima del BAC. */
+let nR = 0;
+const RH = (fecha, actividad, tarifa, horas, concepto) => ({ id: 'dr' + ++nR, fecha, actividad, tipo: 'horas', categoria: 'mano de obra', concepto, tarifa, horas, origen: 'csv', ref: `PH-${fecha.slice(2, 4)}${fecha.slice(5, 7)}-${String(nR).padStart(2, '0')}` });
+const RI = (fecha, actividad, categoria, importe, concepto, ref) => ({ id: 'dr' + ++nR, fecha, actividad, tipo: 'importe', categoria, concepto, importe, origen: ref ? 'csv' : 'manual', ...(ref ? { ref } : {}) });
+const MESES_DEMO = ['2026-07-31', '2026-08-31', '2026-09-30', '2026-10-30', '2026-11-30'];
+const REALES_DEMO = [
+  ...MESES_DEMO.map(f => RH(f, 'PORTFOLIO-T1', 'JP', 22, 'Parte de horas')),
+  RH('2026-09-30', 'PORTFOLIO-T1', 'ING-SR', 12, 'Parte de horas'), RH('2026-11-30', 'PORTFOLIO-T1', 'ING-SR', 10, 'Parte de horas'),
+  ...[80, 90, 100, 70].map((h, k) => RH(MESES_DEMO[k], 'CRUISE-AERO-T1', 'ING-SR', h, 'Parte de horas')),
+  RI('2026-07-15', 'CRUISE-AERO-T1', 'otros', 4500, 'Licencias de CFD', 'F-2026-031'),
+  ...[60, 70, 50].map((h, k) => RH(MESES_DEMO[k + 2], 'CRUISE-AERO-T2', 'ING-JR', h, 'Parte de horas')),
+  RI('2026-10-20', 'CRUISE-AERO-T2', 'subcontratación', 43600, 'Túnel de viento (12 días: dos de repetición)', 'F-2026-118'),
+  RI('2026-10-23', 'CRUISE-AERO-T2', 'viajes', 1350, 'Desplazamientos al túnel'), RI('2026-11-06', 'CRUISE-AERO-T2', 'viajes', 1480, 'Desplazamientos al túnel'),
+  ...[90, 110, 120, 80].map((h, k) => RH(MESES_DEMO[k], 'AERO-FUS-T1', 'ING-SR', h, 'Parte de horas')),
+  ...[50, 70, 60, 50].map((h, k) => RH(MESES_DEMO[k], 'AERO-FUS-T1', 'ING-JR', h, 'Parte de horas')),
+  ...[64, 96, 112, 56].map((h, k) => RH(MESES_DEMO[k + 1], 'AERO-FUS-T2', 'TEC-TALLER', h, 'Parte de taller')),
+  RI('2026-08-12', 'AERO-FUS-T2', 'material', 9100, 'Pre-preg y núcleo', 'F-2026-077'), RI('2026-09-18', 'AERO-FUS-T2', 'material', 3400, 'Insertos y adhesivo', 'F-2026-095')];
 export async function sembrarDemo(io, P, usuarios) {
   if ((await estado(io, P)).hay) return false;
-  await guardar(io, P, usuarios[0], d => { d.tarifas = TARIFAS_DEMO.map(t => ({ ...t })); d.partidas = JSON.parse(JSON.stringify(PARTIDAS_DEMO)); });
+  await guardar(io, P, usuarios[0], d => { d.tarifas = TARIFAS_DEMO.map(t => ({ ...t })); d.partidas = JSON.parse(JSON.stringify(PARTIDAS_DEMO)); d.reales = JSON.parse(JSON.stringify(REALES_DEMO)); });
   return true;
 }
 export function comprobarPaquete(por) {

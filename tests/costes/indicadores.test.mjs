@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { diasHabiles, indicadores, cierreDe, CR_PENDIENTE } from '../../app/modulos/costes/js/indicadores.js';
 import { construirEdt } from '../../app/modulos/costes/js/edt.js';
 import { bac } from '../../app/modulos/costes/js/presupuesto.js';
+import { costesReales } from '../../app/modulos/costes/js/reales.js';
 
 // A1: 4-15 ene 2027 (10 días hábiles), 1000 €, 50 %; A2: 11-22 ene (10 días), 2000 €, 0 %; A3 sin presupuesto
 const RES = { formato: 'vertice-pbs-resumen', avance: 30,
@@ -63,4 +64,24 @@ test('cierre mensual: foto de los indicadores con el mes de la fecha de corte', 
   assert.equal(c.mes, '2027-01'); assert.equal(c.corte, '2027-01-13'); assert.equal(c.por, 'DEMO\\ana');
   assert.deepEqual({ bac: c.bac, pv: c.pv, ev: c.ev, spi: c.spi, spit: c.spit }, { bac: 3000, pv: 1400, ev: 500, spi: 0.357, spit: 0.625 });
   assert.deepEqual(c.productos, [{ id: 'P1', nombre: 'Producto', bac: 3000, pv: 1400, ev: 500 }]);
+});
+
+// Con costes incurridos: CR = 400 (A1, 5 ene) + 600 (A2, 12 ene) a 13 ene; 50 € de A2 el 20 ene (posterior al corte)
+const REALES = [{ id: 'r1', fecha: '2027-01-05', actividad: 'A1', tipo: 'importe', categoria: 'mano de obra', concepto: '', importe: 400 },
+  { id: 'r2', fecha: '2027-01-12', actividad: 'A2', tipo: 'importe', categoria: 'material', concepto: '', importe: 600 },
+  { id: 'r3', fecha: '2027-01-20', actividad: 'A2', tipo: 'importe', categoria: 'material', concepto: '', importe: 50 }];
+const conReales = corte => { const e = construirEdt(RES); return indicadores(e, bac(e, PART, []), RES, corte, costesReales(e, REALES, [], corte)); };
+test('indicadores con reales: CR, CV, CPI, EAC, VAC y TCPI', () => {
+  const b = conReales('2027-01-13');
+  assert.deepEqual({ ac: b.ac, cv: b.cv, cpi: b.cpi, eac: b.eac, vac: b.vac, tcpi: b.tcpi }, { ac: 1000, cv: -500, cpi: 0.5, eac: 6000, vac: -3000, tcpi: 1.25 });
+  assert.equal(b.pendiente, null);
+  const s = b.porNodo.get('S1'); assert.deepEqual([s.ac, s.cv, s.cpi], [600, -600, 0]);
+  assert.equal(b.curva[1].ac, 400); assert.equal(b.curva[7].ac, 1000); assert.equal(b.curva[8].ac, null, 'después del corte no se pinta');
+  const c = cierreDe(b, { cuenta: 'x' }, 'ahora');
+  assert.deepEqual({ ac: c.ac, cpi: c.cpi, eac: c.eac }, { ac: 1000, cpi: 0.5, eac: 6000 });
+  assert.equal(c.productos[0].ac, 1000);
+});
+test('indicadores con reales: sin CR a la fecha, el CPI no se calcula', () => {
+  const a = conReales('2027-01-04');
+  assert.equal(a.ac, 0); assert.equal(a.cpi, null); assert.equal(a.eac, null); assert.equal(a.pendiente, null);
 });

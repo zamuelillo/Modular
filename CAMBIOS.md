@@ -5,7 +5,8 @@
 | Tema | Cambio |
 | --- | --- |
 | Costes: aspecto | Cabecera común con el proyecto, el estado y el usuario como en los demás módulos; importes con separador de miles también en cuatro cifras (6.720,00 €); en el móvil el BAC queda siempre a la vista |
-| Costes: cuadro resumen | Nueva vista **Resumen** (la inicial) para control de costes a una fecha de corte: BAC, valor planificado (BAC repartido en días hábiles), valor ganado (BAC × avance de Planificación), SV y SPI; curva S; earned schedule con SPI(t), SV(t) y fin previsto; avance técnico frente a económico; reparto por producto y por categoría; cierres mensuales con su tendencia. CR, CPI, EAC y VAC, pendientes de los reales. Es independiente del resumen para Dirección |
+| Costes: cuadro resumen | Nueva vista **Resumen** (la inicial) para control de costes a una fecha de corte: BAC, valor planificado (BAC repartido en días hábiles), valor ganado (BAC × avance de Planificación), SV y SPI; curva S; earned schedule con SPI(t), SV(t) y fin previsto; avance técnico frente a económico; reparto por producto y por categoría; cierres mensuales con su tendencia. Es independiente del resumen para Dirección |
+| Costes: costes incurridos | Nueva vista **Incurridos**: costes reales a mano o desde un CSV (Fecha;Actividad;Tipo;Categoría;Concepto;Tarifa;Horas;Importe;Referencia) con revisión antes de aplicar. Las horas se valoran con la tarifa vigente el día del coste; volver a cargar una referencia la sustituye y las filas idénticas sin referencia no se duplican. El cuadro calcula con ellos CR, CV, CPI, TCPI, EAC y VAC, pinta el CR acumulado en la curva S y lo desglosa por producto y por categoría; los cierres mensuales guardan CR, CPI y EAC |
 
 ## 2.0.21 · 6 de diciembre de 2026
 

@@ -1,7 +1,7 @@
 /* API de Costes (para su propia página y, en lo que se publica, para los demás módulos).
    costes/costes.json: documento único con bloqueo y revisión
      { formato: 'vertice-costes', version: 1, revision, ajustes: { moneda, cierre, cifrado, resumenDireccion },
-       tarifas: [Tarifa], partidas: { [idActividad]: [Linea] }, cierres: [Cierre mensual, ver js/indicadores.js] }
+       tarifas: [Tarifa], partidas: { [idActividad]: [Linea] }, reales: [Real, ver js/reales.js], cierres: [Cierre mensual, ver js/indicadores.js] }
    Con ajustes.cifrado, el fichero es un sobre cifrado (js/cifrado.js) con la revisión en claro, y hace falta la frase de
    paso para leerlo y guardarlo. Al activar el cifrado o cambiar la frase se borran las copias anteriores del historial
    (estaban en claro o con la frase anterior).
@@ -18,8 +18,8 @@ const dir = P => carpetaDatos(P, 'costes');
 export const rutaDocumento = P => dir(P) + '/' + F;
 const error = (code, msg) => Object.assign(new Error(msg), { code });
 export const documentoVacio = () => ({ formato: FORMATO, version: 1, revision: 0,
-  ajustes: { moneda: 'EUR', cierre: 'mensual', cifrado: false, resumenDireccion: false }, tarifas: [], partidas: {}, cierres: [] });
-const completar = d => { const v = documentoVacio(); return { ...v, ...d, ajustes: { ...v.ajustes, ...(d.ajustes || {}) }, tarifas: d.tarifas || [], partidas: d.partidas || {}, cierres: d.cierres || [] }; };
+  ajustes: { moneda: 'EUR', cierre: 'mensual', cifrado: false, resumenDireccion: false }, tarifas: [], partidas: {}, reales: [], cierres: [] });
+const completar = d => { const v = documentoVacio(); return { ...v, ...d, ajustes: { ...v.ajustes, ...(d.ajustes || {}) }, tarifas: d.tarifas || [], partidas: d.partidas || {}, reales: d.reales || [], cierres: d.cierres || [] }; };
 
 // ---------------------------------------------------------------- resumen para los demás módulos (Dirección)
 export { FORMATO_RESUMEN };

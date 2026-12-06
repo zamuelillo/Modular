@@ -637,7 +637,8 @@ Costes lleva el dinero sin duplicar la planificación: un catálogo de tarifas (
 - **Presupuesto huérfano**: si una actividad desaparece de Planificación, su presupuesto se conserva aparte para reasignarlo o borrarlo.
 - **Cifrado opcional** del fichero de costes con una frase de paso, en Ajustes (si se olvida la frase, los datos no se recuperan).
 - **Resumen para Dirección** (`costes/resumen.json`): solo totales; con el fichero cifrado, «reservado» salvo que el Administrador lo permita.
-- **Resumen** (vista inicial): cuadro de control de costes a una fecha de corte con BAC, valor planificado y ganado, SV, SPI, curva S, earned schedule (SPI(t), SV(t), fin previsto), reparto por producto y categoría, y cierres mensuales. Lo que depende del coste real (CR, CPI, EAC) queda pendiente de los reales.
+- **Resumen** (vista inicial): cuadro de control de costes a una fecha de corte con BAC, valor planificado y ganado, coste real, SV, SPI, CV, CPI, EAC y VAC, curva S, earned schedule (SPI(t), SV(t), fin previsto), reparto por producto y categoría, y cierres mensuales.
+- **Incurridos**: costes reales a mano o desde un CSV (`Fecha;Actividad;Tipo;Categoría;Concepto;Tarifa;Horas;Importe;Referencia`); las horas se valoran con la tarifa vigente el día del coste y volver a cargar una referencia la sustituye.
 
 Detalle en el [manual de Costes](manuales/costes.md).
 
