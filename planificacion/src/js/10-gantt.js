@@ -96,21 +96,20 @@
                 + (now > t0 && now < t1 ? `<div class="absolute top-0 bottom-0 w-px bg-red-500/70" style="left:${pos(now)}%" title="Hoy"></div>` : '');
             const rowOf = {};
             rows.forEach((x, n) => { if (x.i) rowOf[x.i.id] = n; else hitosDe(x.n).forEach(i => { rowOf[i.id] = n; }); });
-            let lines = '';
-            sItems.filter(i => i.id in rowOf).forEach(i => { const x = { i }, n = rowOf[i.id]; (i.pred || []).forEach(p => {
-                const q = sch.res[p.id];
-                if (!q || !(p.id in rowOf)) return;
-                // Sale del extremo de la predecesora (o de su tramo `de`) que marca el tipo y llega al de la sucesora (o de su tramo `a`):
-                // en codo; si el destino queda «detrás» del origen, rodea por el borde de la fila de destino.
-                const r = sch.res[x.i.id], t = tipoDep(p), sale = desdeInicio(t) ? 'inicio' : 'fin', llega = alFin(t) ? 'fin' : 'inicio';
-                const src = (p.de && (q.tramos || []).find(z => z.id === p.de)) || q, dst = (p.a && (r.tramos || []).find(z => z.id === p.a)) || r;
-                const y1 = rowOf[p.id] * RH + RH / 2, y2 = n * RH + RH / 2, x1 = pos(sale === 'inicio' ? src.s : src.e), x2 = pos(llega === 'inicio' ? dst.s : dst.e);
-                const col = q.crit && r.crit ? 'rgb(var(--c-red-500))' : 'rgb(var(--c-slate-500))', L = (a, b, c, d) => `<line x1="${a}%" y1="${b}" x2="${c}%" y2="${d}" style="stroke:${col}" stroke-width="1.2"/>`;
-                const directo = llega === 'inicio' ? x2 >= x1 : x2 <= x1, yb = y2 + (y1 < y2 ? -RH / 2 : RH / 2);
-                lines += `<g data-dep="${esc(p.id)}>${esc(x.i.id)}" data-tipo="${t}" data-sale="${sale}" data-llega="${llega}">`
-                    + (directo ? L(x1, y1, x1, y2) + L(x1, y2, x2, y2) : L(x1, y1, x1, yb) + L(x1, yb, x2, yb) + L(x2, yb, x2, y2))
-                    + `<circle cx="${x2}%" cy="${y2}" r="2.5" style="fill:${col}"/></g>`;
-            }); });
+            // Dependencias: aquí solo los datos (extremos en % del calendario y alturas en px); pintarLineas() las dibuja en píxeles tras
+            // pintar el Gantt, para que salgan y lleguen por fuera de los extremos (8 px) en cualquier escala y ancho.
+            const deps = [];
+            sItems.filter(i => i.id in rowOf).forEach(i => (i.pred || []).forEach(p => {
+                const q = sch.res[p.id], qi = sItems.find(x => x.id === p.id);
+                if (!q || !qi || !(p.id in rowOf)) return;
+                // Sale del extremo de la predecesora (o de su tramo `de`) que marca el tipo y llega al de la sucesora (o de su tramo `a`)
+                const r = sch.res[i.id], t = tipoDep(p), sale = desdeInicio(t) ? 'inicio' : 'fin', llega = alFin(t) ? 'fin' : 'inicio';
+                const tq = p.de && (q.tramos || []).find(z => z.id === p.de), ti = p.a && (r.tramos || []).find(z => z.id === p.a), src = tq || q, dst = ti || r;
+                const yb = it => it.type === 'ms' ? (LB ? 9 : 16) : (LB ? 12 : 16), m = it => it.type === 'ms' ? (LB ? 7 : 8.5) : 0;   // centro de la barra o del rombo; medio rombo
+                const lag = +p.lag || 0, nom = (it, tr) => `«${it.name}»${tr ? ` (${tr.nombre})` : ''}`;
+                deps.push({ k: p.id + '>' + i.id, t, sale, llega, crit: !!(q.crit && r.crit), x1: pos(sale === 'inicio' ? src.s : src.e), x2: pos(llega === 'inicio' ? dst.s : dst.e), m1: m(qi), m2: m(i),
+                    y1: rowOf[p.id] * RH + yb(qi), y2: rowOf[i.id] * RH + yb(i), fy: rowOf[i.id] * RH, txt: `${t} · ${nom(qi, tq)} → ${nom(i, ti)}${lag ? ` · desfase ${lag > 0 ? '+' : '−'}${Math.abs(lag)} d háb.` : ''}` });
+            }));
             // % de avance al final de la parte completada de la barra (solo si es mayor que cero)
             const pctLbl = (left, width, pr) => {
                 if (!(pr > 0) || width < 3) return '';   // barras muy cortas: el % ya figura en el tooltip
@@ -192,8 +191,8 @@
                         <div class="relative flex h-6 text-[10px] text-slate-500"><div class="shrink-0 sticky left-0 z-10 bg-slate-900 text-xs" style="width:${lw}ch">${LB ? '<span class="absolute right-2 bottom-1 text-[10px] text-slate-500" title="Retraso del fin respecto a la línea base, en días hábiles">Desvío</span>' : ''}</div><div class="relative flex-1">${ticks.map((t, n) => n % k ? '' : `<span class="absolute whitespace-nowrap ${t.fuerte ? 'text-slate-300 font-bold' : ''}" style="left:${pos(t.t)}%;padding-left:2px">${t.l}</span>`).join('')}</div></div>
                         <div class="relative">
                             <div class="absolute inset-y-0 right-0 pointer-events-none" style="left:${lw}ch">${grid}</div>
-                            <svg class="absolute pointer-events-none" style="left:${lw}ch;top:0;height:${rows.length * RH}px;width:calc(100% - ${lw}ch)">${lines}</svg>
                             ${body}
+                            <svg data-lineas="${esc(JSON.stringify(deps))}" data-rh="${RH}" class="absolute" style="left:${lw}ch;top:0;height:${rows.length * RH}px;width:calc(100% - ${lw}ch);z-index:5;pointer-events:none;overflow:visible"></svg>
                         </div>
                     </div>
                 </div>
@@ -211,6 +210,7 @@
             const el = document.getElementById('plan-container');
             if (!el) return;
             el.innerHTML = `<div class="flex flex-wrap items-center gap-2 mb-4"><h2 class="text-xl font-bold text-white mr-2">Planificación · todos los nodos</h2>${helpBtn('planificacion')}</div>` + planHTML(null);
+            pintarLineas();
         }
         // Gantt del nodo = planificación del nodo y de todo lo que cuelga de él
         function showNodePlan(id) {
@@ -222,8 +222,34 @@
             box.className = 'h-full';
             box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3 mb-4"><div><div class="text-cyan-500 text-xs font-bold tracking-widest uppercase">Gantt y planificación</div><h2 class="text-xl font-bold text-white">${esc(n.name)}</h2></div>
                 <button onclick="renderDashboard('${esc(id)}')" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-400 text-xs font-bold px-3 py-2 rounded">← VOLVER AL DETALLE</button></div>` + planHTML(id);
+            pintarLineas();
         }
         function showGantt(id) { showNodePlan(id); }
+        // Dibuja las dependencias en píxeles: un tramo corto (8 px) hacia fuera del extremo de salida, codo, y entrada en horizontal
+        // con la punta de la flecha en el extremo de llegada (en un hito, en el borde del rombo). Si el destino queda detrás, rodea
+        // por el borde entre filas. Al pasar el ratón se resalta y su título dice tipo, actividades y desfase.
+        function pintarLineas() {
+            document.querySelectorAll('svg[data-lineas]').forEach(svg => {
+                let deps; try { deps = JSON.parse(svg.dataset.lineas || '[]'); } catch (e) { return; }
+                // Encima exactamente del calendario de las filas (no con unidades ch: dependen del tamaño de letra)
+                const caja = svg.parentElement.getBoundingClientRect(), cal = svg.parentElement.querySelector('[data-tn]');
+                if (cal) { const c = cal.getBoundingClientRect(); svg.style.left = (c.left - caja.left) + 'px'; svg.style.width = c.width + 'px'; }
+                const W = svg.getBoundingClientRect().width, RH = +svg.dataset.rh || 32, S = 8, f = n => Math.round(n * 10) / 10;
+                svg.innerHTML = deps.map(d => {
+                    const d1 = d.sale === 'inicio' ? -1 : 1, e2 = d.llega === 'inicio' ? -1 : 1;   // lado por el que sale; lado por el que llega
+                    const x1 = d.x1 / 100 * W + d1 * d.m1, x2 = d.x2 / 100 * W + e2 * d.m2, a = x1 + d1 * S, b = x2 + e2 * S;
+                    const directo = e2 < 0 ? a <= b : a >= b, yb = d.y1 < d.y2 ? d.fy : d.fy + RH;
+                    const pts = directo ? [[x1, d.y1], [a, d.y1], [a, d.y2], [x2, d.y2]] : [[x1, d.y1], [a, d.y1], [a, yb], [b, yb], [b, d.y2], [x2, d.y2]];
+                    const P = l => l.map(([x, y]) => f(x) + ',' + f(y)).join(' '), toque = pts.map(p => p.slice()); toque[0][0] += d1 * 4; toque[toque.length - 1][0] += e2 * 4;
+                    const col = d.crit ? 'rgb(var(--c-red-500))' : 'rgb(var(--c-slate-500))';
+                    return `<g data-dep="${esc(d.k)}" data-tipo="${d.t}" data-sale="${d.sale}" data-llega="${d.llega}" class="dep" style="--dep:${col}"><title>${esc(d.txt)}</title>`
+                        + `<polyline points="${P(toque)}" fill="none" stroke="transparent" stroke-width="7" style="pointer-events:stroke"/>`
+                        + `<polyline class="dep-l" points="${P(pts)}" fill="none" stroke-width="1.2"/>`
+                        + `<polygon class="dep-f" points="${P([[x2, d.y2], [x2 + e2 * 6, d.y2 - 3.5], [x2 + e2 * 6, d.y2 + 3.5]])}"/></g>`;
+                }).join('');
+            });
+        }
+        window.addEventListener('resize', () => { clearTimeout(window.__lineasT); window.__lineasT = setTimeout(pintarLineas, 120); });
         function showCritical(scopeId) {
             const gp = gplan(), sch = schedule(gp), ids = new Set((scopeId && globalNodes[scopeId] ? allNodes(globalNodes[scopeId]) : treeRoots.flatMap(allNodes)).map(n => n.id));
             const list = gp.items.filter(i => ids.has(i.nodeId) && sch.res[i.id].crit).sort((a, b) => sch.res[a.id].es - sch.res[b.id].es);

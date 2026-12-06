@@ -507,8 +507,8 @@ test('los hitos no tienen fila propia: el rombo va en la fila de su nodo, y las 
   const r = await ev(() => {
     nodeItems('C2').push({ id: 'H9', nodeId: 'C2', type: 'ms', name: 'Kick-off', start: '', dur: 0, pred: [{ id: 'C2-T1', lag: 0 }], res: [], pr: 0, w: 1 }); commitTaskEdits();
     openPlan(); ganttOf = treeRoots[0].id; refreshPlanView();
-    const filas = [...document.querySelectorAll('[data-fila]')].map(f => f.dataset.fila), k = filas.indexOf('n:C2'), c = document.querySelector('[data-dep="C2-T1>H9"] circle');
-    return [filas.includes('a:H9'), !!document.querySelector('[data-fila="n:C2"] [data-hito="H9"]'), !!document.querySelector(`[data-fila="n:P1"] [data-hito="${globalNodes.P1.milestones[0].id}"]`), document.querySelectorAll('[data-msdrag="pbs"]').length, c && +c.getAttribute('cy') === k * 32 + 16];
+    const filas = [...document.querySelectorAll('[data-fila]')].map(f => f.dataset.fila), k = filas.indexOf('n:C2'), c = document.querySelector('[data-dep="C2-T1>H9"] .dep-f');
+    return [filas.includes('a:H9'), !!document.querySelector('[data-fila="n:C2"] [data-hito="H9"]'), !!document.querySelector(`[data-fila="n:P1"] [data-hito="${globalNodes.P1.milestones[0].id}"]`), document.querySelectorAll('[data-msdrag="pbs"]').length, c && Math.abs(+c.getAttribute('points').split(/[ ,]/)[1] - (k * 32 + 16)) < 1];
   });
   assert.deepEqual(r, [false, true, true, 0, true]);
 });
@@ -560,4 +560,70 @@ test('la vista del nodo tiene la ficha de cada hito', async () => {
   await fresh();
   const r = await ev(() => { if (editMode) toggleMode(); goNode('P1'); const id = globalNodes.P1.milestones[0].id; return [!!document.querySelector(`[data-ficha="${id}"]`), document.body.textContent.split('Hito final').length > 1]; });
   assert.deepEqual(r, [true, true]);
+});
+
+// ---------- 2.0.20: las líneas salen y llegan por fuera de los extremos, con flecha, y se resaltan al pasar el ratón
+/* Geometría de una dependencia, relativa al SVG: puntos de la línea, punta de la flecha y base, y bordes de las barras. */
+const geo = (k, de, a) => ev(([k, de, a]) => {
+  const s = document.querySelector('svg[data-lineas]').getBoundingClientRect(), g = document.querySelector(`[data-dep="${k}"]`); if (!g) return null;
+  const pts = g.querySelector('.dep-l').getAttribute('points').trim().split(/\s+/).map(p => p.split(',').map(Number));
+  const fl = g.querySelector('.dep-f').getAttribute('points').trim().split(/\s+/).map(p => p.split(',').map(Number));
+  const caja = sel => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left - s.left, r: r.right - s.left, cx: r.left + r.width / 2 - s.left, cy: r.top + r.height / 2 - s.top }; };
+  return { pts, punta: fl[0], base: (fl[1][0] + fl[2][0]) / 2, de: caja(de), a: caja(a), titulo: (g.querySelector('title') || {}).textContent };
+}, [k, de, a]);
+const cerca = (x, y, t = 1.5) => Math.abs(x - y) <= t;
+test('FI: la línea sale por la derecha del fin, por fuera de la barra, y entra con flecha en el inicio', async () => {
+  await fresh();
+  await ev(() => { planItems().find(i => i.id === 'C2-T1').pred = [{ id: 'C1-T2', lag: 0 }]; openPlan(); ganttOf = treeRoots[0].id; refreshPlanView(); });
+  const g = await geo('C1-T2>C2-T1', '[data-fila="a:C1-T2"] [data-drag="move"]', '[data-fila="a:C2-T1"] [data-drag="move"]');
+  assert.ok(cerca(g.pts[0][0], g.de.r) && cerca(g.pts[0][1], g.de.cy), 'sale del borde derecho, a media altura de la barra');
+  assert.ok(cerca(g.pts[1][0], g.de.r + 8) && cerca(g.pts[1][1], g.de.cy), 'primero 8 px en horizontal, hacia fuera');
+  assert.ok(cerca(g.punta[0], g.a.l) && cerca(g.punta[1], g.a.cy), 'la punta toca el inicio de la sucesora');
+  assert.ok(g.base < g.punta[0], 'la flecha apunta a la derecha');
+});
+test('FF e II: salen y llegan por el lado de su extremo, y la flecha apunta hacia él', async () => {
+  await fresh();
+  await ev(() => { planItems().find(i => i.id === 'C2-T1').pred = [{ id: 'C1-T1', lag: 0, tipo: 'FF' }, { id: 'C1-T2', lag: 0, tipo: 'II' }]; openPlan(); ganttOf = treeRoots[0].id; refreshPlanView(); });
+  const ff = await geo('C1-T1>C2-T1', '[data-fila="a:C1-T1"] [data-drag="move"]', '[data-fila="a:C2-T1"] [data-drag="move"]');
+  assert.ok(cerca(ff.pts[0][0], ff.de.r) && cerca(ff.pts[1][0], ff.de.r + 8), 'FF sale por la derecha');
+  assert.ok(cerca(ff.punta[0], ff.a.r) && ff.base > ff.punta[0], 'FF llega al fin con la flecha hacia la izquierda');
+  const ii = await geo('C1-T2>C2-T1', '[data-fila="a:C1-T2"] [data-drag="move"]', '[data-fila="a:C2-T1"] [data-drag="move"]');
+  assert.ok(cerca(ii.pts[0][0], ii.de.l) && cerca(ii.pts[1][0], ii.de.l - 8), 'II sale por la izquierda');
+  assert.ok(cerca(ii.punta[0], ii.a.l) && ii.base < ii.punta[0], 'II llega al inicio con la flecha hacia la derecha');
+});
+test('si la sucesora empieza antes del fin, la línea rodea por el borde entre filas sin cruzar la barra de origen', async () => {
+  await fresh();
+  await ev(() => { const it = planItems().find(i => i.id === 'C2-T1'); it.start = '2027-01-04'; it.pred = [{ id: 'C1-T1', lag: -5 }]; openPlan(); ganttOf = treeRoots[0].id; refreshPlanView(); });
+  const g = await geo('C1-T1>C2-T1', '[data-fila="a:C1-T1"] [data-drag="move"]', '[data-fila="a:C2-T1"] [data-drag="move"]');
+  const filas = await ev(() => { const s = document.querySelector('svg[data-lineas]').getBoundingClientRect().top; return [...document.querySelectorAll('[data-fila]')].map(f => f.getBoundingClientRect().top - s); });
+  assert.equal(g.pts.length, 6);
+  assert.ok(filas.some(y => cerca(g.pts[2][1], y)), 'el tramo horizontal de vuelta va por el borde de una fila');
+  assert.ok(cerca(g.punta[0], g.a.l) && g.base < g.punta[0]);
+});
+test('con línea base, la línea va a media altura de la barra actual (mitad superior)', async () => {
+  await fresh();
+  await ev(() => { planItems().find(i => i.id === 'C2-T1').pred = [{ id: 'C1-T2', lag: 0 }]; openPlan(); ganttOf = treeRoots[0].id; elegirLineaBase(guardarLineaBase('LB')); });
+  const g = await geo('C1-T2>C2-T1', '[data-fila="a:C1-T2"] [data-drag="move"]', '[data-fila="a:C2-T1"] [data-drag="move"]');
+  assert.ok(cerca(g.pts[0][1], g.de.cy) && cerca(g.punta[1], g.a.cy));
+});
+test('a un hito: la flecha llega al borde del rombo, no a su centro', async () => {
+  await fresh();
+  await ev(() => { nodeItems('C2').push({ id: 'H9', nodeId: 'C2', type: 'ms', name: 'Kick-off', start: '', dur: 0, pred: [{ id: 'C2-T1', lag: 0 }], res: [], pr: 0, w: 1 }); commitTaskEdits(); openPlan(); ganttOf = treeRoots[0].id; refreshPlanView(); });
+  const g = await geo('C2-T1>H9', '[data-fila="a:C2-T1"] [data-drag="move"]', '[data-hito="H9"]');
+  const d = g.a.cx - g.punta[0];
+  assert.ok(d > 5 && d < 10, 'a la izquierda del centro del rombo: ' + d);
+  assert.ok(cerca(g.punta[1], g.a.cy));
+});
+test('al pasar el ratón la línea se resalta y dice tipo, actividades y desfase', async () => {
+  await fresh();
+  await ev(() => { planItems().find(i => i.id === 'C2-T1').pred = [{ id: 'C1-T2', lag: 2 }]; openPlan(); ganttOf = treeRoots[0].id; refreshPlanView(); });
+  const g = await geo('C1-T2>C2-T1', '[data-fila="a:C1-T2"] [data-drag="move"]', '[data-fila="a:C2-T1"] [data-drag="move"]');
+  assert.match(g.titulo, /^FI · «Fabricación» → «Pruebas» · desfase \+2 d háb\./);
+  const color = () => ev(() => getComputedStyle(document.querySelector('[data-dep="C1-T2>C2-T1"] .dep-l')).stroke);
+  const antes = await color();
+  const box = await ev(() => { const s = document.querySelector('svg[data-lineas]').getBoundingClientRect(); const p = document.querySelector('[data-dep="C1-T2>C2-T1"] .dep-l').getAttribute('points').trim().split(/\s+/).map(q => q.split(',').map(Number)); return { x: s.left + p[2][0], y: s.top + (p[1][1] + p[2][1]) / 2 }; });
+  await page.mouse.move(box.x, box.y);
+  const durante = await color();
+  await page.mouse.move(5, 5);
+  assert.notEqual(antes, durante);
 });

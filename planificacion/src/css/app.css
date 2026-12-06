@@ -35,3 +35,7 @@
         .manual th, .manual td { border: 1px solid rgb(var(--c-slate-700)); padding: .3rem .5rem; text-align: left; vertical-align: top; }
         .manual th { background: rgb(var(--c-slate-800)); color: rgb(var(--c-slate-100)); }
 [data-fila].drop-antes{box-shadow:inset 0 2px 0 #22d3ee}[data-fila].drop-despues{box-shadow:inset 0 -2px 0 #22d3ee}[data-fila].drop-dentro{outline:1px solid #22d3ee;outline-offset:-1px}
+
+/* Dependencias del Gantt (2.0.20): color por línea; resaltado al pasar el ratón */
+svg[data-lineas] .dep-l{stroke:var(--dep)}svg[data-lineas] .dep-f{fill:var(--dep)}
+svg[data-lineas] g.dep:hover .dep-l{stroke:rgb(var(--c-cyan-400));stroke-width:2.2}svg[data-lineas] g.dep:hover .dep-f{fill:rgb(var(--c-cyan-400))}
