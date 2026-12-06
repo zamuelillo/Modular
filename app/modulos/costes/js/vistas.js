@@ -2,6 +2,8 @@
 import { CABECERA, UNIDADES, vigenteEn } from './tarifas.js';
 import { CATEGORIAS } from './presupuesto.js';
 import { CABECERA_REALES } from './reales.js';
+import { PERFILES } from './reparto.js';
+const NOMBRE_PERFIL = { uniforme: 'Uniforme', inicio: 'Al inicio', fin: 'Al final', fecha: 'En una fecha' };
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const FMT = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });   // 6.720,00 € (es-ES no agrupa 4 cifras por defecto)
@@ -53,8 +55,10 @@ export function htmlActividad({ act, res, tarifas, puede, real = null }) {
     <td>${l.tipo === 'horas' ? 'Horas × tarifa' : 'Importe'}</td><td>${sel('categoria', l.categoria, CATEGORIAS, 'Categoría')}</td>
     <td><input class="inp" data-c="concepto" value="${esc(l.concepto || '')}" aria-label="Concepto" ${puede ? '' : 'disabled'}></td>
     <td>${l.tipo === 'horas' ? `${sel('tarifa', l.tarifa, ['', ...codigos], 'Tarifa')} <input class="inp" data-c="horas" type="number" min="0" step="0.5" value="${esc(l.horas ?? '')}" aria-label="Horas" style="width:90px" ${puede ? '' : 'disabled'}> h`
-      : `<input class="inp" data-c="importe" type="number" min="0" step="0.01" value="${esc(l.importe ?? '')}" aria-label="Importe en euros" style="width:130px" ${puede ? '' : 'disabled'}> €`}</td>
-    <td class="num">${eur(l.importe === undefined ? null : l.importe)}${l.incidencia ? `<div class="small aviso">${esc(l.incidencia)}</div>` : ''}</td>
+      : `<input class="inp" data-c="importe" type="number" min="0" step="0.01" value="${esc(('entrada' in l ? l.entrada : l.importe) ?? '')}" aria-label="Importe en euros" style="width:130px" ${puede ? '' : 'disabled'}> €
+        <div class="reparto"><select class="inp" data-c="perfil" aria-label="Reparto en el tiempo" ${puede ? '' : 'disabled'}>${PERFILES.map(p => `<option value="${p}"${p === (l.perfil || 'uniforme') ? ' selected' : ''}>${NOMBRE_PERFIL[p]}</option>`).join('')}</select>
+        <input class="inp" type="date" data-c="fechaReparto" value="${esc(l.fechaReparto || '')}" aria-label="Fecha del reparto" ${l.perfil === 'fecha' ? '' : 'hidden'} ${puede ? '' : 'disabled'}></div>`}</td>
+    <td class="num">${eur(l.importe === undefined ? null : l.importe)}${l.incidencia ? `<div class="small aviso">${esc(l.incidencia)}</div>` : ''}${l.nota ? `<div class="small muted">${esc(l.nota)}</div>` : ''}</td>
     <td>${puede ? `<button class="btn sm" data-quitar="${esc(l.id)}" aria-label="Quitar línea">✕</button>` : ''}</td></tr>`;
   return `<div class="scrim" id="ventana"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="v-tit" style="width:min(1000px,100%)">
     <h3 id="v-tit" style="margin:0"><span class="mono">${esc(act.edt)}</span> · ${esc(act.nombre)}</h3>
@@ -185,6 +189,10 @@ export function htmlResumen({ ind, edt, cierres, puede, corte, coh = null }) {
   <div class="card"><h3>Por categoría</h3><div id="categorias">
       ${ind.porCategoria.map(c => `<div class="barra" data-cat="${esc(c.categoria)}"><span>${esc(c.categoria)}</span><div class="pistas"><div><i style="width:${(100 * c.importe / maxBarra).toFixed(1)}%"></i></div>${cr ? `<div><i class="cr" style="width:${(100 * crDe(c.categoria) / maxBarra).toFixed(1)}%"></i></div>` : ''}</div><b>${eur(c.importe)}${crCat(c.categoria)}</b></div>`).join('') || '<p class="muted small">Sin líneas con importe.</p>'}
   </div></div>
+  <div class="card"><h3>Por meses</h3>
+    ${ind.meses.length ? `<div class="tablewrap"><table class="t" id="meses"><thead><tr><th>Mes</th><th class="num">VP del mes</th><th class="num">VP acumulado</th><th class="num">CR del mes</th><th class="num">CR acumulado</th></tr></thead><tbody>
+      ${ind.meses.map(m => `<tr data-mes="${esc(m.mes)}"${m.mes === corte.slice(0, 7) ? ' class="mes-corte"' : ''}><td><b>${esc(m.mes)}</b></td><td class="num">${eur(m.pv)}</td><td class="num">${eur(m.pvAcum)}</td><td class="num">${m.mes > corte.slice(0, 7) ? '<span class="muted">—</span>' : eur(m.ac)}</td><td class="num">${m.mes > corte.slice(0, 7) ? '<span class="muted">—</span>' : eur(m.acAcum)}</td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="small muted" id="meses">Sin presupuesto repartido en el tiempo.</p>'}</div>
   <div class="card"><h3>Cierres mensuales</h3>
     ${cierres.length ? `<div class="tablewrap"><table class="t" id="cierres"><thead><tr><th>Mes</th><th>Corte</th><th>Línea base</th><th class="num">BAC</th><th class="num">VP</th><th class="num">VG</th><th class="num">CR</th><th class="num">SPI</th><th class="num">CPI</th><th class="num">SPI(t)</th><th>Fin previsto</th><th class="num">Técnico</th><th class="num">Económico</th></tr></thead><tbody>
       ${cierres.slice().reverse().map(c => `<tr data-mes="${esc(c.mes)}"><td><b>${esc(c.mes)}</b></td><td>${esc(c.corte)}</td><td class="small">${esc(c.lineaBaseNombre || '—')}</td><td class="num">${eur(c.bac)}</td><td class="num">${eur(c.pv)}</td><td class="num">${eur(c.ev)}</td><td class="num">${eur(c.ac ?? null)}</td><td class="num ${indice(c.spi)}">${f3(c.spi)}</td><td class="num ${indice(c.cpi)}">${f3(c.cpi ?? null)}</td><td class="num ${indice(c.spit)}">${f3(c.spit)}</td><td>${esc(c.finPrevisto || '—')}</td><td class="num">${p100(c.avanceTecnico)}</td><td class="num">${p100(c.avanceEconomico)}</td></tr>`).join('')}

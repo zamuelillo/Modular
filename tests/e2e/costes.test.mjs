@@ -175,3 +175,30 @@ test('Costes: el Responsable fija la línea base; borrarla es del Administrador'
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Costes: perfil de reparto de una línea y tabla por meses', { timeout: 180000 }, async () => {
+  const page = await pagina(E);
+  page.on('dialog', d => d.accept());
+  await page.modulo(3, 4000); await page.waitForTimeout(2500);
+  await page.ir('modulos/costes/index.html'); await page.waitForSelector('#cuadro', { timeout: 20000 });
+  await page.click('[data-vista="presupuesto"]'); await page.waitForSelector('#edt');
+  if (await page.locator('[data-usar-lb=""]').count()) { await page.click('[data-usar-lb=""]'); await page.waitForSelector('#tabla-lb tr.activa', { state: 'detached' }); }
+  await page.click('[data-vista="resumen"]'); await page.waitForSelector('#meses');
+  await page.fill('#corte', '2026-09-30'); await page.locator('#corte').dispatchEvent('change'); await page.waitForTimeout(300);
+  const vpSep = async () => euros(await page.locator('#meses tr[data-mes="2026-09"] td').nth(1).innerText());
+  assert.ok(await page.locator('#meses tr[data-mes]').count() >= 3, 'varios meses');
+  const antes = await vpSep();
+  await page.click('[data-vista="presupuesto"]'); await page.waitForSelector('#edt');
+  await page.locator('tr.act[data-act="AERO-FUS-T3"] [data-abrir]').click();
+  await page.locator('[data-nueva="importe"]').click();
+  const ult = () => page.locator('#lineas tr[data-linea]').last();
+  await ult().locator('[data-c="importe"]').fill('3000'); await ult().locator('[data-c="importe"]').dispatchEvent('change'); await page.waitForTimeout(150);   // la ventana se repinta tras cada cambio
+  await ult().locator('[data-c="perfil"]').selectOption('fecha'); await ult().locator('[data-c="perfil"]').dispatchEvent('change'); await page.waitForTimeout(150);   // la ventana se repinta tras cada cambio
+  await ult().locator('[data-c="fechaReparto"]').waitFor({ state: 'visible' });
+  await ult().locator('[data-c="fechaReparto"]').fill('2026-09-15'); await ult().locator('[data-c="fechaReparto"]').dispatchEvent('change'); await page.waitForTimeout(150);   // la ventana se repinta tras cada cambio
+  await page.locator('[data-guardar-lineas]').click(); await page.waitForSelector('#ventana', { state: 'detached' });
+  await page.click('[data-vista="resumen"]'); await page.waitForSelector('#meses');
+  assert.equal(Math.round((await vpSep() - antes) * 100) / 100, 3000, 'los 3.000 € caen en septiembre');
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

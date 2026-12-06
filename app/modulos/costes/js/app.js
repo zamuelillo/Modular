@@ -114,7 +114,7 @@ function abrirActividad(id) { X.abierta = id; X.borrador = JSON.parse(JSON.strin
 function pintarActividad() {
   $('#ventana')?.remove();
   const act = X.edt.porActividad.get(X.abierta); if (!act) { X.abierta = null; return; }
-  const lab = laborableEn(X.resPlan?.calendario), lineas = X.borrador.map(l => ({ ...l, ...importeLinea(l, X.doc.tarifas, act, lab) }));
+  const lab = laborableEn(X.resPlan?.calendario), lineas = X.borrador.map(l => ({ ...l, ...(l.tipo === 'importe' ? { entrada: l.importe } : {}), ...importeLinea(l, X.doc.tarifas, act, lab) }));   // entrada: lo tecleado (el importe calculado puede ser nulo, p. ej. sin fecha de reparto)
   const res = { lineas, bac: lineas.reduce((s, l) => s + Math.round((l.importe || 0) * 100), 0) / 100, incompleto: lineas.some(l => l.importe === null) };
   const real = cr(hoy()).porActividad.get(act.id) || null;
   $('#main').insertAdjacentHTML('beforeend', V.htmlActividad({ act, res, tarifas: X.doc.tarifas, puede: puede(), real }));
@@ -125,7 +125,12 @@ function leerBorrador() {
   const leidas = [...document.querySelectorAll('#lineas tr[data-linea]')].map(tr => {
     const v = c => tr.querySelector(`[data-c="${c}"]`)?.value ?? '', tipo = tr.dataset.tipo;
     const l = { id: tr.dataset.linea, tipo, categoria: v('categoria'), concepto: v('concepto').trim() };
-    if (tipo === 'horas') { l.tarifa = v('tarifa'); l.horas = v('horas') === '' ? null : Number(v('horas')); } else l.importe = v('importe') === '' ? null : Number(v('importe'));
+    if (tipo === 'horas') { l.tarifa = v('tarifa'); l.horas = v('horas') === '' ? null : Number(v('horas')); }
+    else {
+      l.importe = v('importe') === '' ? null : Number(v('importe'));
+      const perfil = v('perfil') || 'uniforme'; if (perfil !== 'uniforme') l.perfil = perfil;
+      if (perfil === 'fecha' && v('fechaReparto')) l.fechaReparto = v('fechaReparto');
+    }
     return l;
   });
   if (document.querySelector('#lineas')) X.borrador = leidas;
