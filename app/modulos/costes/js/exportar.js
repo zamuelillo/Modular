@@ -5,7 +5,8 @@ const BOM = '﻿';
 const celda = v => {
   if (v === null || v === undefined) return '';
   if (typeof v === 'number') return Number.isFinite(v) ? String(v).replace('.', ',') : '';
-  const s = String(v); return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  let s = String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;   // Excel no lo toma por fórmula
+  return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 const csv = (cab, filas) => BOM + [cab, ...filas.map(f => f.map(celda).join(';'))].join('\r\n');
 

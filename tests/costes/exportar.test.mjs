@@ -28,3 +28,8 @@ test('exportar: meses, cierres y subcontratos con sus cabeceras', () => {
   assert.equal(s[2], 'PO-2;T;B;Facturado;1;1;0;0;2026-11-02');
 });
 test('exportar: nombre del fichero', () => assert.equal(nombreCsv('meses', 'DEMO', '2026-12-06'), 'costes-meses-DEMO-2026-12-06.csv'));
+
+test('exportar: un texto que empieza por = + - @ no se abre como fórmula en Excel', () => {
+  const t = csvSubcontratos({ filas: [{ po: '=HYPERLINK("x")', nombre: '+Paquete', proveedor: '@Acme', estado: '-raro', comprometido: -5, facturado: 0, pendiente: 0, exceso: 0, cerrado: null }] });
+  assert.equal(lineas(t)[1], `"'=HYPERLINK(""x"")";'+Paquete;'@Acme;'-raro;-5;0;0;0;`);
+});

@@ -252,7 +252,7 @@ export function avisosCompromisos(comp) {
     a.huerfanos.length ? `${n(a.huerfanos.length, 'Un compromiso es', `${a.huerfanos.length} compromisos son`)} de subcontratos que ya no están en Planificación: ${a.huerfanos.map(f => f.po).join(', ')}.` : '',
     a.finalizadoSinFacturado.length ? `${n(a.finalizadoSinFacturado.length, 'Un subcontrato finalizado ya no está', `${a.finalizadoSinFacturado.length} subcontratos finalizados ya no están`)} como Facturado en Planificación: ${a.finalizadoSinFacturado.map(s => s.po).join(', ')}.` : ''].filter(Boolean);
 }
-export function htmlSubcontratos({ comp, puede, esAdmin, editando = null, hoy }) {
+export function htmlSubcontratos({ comp, puede, esAdmin, editando = null, hoy, corte = null }) {
   const filas = comp.filas.map(f => {
     const comprometido = f.comprometidoEl !== null, cerrado = !!f.cerrado;
     const acc = [
@@ -267,7 +267,7 @@ export function htmlSubcontratos({ comp, puede, esAdmin, editando = null, hoy })
         <label class="small">Fecha<input class="inp" type="date" id="c-fecha" value="${esc(f.fecha || hoy)}" required></label>
         <button class="btn primary sm" type="submit">Comprometer</button> <button class="btn sm" type="button" id="c-cancelar">Cancelar</button></form></td></tr>` : '';
     return `<tr data-sub="${esc(f.id)}"${f.huerfano ? ' class="baja"' : ''}><td class="mono">${f.po ? esc(f.po) : '<span class="muted">sin pedido</span>'}</td><td><b>${esc(f.nombre)}</b>${fact}</td><td>${esc(f.proveedor || '—')}</td>
-      <td>${f.huerfano ? '<span class="incompleto">ya no está en Planificación</span>' : esc(f.estado)}</td><td class="num">${comprometido ? eur(f.comprometidoEl) : '<span class="muted">—</span>'}</td><td class="num">${eur(f.facturado)}</td>
+      <td>${f.huerfano ? '<span class="incompleto">ya no está en Planificación</span>' : esc(f.estado)}</td><td class="num">${comprometido ? eur(f.comprometidoEl) + (corte && f.fecha > corte ? `<br><span class="small muted">desde ${esc(f.fecha)}, posterior al corte: no suma</span>` : '') : '<span class="muted">—</span>'}</td><td class="num">${eur(f.facturado)}</td>
       <td class="num">${eur(f.pendiente)}${f.exceso ? `<div class="small aviso">${eur(f.exceso)} por encima</div>` : ''}</td><td>${acc}</td></tr>${form}`;
   }).join('');
   const av = avisosCompromisos(comp);

@@ -7,6 +7,7 @@
    0 si está finalizado; exceso = lo facturado por encima de lo comprometido. Un compromiso posterior al corte no cuenta.
    Solo se finaliza un subcontrato que Planificación tiene como Facturado. Sumas en céntimos enteros. */
 import { importeReal } from './reales.js';
+import { fechaValida } from './calendario.js';
 
 const cent = e => Math.round(e * 100), euros = c => c / 100;
 const error = (code, msg) => Object.assign(new Error(msg), { code });
@@ -24,19 +25,20 @@ export function compromisosA(subs, compromisos, reales, tarifas, corte) {
     // Un huérfano cuyo PO tiene ahora otro paquete no se lleva sus facturas: van al paquete vigente
     const facturas = po && !(huerfano && vigentes.has(po)) ? valorados.filter(r => r.po === po && r.fecha <= corte) : [];
     const fc = facturas.reduce((t, r) => t + cent(r.importe), 0);
-    const cc = c && c.fecha <= corte ? cent(c.importe) : 0;
+    const vigente = !!(c && c.fecha <= corte), cc = vigente ? cent(c.importe) : 0;
     const finalizado = !!(c?.finalizado && c.finalizado.fecha <= corte);
     return { id: s.id, po, nombre: s.nombre, nodo: s.nodo, proveedor: s.proveedor, estado: s.estado, huerfano,
-      comprometido: euros(cc), facturado: euros(fc), pendiente: euros(cc && !finalizado ? Math.max(0, cc - fc) : 0), exceso: euros(cc ? Math.max(0, fc - cc) : 0),
+      comprometido: euros(cc), facturado: euros(fc), pendiente: euros(vigente && !finalizado ? Math.max(0, cc - fc) : 0), exceso: euros(vigente ? Math.max(0, fc - cc) : 0),
       fecha: c?.fecha || null, finalizado, cerrado: c?.finalizado || null, comprometidoEl: c ? c.importe : null, facturas };
   });
   const suma = k => euros(filas.reduce((t, f) => t + cent(f[k]), 0));
   const conocidos = new Set(filas.map(f => f.po).filter(Boolean));
   const porPo = new Map(lista.filter(s => s.po).map(s => [s.po, s]));
+  const hastaCorte = valorados.filter(r => r.fecha <= corte);
   const avisos = {
     sinComprometer: lista.filter(s => s.po && ADJUDICADOS.has(s.estado) && !comp[s.id]),
-    poDesconocido: valorados.filter(r => !conocidos.has(r.po)),
-    fueraDePaquete: valorados.filter(r => { const s = porPo.get(r.po); return s && s.actividades?.length && !s.actividades.includes(r.actividad); }),
+    poDesconocido: hastaCorte.filter(r => !conocidos.has(r.po)),
+    fueraDePaquete: hastaCorte.filter(r => { const s = porPo.get(r.po); return s && s.actividades?.length && !s.actividades.includes(r.actividad); }),
     huerfanos: filas.filter(f => f.huerfano),
     facturadoSinFinalizar: lista.filter(s => s.estado === 'Facturado' && comp[s.id] && !comp[s.id].finalizado),
     finalizadoSinFacturado: lista.filter(s => comp[s.id]?.finalizado && s.estado !== 'Facturado'),
@@ -60,7 +62,7 @@ export function comprometer(compromisos, sub, importe, fecha, ident) {
   if (compromisos?.[sub.id]?.finalizado) throw error('finalizado', 'El subcontrato está finalizado: reábrelo para corregir el compromiso');
   const v = Number(importe);
   if (!Number.isFinite(v) || v < 0) throw error('importe', 'Importe no válido');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) throw error('fecha', 'Fecha no válida');
+  if (!fechaValida(fecha)) throw error('fecha', 'Fecha no válida');
   return { ...compromisos, [sub.id]: { po: sub.po, importe: euros(cent(v)), fecha, por: ident.cuenta } };
 }
 export function finalizar(compromisos, sub, ident, ahora) {

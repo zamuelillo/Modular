@@ -87,3 +87,19 @@ test('compromisos: el Administrador quita un compromiso huérfano, no uno vigent
   assert.deepEqual(quitarHuerfano(C1, [], 'N1'), {});
   assert.throws(() => quitarHuerfano(C1, SUBS, 'N1'), e => e.code === 'no-huerfano');
 });
+
+test('compromisos: un compromiso de 0 € cuenta como compromiso (lo facturado es exceso)', () => {
+  const r = a({ N1: { po: 'PO-1', importe: 0, fecha: '2027-01-01', por: 'x' } }, [F(400, 'PO-1')]);
+  assert.equal(fila(r, 'N1').exceso, 400);
+  assert.equal(fila(r, 'N1').pendiente, 0);
+});
+
+test('compromisos: los avisos de facturas solo miran las de hasta el corte', () => {
+  const r = a(C1, [F(100, 'PO-X', '2027-02-10'), F(100, 'PO-1', '2027-02-10', 'OTRA')], '2027-01-31');
+  assert.equal(r.avisos.poDesconocido.length, 0);
+  assert.equal(r.avisos.fueraDePaquete.length, 0);
+});
+
+test('compromisos: comprometer rechaza una fecha imposible', () => {
+  assert.throws(() => comprometer({}, SUBS[0], 100, '2026-13-45', ID), e => e.code === 'fecha');
+});

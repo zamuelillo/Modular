@@ -103,7 +103,7 @@ function pintar() {
   X.informe = false; document.body.classList.remove('modo-informe');
   if (X.vista === 'ajustes' && !esAdmin()) X.vista = 'presupuesto';
   const cuerpo = X.vista === 'resumen' ? V.htmlResumen({ ind: ind(), edt: X.edt, cierres: X.doc.cierres, puede: puede(), corte: X.corte, coh: coh(), comp: comp() })
-    : X.vista === 'subcontratos' ? V.htmlSubcontratos({ comp: comp(), puede: puede(), esAdmin: esAdmin(), editando: X.comprometiendo, hoy: hoy() })
+    : X.vista === 'subcontratos' ? V.htmlSubcontratos({ comp: comp(), puede: puede(), esAdmin: esAdmin(), editando: X.comprometiendo, hoy: hoy(), corte: X.corte })
     : X.vista === 'reales' ? V.htmlReales({ cr: cr(hoy()), edt: X.edt, tarifas: X.doc.tarifas, puede: puede(), revision: X.revisionReales, filtro: X.filtroMes, hoy: hoy(), pos: subcontratos(X.resPlan).map(s => s.po).filter(Boolean) })
     : X.vista === 'tarifas' ? V.htmlTarifas({ tarifas: X.doc.tarifas, enUso: enUso(), puede: puede(), revision: X.revision, hoy: hoy() })
     : X.vista === 'ajustes' ? V.htmlAjustes({ ajustes: X.doc.ajustes })
