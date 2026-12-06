@@ -10,6 +10,7 @@
 import { carpetaDatos } from '../../../motor/modulos.js';
 import { conBloqueo } from '../../../motor/almacen/documento.js';
 import { cifrar, descifrar, esSobre } from './cifrado.js';
+import { FORMATO_RESUMEN } from './resumen.js';
 
 export const FORMATO = 'vertice-costes';
 const F = 'costes.json', L = F + '.lock';
@@ -19,6 +20,15 @@ const error = (code, msg) => Object.assign(new Error(msg), { code });
 export const documentoVacio = () => ({ formato: FORMATO, version: 1, revision: 0,
   ajustes: { moneda: 'EUR', cierre: 'mensual', cifrado: false, resumenDireccion: false }, tarifas: [], partidas: {} });
 const completar = d => { const v = documentoVacio(); return { ...v, ...d, ajustes: { ...v.ajustes, ...(d.ajustes || {}) }, tarifas: d.tarifas || [], partidas: d.partidas || {} }; };
+
+// ---------------------------------------------------------------- resumen para los demás módulos (Dirección)
+export { FORMATO_RESUMEN };
+export const rutaResumen = P => dir(P) + '/resumen.json';
+/* El resumen agregado que publica Costes (null si aún no hay). Formato en js/resumen.js. */
+export async function leerResumen(io, P) {
+  const l = await io.leer(rutaResumen(P)); if (!l) return null;
+  try { const d = JSON.parse(l.texto); return d && d.formato === FORMATO_RESUMEN ? d : null; } catch { return null; }
+}
 
 async function crudo(io, P) {
   const l = await io.leer(rutaDocumento(P)); if (!l) return null;

@@ -1,0 +1,17 @@
+/* Resumen agregado de Costes (costes/resumen.json) para un módulo de Dirección con un cuadro de mando. Solo agregados:
+   nunca tarifas, importes unitarios ni líneas de presupuesto. Con el fichero cifrado se publica «reservado» (sin
+   cifras), salvo que el Administrador active en Ajustes «Publicar el resumen para Dirección aunque esté cifrado».
+     { formato: 'vertice-costes-resumen', version: 1, moneda, cierre, estado: 'ok' | 'sin-actividades' | 'sin-resumen' | 'reservado',
+       bac, incompleto, huerfano, nodos: [{ id, edt, nombre, tipo, bac, incompleto }], indicadores }
+   nodos: las raíces de la EDT y su primer nivel. indicadores: null en la fase 1; la fase 2 lo rellena con
+   { corte, pv, ev, ac, cpi, spi, eac, vac } y la 3 con el earned schedule, sin cambiar el resto.
+   Sin dependencias del DOM. */
+export const FORMATO_RESUMEN = 'vertice-costes-resumen';
+
+export function resumenCostes(edt, totales, ajustes = {}) {
+  const base = { formato: FORMATO_RESUMEN, version: 1, moneda: ajustes.moneda || 'EUR', cierre: ajustes.cierre || 'mensual' };
+  if (ajustes.cifrado && !ajustes.resumenDireccion) return { ...base, estado: 'reservado', indicadores: null };
+  const nodo = n => { const t = totales.porNodo.get(n.id) || { bac: 0, incompleto: false }; return { id: n.id, edt: n.edt, nombre: n.nombre, tipo: n.tipo, bac: t.bac, incompleto: t.incompleto }; };
+  return { ...base, estado: edt.estado, bac: totales.total, incompleto: totales.incompleto, huerfano: totales.huerfano,
+    nodos: edt.raices.flatMap(n => [nodo(n), ...n.hijos.map(nodo)]), indicadores: null };
+}
