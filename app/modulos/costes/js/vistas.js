@@ -7,7 +7,7 @@ const FMT = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR',
 export const eur = n => n === null || n === undefined ? '—' : FMT.format(n);
 const inc = b => b ? ' <span class="incompleto" title="Alguna línea no tiene importe (tarifa sin vigencia, sin elegir o no válida)">incompleto</span>' : '';
 
-export const VISTAS = [['presupuesto', 'Presupuesto'], ['tarifas', 'Tarifas'], ['ajustes', 'Ajustes']];
+export const VISTAS = [['resumen', 'Resumen'], ['presupuesto', 'Presupuesto'], ['tarifas', 'Tarifas'], ['ajustes', 'Ajustes']];
 export const htmlTabs = (vista, esAdmin) => `<nav class="tabs" id="tabs" role="tablist">${VISTAS.filter(([v]) => v !== 'ajustes' || esAdmin)
   .map(([v, n]) => `<button class="btn sm${v === vista ? ' primary' : ''}" role="tab" aria-selected="${v === vista}" data-vista="${v}">${n}</button>`).join('')}</nav>`;
 
@@ -102,4 +102,82 @@ export function htmlAjustes({ ajustes }) {
     <h4>Resumen para Dirección</h4>
     <p class="small muted">Costes publica un resumen con totales (BAC por producto y primer nivel; nunca tarifas ni líneas) para el cuadro de mando de Dirección. Con el fichero cifrado se publica solo «reservado», salvo que lo permitas aquí.</p>
     <label class="small"><input type="checkbox" id="resumen-direccion" ${ajustes.resumenDireccion ? 'checked' : ''} ${c ? '' : 'disabled'}> Publicar el resumen para Dirección aunque el fichero esté cifrado</label></div>`;
+}
+
+// ---------------------------------------------------------------- Resumen (cuadro de control de costes)
+const indice = v => v === null || v === undefined ? '' : v >= 0.95 ? 'ok' : v >= 0.85 ? 'warn' : 'fail';
+const f3 = v => v === null || v === undefined ? '—' : v.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const p100 = v => v === null || v === undefined ? '—' : v + ' %';
+const dias = v => v === null || v === undefined ? '—' : (v > 0 ? '+' : '') + v.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' días';
+const kpi = (id, etiqueta, valor, sub = '', cls = '', titulo = '') => `<div class="kpi-c ${cls}" data-kpi="${id}"${titulo ? ` title="${esc(titulo)}"` : ''}><span>${etiqueta}</span><b>${valor}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+const delta = (a, b) => b === undefined || b === null || a === null ? '' : `<small class="delta">${a - b >= 0 ? '+' : '−'}${eur(Math.abs(Math.round((a - b) * 100) / 100))} desde el cierre</small>`;
+
+function curvaSvg(ind) {
+  const c = ind.curva; if (!c.length) return '<p class="muted small">Sin presupuesto repartido en el tiempo.</p>';
+  const W = 1000, H = 240, n = c.length, max = Math.max(ind.bac, ind.ev, 1), x = k => (k / Math.max(1, n - 1)) * W, y = v => H - (v / max) * H;
+  let kc = -1; for (let k = 0; k < n && c[k].fecha <= ind.corte; k++) kc = k;   // último día hábil hasta la fecha de corte
+  const linea = c.map((p, k) => `${k ? 'L' : 'M'}${x(k).toFixed(1)},${y(p.pv).toFixed(1)}`).join('');
+  const area = `${linea}L${W},${H}L0,${H}Z`;
+  const enCorte = kc >= 0;
+  const es = ind.es.es > 0 ? x(Math.min(n - 1, ind.es.es - 1)) : null;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Curva S: valor planificado acumulado; valor ganado a la fecha de corte">
+    <line x1="0" y1="${y(ind.bac)}" x2="${W}" y2="${y(ind.bac)}" class="c-bac" vector-effect="non-scaling-stroke"/>
+    <path d="${area}" class="c-area"/><path d="${linea}" class="c-pv" vector-effect="non-scaling-stroke"/>
+    ${enCorte ? `<line x1="${x(kc)}" y1="0" x2="${x(kc)}" y2="${H}" class="c-corte" vector-effect="non-scaling-stroke"/>
+      ${es !== null ? `<line x1="${es}" y1="${y(ind.ev)}" x2="${x(kc)}" y2="${y(ind.ev)}" class="c-es" vector-effect="non-scaling-stroke"/>` : ''}
+      <circle cx="${x(kc)}" cy="${y(ind.ev)}" r="6" class="c-ev" vector-effect="non-scaling-stroke"/>` : ''}</svg>
+    <div class="ejes small muted"><span>${esc(c[0].fecha)}</span><span>BAC ${eur(ind.bac)}</span><span>${esc(c[n - 1].fecha)}</span></div>
+    <div class="leyenda small"><span><i class="l-pv"></i>VP acumulado (planificación actual)</span><span><i class="l-ev"></i>VG a la fecha de corte</span><span><i class="l-es"></i>Earned schedule: dónde debería estar el VG</span></div>`;
+}
+export function htmlResumen({ ind, edt, cierres, puede, corte }) {
+  if (edt.estado !== 'ok') return htmlPresupuesto({ edt, totales: null, huer: [], plegados: new Set(), puede });
+  const ult = cierres.filter(c => c.mes < corte.slice(0, 7)).at(-1) || null, mesCorte = corte.slice(0, 7);
+  const prodUlt = id => ult?.productos?.find(p => p.id === id);
+  const yaCerrado = cierres.some(c => c.mes === mesCorte);
+  const avisos = [
+    ind.incompleto ? `${ind.actividades.incompletas} actividades con líneas sin importe: su BAC está incompleto.` : '',
+    ind.huerfano ? `${eur(ind.huerfano)} de presupuesto huérfano (actividades que ya no están en Planificación).` : '',
+    ind.actividades.sinPresupuesto ? `${ind.actividades.sinPresupuesto} de ${ind.actividades.total} actividades sin presupuesto.` : '',
+    ind.es.finPrevisto && ind.es.finPlan && ind.es.finPrevisto > ind.es.finPlan ? `Al ritmo actual (SPI(t) ${f3(ind.es.spit)}) el fin previsto es el ${ind.es.finPrevisto}, después del planificado (${ind.es.finPlan}).` : ''].filter(Boolean);
+  const maxCat = Math.max(1, ...ind.porCategoria.map(c => c.importe));
+  return `<div id="cuadro">
+  <div class="card"><div class="row" style="justify-content:space-between;align-items:flex-end">
+    <div><h3 style="margin:0">Control de costes</h3><p class="small muted" style="margin:2px 0 0">Contra la planificación actual (sin línea base de coste) · VP repartido en días hábiles · VG = BAC × avance de Planificación</p></div>
+    <div class="row"><label class="small" for="corte">Fecha de corte</label><input class="inp" type="date" id="corte" value="${esc(corte)}" style="width:auto">
+      ${puede ? `<button class="btn sm" id="guardar-cierre" title="Guarda la foto de los indicadores como cierre de ${esc(mesCorte)}">${yaCerrado ? 'Actualizar' : 'Guardar'} cierre de ${esc(mesCorte)}</button>` : ''}</div></div>
+  <div class="kpis" id="kpis">
+    ${kpi('bac', 'Presupuesto (BAC)', eur(ind.bac), ind.incompleto ? 'incompleto' : `${ind.actividades.conPresupuesto} actividades`)}
+    ${kpi('pv', 'Valor planificado (VP)', eur(ind.pv), `${p100(ind.planificado)} del BAC`)}
+    ${kpi('ev', 'Valor ganado (VG)', eur(ind.ev), delta(ind.ev, ult?.ev) || `${p100(ind.avanceEconomico)} del BAC`)}
+    ${kpi('ac', 'Coste real (CR)', '—', 'pendiente de reales', 'pend', ind.pendiente)}
+    ${kpi('sv', 'SV = VG − VP', eur(ind.sv), '', ind.sv < 0 ? 'fail' : 'ok')}
+    ${kpi('spi', 'SPI = VG / VP', f3(ind.spi), ult ? `cierre ${esc(ult.mes)}: ${f3(ult.spi)}` : '', indice(ind.spi))}
+    ${kpi('cpi', 'CPI = VG / CR', '—', 'pendiente de reales', 'pend', ind.pendiente)}
+    ${kpi('eac', 'EAC · VAC', '—', 'pendiente de reales', 'pend', ind.pendiente)}
+  </div></div>
+  <div class="cuadro-2">
+    <div class="card" id="curva"><h3>Curva S</h3>${curvaSvg(ind)}</div>
+    <div class="card" id="es"><h3>Plazo (earned schedule)</h3>
+      <div class="kpis kpis-2">
+        ${kpi('spit', 'SPI(t) = ES / AT', f3(ind.es.spit), '', indice(ind.es.spit))}
+        ${kpi('svt', 'SV(t) = ES − AT', dias(ind.es.svt), '', ind.es.svt < 0 ? 'fail' : ind.es.svt === null ? '' : 'ok')}
+        ${kpi('fin-plan', 'Fin planificado', esc(ind.es.finPlan || '—'), `${ind.es.pd} días hábiles`)}
+        ${kpi('fin-prev', 'Fin previsto (ES)', esc(ind.es.finPrevisto || '—'), ind.es.at ? `ES ${f3(ind.es.es)} de ${ind.es.at} días transcurridos` : '', ind.es.finPrevisto && ind.es.finPlan && ind.es.finPrevisto > ind.es.finPlan ? 'fail' : '')}
+        ${kpi('av-tec', 'Avance técnico', p100(ind.avanceTecnico), 'Planificación')}
+        ${kpi('av-eco', 'Avance económico', p100(ind.avanceEconomico), 'VG / BAC')}
+      </div>
+      ${avisos.length ? `<ul class="avisos small" id="avisos-cuadro">${avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : '<p class="small muted">Sin avisos.</p>'}</div>
+  </div>
+  <div class="card"><h3>Por producto</h3><div class="tablewrap"><table class="t" id="productos"><thead><tr><th>Producto</th><th class="num">BAC</th><th class="num">VP</th><th class="num">VG</th><th class="num">SV</th><th class="num">SPI</th><th class="num">Técnico</th><th class="num">Económico</th></tr></thead><tbody>
+      ${ind.productos.slice().sort((a, b) => b.bac - a.bac).map(p => `<tr data-producto="${esc(p.id)}"><td><b>${esc(p.nombre)}</b> <span class="muted small mono">${esc(p.edt)}</span>${p.incompleto ? inc(true) : ''}</td><td class="num">${eur(p.bac)}</td><td class="num">${eur(p.pv)}</td><td class="num">${eur(p.ev)}${prodUlt(p.id) ? `<div class="delta small">${p.ev - prodUlt(p.id).ev >= 0 ? '+' : '−'}${eur(Math.abs(p.ev - prodUlt(p.id).ev))}</div>` : ''}</td>
+        <td class="num ${p.sv < 0 ? 'fail' : ''}">${eur(p.sv)}</td><td class="num ${indice(p.spi)}">${f3(p.spi)}</td><td class="num">${p100(p.avanceTecnico)}</td><td class="num">${p100(p.bac ? Math.round(100 * p.ev / p.bac) : null)}</td></tr>`).join('')}
+      </tbody></table></div></div>
+  <div class="card"><h3>Por categoría</h3><div id="categorias">
+      ${ind.porCategoria.map(c => `<div class="barra" data-cat="${esc(c.categoria)}"><span>${esc(c.categoria)}</span><div><i style="width:${(100 * c.importe / maxCat).toFixed(1)}%"></i></div><b>${eur(c.importe)}</b></div>`).join('') || '<p class="muted small">Sin líneas con importe.</p>'}
+  </div></div>
+  <div class="card"><h3>Cierres mensuales</h3>
+    ${cierres.length ? `<div class="tablewrap"><table class="t" id="cierres"><thead><tr><th>Mes</th><th>Corte</th><th class="num">BAC</th><th class="num">VP</th><th class="num">VG</th><th class="num">SPI</th><th class="num">SPI(t)</th><th>Fin previsto</th><th class="num">Técnico</th><th class="num">Económico</th></tr></thead><tbody>
+      ${cierres.slice().reverse().map(c => `<tr data-mes="${esc(c.mes)}"><td><b>${esc(c.mes)}</b></td><td>${esc(c.corte)}</td><td class="num">${eur(c.bac)}</td><td class="num">${eur(c.pv)}</td><td class="num">${eur(c.ev)}</td><td class="num ${indice(c.spi)}">${f3(c.spi)}</td><td class="num ${indice(c.spit)}">${f3(c.spit)}</td><td>${esc(c.finPrevisto || '—')}</td><td class="num">${p100(c.avanceTecnico)}</td><td class="num">${p100(c.avanceEconomico)}</td></tr>`).join('')}
+    </tbody></table></div>` : `<p class="small muted" id="cierres">Todavía no hay cierres. ${puede ? 'Guarda el cierre del mes con la fecha de corte a fin de mes para ver la tendencia.' : ''}</p>`}</div>
+</div>`;
 }

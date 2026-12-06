@@ -15,19 +15,20 @@ import { leerTarifasCsv, incidenciasVigencia, fusionarTarifas } from './tarifas.
 import { construirEdt, huerfanas } from './edt.js';
 import { bac, importeLinea } from './presupuesto.js';
 import { resumenCostes } from './resumen.js';
+import { indicadores, cierreDe } from './indicadores.js';
 import * as V from './vistas.js';
 
 const ID = 'costes', NOMBRE = 'Costes', INICIO = '../../inicio.html?elegir';
 const $ = s => document.querySelector(s);
 const toast = m => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3500); };
 const X = { io: null, ident: null, P: '', R: null, doc: null, rev: 0, frase: null, edt: null, totales: null, mensajes: [],
-  vista: 'presupuesto', plegados: new Set(), abierta: null, borrador: null, revision: null };
+  vista: 'resumen', corte: '', resPlan: null, plegados: new Set(), abierta: null, borrador: null, revision: null };
 const IR_A = [{ titulo: 'Pantalla inicial', sub: 'Proyecto, usuario y módulos', href: INICIO }, { titulo: 'Planificación', sub: 'PBS, actividades y Gantt', href: '../planificacion/index.html' },
   { titulo: 'Usuarios y roles', sub: 'Registro de usuarios del proyecto', href: '../../usuarios.html?volver=modulos/' + ID + '/index.html' }];
 const roles = () => PR.rolesEn(X.R, X.ident.cuenta, ID);
 const puede = () => roles().some(r => ['admin', 'resp'].includes(r));
 const esAdmin = () => roles().includes('admin');
-const hoy = () => new Date().toISOString().slice(0, 10);
+const hoy = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };   // fecha local
 const enUso = () => new Set(Object.values(X.doc?.partidas || {}).flat().filter(l => l.tipo === 'horas' && l.tarifa).map(l => l.tarifa));
 
 function buscar(q) {
@@ -71,7 +72,7 @@ async function cargar(errorFrase) {
   catch (err) { if (err.code === 'frase-incorrecta' || err.code === 'frase-necesaria') { X.frase = null; return cargar(err.message); } throw err; }
   X.rev = e.revision;
   X.doc ||= await guardar(X.io, X.P, X.ident, () => { });
-  X.edt = construirEdt(await resumenPlan(X.io, X.P));
+  X.resPlan = await resumenPlan(X.io, X.P); X.edt = construirEdt(X.resPlan); X.corte ||= hoy();
   X.totales = bac(X.edt, X.doc.partidas, X.doc.tarifas);
   pintar();
   if (puede()) publicarResumen(X.io, rutaResumen(X.P), resumenCostes(X.edt, X.totales, X.doc.ajustes)).catch(err => console.warn('Resumen de Costes:', err));
@@ -81,7 +82,8 @@ function pintar() {
   X.cab?.ponerCentro(centroComun({ ficha: X.ficha, P: X.P, dir: X.P + '/costes', estado: 'ok', texto: X.doc.ajustes.cifrado ? 'Cifrado · revisión ' + X.rev : 'Revisión ' + X.rev,
     usuario: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), roles: roles().map(r => PR.nombreRol(X.R, ID, r)), modulo: NOMBRE }));
   if (X.vista === 'ajustes' && !esAdmin()) X.vista = 'presupuesto';
-  const cuerpo = X.vista === 'tarifas' ? V.htmlTarifas({ tarifas: X.doc.tarifas, enUso: enUso(), puede: puede(), revision: X.revision, hoy: hoy() })
+  const cuerpo = X.vista === 'resumen' ? V.htmlResumen({ ind: indicadores(X.edt, X.totales, X.resPlan, X.corte), edt: X.edt, cierres: X.doc.cierres, puede: puede(), corte: X.corte })
+    : X.vista === 'tarifas' ? V.htmlTarifas({ tarifas: X.doc.tarifas, enUso: enUso(), puede: puede(), revision: X.revision, hoy: hoy() })
     : X.vista === 'ajustes' ? V.htmlAjustes({ ajustes: X.doc.ajustes })
     : V.htmlPresupuesto({ edt: X.edt, totales: X.totales, huer: huerfanas(X.doc.partidas, X.edt.porActividad), plegados: X.plegados, puede: puede() });
   $('#main').innerHTML = `<div class="card cab-costes"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${NOMBRE}</h2>
@@ -135,6 +137,10 @@ async function alPulsar(ev) {
   const b = ev.target.closest('button'); if (!b || b.closest('#ventana')) return;
   const d = b.dataset;
   if (d.vista) { X.vista = d.vista; X.revision = null; pintar(); }
+  else if (b.id === 'guardar-cierre') {
+    const c = cierreDe(indicadores(X.edt, X.totales, X.resPlan, X.corte), X.ident);
+    await cambiar(doc => { doc.cierres = [...doc.cierres.filter(x => x.mes !== c.mes), c].sort((a, b) => a.mes.localeCompare(b.mes)); }, {}, `Cierre de ${c.mes} guardado`);
+  }
   else if (d.plegar) { X.plegados.has(d.plegar) ? X.plegados.delete(d.plegar) : X.plegados.add(d.plegar); pintar(); }
   else if (d.abrir) abrirActividad(d.abrir);
   else if (d.reasignar) {
@@ -161,7 +167,8 @@ async function alPulsar(ev) {
   }
 }
 async function alCambiar(ev) {
-  if (ev.target.id === 'csv-fichero') { const f = ev.target.files?.[0]; if (f) $('#csv-texto').value = await f.text(); }
+  if (ev.target.id === 'corte') { if (ev.target.value) { X.corte = ev.target.value; pintar(); } }
+  else if (ev.target.id === 'csv-fichero') { const f = ev.target.files?.[0]; if (f) $('#csv-texto').value = await f.text(); }
   else if (ev.target.id === 'resumen-direccion') { const v = ev.target.checked; await cambiar(doc => { doc.ajustes.resumenDireccion = v; }, {}, v ? 'El resumen para Dirección se publica' : 'El resumen para Dirección queda reservado'); }
 }
 function alEnviar(ev) {

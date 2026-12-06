@@ -10,7 +10,7 @@ Vértice 2.0 · manual del módulo Costes · [manual general](../manual-usuario.
 
 ## Para qué sirve
 
-Costes lleva el dinero del proyecto sin duplicar la planificación: un **catálogo de tarifas**, el **presupuesto de cada actividad** (horas × tarifa o importe directo) y el **BAC** (presupuesto a la conclusión) de cada nodo. Las fechas, el avance y la estructura los pone Planificación; Costes solo guarda lo económico. El valor ganado y el earned schedule llegan en las fases siguientes.
+Costes lleva el dinero del proyecto sin duplicar la planificación: un **catálogo de tarifas**, el **presupuesto de cada actividad** (horas × tarifa o importe directo) y el **BAC** (presupuesto a la conclusión) de cada nodo. Las fechas, el avance y la estructura los pone Planificación; Costes solo guarda lo económico. El cuadro **Resumen** da el valor planificado, el valor ganado y el earned schedule; lo que depende del coste real llegará cuando se definan los reales.
 
 ## La EDT
 
@@ -41,6 +41,18 @@ Se cargan de un CSV (separador `;`), en **Tarifas › Cargar tarifas de un CSV**
 - Las filas con errores (unidad desconocida, importe no numérico, fechas al revés) salen con su número de fila y no se cargan.
 - Las tarifas del CSV sustituyen a las de su código. Una tarifa **en uso** que no viene en el CSV **no se borra**: se conserva con la vigencia cerrada el día anterior. También se puede cerrar a mano con **Cerrar vigencia**.
 
+## Resumen (cuadro de control de costes)
+
+Es la vista que se abre al entrar. Todo se calcula contra la **planificación actual** (aún no hay línea base de coste) y a una **fecha de corte** (hoy, o la que elijas):
+
+- **Indicadores**: BAC, **VP** (valor planificado: el BAC de cada actividad repartido por igual en sus días hábiles, de lunes a viernes, hasta el corte), **VG** (valor ganado: BAC × % de avance de la actividad en Planificación), **SV = VG − VP** y **SPI = VG / VP**. Verde desde 0,95, ámbar desde 0,85, rojo por debajo. **CR, CPI, EAC y VAC** aparecen como «pendiente de reales».
+- **Curva S**: VP acumulado, la fecha de corte, el VG y el punto del earned schedule.
+- **Plazo (earned schedule)**: ES (dónde debería estar el VG en la curva, en días hábiles), **SPI(t) = ES / AT** y **SV(t) = ES − AT** en días, fin planificado y **fin previsto**; avance técnico (Planificación) frente a económico (VG / BAC), y avisos (actividades sin presupuesto, líneas incompletas, presupuesto huérfano).
+- **Por producto** (ordenado por BAC) y **por categoría**.
+- **Cierres mensuales**: el Administrador y el Responsable guardan la foto de los indicadores del mes de la fecha de corte (uno por mes; volver a guardarlo lo sustituye). La tabla muestra la tendencia y la vista de productos, la diferencia de VG con el cierre anterior.
+
+Aproximaciones de esta fase: el VP no descuenta festivos ni huecos entre tramos de una actividad (el resumen de Planificación no los publica).
+
 ## Presupuesto
 
 En **Presupuesto**, el árbol EDT con el BAC de cada nodo y de cada actividad. Pulsa una actividad para editar sus líneas:
@@ -64,4 +76,4 @@ Una línea sin importe (tarifa sin elegir, sin vigencia en el inicio o retirada 
 
 - **Planificación**: Costes lee su resumen público (nodos, actividades, fechas y número EDT). Planificación no sabe nada de Costes.
 - **Trazas**: los paquetes de trabajo se pueden enlazar como `cos:<id de actividad>`.
-- **Dirección**: el resumen agregado está pensado para un futuro módulo de Dirección con cuadro de mando; los indicadores de valor ganado se añadirán al mismo resumen en la fase 2.
+- **Dirección**: el resumen agregado está pensado para un futuro módulo de Dirección con cuadro de mando; el cuadro Resumen es solo para control de costes dentro del módulo; los indicadores para Dirección se añadirán al mismo resumen más adelante.

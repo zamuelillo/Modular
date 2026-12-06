@@ -5,6 +5,7 @@
 | Tema | Cambio |
 | --- | --- |
 | Costes: aspecto | Cabecera común con el proyecto, el estado y el usuario como en los demás módulos; importes con separador de miles también en cuatro cifras (6.720,00 €); en el móvil el BAC queda siempre a la vista |
+| Costes: cuadro resumen | Nueva vista **Resumen** (la inicial) para control de costes a una fecha de corte: BAC, valor planificado (BAC repartido en días hábiles), valor ganado (BAC × avance de Planificación), SV y SPI; curva S; earned schedule con SPI(t), SV(t) y fin previsto; avance técnico frente a económico; reparto por producto y por categoría; cierres mensuales con su tendencia. CR, CPI, EAC y VAC, pendientes de los reales. Es independiente del resumen para Dirección |
 
 ## 2.0.21 · 6 de diciembre de 2026
 

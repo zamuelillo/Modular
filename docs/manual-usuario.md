@@ -637,7 +637,7 @@ Costes lleva el dinero sin duplicar la planificación: un catálogo de tarifas (
 - **Presupuesto huérfano**: si una actividad desaparece de Planificación, su presupuesto se conserva aparte para reasignarlo o borrarlo.
 - **Cifrado opcional** del fichero de costes con una frase de paso, en Ajustes (si se olvida la frase, los datos no se recuperan).
 - **Resumen para Dirección** (`costes/resumen.json`): solo totales; con el fichero cifrado, «reservado» salvo que el Administrador lo permita.
-- Cierre de indicadores mensual. El valor ganado y el earned schedule llegan en las fases 2 y 3.
+- **Resumen** (vista inicial): cuadro de control de costes a una fecha de corte con BAC, valor planificado y ganado, SV, SPI, curva S, earned schedule (SPI(t), SV(t), fin previsto), reparto por producto y categoría, y cierres mensuales. Lo que depende del coste real (CR, CPI, EAC) queda pendiente de los reales.
 
 Detalle en el [manual de Costes](manuales/costes.md).
 

@@ -10,6 +10,7 @@ async function abrirCostes(page, usuario = '') {
   await page.waitForFunction(() => true); await page.waitForTimeout(2500);
   await page.ir('modulos/costes/index.html' + (usuario ? '?usuario=' + usuario : ''));
   await page.waitForSelector('#tabs, #frase-card, #sin-edt', { timeout: 20000 });
+  if (await page.locator('[data-vista="presupuesto"]').count() && !(await page.locator('#edt').count())) { await page.click('[data-vista="presupuesto"]'); await page.waitForSelector('#edt'); }
 }
 const bacDe = (page, sel) => page.locator(sel).first().locator('td.num').innerText();
 const euros = t => Number(t.replace(/[^\d,-]/g, '').replace(',', '.'));
@@ -77,8 +78,29 @@ test('Costes: activar el cifrado; con frase mala no se abre y con la buena sí',
   await page.fill('#frase', 'otra'); await page.click('#frase-form button');
   await page.waitForSelector('#frase-card .note.err');
   await page.fill('#frase', 'frase de prueba larga'); await page.click('#frase-form button');
-  await page.waitForSelector('#tabs');
+  await page.waitForSelector('#cuadro');
+  await page.click('[data-vista="presupuesto"]'); await page.waitForSelector('#bac-total');
   assert.equal(await page.locator('#bac-total').innerText(), total);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
+
+test('Costes: el cuadro resumen abre primero, con indicadores, curva, productos y cierre mensual', { timeout: 180000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 4000); await page.waitForTimeout(2500);
+  await page.ir('modulos/costes/index.html'); await page.waitForSelector('#cuadro', { timeout: 20000 });
+  const kpi = id => page.locator(`[data-kpi="${id}"] b`).innerText();
+  assert.match(await kpi('bac'), /€/); assert.match(await kpi('pv'), /€/); assert.match(await kpi('ev'), /€/);
+  assert.match(await page.locator('[data-kpi="ac"]').innerText(), /pendiente/i);
+  assert.ok(await page.locator('#curva svg path').count() >= 1, 'curva S');
+  assert.ok(await page.locator('#productos tbody tr').count() >= 1, 'tabla por producto');
+  assert.ok(await page.locator('#categorias [data-cat]').count() >= 2, 'reparto por categoría');
+  // La fecha de corte mueve el VP
+  const pv1 = await kpi('pv');
+  await page.fill('#corte', '2026-08-31'); await page.locator('#corte').dispatchEvent('change'); await page.waitForTimeout(300);
+  assert.notEqual(await kpi('pv'), pv1);
+  // Cierre del mes de la fecha de corte
+  await page.click('#guardar-cierre'); await page.waitForSelector('#cierres tbody tr[data-mes="2026-08"]');
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
