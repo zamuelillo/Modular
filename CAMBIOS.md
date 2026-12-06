@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.20 · 6 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Planificación: líneas de dependencia | Salen por fuera del extremo de la predecesora y llegan con flecha al extremo de la sucesora (o al borde del rombo de un hito), a media altura de la barra, también con línea base. Si la sucesora queda detrás, rodean por el borde entre filas. Antes la capa de líneas quedaba desplazada respecto al calendario y parecían salir de dentro de las barras |
