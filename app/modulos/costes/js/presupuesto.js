@@ -35,7 +35,7 @@ export function bac(edt, partidas, tarifas, cal = null) {
   for (const id of Object.keys(partidas || {})) {
     if (porActividad.has(id)) continue;
     const r = deActividad(edt.porActividad.get(id) || { id, inicio: '', fin: '' });
-    ch += r.lineas.reduce((s, l) => s + (l.importe === null ? 0 : Math.round(l.importe * 100)), 0);   // sin fechas: no se reparte, pero suma
+    ch += r.c;   // sin fechas: no se reparte, pero suma
   }
   const limpiar = m => { for (const r of m.values()) delete r.c; return m; };
   return { total: euros(c), incompleto, huerfano: euros(ch), porActividad: limpiar(porActividad), porNodo: limpiar(porNodo) };

@@ -42,12 +42,17 @@ export function fijarLineaBase(lbPlan, edt, totales, ident, ahora = new Date().t
 /* Qué ha cambiado desde la línea base: presupuesto distinto (cambiadas), presupuesto en actividades que no estaban
    (nuevas: alcance sin línea base), actividades de la línea base que ya no están en Planificación (eliminadas) y si
    Planificación ha borrado su línea base (Costes conserva su copia de las fechas). */
-export function coherencia(lb, edt, totales, resumenPlan) {
+/* partidas (opcional): las líneas actuales. Si la línea base congeló las líneas, «cambiada» es que cambien las líneas
+   (horas, tarifa, importe o reparto), no el BAC: este también cambia si Planificación mueve las fechas sobre un cambio
+   de tarifa, y eso no es un cambio de presupuesto. */
+const firmaLineas = ls => (ls || []).map(l => JSON.stringify([l.tipo, l.tarifa ?? '', l.horas ?? '', l.importe ?? '', l.perfil || 'uniforme', l.perfil === 'fecha' ? l.fechaReparto || '' : ''])).sort().join('|');
+export function coherencia(lb, edt, totales, resumenPlan, partidas = null) {
   const nuevas = [], eliminadas = [], cambiadas = [];
   for (const [id, a] of Object.entries(lb.actividades || {})) {
     if (!edt.porActividad.has(id)) { eliminadas.push({ id, bac: a.bac }); continue; }
     const bac = (totales.porActividad.get(id)?.lineas || []).length ? totales.porActividad.get(id).bac : 0;
-    if (cent(bac) !== cent(a.bac)) cambiadas.push({ id, bacLb: a.bac, bac });
+    const distinta = a.lineas && partidas ? firmaLineas(a.lineas) !== firmaLineas(partidas[id]) : cent(bac) !== cent(a.bac);
+    if (distinta) cambiadas.push({ id, bacLb: a.bac, bac });
   }
   for (const id of edt.porActividad.keys())
     if (!lb.actividades?.[id] && (totales.porActividad.get(id)?.lineas || []).length) nuevas.push({ id, bac: totales.porActividad.get(id).bac });

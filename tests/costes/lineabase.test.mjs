@@ -65,3 +65,12 @@ test('línea base: congela líneas, tarifas y calendario, y valora con sus fecha
   assert.equal(ind.pv, 5000, 'al final, el VP es el BAC de la línea base'); assert.equal(ind.bacActual, 6000);
   assert.equal(indicadores(e, t, RES2, '2026-12-16', null, lb).pv, 1500, '3 de sus 10 días');
 });
+test('coherencia: con líneas congeladas, mover fechas en Planificación no es «presupuesto cambiado»; cambiar las líneas sí', () => {
+  const e = construirEdt(RES2), t = bac(e, PART2, TAR2, RES2.calendario);
+  const lb = fijarLineaBase(RES2.lineasBase[0], e, t, { cuenta: 'x' }, 'ahora', { partidas: PART2, tarifas: TAR2, calendario: RES2.calendario });
+  const c = coherencia(lb, e, t, RES2, PART2);
+  assert.deepEqual(c.cambiadas, [], 'mismas líneas: la diferencia de BAC (5.000 / 6.000) viene de las fechas');
+  assert.equal(c.coherente, true); assert.equal(c.difBac, 1000, 'la diferencia de BAC se sigue informando');
+  const otra = { A1: [{ ...PART2.A1[0], horas: 120 }] }, t2 = bac(e, otra, TAR2, RES2.calendario);
+  assert.deepEqual(coherencia(lb, e, t2, RES2, otra).cambiadas, [{ id: 'A1', bacLb: 5000, bac: 7200 }]);
+});

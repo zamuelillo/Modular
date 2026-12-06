@@ -64,6 +64,7 @@ export function repartoActividad(lineas, act, tarifas, lab) {
     const r = repartoLinea(l, act, tarifas, lab);
     if (r.importe === null) incompleto = true;
     for (const [f, x] of r.dias) { diario.set(f, (diario.get(f) || 0) + x); c += x; }
+    if (r.importe !== null && !r.dias.length) c += cent(r.importe);   // importe en una actividad sin fechas: suma al BAC, no al VP
     return { ...l, importe: r.importe, incidencia: r.incidencia, nota: r.nota };
   });
   return { lineas: ls, c, incompleto, diario };

@@ -35,7 +35,7 @@ const hoy = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.
 const enUso = () => new Set([...Object.values(X.doc?.partidas || {}).flat(), ...(X.doc?.reales || [])].filter(l => l.tipo === 'horas' && l.tarifa).map(l => l.tarifa));
 const cr = corte => costesReales(X.edt, X.doc.reales, X.doc.tarifas, corte);
 const lbActiva = () => X.doc.lineasBase.find(l => l.id === X.doc.lineaBase) || null;
-const coh = () => { const lb = lbActiva(); return lb ? coherencia(lb, X.edt, X.totales, X.resPlan) : null; };
+const coh = () => { const lb = lbActiva(); return lb ? coherencia(lb, X.edt, X.totales, X.resPlan, X.doc.partidas) : null; };
 const ind = () => indicadores(X.edt, X.totales, X.resPlan, X.corte, cr(X.corte), lbActiva());
 
 function buscar(q) {

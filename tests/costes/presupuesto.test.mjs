@@ -55,3 +55,10 @@ test('presupuesto: una línea sin importe marca incompletos la actividad y sus a
   assert.equal(b.incompleto, true); assert.equal(b.total, 600);
   assert.equal(b.porActividad.get('A2').lineas[1].incidencia !== null, true);
 });
+test('presupuesto: un importe en una actividad sin fechas suma al BAC aunque no se reparta en el tiempo', () => {
+  const res = { ...RES, actividades: [...RES.actividades, { id: 'A5', nodo: 'S2', edt: '1.3.2', inicio: '', fin: '' }] };
+  const b = bac(construirEdt(res), { A5: [I(1000)], AX: [I(999)] }, TAR);
+  assert.equal(b.porActividad.get('A5').bac, 1000); assert.equal(b.porActividad.get('A5').diario.size, 0, 'no entra en el VP');
+  assert.equal(b.porNodo.get('S2').bac, 1000); assert.equal(b.total, 1000);
+  assert.equal(b.porActividad.get('AX').bac, 999, 'la huérfana muestra su importe'); assert.equal(b.huerfano, 999);
+});
