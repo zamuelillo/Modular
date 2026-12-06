@@ -44,3 +44,24 @@ test('coherencia: presupuesto cambiado, alcance nuevo, actividades quitadas y l�
   assert.equal(c.difBac, -200, 'presupuesto actual (2.800) − línea base (3.000)');
   assert.equal(c.coherente, false);
 });
+
+// Fase 2: la línea base congela líneas, tarifas y calendario, y valora con sus propias fechas
+import { indicadores } from '../../app/modulos/costes/js/indicadores.js';
+const TAR2 = [{ codigo: 'ING', unidad: 'hora', importe: 50, desde: '', hasta: '2026-12-31' }, { codigo: 'ING', unidad: 'hora', importe: 60, desde: '2027-01-01', hasta: '' },
+  { codigo: 'OTRA', unidad: 'hora', importe: 99, desde: '', hasta: '' }];
+const RES2 = { ...RES, calendario: { noLaborables: ['2026-12-25'], laborables: [] },
+  lineasBase: [{ id: 'lb-2', nombre: 'Antigua', fecha: '2026-11-30', por: 'Marta', actividades: { A1: { inicio: '2026-12-14', fin: '2026-12-28' } } }] };
+const PART2 = { A1: [{ id: 'h', tipo: 'horas', categoria: 'mano de obra', concepto: '', tarifa: 'ING', horas: 100 }] };
+test('línea base: congela líneas, tarifas y calendario, y valora con sus fechas', () => {
+  const e = construirEdt(RES2), t = bac(e, PART2, TAR2, RES2.calendario);
+  assert.equal(t.porActividad.get('A1').bac, 6000, 'hoy, en enero de 2027, a 60 €');
+  const lb = fijarLineaBase(RES2.lineasBase[0], e, t, { cuenta: 'x' }, 'ahora', { partidas: PART2, tarifas: TAR2, calendario: RES2.calendario });
+  assert.equal(lb.actividades.A1.bac, 5000, 'con las fechas de la línea base (diciembre de 2026, sin el 25), a 50 €');
+  assert.equal(lb.bac, 5000);
+  assert.deepEqual(lb.actividades.A1.lineas, PART2.A1);
+  assert.deepEqual(lb.tarifas.map(x => x.codigo), ['ING', 'ING'], 'solo las tarifas usadas, con todos sus tramos');
+  assert.deepEqual(lb.calendario, RES2.calendario);
+  const ind = indicadores(e, t, RES2, '2027-03-01', null, lb);
+  assert.equal(ind.pv, 5000, 'al final, el VP es el BAC de la línea base'); assert.equal(ind.bacActual, 6000);
+  assert.equal(indicadores(e, t, RES2, '2026-12-16', null, lb).pv, 1500, '3 de sus 10 días');
+});

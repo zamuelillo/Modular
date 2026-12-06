@@ -154,7 +154,7 @@ async function alPulsar(ev) {
   else if (b.id === 'fijar-lb') {
     if (!puede()) return;
     const p = (X.resPlan?.lineasBase || []).find(x => x.id === $('#lb-plan').value); if (!p) return;
-    let lb; try { lb = fijarLineaBase(p, X.edt, X.totales, X.ident); } catch (e) { return toast(e.message); }
+    let lb; try { lb = fijarLineaBase(p, X.edt, X.totales, X.ident, undefined, { partidas: X.doc.partidas, tarifas: X.doc.tarifas, calendario: X.resPlan?.calendario }); } catch (e) { return toast(e.message); }
     if (!confirm(`¿Fijar la línea base de coste «${lb.nombre}» con un BAC de ${V.eur(lb.bac)}? El cuadro resumen pasará a medir contra ella.`)) return;
     await cambiar(doc => { doc.lineasBase = [...doc.lineasBase.filter(x => x.id !== lb.id), lb]; doc.lineaBase = lb.id; }, {}, `Línea base «${lb.nombre}» fijada`);
   }

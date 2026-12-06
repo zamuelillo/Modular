@@ -20,6 +20,7 @@ const r3 = x => Math.round(x * 1000) / 1000, r2 = x => Math.round(x * 100) / 100
 const pct = (a, b) => b > 0 ? Math.round(100 * a / b) : null;
 
 import { laborableEn, diasDe, LABORABLE as LAB } from './calendario.js';
+import { repartoActividad } from './reparto.js';
 export { laborableEn, diasDe };
 /* Días hábiles entre dos fechas, ambas incluidas (0 si hasta < desde). */
 export function diasHabiles(desde, hasta, lab = LAB) {
@@ -36,10 +37,16 @@ export function indicadores(edt, totales, resumen, corte, reales = null, lb = nu
   const enArbol = []; const recorrer = n => { enArbol.push(...n.actividades); n.hijos.forEach(recorrer); }; edt.raices.forEach(recorrer);
   const base = lb ? Object.entries(lb.actividades || {}).map(([id, a]) => ({ id, a, c: cent(a.bac || 0) }))
     : enArbol.filter(a => a.inicio && a.fin).map(a => ({ id: a.id, a, c: cent(totales.porActividad.get(a.id)?.bac || 0) }));
+  // Reparto diario de cada actividad: el de la línea base (sus líneas, tarifas, calendario y fechas), el uniforme de su BAC
+  // (líneas base anteriores a la fase 2, sin líneas) o el del presupuesto actual
+  const labLb = lb?.calendario ? laborableEn(lb.calendario) : lab;
+  const uniformeDe = (c, a) => { const d = diasDe(a, labLb), m = new Map(); if (!d.length) return m; const base = Math.floor(c / d.length), r = c - base * d.length; d.forEach((f, k) => m.set(f, base + (k < r ? 1 : 0))); return m; };
+  const diarioDe = x => lb ? (x.a.lineas ? repartoActividad(x.a.lineas, x.a, lb.tarifas || [], labLb).diario : uniformeDe(x.c, x.a)) : (totales.porActividad.get(x.id)?.diario || uniformeDe(x.c, x.a));
   const porAct = new Map();
   for (const x of base) {
-    const dias = diasDe(x.a, lab), n = dias.length, hechos = hechosHasta(dias, corte);
-    porAct.set(x.id, { bac: x.c, pv: n ? Math.round(x.c * hechos / n) : 0, ev: edt.porActividad.has(x.id) ? Math.round(x.c * avanceDe(x.id) / 100) : 0, dias });
+    const diario = diarioDe(x), dias = [...diario.keys()].sort();
+    const pv = dias.reduce((s, f) => f <= corte ? s + diario.get(f) : s, 0);
+    porAct.set(x.id, { bac: x.c, pv, ev: edt.porActividad.has(x.id) ? Math.round(x.c * avanceDe(x.id) / 100) : 0, dias, diario });
   }
   const fin = (bac, pv, ev) => ({ bac: euros(bac), pv: euros(pv), ev: euros(ev), sv: euros(ev - pv), spi: pv > 0 ? r3(ev / pv) : null });
   const coste = (bac, ev, ac) => {   // céntimos → indicadores de coste (null sin reales)
@@ -65,14 +72,14 @@ export function indicadores(edt, totales, resumen, corte, reales = null, lb = nu
   const cat = new Map();
   for (const id of edt.porActividad.keys()) for (const l of totales.porActividad.get(id)?.lineas || []) if (l.importe !== null) cat.set(l.categoria, (cat.get(l.categoria) || 0) + cent(l.importe));
   // Curva VP diaria (días hábiles del calendario) y earned schedule
-  const curva = [], conBac = [...porAct.values()].filter(x => x.bac > 0 && x.dias.length);
+  const curva = [], conBac = [...porAct.values()].filter(x => x.dias.length);
   if (conBac.length) {
     const ini = conBac.reduce((m, x) => x.dias[0] < m ? x.dias[0] : m, conBac[0].dias[0]), ult = conBac.reduce((m, x) => x.dias.at(-1) > m ? x.dias.at(-1) : m, conBac[0].dias.at(-1));
-    const diario = conBac.map(x => ({ x, k: 0 }));
+    const porDia = new Map(); for (const x of conBac) for (const [f, c] of x.diario) porDia.set(f, (porDia.get(f) || 0) + c);
+    let acum = 0;
     for (let d = t(ini), f = t(ult); d <= f; d += DIA) {
-      const fecha = iso(d); if (!lab(fecha)) continue;
-      let acum = 0;   // cada actividad: días hechos (k) de los suyos
-      for (const y of diario) { while (y.k < y.x.dias.length && y.x.dias[y.k] <= fecha) y.k++; acum += Math.round(y.x.bac * y.k / y.x.dias.length); }
+      const fecha = iso(d); acum += porDia.get(fecha) || 0;
+      if (!lab(fecha) && !porDia.has(fecha)) continue;   // días hábiles del calendario y cualquier día con importe
       curva.push(hayCr ? { fecha, pv: euros(acum), ac: fecha <= corte ? reales.acEn(fecha) : null } : { fecha, pv: euros(acum) });
     }
   }
@@ -87,7 +94,20 @@ export function indicadores(edt, totales, resumen, corte, reales = null, lb = nu
       if (es.spit > 0) es.finPrevisto = enesimoHabil(es.inicio, Math.ceil(es.at + (es.pd - es.es) / es.spit - 1e-9), lab);
     }
   }
-  return { corte, sinLineaBase: !lb, lineaBase: lb ? { id: lb.id, nombre: lb.nombre, fechaPlan: lb.fechaPlan, fijada: lb.fijada } : null, bacActual: totales.total,
+  // Por meses: VP del mes y acumulado (de la curva) y CR del mes y acumulado (hasta el corte)
+  const meses = [], finMes = m => { const [a, b] = m.split('-').map(Number); return new Date(Date.UTC(a, b, 0)).toISOString().slice(0, 10); };
+  if (curva.length) {
+    const ini = hayCr ? [curva[0].fecha, ...(reales.lineas || []).filter(l => l.importe !== null && edt.porActividad.has(l.actividad)).map(l => l.fecha)].sort()[0] : curva[0].fecha;
+    let m = ini.slice(0, 7), pvAnt = 0, acAnt = 0;
+    const pvEn = f => { let v = 0; for (const p of curva) { if (p.fecha > f) break; v = p.pv; } return v; };
+    while (m <= curva.at(-1).fecha.slice(0, 7)) {
+      const fm = finMes(m), pvAcum = pvEn(fm), acAcum = hayCr ? reales.acEn(fm < corte ? fm : corte) : null;
+      meses.push({ mes: m, pv: r2(pvAcum - pvAnt), pvAcum, ac: hayCr ? r2(acAcum - acAnt) : null, acAcum });
+      pvAnt = pvAcum; acAnt = acAcum ?? 0;
+      const [a, b] = m.split('-').map(Number); m = b === 12 ? `${a + 1}-01` : `${a}-${String(b + 1).padStart(2, '0')}`;
+    }
+  }
+  return { corte, sinLineaBase: !lb, meses, lineaBase: lb ? { id: lb.id, nombre: lb.nombre, fechaPlan: lb.fechaPlan, fijada: lb.fijada } : null, bacActual: totales.total,
     pendiente: hayCr ? null : CR_PENDIENTE, ...fin(T.bac, T.pv, T.ev), ...coste(T.bac, T.ev, cent(reales?.ac || 0)),
     porCategoriaReal: reales?.porCategoria || [], huerfanoReal: reales?.huerfano || 0, realesIncompletos: reales?.incompletos || 0,
     planificado: pct(T.pv, T.bac), avanceEconomico: pct(T.ev, T.bac), avanceTecnico: resumen?.avance ?? edt.raices.map(n => porNodo.get(n.id)?.avanceTecnico).find(x => x != null) ?? null,

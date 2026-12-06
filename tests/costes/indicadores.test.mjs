@@ -14,7 +14,7 @@ const RES = { formato: 'vertice-pbs-resumen', avance: 30,
     { id: 'A3', nodo: 'S1', nombre: 'Tres', edt: '1.1.2', inicio: '2027-01-11', fin: '2027-01-22', dias: 10, avance: 100 }] };
 const I = (importe, categoria = 'material') => ({ id: 'l' + importe, tipo: 'importe', categoria, concepto: '', importe });
 const PART = { A1: [I(1000, 'mano de obra')], A2: [I(2000, 'material')] };
-const ind = (corte, part = PART, res = RES) => { const e = construirEdt(res); return indicadores(e, bac(e, part, []), res, corte); };
+const ind = (corte, part = PART, res = RES) => { const e = construirEdt(res); return indicadores(e, bac(e, part, [], res.calendario), res, corte); };
 
 test('indicadores: días hábiles (lunes a viernes, ambos incluidos)', () => {
   assert.equal(diasHabiles('2027-01-04', '2027-01-15'), 10);
@@ -93,13 +93,13 @@ test('indicadores: el VP usa el calendario laboral de Planificación', () => {
   assert.equal(diasHabiles('2027-01-04', '2027-01-15'), 10);
   const res = { ...RES, calendario: { noLaborables: ['2027-01-06'], laborables: [] } };
   const a = ind('2027-01-08', PART, res);
-  assert.equal(a.porNodo.get('P1').pv - a.porNodo.get('S1').pv, 444.44, 'A1: 4 de sus 9 días hábiles');
+  assert.equal(a.porNodo.get('P1').pv - a.porNodo.get('S1').pv, 444.45, 'A1: 4 de sus 9 días hábiles (el resto del redondeo, a los primeros días)');
   assert.equal(a.es.finPlan, '2027-01-22'); assert.equal(a.es.pd, 14, 'el festivo no cuenta');
 });
 test('indicadores: con tramos, el VP solo se reparte en los días de tramo', () => {
   const res = { ...RES, actividades: RES.actividades.map(x => x.id === 'A1' ? { ...x, tramos: [['2027-01-04', '2027-01-05'], ['2027-01-11', '2027-01-15']] } : x) };
   const a = ind('2027-01-08', PART, res);
-  assert.equal(a.porNodo.get('P1').pv - a.porNodo.get('S1').pv, 285.71, 'A1: 2 de sus 7 días de tramo');
+  assert.equal(a.porNodo.get('P1').pv - a.porNodo.get('S1').pv, 285.72, 'A1: 2 de sus 7 días de tramo (el resto del redondeo, a los primeros días)');
 });
 const LB = { id: 'lb1', nombre: 'Aprobada CDR', fechaPlan: '2026-12-01', fijada: '2026-12-02T10:00:00Z', por: 'DEMO\\ana', bac: 3100,
   actividades: { A1: { inicio: '2027-01-11', fin: '2027-01-22', bac: 1000 }, A2: { inicio: '2027-01-11', fin: '2027-01-22', bac: 1500 }, AX: { inicio: '2027-01-11', fin: '2027-01-22', bac: 600 } } };
@@ -112,4 +112,28 @@ test('indicadores contra la línea base: BAC y fechas congelados, avance actual'
   assert.equal(b.sinLineaBase, false);
   assert.equal(b.es.inicio, '2027-01-11'); assert.equal(b.es.finPlan, '2027-01-22');
   assert.equal(cierreDe(b, { cuenta: 'x' }, 'ahora').lineaBase, 'lb1');
+});
+
+// Fase 2: el VP sale del reparto diario
+test('indicadores: VP del reparto (perfil inicio)', () => {
+  const part = { A1: [{ ...I(1000), perfil: 'inicio' }], A2: [I(2000)] };
+  assert.equal(ind('2027-01-04', part).pv, 1000, 'todo el primer día');
+});
+test('indicadores: línea base antigua sin líneas reparte su BAC uniforme', () => {
+  const e = construirEdt(RES);
+  assert.equal(indicadores(e, bac(e, PART, []), RES, '2027-01-13', null, LB).pv, 930);
+});
+test('indicadores: al final del plan el VP es el BAC', () => {
+  const part = { A1: [{ id: 'h', tipo: 'horas', categoria: 'mano de obra', concepto: '', tarifa: 'T', horas: 7 }], A2: [I(2000.01)] };
+  const e = construirEdt(RES), t = bac(e, part, [{ codigo: 'T', unidad: 'hora', importe: 33.33, desde: '', hasta: '' }]);
+  const z = indicadores(e, t, RES, '2027-03-01');
+  assert.equal(z.pv, z.bac); assert.equal(z.curva.at(-1).pv, z.bac);
+});
+test('indicadores: tabla por meses', () => {
+  const res = { ...RES, actividades: RES.actividades.map(x => x.id === 'A2' ? { ...x, inicio: '2027-01-25', fin: '2027-02-05' } : x) };
+  const e = construirEdt(res), b = indicadores(e, bac(e, PART, []), res, '2027-02-28', costesReales(e, REALES, [], '2027-02-28'));
+  assert.deepEqual(b.meses.map(m => m.mes), ['2027-01', '2027-02']);
+  assert.equal(b.meses[0].pv, 2000, 'A1 entera y A2 una semana de dos'); assert.equal(b.meses[1].pv, 1000);
+  assert.equal(b.meses.at(-1).pvAcum, b.bac); assert.equal(b.meses.at(-1).acAcum, b.ac); assert.equal(b.meses[0].ac, 1050); assert.equal(b.meses[1].ac, 0);
+  assert.equal(ind('2027-01-13').meses[0].ac, null, 'sin costes incurridos');
 });
