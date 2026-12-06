@@ -93,6 +93,14 @@ function pintar() {
   if (!X.doc) return;
   X.cab?.ponerCentro(centroComun({ ficha: X.ficha, P: X.P, dir: X.P + '/costes', estado: 'ok', texto: X.doc.ajustes.cifrado ? 'Cifrado · revisión ' + X.rev : 'Revisión ' + X.rev,
     usuario: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), roles: roles().map(r => PR.nombreRol(X.R, ID, r)), modulo: NOMBRE }));
+  document.body.classList.toggle('modo-informe', !!X.informe);
+  if (X.informe && X.vista === 'resumen' && X.edt.estado === 'ok') {
+    const i = ind(), c = comp();
+    $('#main').innerHTML = V.htmlInforme({ ind: i, comp: c, cierres: X.doc.cierres, proyecto: { nombre: X.ficha?.nombre || '', codigo: X.ficha?.codigo || '' }, corte: X.corte,
+      avisos: V.avisosCuadro({ ind: i, edt: X.edt, coh: coh(), comp: c }), emitido: hoy() });
+    return;
+  }
+  X.informe = false; document.body.classList.remove('modo-informe');
   if (X.vista === 'ajustes' && !esAdmin()) X.vista = 'presupuesto';
   const cuerpo = X.vista === 'resumen' ? V.htmlResumen({ ind: ind(), edt: X.edt, cierres: X.doc.cierres, puede: puede(), corte: X.corte, coh: coh(), comp: comp() })
     : X.vista === 'subcontratos' ? V.htmlSubcontratos({ comp: comp(), puede: puede(), esAdmin: esAdmin(), editando: X.comprometiendo, hoy: hoy() })
@@ -173,6 +181,9 @@ async function alPulsar(ev) {
   const b = ev.target.closest('button'); if (!b || b.closest('#ventana')) return;
   const d = b.dataset;
   if (d.vista) { X.vista = d.vista; X.revision = null; X.revisionReales = null; pintar(); }
+  else if (b.id === 'informe') { X.informe = true; pintar(); window.scrollTo(0, 0); }
+  else if (b.id === 'imprimir') window.print();
+  else if (b.id === 'volver') { X.informe = false; pintar(); }
   else if (d.csv) { await exportarCsv(d.csv).catch(e => toast(e.message)); }
   else if (d.comprometer) { if (!puede()) return; X.comprometiendo = d.comprometer; pintar(); $('#c-importe')?.focus(); }
   else if (b.id === 'c-cancelar') { X.comprometiendo = null; pintar(); }

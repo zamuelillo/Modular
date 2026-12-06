@@ -136,12 +136,9 @@ function curvaSvg(ind) {
     <div class="ejes small muted"><span>${esc(c[0].fecha)}</span><span>BAC ${eur(ind.bac)}</span><span>${esc(c[n - 1].fecha)}</span></div>
     <div class="leyenda small"><span><i class="l-pv"></i>VP acumulado (${ind.lineaBase ? `línea base «${esc(ind.lineaBase.nombre)}»` : 'planificación actual'})</span>${lineaAc ? '<span><i class="l-ac"></i>CR acumulado (costes incurridos)</span>' : ''}<span><i class="l-ev"></i>VG a la fecha de corte</span><span><i class="l-es"></i>Earned schedule: dónde debería estar el VG</span></div>`;
 }
-export function htmlResumen({ ind, edt, cierres, puede, corte, coh = null, comp = null }) {
-  if (edt.estado !== 'ok') return htmlPresupuesto({ edt, totales: null, huer: [], plegados: new Set(), puede });
-  const ult = cierres.filter(c => c.mes < corte.slice(0, 7)).at(-1) || null, mesCorte = corte.slice(0, 7);
-  const prodUlt = id => ult?.productos?.find(p => p.id === id);
-  const yaCerrado = cierres.some(c => c.mes === mesCorte);
-  const avisos = [
+/* Avisos del cuadro (Resumen e informe para Dirección). */
+export function avisosCuadro({ ind, edt, coh = null, comp = null }) {
+  return [
     ind.incompleto ? `${ind.actividades.incompletas} actividades con líneas sin importe: su BAC está incompleto.` : '',
     ind.huerfano ? `${eur(ind.huerfano)} de presupuesto huérfano (actividades que ya no están en Planificación).` : '',
     ...avisosCoherencia(coh, edt),
@@ -152,6 +149,13 @@ export function htmlResumen({ ind, edt, cierres, puede, corte, coh = null, comp 
     ind.atadoSobreEac ? `El coste atado (CR + comprometido pendiente, ${eur(ind.atado)}) ya supera el EAC (${eur(ind.eac)}).` : '',
     ind.actividades.sinPresupuesto ? `${ind.actividades.sinPresupuesto} de ${ind.actividades.total} actividades sin presupuesto.` : '',
     ind.es.finPrevisto && ind.es.finPlan && ind.es.finPrevisto > ind.es.finPlan ? `Al ritmo actual (SPI(t) ${f3(ind.es.spit)}) el fin previsto es el ${ind.es.finPrevisto}, después del planificado (${ind.es.finPlan}).` : ''].filter(Boolean);
+}
+export function htmlResumen({ ind, edt, cierres, puede, corte, coh = null, comp = null }) {
+  if (edt.estado !== 'ok') return htmlPresupuesto({ edt, totales: null, huer: [], plegados: new Set(), puede });
+  const ult = cierres.filter(c => c.mes < corte.slice(0, 7)).at(-1) || null, mesCorte = corte.slice(0, 7);
+  const prodUlt = id => ult?.productos?.find(p => p.id === id);
+  const yaCerrado = cierres.some(c => c.mes === mesCorte);
+  const avisos = avisosCuadro({ ind, edt, coh, comp });
   const maxCat = Math.max(1, ...ind.porCategoria.map(c => c.importe)), cr = ind.ac !== null;
   const crDe = c => ind.porCategoriaReal.find(x => x.categoria === c)?.importe || 0;
   const crCat = c => cr ? `<small>CR ${eur(crDe(c))}</small>` : '';
@@ -160,6 +164,7 @@ export function htmlResumen({ ind, edt, cierres, puede, corte, coh = null, comp 
   <div class="card"><div class="row" style="justify-content:space-between;align-items:flex-end">
     <div><h3 style="margin:0">Control de costes</h3><p class="small muted" style="margin:2px 0 0" id="contra">${ind.lineaBase ? `Contra la línea base <b>«${esc(ind.lineaBase.nombre)}»</b> (Planificación ${esc(ind.lineaBase.fechaPlan || '')}; BAC y fechas congelados)` : 'Contra la planificación actual (sin línea base de coste: fíjala en Presupuesto)'} · VP repartido en días hábiles del calendario de Planificación · VG = BAC × avance de Planificación · CR = costes incurridos hasta el corte</p></div>
     <div class="row"><label class="small" for="corte">Fecha de corte</label><input class="inp" type="date" id="corte" value="${esc(corte)}" style="width:auto">
+      <button class="btn sm" id="informe" title="Documento para Dirección: se imprime o se guarda como PDF">Informe para Dirección</button>
       <details class="menu-csv" id="exportar-csv"><summary class="btn sm">Exportar CSV</summary><div class="menu-csv-op">${[['indicadores', 'Indicadores por nodo'], ['meses', 'Por meses'], ['cierres', 'Cierres'], ['subcontratos', 'Subcontratos']].map(([k, t]) => `<button class="btn sm" data-csv="${k}">${t}</button>`).join('')}</div></details>
       ${puede ? `<button class="btn sm" id="guardar-cierre" title="Guarda la foto de los indicadores como cierre de ${esc(mesCorte)}">${yaCerrado ? 'Actualizar' : 'Guardar'} cierre de ${esc(mesCorte)}</button>` : ''}</div></div>
   <div class="kpis" id="kpis">
@@ -203,6 +208,35 @@ export function htmlResumen({ ind, edt, cierres, puede, corte, coh = null, comp 
       ${cierres.slice().reverse().map(c => `<tr data-mes="${esc(c.mes)}"><td><b>${esc(c.mes)}</b></td><td>${esc(c.corte)}</td><td class="small">${esc(c.lineaBaseNombre || '—')}</td><td class="num">${eur(c.bac)}</td><td class="num">${eur(c.pv)}</td><td class="num">${eur(c.ev)}</td><td class="num">${eur(c.ac ?? null)}</td><td class="num ${indice(c.spi)}">${f3(c.spi)}</td><td class="num ${indice(c.cpi)}">${f3(c.cpi ?? null)}</td><td class="num">${c.comprometidoPendiente == null ? '<span class="muted">—</span>' : eur(c.comprometidoPendiente)}</td><td class="num ${indice(c.spit)}">${f3(c.spit)}</td><td>${esc(c.finPrevisto || '—')}</td><td class="num">${p100(c.avanceTecnico)}</td><td class="num">${p100(c.avanceEconomico)}</td></tr>`).join('')}
     </tbody></table></div>` : `<p class="small muted" id="cierres">Todavía no hay cierres. ${puede ? 'Guarda el cierre del mes con la fecha de corte a fin de mes para ver la tendencia.' : ''}</p>`}</div>
 </div>`;
+}
+
+// ---------------------------------------------------------------- Informe para Dirección
+/* Documento para imprimir o guardar como PDF desde el navegador, a la fecha de corte del Resumen. */
+export function htmlInforme({ ind, comp, cierres, proyecto, corte, avisos, emitido }) {
+  const t = (id, titulo, cuerpo) => `<section id="${id}" class="inf-sec"><h2>${titulo}</h2>${cuerpo}</section>`;
+  const tabla = (cab, filas, attrs = '') => `<table class="t inf-t"${attrs}><thead><tr>${cab.map(([c, n]) => `<th${n ? ' class="num"' : ''}>${c}</th>`).join('')}</tr></thead><tbody>${filas.join('')}</tbody></table>`;
+  const cr = ind.ac !== null, k = (et, v, sub = '') => `<div class="inf-kpi"><span>${et}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const ultimos = cierres.slice(-6).reverse();
+  return `<div class="no-imprimir inf-barra row"><button class="btn primary" id="imprimir">Imprimir / PDF</button><button class="btn" id="volver">Volver al Resumen</button>
+    <span class="small muted">En el diálogo de impresión, elige «Guardar como PDF».</span></div>
+  <article id="doc-informe">
+  ${t('inf-cabecera', 'Informe de costes para Dirección', `<p class="inf-proy"><b>${esc(proyecto.nombre || 'Proyecto')}</b>${proyecto.codigo ? ` <span class="mono">${esc(proyecto.codigo)}</span>` : ''}</p>
+    <p class="small">Fecha de corte <b>${esc(corte)}</b> · ${ind.lineaBase ? `Línea base de coste <b>«${esc(ind.lineaBase.nombre)}»</b>` : 'Sin línea base de coste (contra la planificación actual)'} · Emitido el ${esc(emitido)}</p>`)}
+  ${t('inf-kpis', 'Indicadores', `<div class="inf-kpis">${[k('BAC', eur(ind.bac)), k('Valor planificado (VP)', eur(ind.pv)), k('Valor ganado (VG)', eur(ind.ev)), k('Coste real (CR)', cr ? eur(ind.ac) : '—', cr ? '' : 'sin costes incurridos'),
+      k('Comprometido pendiente', eur(ind.comprometidoPendiente)), k('Coste atado', eur(ind.atado), 'CR + comprometido pendiente'), k('CPI', f3(ind.cpi)), k('SPI', f3(ind.spi)),
+      k('EAC', cr ? eur(ind.eac) : '—'), k('VAC', cr ? eur(ind.vac) : '—'), k('SPI(t)', f3(ind.es.spit)), k('Fin previsto', esc(ind.es.finPrevisto || '—'), ind.es.finPlan ? `planificado ${esc(ind.es.finPlan)}` : '')].join('')}</div>`)}
+  ${t('inf-curva', 'Curva S', curvaSvg(ind))}
+  ${t('inf-productos', 'Por producto', tabla([['Producto'], ['BAC', 1], ['VG', 1], ['CR', 1], ['CPI', 1], ['Pendiente', 1]],
+      ind.productos.slice().sort((a, b) => b.bac - a.bac).map(p => `<tr><td>${esc(p.nombre)} <span class="muted mono small">${esc(p.edt)}</span></td><td class="num">${eur(p.bac)}</td><td class="num">${eur(p.ev)}</td><td class="num">${cr ? eur(p.ac) : '—'}</td><td class="num">${f3(p.cpi)}</td><td class="num">${eur(p.comprometidoPendiente || 0)}</td></tr>`)))}
+  ${t('inf-meses', 'Por meses', ind.meses.length ? tabla([['Mes'], ['VP del mes', 1], ['VP acumulado', 1], ['CR del mes', 1], ['CR acumulado', 1]],
+      ind.meses.map(m => `<tr><td>${esc(m.mes)}</td><td class="num">${eur(m.pv)}</td><td class="num">${eur(m.pvAcum)}</td><td class="num">${m.mes > corte.slice(0, 7) ? '—' : eur(m.ac)}</td><td class="num">${m.mes > corte.slice(0, 7) ? '—' : eur(m.acAcum)}</td></tr>`)) : '<p class="small muted">Sin presupuesto repartido en el tiempo.</p>')}
+  ${t('inf-subcontratos', 'Subcontratos', comp.filas.length ? tabla([['Pedido'], ['Paquete'], ['Proveedor'], ['Estado'], ['Comprometido', 1], ['Facturado', 1], ['Pendiente', 1]],
+      [...comp.filas.map(f => `<tr><td class="mono">${esc(f.po || '—')}</td><td>${esc(f.nombre)}</td><td>${esc(f.proveedor || '—')}</td><td>${f.cerrado ? 'Finalizado' : esc(f.estado || '—')}</td><td class="num">${eur(f.comprometido)}</td><td class="num">${eur(f.facturado)}</td><td class="num">${eur(f.pendiente)}</td></tr>`),
+        `<tr class="inf-total"><td colspan="4"><b>Total</b></td><td class="num"><b>${eur(comp.total.comprometido)}</b></td><td class="num"><b>${eur(comp.total.facturado)}</b></td><td class="num"><b>${eur(comp.total.pendiente)}</b></td></tr>`]) : '<p class="small muted">Sin subcontratos.</p>')}
+  ${t('inf-cierres', 'Últimos cierres y avisos', (ultimos.length ? tabla([['Mes'], ['BAC', 1], ['VG', 1], ['CR', 1], ['CPI', 1], ['SPI', 1], ['Pendiente', 1], ['Fin previsto']],
+      ultimos.map(c => `<tr data-mes="${esc(c.mes)}"><td>${esc(c.mes)}</td><td class="num">${eur(c.bac)}</td><td class="num">${eur(c.ev)}</td><td class="num">${eur(c.ac ?? null)}</td><td class="num">${f3(c.cpi ?? null)}</td><td class="num">${f3(c.spi)}</td><td class="num">${c.comprometidoPendiente == null ? '—' : eur(c.comprometidoPendiente)}</td><td>${esc(c.finPrevisto || '—')}</td></tr>`)) : '<p class="small muted">Todavía no hay cierres.</p>')
+      + (avisos.length ? `<ul class="avisos small">${avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : '<p class="small muted">Sin avisos.</p>'))}
+  </article>`;
 }
 
 // ---------------------------------------------------------------- Subcontratos (compromisos)

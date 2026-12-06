@@ -259,3 +259,31 @@ test('Costes: comprometer un subcontrato, facturar con su PO y finalizar', { tim
   assert.equal(await page.locator('[data-reabrir="AERO-FUS"]').count(), 0);
   await page.cerrar();
 });
+
+test('Costes: informe para Dirección y CSV por tabla', { timeout: 180000 }, async () => {
+  const page = await pagina(E);
+  await abrirCostes(page);
+  await page.click('[data-vista="resumen"]'); await page.waitForSelector('#cuadro');
+  await page.fill('#corte', '2026-10-31'); await page.locator('#corte').dispatchEvent('change'); await page.waitForTimeout(300);
+  // CSV: se descarga con su nombre y su cabecera
+  await page.locator('#exportar-csv summary').click();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-csv="meses"]')]);
+  assert.match(dl.suggestedFilename(), /^costes-meses-.+-2026-10-31\.csv$/);
+  const fs = await import('node:fs'); const txt = fs.readFileSync(await dl.path(), 'utf8');
+  assert.ok(txt.startsWith('﻿Mes;VP del mes;VP acumulado;CR del mes;CR acumulado\r\n'));
+  // Informe
+  await page.click('#informe'); await page.waitForSelector('#doc-informe');
+  const ids = await page.locator('#doc-informe > section').evaluateAll(es => es.map(e => e.id));
+  assert.deepEqual(ids, ['inf-cabecera', 'inf-kpis', 'inf-curva', 'inf-productos', 'inf-meses', 'inf-subcontratos', 'inf-cierres']);
+  assert.match(await page.locator('#inf-cabecera').innerText(), /2026-10-31/);
+  assert.ok(await page.locator('#inf-cierres tr[data-mes]').count() <= 6);
+  assert.equal(await page.locator('#tabs').count(), 0, 'sin las pestañas de la app');
+  await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
+  assert.equal(await page.locator('#imprimir').isVisible(), false, 'los botones no se imprimen');
+  assert.equal(await page.locator('#cab').isVisible(), false, 'la cabecera de la app no se imprime');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(255, 255, 255)', 'en claro aunque la app esté en oscuro');
+  await page.emulateMedia({ media: 'screen', colorScheme: 'light' });
+  await page.click('#volver'); await page.waitForSelector('#cuadro');
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
