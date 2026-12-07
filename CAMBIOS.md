@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.26 · 7 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Conexiones del proyecto | Página nueva del motor, desde la pantalla inicial: **Impacto de un cambio** (todo lo afectado por un elemento, por sus trazas y por lo que cuelga de él, agrupado por saltos, con el camino, lo que está por revisar y un dibujo del entorno) y **Sin conectar** (siete reglas de conexión esperada con herencia: la PBS se hereda del padre y la verificación sube desde los hijos; filtros y CSV). Solo lectura |
