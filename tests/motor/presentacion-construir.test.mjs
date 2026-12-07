@@ -172,3 +172,24 @@ test('costes: tasas, partidas de toda la EDT, reales, compromisos con el pedido 
   assert.deepEqual(Object.keys(lb.actividades).sort(), H.edt.map(t => t.id).sort());
   assert.equal(Math.round(lb.bac), Math.round(H.edt.reduce((s, t) => s + CP.presupuesto(H, t), 0)));
 });
+
+import { generarBruto } from '../../herramientas/proyecto-presentacion.mjs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+test('fase 1: el paquete en bruto es válido y lleva la fecha de referencia', async () => {
+  const a = await generarBruto({ fechaRef: F });
+  const c = await PR.comprobarPaquete(a); assert.ok(c.ok, c.problemas.join('; '));
+  const ficha = JSON.parse(a.ficheros.find(f => f.ruta === 'proyecto.json').texto);
+  assert.equal(ficha.codigo, 'ATALAYA-200'); assert.deepEqual(ficha.presentacion, { fechaRef: F });
+  for (const m of ['requisitos.json', 'baselines/', 'pbs/', 'vv/', 'calificacion/', 'roadmap/', 'costes/', 'enlaces/']) assert.ok(a.ficheros.some(f => f.ruta.startsWith(m)), m);
+});
+/* Los contadores de módulo del motor (ids de enlaces, sellos) empiezan en cada proceso: el determinismo es el del CLI. */
+test('fase 1: dos ejecuciones del generador con la misma fecha dan los mismos ficheros', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'atalaya-')), cli = new URL('../../herramientas/proyecto-presentacion.mjs', import.meta.url).pathname;
+  try {
+    const firma = n => { const f = join(dir, n + '.vertice'); execFileSync(process.execPath, [cli, '--fecha', F, '--salida', f]); return JSON.parse(readFileSync(f, 'utf8')).ficheros.map(x => [x.ruta, x.sha256]); };
+    assert.deepEqual(firma('a'), firma('b'));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

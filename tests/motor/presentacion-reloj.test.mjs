@@ -28,3 +28,9 @@ test('irA lleva el reloj fijo a otro día', async () => {
   assert.ok(f.startsWith('2026-11-01T09:00'), f);
   assert.throws(() => irA('2026-11-01'));
 });
+test('crypto.getRandomValues también es determinista con el reloj fijo, y se restaura', () => {
+  const real = crypto.getRandomValues;
+  const tira = () => { const r = fijarReloj('2026-12-07'); const v = [...crypto.getRandomValues(new Uint8Array(8))]; r(); return v; };
+  assert.deepEqual(tira(), tira());
+  assert.equal(crypto.getRandomValues, real);
+});

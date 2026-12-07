@@ -54,6 +54,8 @@ export async function construir(io, P, H, ctx) {
       nivel: 'bloqueante', origen: { ensayo: 'SYS-01', ejecucion: fallo.id, criterios: ['c1'] }, requisitos: [...t.verifica], subsistemas: [...t.subsistemas], aeronave: fallo.aeronave });
     if (nc) Object.assign(nc, { responsable: 'Luis Gómez', causa: 'Energía útil del pack insuficiente para el perfil de misión real (consumo de la carga útil mayor del previsto).',
       accion: 'Subir la energía útil del pack a 1,6 kWh (cambio de ENE-L1-001) y repetir el vuelo de autonomía.', fechaObjetivo: d(-5) });
+    // La lógica de V&V corre en su propio contexto (con su Date real): la fecha de alta, la del reloj de la historia
+    if (nc) { const t = new Date().toISOString(); nc.creada = t; (nc.hist || []).forEach(h => { h.fecha = t; }); }
   }
   const S = A.S;
   S.id = 'p-atalaya-200';

@@ -1,5 +1,5 @@
 /* Reloj fijo para generar el proyecto de presentación: con la misma fecha de referencia, las mismas marcas de tiempo
-   e ids aleatorios (Date.now, new Date() sin argumentos y Math.random). Arranca a las 09:00 UTC y avanza 1 s por
+   e ids aleatorios (Date.now, new Date() sin argumentos, Math.random y crypto.getRandomValues). Arranca a las 09:00 UTC y avanza 1 s por
    lectura. Devuelve la función que deja el reloj real. */
 let mover = null;
 export function fijarReloj(fechaRef, { semilla = 1 } = {}) {
@@ -15,7 +15,10 @@ export function fijarReloj(fechaRef, { semilla = 1 } = {}) {
     static now() { return ahora(); }
   }
   globalThis.Date = FalsaDate;
-  return () => { globalThis.Date = RealDate; Math.random = realRandom; mover = null; };
+  // Los ids del motor (motor/util.js) salen de crypto.getRandomValues: con la misma semilla
+  const realGRV = crypto.getRandomValues;
+  crypto.getRandomValues = a => { for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256); return a; };
+  return () => { globalThis.Date = RealDate; Math.random = realRandom; crypto.getRandomValues = realGRV; mover = null; };
 }
 /* Lleva el reloj fijo a las 09:00 de un día (para fechar cada paso de la historia). */
 export function irA(fecha) { if (!mover) throw new Error('El reloj no está fijado'); mover(fecha); }
