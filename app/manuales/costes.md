@@ -59,11 +59,15 @@ Para que costes y planificación midan lo mismo, Costes **no tiene fechas propia
 
 Es la vista que se abre al entrar. Todo se calcula a una **fecha de corte** (hoy, o la que elijas) contra la **línea base de coste** que esté elegida (BAC y fechas congelados; el avance es el actual) o, sin ella, contra la planificación y el presupuesto actuales:
 
-- **Indicadores** (nomenclatura del PMBOK, con «coste» por «costo»):
+- **Tres avances**, todos a partir de cada tarea (actividad) y agregados por nodo según sus tiempos o sus presupuestos, sin pesos a mano:
+  - **Avance técnico**: el de Planificación, que agrega el avance de las tareas.
+  - **Avance planificado (tiempo)**: días hábiles transcurridos al corte sobre los de cada actividad (calendario y tramos de Planificación), agregado por duración. Si el técnico va por debajo, se marca en ámbar.
+  - **Avance económico** = AC / BAC: lo gastado sobre el presupuesto.
+- **Indicadores** (nomenclatura del PMBOK, con «coste» por «costo»). El **PV** y el **EV** son el avance planificado y el técnico **valorados con el presupuesto de cada tarea**: por eso en un nodo EV / BAC (porcentaje completado) puede diferir del avance técnico, que pondera por tiempo:
   - **Presupuesto hasta la conclusión (BAC)**.
   - **Valor planificado (PV)**: la suma, hasta el corte, de lo que el presupuesto reparte en cada día, línea a línea (las horas en los días hábiles de la actividad con la tasa de cada día y los importes según su perfil de reparto).
-  - **Valor ganado (EV)**: el presupuesto del trabajo hecho. Se calcula **por actividad** (BAC de la actividad × su % de avance en Planificación) y se suma por la EDT; no es lo gastado.
-  - **Coste real (AC)**: lo incurrido hasta el corte. **Porcentaje gastado** = AC / BAC.
+  - **Valor ganado (EV)**: el presupuesto del trabajo hecho. Se calcula **por actividad** (BAC de la actividad × su avance técnico en Planificación) y se suma por la EDT; no es lo gastado. **Porcentaje completado** = EV / BAC.
+  - **Coste real (AC)**: lo incurrido hasta el corte.
   - **Variación del cronograma (SV)** = EV − PV e **índice de desempeño del cronograma (SPI)** = EV / PV.
   - **Variación del coste (CV)** = EV − AC e **índice de desempeño del coste (CPI)** = EV / AC.
   - **Índice de desempeño del trabajo por completar (TCPI)** = (BAC − EV) / (BAC − AC): la eficiencia necesaria en lo que queda para acabar en el BAC.
@@ -71,7 +75,7 @@ Es la vista que se abre al entrar. Todo se calcula a una **fecha de corte** (hoy
   - Con costes incurridos, dos EAC más: **trabajo restante según presupuesto** = AC + (BAC − EV) (la desviación ya incurrida no se repite) y **trabajo restante con CPI y SPI(t)** = AC + (BAC − EV) / (CPI × SPI(t)) (el más pesimista si se va retrasado y caro).
   - Verde desde 0,95, ámbar desde 0,85, rojo por debajo. Sin ningún coste incurrido anotado, los de coste salen como «sin costes incurridos».
 - **Curva S**: PV acumulado, AC acumulado hasta el corte, la fecha de corte, el EV y el punto del earned schedule. El selector **Ámbito** la muestra, con el plazo, para todo el proyecto o para la rama de un nodo de la EDT (su PV, su AC, su EV y su earned schedule, contados desde el inicio de ese nodo).
-- **Cronograma ganado (earned schedule)**, del estándar de valor ganado del PMI: ES (dónde debería estar el EV en la curva, en días hábiles), **SPI(t) = ES / AT** y **SV(t) = ES − AT** en días, **TSPI(t) = (PD − ES) / (PD − AT)** (el ritmo de plazo necesario para acabar en la fecha planificada: por encima de 1 hay que ir más rápido que lo planificado; no se calcula pasado el fin planificado), fin planificado y **fin previsto**; **avance** (técnico, de Planificación) frente a **porcentaje completado** (EV / BAC) y **porcentaje gastado** (AC / BAC), y avisos (actividades sin presupuesto, líneas incompletas, presupuesto huérfano).
+- **Cronograma ganado (earned schedule)**, del estándar de valor ganado del PMI: ES (dónde debería estar el EV en la curva, en días hábiles), **SPI(t) = ES / AT** y **SV(t) = ES − AT** en días, **TSPI(t) = (PD − ES) / (PD − AT)** (el ritmo de plazo necesario para acabar en la fecha planificada: por encima de 1 hay que ir más rápido que lo planificado; no se calcula pasado el fin planificado), fin planificado y **fin previsto**; los tres avances (técnico, planificado y económico) y el porcentaje completado (EV / BAC), y avisos (actividades sin presupuesto, líneas incompletas, presupuesto huérfano).
 - **Por meses**: PV del mes y acumulado, y AC del mes y acumulado hasta el mes del corte (el mes del corte, resaltado).
 - **Comprometido pendiente** y **coste atado** (AC + comprometido pendiente): lo que ya está atado aunque aún no haya llegado la factura (ver *Subcontratos*). No cambian el AC, el CPI ni el EAC; si el coste atado supera el EAC, se avisa.
 - **Por producto** (ordenado por BAC, con AC, CPI y el pendiente de sus subcontratos) y **por categoría** (presupuesto frente a incurrido).

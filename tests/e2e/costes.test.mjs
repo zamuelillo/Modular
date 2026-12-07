@@ -334,6 +334,7 @@ test('Costes: EAC alternativos, TSPI(t) y curva S y plazo por nodo', { timeout: 
   await page.click('[data-vista="resumen"]'); await page.waitForSelector('#cuadro');
   await page.fill('#corte', '2026-10-31'); await page.locator('#corte').dispatchEvent('change'); await page.waitForTimeout(300);
   for (const k of ['eac-plan', 'eac-cpispit', 'tspit']) assert.equal(await page.locator(`[data-kpi="${k}"]`).count(), 1, k);
+  assert.ok(await page.locator('#productos').evaluate(t => t.parentElement.scrollWidth <= t.parentElement.clientWidth), 'la tabla por producto cabe sin desplazamiento a 1400 px');
   const finProyecto = await page.locator('[data-kpi="fin-plan"] b').innerText();
   const opciones = await page.locator('#ambito option').evaluateAll(os => os.map(o => o.value));
   assert.equal(opciones[0], '', 'la primera opción es todo el proyecto');

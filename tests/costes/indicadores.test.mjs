@@ -194,3 +194,12 @@ test('indicadores: curva S y earned schedule de un nodo', () => {
   assert.deepEqual(p.es, b.es, 'el nodo raíz es todo el proyecto');
   assert.equal(b.curvaDe('NO-EXISTE'), null);
 });
+
+test('indicadores: avance planificado por tiempo, agregado por la duración de las actividades', () => {
+  // Corte 13 ene: A1 lleva 8 de 10 días hábiles; A2 y A3, 3 de 10 cada una (A3 sin presupuesto también cuenta: es tiempo, no dinero)
+  const b = ind('2027-01-13');
+  assert.equal(b.avancePlanificado, 47, '(8 + 3 + 3) / 30');
+  assert.equal(b.porNodo.get('S1').avancePlanificado, 30, '(3 + 3) / 20');
+  assert.equal(ind('2027-01-01').avancePlanificado, 0);
+  assert.equal(ind('2027-02-01').avancePlanificado, 100);
+});

@@ -150,7 +150,9 @@ Unidad de tiempo: días hábiles del calendario de Planificación (agrupado por 
   tabla; ver `2026-12-06-costes-fase3-design.md`). Falta:
   - marca de I+D (sin techo de gasto) y contrataciones propuestas (fuera de esta fase por decisión del usuario);
   - hechos después: EAC alternativos y TSPI(t), curva y ES por nodo;
-  - lo que el diseño cita y no está: técnicas de EV por paquete (0/100, 50/50, hitos), comparación del fin previsto con la ruta crítica, factor P (opcional).
+  - **descartadas** (7-12-2026, con el usuario) las técnicas de EV por paquete (0/100, 50/50, hitos): el EV es el avance
+    técnico de cada tarea de Planificación valorado con su presupuesto, sin pesos ni un segundo avance;
+  - lo que el diseño cita y no está: comparación del fin previsto con la ruta crítica, factor P (opcional).
 
 ## Pendiente de decidir
 

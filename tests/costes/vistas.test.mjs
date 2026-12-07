@@ -22,7 +22,7 @@ test('vistas: el Resumen usa la nomenclatura del PMBOK', async () => {
   const ind = indicadores(e, bac(e, part, []), RES, '2027-01-13', costesReales(e, [{ id: 'r', fecha: '2027-01-05', actividad: 'A1', tipo: 'importe', categoria: 'material', concepto: '', importe: 400 }], [], '2027-01-13'));
   const h = htmlResumen({ ind, edt: e, cierres: [], puede: true, corte: '2027-01-13' });
   for (const t of ['Presupuesto hasta la conclusión (BAC)', 'Valor planificado (PV)', 'Valor ganado (EV)', 'Coste real (AC)', 'Variación del cronograma (SV)',
-    'Índice de desempeño del cronograma (SPI)', 'Índice de desempeño del coste (CPI)', 'Estimación a la conclusión (EAC)', 'ETC', 'Porcentaje completado', 'Porcentaje gastado', 'Cronograma ganado'])
+    'Índice de desempeño del cronograma (SPI)', 'Índice de desempeño del coste (CPI)', 'Estimación a la conclusión (EAC)', 'ETC', 'Porcentaje completado', 'Avance económico (AC / BAC)', 'Avance planificado (tiempo)', 'Avance técnico (Planificación)', 'Cronograma ganado'])
     assert.ok(h.includes(t), t);
-  for (const t of [/\bVP\b/, /\bVG\b/, /\bCR\b/, /Avance económico/]) assert.doesNotMatch(h, t);
+  for (const t of [/\bVP\b/, /\bVG\b/, /\bCR\b/, /[Pp]orcentaje gastado/]) assert.doesNotMatch(h, t);
 });
