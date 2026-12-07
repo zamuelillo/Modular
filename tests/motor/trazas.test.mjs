@@ -91,3 +91,16 @@ test('resumen público de Calificación y paquete con las trazas', async () => {
   assert.ok(rs.includes('calificacion/resumen.json') && rs.some(x => x.startsWith('enlaces/')));
   assert.ok((await PR.comprobarPaquete(paq)).ok);
 });
+
+test('leerEnlaces lee en paralelo por lotes y conserva el resultado', async () => {
+  const io = new IoSimulado(new KvMemoria()), dir = PR.rutas(P).enlaces;
+  for (let i = 0; i < 70; i++) await io.escribir(`${dir}/l${String(i).padStart(3, '0')}.json`, JSON.stringify({ uid: 'l' + i, de: 'req:A', a: 'vv:T' + i, ts: `2026-01-01T00:00:${String(70 - i).padStart(2, '0')}Z` }));
+  for (let i = 0; i < 5; i++) await io.escribir(`${dir}/l${String(i).padStart(3, '0')}.baja.json`, JSON.stringify({ uid: 'l' + i, motivo: 'x' }));
+  await io.escribir(`${dir}/roto.json`, '{ no es json');
+  let vivas = 0, max = 0; const leer = io.leer.bind(io);
+  io.leer = async r => { vivas++; max = Math.max(max, vivas); await new Promise(z => setTimeout(z, 1)); try { return await leer(r); } finally { vivas--; } };
+  const r = await ENL.leerEnlaces(io, P);
+  assert.ok(max > 1 && max <= 32, `lecturas simultáneas: ${max}`);
+  assert.equal(r.length, 70); assert.equal(r.filter(e => !e.activo).length, 5);
+  assert.deepEqual(r.map(e => e.ts), [...r.map(e => e.ts)].sort());
+});

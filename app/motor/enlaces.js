@@ -17,10 +17,17 @@ async function leerJSON(io, path) { try { const f = await io.leer(path); return 
 async function listar(io, dir) { try { return await io.listar(dir); } catch { return []; } }
 
 // ---------------------------------------------------------------- enlaces
+/* Lee los ficheros en paralelo, por lotes (en una carpeta sincronizada, uno a uno es lento con miles de enlaces). */
+const LOTE = 32;
+async function leerTodos(io, dir, nombres) {
+  const out = [];
+  for (let i = 0; i < nombres.length; i += LOTE) out.push(...await Promise.all(nombres.slice(i, i + LOTE).map(n => leerJSON(io, `${dir}/${n}`))));
+  return out;
+}
 export async function leerEnlaces(io, P) {
-  const dir = rutas(P).enlaces, fs = await listar(io, dir), bajas = new Map(), out = [];
-  for (const f of fs) if (f.n.endsWith('.baja.json')) { const b = await leerJSON(io, `${dir}/${f.n}`); if (b) bajas.set(b.uid, b); }
-  for (const f of fs) if (f.n.endsWith('.json') && !f.n.endsWith('.baja.json')) { const e = await leerJSON(io, `${dir}/${f.n}`); if (e?.uid) out.push({ ...e, baja: bajas.get(e.uid) || null, activo: !bajas.has(e.uid) }); }
+  const dir = rutas(P).enlaces, fs = (await listar(io, dir)).map(f => f.n), bajas = new Map(), out = [];
+  for (const b of await leerTodos(io, dir, fs.filter(n => n.endsWith('.baja.json')))) if (b) bajas.set(b.uid, b);
+  for (const e of await leerTodos(io, dir, fs.filter(n => n.endsWith('.json') && !n.endsWith('.baja.json')))) if (e?.uid) out.push({ ...e, baja: bajas.get(e.uid) || null, activo: !bajas.has(e.uid) });
   return out.sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
 }
 /* Enlace entre dos objetos: de y a con el prefijo de su módulo («vv:ACT-12» → «req:EPS-L1-001»). Los módulos
