@@ -140,23 +140,20 @@ Unidad de tiempo: días hábiles del calendario de Planificación (agrupado por 
 2. Línea base de coste ligada a la de Planificación + PV en el tiempo + reales + EV, CPI/SPI, EAC/VAC/TCPI + curva S.
 3. Earned schedule + previsión de fin + cierres + techo I+D+I + compromisos de subcontratación + exportación.
 
-## Estado por fases (6-12-2026)
+## Estado por fases (7-12-2026): cerrado
 
 - **Fase 1**: hecha.
 - **Fase 2**: hecha (línea base ligada a Planificación, VP por reparto diario con perfiles, reales, EV, CPI/SPI,
   EAC/VAC/TCPI, curva S, tabla por meses).
-- **Fase 3**: hechos el earned schedule (ES, SPI(t), SV(t)), el fin previsto, los cierres mensuales, los subcontratos
-  comprometidos (PO desde Planificación, pendiente y coste atado) y la exportación (informe para Dirección y CSV por
-  tabla; ver `2026-12-06-costes-fase3-design.md`). Falta:
-  - marca de I+D (sin techo de gasto) y contrataciones propuestas (fuera de esta fase por decisión del usuario);
-  - hechos después: EAC alternativos y TSPI(t), curva y ES por nodo;
-  - **descartadas** (7-12-2026, con el usuario) las técnicas de EV por paquete (0/100, 50/50, hitos): el EV es el avance
-    técnico de cada tarea de Planificación valorado con su presupuesto, sin pesos ni un segundo avance;
-  - hechos después: comparación del fin previsto con la ruta crítica (cronograma ganado de las actividades críticas) y
-    factor P (adherencia al plan, con lo adelantado fuera de plan).
-
-## Pendiente de decidir
-
-- Si los cierres pasan a ser dinámicos (decisión 8).
+- **Fase 3**: hecha. Earned schedule (ES, SPI(t), SV(t), TSPI(t)), fin previsto, cierres mensuales, subcontratos
+  comprometidos (PO desde Planificación, pendiente y coste atado), exportación (informe para Dirección y CSV por tabla;
+  ver `2026-12-06-costes-fase3-design.md`), EAC alternativos, curva y ES por nodo, fin previsto de la ruta crítica
+  (por duración), factor P, nomenclatura del PMBOK y tres avances: técnico (Planificación), planificado (PV / BAC) y
+  económico (AC / BAC).
+- **Descartado o fuera del alcance** (con el usuario, 7-12-2026):
+  - técnicas de EV por paquete (0/100, 50/50, hitos): el EV es el avance técnico de cada tarea valorado con su presupuesto;
+  - marca de I+D y techo de gasto, y contrataciones propuestas: no se van a hacer;
+  - cierres dinámicos: los cierres son mensuales, una foto fija (decisión 8 cerrada);
+  - el resumen para el cuadro de mando de la 2.5 se consolida en otra sesión, en su repositorio.
 
 Plan de la fase 1: `docs/superpowers/plans/2026-12-06-costes-fase1.md`.
