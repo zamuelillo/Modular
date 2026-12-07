@@ -4,6 +4,13 @@ import { esSobre } from './cifrado.js';
 
 /* Proyecto nuevo: el documento vacío (revisión 1). */
 export async function crear(io, P, ident) { if (!(await estado(io, P)).hay) await guardar(io, P, ident, () => { }); return null; }
+/* Objetos trazables (Conexiones): los paquetes de trabajo son las actividades de Planificación; se leen de su resumen
+   público (sin importes y sin abrir el fichero de Costes, que puede ir cifrado). Cuelgan del nodo de la PBS de su actividad. */
+export async function objetosTrazables(io, P) {
+  const PL = await import('../../planificacion/js/publico.js'), r = await PL.leerResumen(io, P).catch(() => null);
+  return PL.actividades(r).map(a => ({ ref: 'cos:' + a.id, tipo: 'paquete', titulo: a.nombre || a.id, etiqueta: a.id,
+    sub: 'Paquete de trabajo' + (a.edt ? ' · EDT ' + a.edt : ''), cuelgaDe: a.nodo ? ['plan:' + a.nodo] : [] }));
+}
 export async function info(io, P) { const e = await estado(io, P); return e.hay ? { hay: true, revision: e.revision, cifrado: e.cifrado } : { hay: false }; }
 /* Demostración en el navegador: el documento vacío si falta. */
 /* Demostración en el navegador: un catálogo de tasas y presupuesto en varias actividades de la PBS de ejemplo
