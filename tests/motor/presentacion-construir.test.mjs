@@ -48,3 +48,18 @@ test('trazas: requisito↔V&V y nodo↔requisito de la historia, con versiones',
   const est = es.find(e => e.de === 'plan:HAL-ENE' && e.a === 'req:' + ESTRELLA);
   assert.equal(est.versiones['req:' + ESTRELLA], 'rev 1');
 });
+
+import * as CP from '../../herramientas/presentacion/construir/planificacion.mjs';
+import { leerPBS, nodos as nodosPBS } from '../../app/modulos/planificacion/js/publico.js';
+import { comprobarPaquete as comprobarPlan } from '../../app/modulos/planificacion/js/motor.js';
+test('planificación: la PBS con todos los nodos y sus actividades con fechas', async () => {
+  const { io } = await construir([CM, CP]);
+  const pbs = await leerPBS(io, P), ns = nodosPBS(pbs), por = Object.fromEntries(ns.map(n => [n.id, n]));
+  for (const h of H.pbs) { assert.ok(por[h.id], h.id); assert.equal(por[h.id].padre || null, h.padre, h.id); }
+  const filas = pbs.dash.csv.split('\n'), tareas = filas.filter(f => f.split(';')[2] === 'Task');
+  assert.equal(tareas.length, H.edt.length);
+  for (const t of H.edt) { const c = filas.find(f => f.startsWith(t.id + ';')).split(';'); assert.equal(c[1], t.nodo); assert.equal(c[13], t.inicio); assert.equal(c[14], t.fin); }
+  assert.match(filas.find(f => f.startsWith('HAL;')), /CDR:\d{4}-\d{2}-\d{2}/);
+  assert.equal(pbs.proyecto.codigo, 'HALCON-200');
+  const f = { texto: JSON.stringify(pbs) }; assert.deepEqual(comprobarPlan(r => r === 'pbs/pbs.json' ? f : null).problemas, []);
+});
