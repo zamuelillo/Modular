@@ -195,13 +195,14 @@ test('indicadores: curva S y earned schedule de un nodo', () => {
   assert.equal(b.curvaDe('NO-EXISTE'), null);
 });
 
-test('indicadores: avance planificado por tiempo, agregado por la duración de las actividades', () => {
-  // Corte 13 ene: A1 lleva 8 de 10 días hábiles; A2 y A3, 3 de 10 cada una (A3 sin presupuesto también cuenta: es tiempo, no dinero)
-  const b = ind('2027-01-13');
-  assert.equal(b.avancePlanificado, 47, '(8 + 3 + 3) / 30');
-  assert.equal(b.porNodo.get('S1').avancePlanificado, 30, '(3 + 3) / 20');
-  assert.equal(ind('2027-01-01').avancePlanificado, 0);
-  assert.equal(ind('2027-02-01').avancePlanificado, 100);
+test('indicadores: avance planificado = PV / BAC (presupuesto previsto hasta la fecha de cálculo)', () => {
+  // A2 con su importe al inicio (11 ene): a 13 ene el plan ya prevé gastado todo su presupuesto, aunque solo lleve 3 de 10 días
+  const part = { A1: [I(1000)], A2: [{ ...I(2000), perfil: 'inicio' }] };
+  const b = ind('2027-01-13', part);
+  assert.equal(b.avancePlanificado, 93, '(800 + 2000) / 3000');
+  assert.equal(b.porNodo.get('S1').avancePlanificado, 100, 'por dinero, no por tiempo (3/10 días)');
+  assert.equal(ind('2027-01-01', part).avancePlanificado, 0);
+  assert.equal(ind('2027-02-01', part).avancePlanificado, 100);
 });
 
 // A1 al 30 % y A2 al 10 %: VG 300 + 200 = 500, igual que con A1 al 50 %, pero ganado fuera de orden

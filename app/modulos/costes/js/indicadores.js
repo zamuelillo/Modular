@@ -58,21 +58,14 @@ export function indicadores(edt, totales, resumen, corte, reales = null, lb = nu
     return { ac: euros(ac), cv: euros(ev - ac), cpi: cpi === null ? null : r3(cpi), eac: eac === null ? null : euros(eac), etc: eac === null ? null : euros(eac - ac), vac: eac === null ? null : euros(bac - eac),
       tcpi: bac - ac > 0 ? r3((bac - ev) / (bac - ac)) : null };
   };
-  // Avance planificado por tiempo: días hábiles transcurridos al corte sobre los de cada actividad (con tramos y calendario),
-  // agregado por duración; cuentan todas las actividades con fechas, tengan presupuesto o no (es tiempo, no dinero)
-  const tiempo = new Map();
-  for (const x of lb ? Object.entries(lb.actividades || {}).map(([id, a]) => ({ id, a })) : enArbol.map(a => ({ id: a.id, a }))) {
-    if (!x.a.inicio || !x.a.fin) continue;
-    const d = diasDe(x.a, labLb); if (d.length) tiempo.set(x.id, { d: d.length, t: d.filter(f => f <= corte).length });
-  }
   const acNodo = id => cent(reales?.porNodo.get(id)?.ac || 0);
   const porNodo = new Map();
   const nodo = n => {
-    let s = { bac: 0, pv: 0, ev: 0, dd: 0, dt: 0 };
-    for (const a of n.actividades) { const x = porAct.get(a.id); if (x) { s.bac += x.bac; s.pv += x.pv; s.ev += x.ev; } const y = tiempo.get(a.id); if (y) { s.dd += y.d; s.dt += y.t; } }
-    for (const h of n.hijos) { const x = nodo(h); s.bac += x.bac; s.pv += x.pv; s.ev += x.ev; s.dd += x.dd; s.dt += x.dt; }
+    let s = { bac: 0, pv: 0, ev: 0 };
+    for (const a of n.actividades) { const x = porAct.get(a.id); if (x) { s.bac += x.bac; s.pv += x.pv; s.ev += x.ev; } }
+    for (const h of n.hijos) { const x = nodo(h); s.bac += x.bac; s.pv += x.pv; s.ev += x.ev; }
     porNodo.set(n.id, { ...fin(s.bac, s.pv, s.ev), ...coste(s.bac, s.ev, acNodo(n.id)), id: n.id, nombre: n.nombre, tipo: n.tipo, edt: n.edt, incompleto: !!totales.porNodo.get(n.id)?.incompleto,
-      avanceTecnico: (resumen?.nodos || []).find(x => x.id === n.id)?.avance ?? null, avancePlanificado: pct(s.dt, s.dd) });
+      avanceTecnico: (resumen?.nodos || []).find(x => x.id === n.id)?.avance ?? null, avancePlanificado: pct(s.pv, s.bac) });   // avance planificado = PV / BAC
     return s;
   };
   for (const n of edt.raices) nodo(n);
@@ -160,7 +153,7 @@ export function indicadores(edt, totales, resumen, corte, reales = null, lb = nu
     atado, atadoSobreEac: !!comp && cp > 0 && eacC !== null && cent(atado) > cent(eacC), meses, lineaBase: lb ? { id: lb.id, nombre: lb.nombre, fechaPlan: lb.fechaPlan, fijada: lb.fijada } : null, bacActual: totales.total,
     pendiente: hayCr ? null : CR_PENDIENTE, ...fin(T.bac, T.pv, T.ev), ...coste(T.bac, T.ev, cent(reales?.ac || 0)),
     porCategoriaReal: reales?.porCategoria || [], huerfanoReal: reales?.huerfano || 0, realesIncompletos: reales?.incompletos || 0,
-    planificado: pct(T.pv, T.bac), avanceEconomico: pct(T.ev, T.bac), avancePlanificado: (() => { let d = 0, k = 0; for (const y of tiempo.values()) { d += y.d; k += y.t; } return pct(k, d); })(), gastado: hayCr ? pct(cent(reales.ac), T.bac) : null, avanceTecnico: resumen?.avance ?? edt.raices.map(n => porNodo.get(n.id)?.avanceTecnico).find(x => x != null) ?? null,
+    planificado: pct(T.pv, T.bac), avanceEconomico: pct(T.ev, T.bac), avancePlanificado: pct(T.pv, T.bac), gastado: hayCr ? pct(cent(reales.ac), T.bac) : null, avanceTecnico: resumen?.avance ?? edt.raices.map(n => porNodo.get(n.id)?.avanceTecnico).find(x => x != null) ?? null,
     porNodo, productos: productos.length ? productos : edt.raices.map(n => porNodo.get(n.id)),
     porCategoria: [...cat].sort((a, b) => b[1] - a[1]).map(([categoria, c]) => ({ categoria, importe: euros(c) })),
     curva, es, curvaDe, critica, eacs, incompleto: totales.incompleto, huerfano: totales.huerfano,

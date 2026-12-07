@@ -59,11 +59,11 @@ Para que costes y planificación midan lo mismo, Costes **no tiene fechas propia
 
 Es la vista que se abre al entrar. Todo se calcula a una **fecha de corte** (hoy, o la que elijas) contra la **línea base de coste** que esté elegida (BAC y fechas congelados; el avance es el actual) o, sin ella, contra la planificación y el presupuesto actuales:
 
-- **Tres avances**, todos a partir de cada tarea (actividad) y agregados por nodo según sus tiempos o sus presupuestos, sin pesos a mano:
+- **Tres avances**:
   - **Avance técnico**: el de Planificación, que agrega el avance de las tareas.
-  - **Avance planificado (tiempo)**: días hábiles transcurridos al corte sobre los de cada actividad (calendario y tramos de Planificación), agregado por duración. Si el técnico va por debajo, se marca en ámbar.
+  - **Avance planificado** = PV / BAC: el presupuesto que, según el plan, debería estar consumido a la fecha de cálculo, sobre el total.
   - **Avance económico** = AC / BAC: lo gastado sobre el presupuesto.
-- **Indicadores** (nomenclatura del PMBOK, con «coste» por «costo»). El **PV** y el **EV** son el avance planificado y el técnico **valorados con el presupuesto de cada tarea**: por eso en un nodo EV / BAC (porcentaje completado) puede diferir del avance técnico, que pondera por tiempo:
+- **Indicadores** (nomenclatura del PMBOK, con «coste» por «costo»). El **EV** es el avance técnico de cada tarea **valorado con su presupuesto**: por eso en un nodo EV / BAC (porcentaje completado) puede diferir del avance técnico de Planificación:
   - **Presupuesto hasta la conclusión (BAC)**.
   - **Valor planificado (PV)**: la suma, hasta el corte, de lo que el presupuesto reparte en cada día, línea a línea (las horas en los días hábiles de la actividad con la tasa de cada día y los importes según su perfil de reparto).
   - **Valor ganado (EV)**: el presupuesto del trabajo hecho. Se calcula **por actividad** (BAC de la actividad × su avance técnico en Planificación) y se suma por la EDT; no es lo gastado. **Porcentaje completado** = EV / BAC.
