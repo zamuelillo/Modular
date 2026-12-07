@@ -11,14 +11,14 @@ export const APP = path.resolve(path.dirname(new URL(import.meta.url).pathname),
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2' };
 
-export async function arrancar() {
+export async function arrancar(opciones = {}) {
   const srv = http.createServer((q, r) => {
     let f = path.join(APP, decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (f.endsWith('/')) f += 'index.html';
     if (!f.startsWith(APP) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
     r.writeHead(200, { 'content-type': TIPOS[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); fs.createReadStream(f).pipe(r);
   });
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
-  const base = `http://127.0.0.1:${srv.address().port}/`, navegador = await chromium.launch();
+  const base = `http://127.0.0.1:${srv.address().port}/`, navegador = await chromium.launch(opciones);
   return { base, navegador, async cerrar() { await navegador.close(); await new Promise(ok => srv.close(ok)); } };
 }
 

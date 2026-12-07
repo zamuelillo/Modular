@@ -1,7 +1,8 @@
 /* Graba un vídeo por paso del guion (herramientas/presentacion/guion.mjs) sobre la app real con ATALAYA-200 cargado
    desde el botón de Inicio. Deja <dir>/<id>.webm y <dir>/guion.json (ids, títulos, mensajes y datos). Los vídeos no se
    versionan: se regeneran con cada versión.
-   Usa ffmpeg (si está) para quitar del vídeo la carga del proyecto.
+   Usa ffmpeg (si está) para quitar del vídeo la carga del proyecto. El navegador va en español (LANG), para que los
+   campos de fecha salgan como dd/mm/aaaa.
    Uso: node herramientas/grabar-presentacion.mjs --salida <dir> [--solo <id>]
    Falla si app/demo/ATALAYA-200.vertice no se generó hoy o si hay errores en la consola de la app. */
 import fs from 'node:fs';
@@ -18,7 +19,7 @@ if (!dir) { console.error('Uso: node herramientas/grabar-presentacion.mjs --sali
 const paq = JSON.parse(fs.readFileSync(path.join(APP, 'demo', 'ATALAYA-200.vertice'), 'utf8')), hoy = new Date().toISOString().slice(0, 10);
 const f = comprobarFecha(paq, hoy); if (!f.ok) { console.error(f.texto); process.exit(1); }
 fs.mkdirSync(dir, { recursive: true });
-const H = historia(hoy), E = await arrancar(), errores = [];
+const H = historia(hoy), E = await arrancar({ env: { ...process.env, LANG: 'es_ES.UTF-8', LANGUAGE: 'es' } }), errores = [];
 try {
   for (const g of GUION.filter(x => !solo || x.id === solo)) {
     const tmp = fs.mkdtempSync(path.join(dir, '.' + g.id + '-'));
