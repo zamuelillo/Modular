@@ -1,6 +1,6 @@
 # Conexiones del proyecto: impacto de un cambio y elementos sin conectar
 
-Estado: aprobado · 2026-12-07 · línea 2.0.x
+Estado: implementado · 2026-12-07 · línea 2.0.x
 
 ## Intención
 
@@ -82,7 +82,7 @@ las que depende jerárquicamente. Campo opcional; quien no lo da sigue funcionan
 | Calificación | requisito normativo | su `elementoRef` |
 | Roadmap | capacidad, hito | `road:<familia>` |
 | Roadmap | ventana | `road:<infraestructura>` |
-| Roadmap | ensayo | `road:<infra>/<ventana>` si la tiene; si no, `road:<infraestructura>` |
+| Roadmap | ensayo | `road:<infraestructura>` (la ventana de un ensayo se calcula en Iteraciones, no se guarda) |
 | Costes | `cos:<actividad>` (paquete, **gancho nuevo**) | `plan:<nodo de la actividad>` |
 | V&V | actividad | — (sin jerarquía) |
 
@@ -109,6 +109,8 @@ sinConectar(grafo, reglas = REGLAS) → [{ ref, regla }]
   elemento desde el que se llegó a ese nodo por traza. Ejemplo: requisito X → (traza) ACT-12 → no se sigue a los otros
   requisitos que verifica ACT-12; sí a nodos PBS o requisitos normativos enlazados con ACT-12. Formalmente: si se llegó a
   N por una traza desde un elemento de tipo T (módulo + tipo), desde N no se recorren trazas hacia elementos de tipo T.
+  Cada elemento se visita una sola vez, por su llegada más corta (decidido al implementar: con varias llegadas, un
+  camino más largo volvía a abrir la actividad con otra clase y se colaban los requisitos hermanos).
   Lo que cuelga de cada elemento alcanzado (aristas «cuelga» hacia abajo) se recorre siempre y lo alcanzado por
   «cuelga» vuelve a poder cruzar trazas con normalidad. El selector de profundidad es un freno adicional.
 - Recorrido en anchura desde el elemento elegido; cada elemento afectado aparece una vez, con su menor número de saltos

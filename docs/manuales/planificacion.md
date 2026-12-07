@@ -118,4 +118,6 @@ Planificación tiene además su propio **Manual** integrado, con el formato comp
 
 Planificación publica un resumen (avance de la PBS y estado de los nodos) que usan los demás módulos para mostrar el estado de un nodo enlazado.
 
+En **Conexiones** (pantalla inicial) cada nodo cuelga de su nodo padre, y los paquetes de Costes de sus actividades cuelgan del nodo: el impacto de cambiar un nodo incluye sus hijos y esos paquetes. Ver la sección *Conexiones* del manual de usuario.
+
 **Flujo típico**: cargar o crear la PBS → planificar actividades, hitos y recursos en el Gantt (o importarlos de Project) → enlazar los nodos con sus requisitos y actividades de V&V → Calificación toma de aquí su árbol de producto.

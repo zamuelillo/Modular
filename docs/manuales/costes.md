@@ -125,5 +125,6 @@ Una línea sin importe (tasa sin elegir, sin vigencia algún día de la activida
 ## Relación con los demás módulos
 
 - **Planificación**: Costes lee su resumen público (nodos, actividades, fechas, número EDT y subcontratos con su PO y estado, sin importes). Planificación no sabe nada de Costes.
-- **Trazas**: los paquetes de trabajo se pueden enlazar como `cos:<id de actividad>`.
+- **Trazas**: los paquetes de trabajo se pueden enlazar como `cos:<id de actividad>`. Costes los publica como objetos trazables a partir del resumen de Planificación (nombre y número EDT, sin importes y sin abrir el fichero de Costes, que puede ir cifrado); cada paquete cuelga del nodo de la PBS de su actividad.
+- **Conexiones** (pantalla inicial): los paquetes aparecen en el impacto de un cambio en su nodo, solo para quien tiene acceso a Costes.
 - **Dirección**: el resumen agregado está pensado para un futuro módulo de Dirección con cuadro de mando; el cuadro Resumen es solo para control de costes dentro del módulo; los indicadores para Dirección se añadirán al mismo resumen más adelante.

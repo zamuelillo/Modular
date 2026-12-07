@@ -143,4 +143,6 @@ Requisitos es el punto de partida: lo que aquí se aprueba es lo que los demás 
 
 El panel **Trazas** de la ficha del requisito muestra todo lo enlazado, con su estado en su módulo y un enlace directo para abrirlo. Si el objeto enlazado cambia de versión, la traza queda **por revisar**.
 
+**Conexiones** (pantalla inicial) usa además la jerarquía de Requisitos: cada requisito cuelga de su padre vigente y de su sistema, y cada sistema (`req:sis/<código>`) de su sistema padre. Así el impacto de cambiar un requisito o un sistema incluye lo que cuelga de él, la asignación a la PBS se hereda del padre y la verificación sube desde los hijos. Ver la sección *Conexiones* del manual de usuario.
+
 **Flujo típico**: redactar y aprobar el requisito → pedir la verificación a V&V → enlazarlo con su nodo de la PBS y, si lo respalda, con su requisito normativo → V&V informa del resultado y el estado VV se confirma aquí.

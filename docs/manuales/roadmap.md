@@ -87,6 +87,8 @@ El escenario se guarda en la carpeta del proyecto (`roadmap/roadmap.json`), con 
 
 Los objetos de Roadmap tienen referencia propia (`road:<id>`) y aparecen en el buscador común. Lo que da datos reales (hitos, ensayos, nodos y capacidades) se enlaza desde **Datos reales…** en cada hito de la vista Iteraciones. Los nodos enlazados con la PBS, los ensayos enlazados con V&V los hitos enlazados con Calificación y las capacidades enlazadas con Requisitos toman sus datos reales (ver *Datos reales*).
 
+En **Conexiones** (pantalla inicial) las capacidades y los hitos cuelgan de su familia, las ventanas de su infraestructura y los ensayos previstos de su infraestructura (la ventana de un ensayo se calcula, no se guarda). Una capacidad sin requisitos enlazados sale como «Capacidad sin definir». Ver la sección *Conexiones* del manual de usuario.
+
 Roadmap usa la tipografía y la paleta de Vértice, en claro y en oscuro según el sistema.
 
 ## Roles en Roadmap

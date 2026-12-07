@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Conexiones del proyecto | Página nueva del motor, desde la pantalla inicial: **Impacto de un cambio** (todo lo afectado por un elemento, por sus trazas y por lo que cuelga de él, agrupado por saltos, con el camino, lo que está por revisar y un dibujo del entorno) y **Sin conectar** (siete reglas de conexión esperada con herencia: la PBS se hereda del padre y la verificación sube desde los hijos; filtros y CSV). Solo lectura |
+| Trazas: jerarquía | Los módulos publican de qué cuelga cada elemento enlazable (requisito padre y sistema, nodo padre de la PBS, elemento de Calificación, familia e infraestructura del Roadmap). Requisitos publica también sus sistemas (`req:sis/<código>`) |
+| Costes: trazas | Los paquetes de trabajo (`cos:`) son objetos enlazables, tomados del resumen de Planificación y sin importes; en Conexiones solo los ve quien tiene acceso a Costes |
+| Trazas: lectura | Los enlaces se leen en paralelo por lotes: el panel de trazas, la sincronización de V&V y Conexiones abren antes en proyectos con muchas trazas |
+
 ## 2.0.25 · 7 de diciembre de 2026
 
 | Tema | Cambio |

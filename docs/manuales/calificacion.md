@@ -114,4 +114,6 @@ En Ajustes: **Exportar todo (JSON)** y **Exportar a Excel (CSV)**. La base de to
 
 Al eliminar un programa, un elemento, un requisito de la base o una norma usada, sus trazas se retiran solas.
 
+En **Conexiones** (pantalla inicial) cada elemento cuelga de su elemento padre (o del programa si es raíz) y cada requisito normativo de su elemento. Un elemento cuyo antecesor está enlazado con la PBS no sale como «Elemento fuera de la PBS». Ver la sección *Conexiones* del manual de usuario.
+
 **Flujo típico**: traer el árbol de producto desde la PBS → proponer la base de cada elemento con las reglas (o el copiloto) → asignar métodos de cumplimiento y justificar → enlazar con las actividades de V&V → confirmar la evidencia cuando V&V cumple → congelar una baseline.

@@ -676,7 +676,37 @@ La ficha de un requisito, un nodo, una actividad o un requisito normativo tiene 
 
 ### Enlaces directos
 
-Cada objeto tiene una referencia que lo identifica en todo el proyecto: `req:EPS-L1-001`, `vv:ACT-12`, `plan:P-01`, `cal:<programa>/<id>`. Un enlace con `?ir=<referencia>` abre el módulo correspondiente con ese objeto seleccionado. Es lo que usa el panel de trazas y lo que se puede pegar en un mensaje.
+Cada objeto tiene una referencia que lo identifica en todo el proyecto: `req:EPS-L1-001`, `req:sis/<código>` (sistema), `vv:ACT-12`, `plan:P-01`, `cal:<programa>/<id>`, `cos:<actividad>` (paquete de Costes). Un enlace con `?ir=<referencia>` abre el módulo correspondiente con ese objeto seleccionado. Es lo que usa el panel de trazas y lo que se puede pegar en un mensaje.
+
+### Conexiones: impacto de un cambio y elementos sin conectar
+
+En la pantalla inicial, **Conexiones** muestra cómo están cosidos los elementos concretos del proyecto (no los módulos): las trazas entre módulos y, dentro de cada módulo, lo que cuelga de cada elemento. Solo lee; las trazas se siguen creando y retirando en el panel de cada ficha.
+
+**Impacto de un cambio.** Se elige un elemento (o se llega con `conexiones.html?ref=<referencia>`) y aparece todo lo que quedaría afectado si cambia, agrupado por saltos y por módulo. Cada fila dice por dónde llega («← TAC-AIR cuelga de él», «← EPS-L1-001 por traza»), marca las trazas **por revisar** y enlaza a su ficha. Al lado, un dibujo del entorno hasta dos saltos (como mucho 40 elementos; el resto se agrupa por módulo).
+
+- Las trazas cuentan en los dos sentidos.
+- Dentro de un módulo solo cuenta lo que **cuelga** del elemento: si cambia un requisito padre, sus hijos y lo que cuelga de ellos; si cambia un sistema, sus requisitos; si cambia un nodo de la PBS, sus nodos hijos y los paquetes de Costes de sus actividades. Cambiar un hijo no afecta al padre.
+- **Regla de parada**: desde un elemento al que se ha llegado por una traza no se salta a otros del mismo tipo que el de partida. Por ejemplo, del requisito X se llega a la actividad ACT-12 que lo verifica, pero no a los demás requisitos que verifica ACT-12.
+- Se puede limitar la **profundidad** (1, 2, 3 saltos o todo) y filtrar por módulo.
+
+**Sin conectar.** Elementos a los que les falta la conexión que deberían tener, con su recuento, filtros y **Exportar CSV**:
+
+| Regla | Elemento | Le falta |
+| --- | --- | --- |
+| Sin verificar | Requisito | Una actividad de V&V |
+| Fuera de la PBS | Requisito | Un nodo de la PBS |
+| Nodo sin requisitos | Nodo de la PBS | Un requisito |
+| Sin evidencia prevista | Requisito normativo | Una actividad de V&V |
+| Elemento fuera de la PBS | Elemento de Calificación | Un nodo de la PBS |
+| Actividad que no verifica nada | Actividad de V&V | Un requisito o un requisito normativo |
+| Capacidad sin definir | Capacidad del Roadmap | Un requisito |
+
+- La asignación a la PBS se **hereda del padre**: un requisito hijo de otro que está en la PBS no sale como «Fuera de la PBS».
+- La verificación **sube desde los hijos**: un requisito padre cuenta como verificado si lo están todos sus hijos (igual un nodo de la PBS para «Nodo sin requisitos»).
+- Una regla no se comprueba si el proyecto no tiene datos de alguno de sus módulos (sin V&V no hay «Sin verificar»); la página lo dice.
+- Los requisitos eliminados o rechazados no cuentan.
+
+Los paquetes de Costes solo aparecen a quien tiene acceso a Costes, y sin importes.
 
 ### Sugerencia de evidencia (V&V → Calificación)
 
