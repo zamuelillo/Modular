@@ -13,14 +13,14 @@ const csv = (cab, filas) => BOM + [cab, ...filas.map(f => f.map(celda).join(';')
 export function csvIndicadores(ind, edt) {
   const filas = [], recorrer = n => {
     const x = ind.porNodo.get(n.id) || {};
-    filas.push([n.edt, n.nombre, n.tipo, x.bac, x.pv, x.ev, x.ac, x.comprometidoPendiente ?? 0, x.sv, x.spi, x.cv, x.cpi, x.eac, x.vac]);
+    filas.push([n.edt, n.nombre, n.tipo, x.bac, x.pv, x.ev, x.ac, x.comprometidoPendiente ?? 0, x.sv, x.spi, x.cv, x.cpi, x.eac, x.etc, x.vac]);
     n.hijos.forEach(recorrer);
   };
   edt.raices.forEach(recorrer);
-  return csv('EDT;Nodo;Tipo;BAC;VP;VG;CR;Pendiente;SV;SPI;CV;CPI;EAC;VAC', filas);
+  return csv('EDT;Nodo;Tipo;BAC;PV;EV;AC;Pendiente;SV;SPI;CV;CPI;EAC;ETC;VAC', filas);
 }
-export const csvMeses = ind => csv('Mes;VP del mes;VP acumulado;CR del mes;CR acumulado', ind.meses.map(m => [m.mes, m.pv, m.pvAcum, m.ac, m.acAcum]));
-export const csvCierres = cierres => csv('Mes;Corte;Línea base;BAC;VP;VG;CR;CPI;SPI;EAC;Comprometido;Facturado;Pendiente',
+export const csvMeses = ind => csv('Mes;PV del mes;PV acumulado;AC del mes;AC acumulado', ind.meses.map(m => [m.mes, m.pv, m.pvAcum, m.ac, m.acAcum]));
+export const csvCierres = cierres => csv('Mes;Corte;Línea base;BAC;PV;EV;AC;CPI;SPI;EAC;Comprometido;Facturado;Pendiente',
   (cierres || []).map(c => [c.mes, c.corte, c.lineaBaseNombre || '', c.bac, c.pv, c.ev, c.ac, c.cpi, c.spi, c.eac, c.comprometido, c.facturado, c.comprometidoPendiente]));
 export const csvSubcontratos = comp => csv('PO;Paquete;Proveedor;Estado;Comprometido;Facturado;Pendiente;Exceso;Finalizado',
   comp.filas.map(f => [f.po, f.nombre, f.proveedor, f.estado, f.comprometido, f.facturado, f.pendiente, f.exceso, f.cerrado?.fecha || '']));

@@ -134,7 +134,7 @@ function curvaSvg(ind) {
       ${es !== null ? `<line x1="${es}" y1="${y(ind.ev)}" x2="${x(kc)}" y2="${y(ind.ev)}" class="c-es" vector-effect="non-scaling-stroke"/>` : ''}
       <circle cx="${x(kc)}" cy="${y(ind.ev)}" r="6" class="c-ev" vector-effect="non-scaling-stroke"/>` : ''}</svg>
     <div class="ejes small muted"><span>${esc(c[0].fecha)}</span><span>BAC ${eur(ind.bac)}</span><span>${esc(c[n - 1].fecha)}</span></div>
-    <div class="leyenda small"><span><i class="l-pv"></i>VP acumulado (${ind.lineaBase ? `línea base «${esc(ind.lineaBase.nombre)}»` : 'planificación actual'})</span>${lineaAc ? '<span><i class="l-ac"></i>CR acumulado (costes incurridos)</span>' : ''}<span><i class="l-ev"></i>VG a la fecha de corte</span><span><i class="l-es"></i>Earned schedule: dónde debería estar el VG</span></div>`;
+    <div class="leyenda small"><span><i class="l-pv"></i>PV acumulado (${ind.lineaBase ? `línea base «${esc(ind.lineaBase.nombre)}»` : 'planificación actual'})</span>${lineaAc ? '<span><i class="l-ac"></i>AC acumulado (costes incurridos)</span>' : ''}<span><i class="l-ev"></i>EV a la fecha de corte</span><span><i class="l-es"></i>Earned schedule: dónde debería estar el EV</span></div>`;
 }
 /* Avisos del cuadro (Resumen e informe para Dirección). */
 export function avisosCuadro({ ind, edt, coh = null, comp = null }) {
@@ -142,11 +142,11 @@ export function avisosCuadro({ ind, edt, coh = null, comp = null }) {
     ind.incompleto ? `${ind.actividades.incompletas} actividades con líneas sin importe: su BAC está incompleto.` : '',
     ind.huerfano ? `${eur(ind.huerfano)} de presupuesto huérfano (actividades que ya no están en Planificación).` : '',
     ...avisosCoherencia(coh, edt),
-    ind.huerfanoReal ? `${eur(ind.huerfanoReal)} de costes incurridos en actividades que ya no están en Planificación (no suman al CR).` : '',
+    ind.huerfanoReal ? `${eur(ind.huerfanoReal)} de costes incurridos en actividades que ya no están en Planificación (no suman al AC).` : '',
     ind.realesIncompletos ? `${ind.realesIncompletos} costes incurridos sin importe (tasa sin vigencia en su fecha o no válida).` : '',
     ind.cpi !== null && ind.cpi < 0.95 && ind.vac !== null ? `Al ritmo de coste actual (CPI ${f3(ind.cpi)}) el proyecto acabaría en ${eur(ind.eac)}, ${eur(-ind.vac)} por encima del BAC.` : '',
     ...avisosCompromisos(comp),
-    ind.atadoSobreEac ? `El coste atado (CR + comprometido pendiente, ${eur(ind.atado)}) ya supera el EAC (${eur(ind.eac)}).` : '',
+    ind.atadoSobreEac ? `El coste atado (AC + comprometido pendiente, ${eur(ind.atado)}) ya supera el EAC (${eur(ind.eac)}).` : '',
     ind.actividades.sinPresupuesto ? `${ind.actividades.sinPresupuesto} de ${ind.actividades.total} actividades sin presupuesto.` : '',
     ind.es.finPrevisto && ind.es.finPlan && ind.es.finPrevisto > ind.es.finPlan ? `Al ritmo actual (SPI(t) ${f3(ind.es.spit)}) el fin previsto es el ${ind.es.finPrevisto}, después del planificado (${ind.es.finPlan}).` : ''].filter(Boolean);
 }
@@ -164,44 +164,45 @@ export function htmlResumen({ ind, edt, cierres, puede, corte, coh = null, comp 
   const avisos = avisosCuadro({ ind, edt, coh, comp });
   const maxCat = Math.max(1, ...ind.porCategoria.map(c => c.importe)), cr = ind.ac !== null;
   const crDe = c => ind.porCategoriaReal.find(x => x.categoria === c)?.importe || 0;
-  const crCat = c => cr ? `<small>CR ${eur(crDe(c))}</small>` : '';
+  const crCat = c => cr ? `<small>AC ${eur(crDe(c))}</small>` : '';
   const maxBarra = Math.max(maxCat, ...(cr ? ind.porCategoriaReal.map(c => c.importe) : []));
   return `<div id="cuadro">
   <div class="card"><div class="row" style="justify-content:space-between;align-items:flex-end">
-    <div><h3 style="margin:0">Control de costes</h3><p class="small muted" style="margin:2px 0 0" id="contra">${ind.lineaBase ? `Contra la línea base <b>«${esc(ind.lineaBase.nombre)}»</b> (Planificación ${esc(ind.lineaBase.fechaPlan || '')}; BAC y fechas congelados)` : 'Contra la planificación actual (sin línea base de coste: fíjala en Presupuesto)'} · VP repartido en días hábiles del calendario de Planificación · VG = BAC × avance de Planificación · CR = costes incurridos hasta el corte</p></div>
+    <div><h3 style="margin:0">Control de costes</h3><p class="small muted" style="margin:2px 0 0" id="contra">${ind.lineaBase ? `Contra la línea base <b>«${esc(ind.lineaBase.nombre)}»</b> (Planificación ${esc(ind.lineaBase.fechaPlan || '')}; BAC y fechas congelados)` : 'Contra la planificación actual (sin línea base de coste: fíjala en Presupuesto)'} · PV repartido en días hábiles del calendario de Planificación · EV = BAC × avance de Planificación · AC = costes incurridos hasta el corte</p></div>
     <div class="row"><label class="small" for="corte">Fecha de corte</label><input class="inp" type="date" id="corte" value="${esc(corte)}" style="width:auto">
       <button class="btn sm" id="informe" title="Documento para Dirección: se imprime o se guarda como PDF">Informe para Dirección</button>
       <details class="menu-csv" id="exportar-csv"><summary class="btn sm">Exportar CSV</summary><div class="menu-csv-op">${[['indicadores', 'Indicadores por nodo'], ['meses', 'Por meses'], ['cierres', 'Cierres'], ['subcontratos', 'Subcontratos']].map(([k, t]) => `<button class="btn sm" data-csv="${k}">${t}</button>`).join('')}</div></details>
       ${puede ? `<button class="btn sm" id="guardar-cierre" title="Guarda la foto de los indicadores como cierre de ${esc(mesCorte)}">${yaCerrado ? 'Actualizar' : 'Guardar'} cierre de ${esc(mesCorte)}</button>` : ''}</div></div>
   <div class="kpis" id="kpis">
-    ${kpi('bac', ind.lineaBase ? 'BAC (línea base)' : 'Presupuesto (BAC)', eur(ind.bac), ind.lineaBase ? (Math.round(ind.bacActual * 100) !== Math.round(ind.bac * 100) ? `presupuesto actual ${eur(ind.bacActual)}` : 'igual al presupuesto actual') : ind.incompleto ? 'incompleto' : `${ind.actividades.conPresupuesto} actividades`, ind.lineaBase && Math.round(ind.bacActual * 100) !== Math.round(ind.bac * 100) ? 'warn' : '')}
-    ${kpi('pv', 'Valor planificado (VP)', eur(ind.pv), `${p100(ind.planificado)} del BAC`)}
-    ${kpi('ev', 'Valor ganado (VG)', eur(ind.ev), delta(ind.ev, ult?.ev) || `${p100(ind.avanceEconomico)} del BAC`)}
-    ${ind.ac === null ? kpi('ac', 'Coste real (CR)', '—', 'sin costes incurridos', 'pend', ind.pendiente) : kpi('ac', 'Coste real (CR)', eur(ind.ac), `CV = VG − CR: ${eur(ind.cv)}`, ind.cv < 0 ? 'fail' : '')}
-    ${kpi('sv', 'SV = VG − VP', eur(ind.sv), '', ind.sv < 0 ? 'fail' : 'ok')}
-    ${kpi('spi', 'SPI = VG / VP', f3(ind.spi), ult ? `cierre ${esc(ult.mes)}: ${f3(ult.spi)}` : '', indice(ind.spi))}
-    ${ind.ac === null ? kpi('cpi', 'CPI = VG / CR', '—', 'sin costes incurridos', 'pend', ind.pendiente) : kpi('cpi', 'CPI = VG / CR', f3(ind.cpi), `${ind.tcpi === null ? 'el CR ya supera el BAC' : 'TCPI ' + f3(ind.tcpi)}${ult?.cpi != null ? ` · cierre ${esc(ult.mes)}: ${f3(ult.cpi)}` : ''}`, indice(ind.cpi), 'TCPI: eficiencia necesaria en lo que queda para acabar en el BAC')}
-    ${ind.ac === null ? kpi('eac', 'EAC · VAC', '—', 'sin costes incurridos', 'pend', ind.pendiente) : kpi('eac', 'EAC = BAC / CPI', eur(ind.eac), ind.vac === null ? 'sin CPI' : `VAC = BAC − EAC: ${eur(ind.vac)}`, ind.vac === null ? '' : ind.vac < 0 ? 'fail' : 'ok')}
-    ${ind.eacs ? kpi('eac-plan', 'EAC si lo que queda va según presupuesto', eur(ind.eacs.plan), 'CR + (BAC − VG)', '', 'Supone que lo que falta cuesta lo presupuestado: la desviación ya incurrida no se repite') : ''}
-    ${ind.eacs ? kpi('eac-cpispit', 'EAC con coste y plazo', eur(ind.eacs.cpiSpit), 'CR + (BAC − VG) / (CPI × SPI(t))', ind.eacs.cpiSpit !== null && ind.eacs.cpiSpit > ind.bac ? 'fail' : '', 'Lo que falta, al ritmo de coste y de plazo actuales: el más pesimista cuando se va retrasado y caro') : ''}
-    ${kpi('comp-pendiente', 'Comprometido pendiente', eur(ind.comprometidoPendiente), `subcontratos: comprometido ${eur(ind.comprometido)} · facturado ${eur(ind.facturadoSub)}`, '', 'Provisión de la facturación pendiente de los subcontratos comprometidos (no entra en el CR ni en el CPI)')}
-    ${kpi('atado', 'Coste atado', eur(ind.atado), ind.atadoSobreEac ? 'por encima del EAC' : 'CR + comprometido pendiente', ind.atadoSobreEac ? 'fail' : '')}
+    ${kpi('bac', ind.lineaBase ? 'Presupuesto hasta la conclusión (BAC, línea base)' : 'Presupuesto hasta la conclusión (BAC)', eur(ind.bac), ind.lineaBase ? (Math.round(ind.bacActual * 100) !== Math.round(ind.bac * 100) ? `presupuesto actual ${eur(ind.bacActual)}` : 'igual al presupuesto actual') : ind.incompleto ? 'incompleto' : `${ind.actividades.conPresupuesto} actividades`, ind.lineaBase && Math.round(ind.bacActual * 100) !== Math.round(ind.bac * 100) ? 'warn' : '')}
+    ${kpi('pv', 'Valor planificado (PV)', eur(ind.pv), `${p100(ind.planificado)} del BAC`)}
+    ${kpi('ev', 'Valor ganado (EV)', eur(ind.ev), delta(ind.ev, ult?.ev) || `${p100(ind.avanceEconomico)} del BAC`)}
+    ${ind.ac === null ? kpi('ac', 'Coste real (AC)', '—', 'sin costes incurridos', 'pend', ind.pendiente) : kpi('ac', 'Coste real (AC)', eur(ind.ac), `variación del coste (CV) = EV − AC: ${eur(ind.cv)} · porcentaje gastado (AC / BAC): ${p100(ind.gastado)}`, ind.cv < 0 ? 'fail' : '')}
+    ${kpi('sv', 'Variación del cronograma (SV)', eur(ind.sv), 'EV − PV', ind.sv < 0 ? 'fail' : 'ok')}
+    ${kpi('spi', 'Índice de desempeño del cronograma (SPI)', f3(ind.spi), `EV / PV${ult ? ` · cierre ${esc(ult.mes)}: ${f3(ult.spi)}` : ''}`, indice(ind.spi))}
+    ${ind.ac === null ? kpi('cpi', 'Índice de desempeño del coste (CPI)', '—', 'sin costes incurridos', 'pend', ind.pendiente) : kpi('cpi', 'Índice de desempeño del coste (CPI)', f3(ind.cpi), `EV / AC · ${ind.tcpi === null ? 'el AC ya supera el BAC' : 'TCPI ' + f3(ind.tcpi)}${ult?.cpi != null ? ` · cierre ${esc(ult.mes)}: ${f3(ult.cpi)}` : ''}`, indice(ind.cpi), 'TCPI, índice de desempeño del trabajo por completar = (BAC − EV) / (BAC − AC): eficiencia necesaria en lo que queda para acabar en el BAC')}
+    ${ind.ac === null ? kpi('eac', 'Estimación a la conclusión (EAC)', '—', 'sin costes incurridos', 'pend', ind.pendiente) : kpi('eac', 'Estimación a la conclusión (EAC)', eur(ind.eac), ind.vac === null ? 'sin CPI' : `BAC / CPI · ETC (EAC − AC): ${eur(ind.etc)} · VAC (BAC − EAC): ${eur(ind.vac)}`, ind.vac === null ? '' : ind.vac < 0 ? 'fail' : 'ok')}
+    ${ind.eacs ? kpi('eac-plan', 'EAC: trabajo restante según presupuesto', eur(ind.eacs.plan), 'AC + (BAC − EV)', '', 'Supone que lo que falta cuesta lo presupuestado: la desviación ya incurrida no se repite') : ''}
+    ${ind.eacs ? kpi('eac-cpispit', 'EAC: trabajo restante con CPI y SPI(t)', eur(ind.eacs.cpiSpit), 'AC + (BAC − EV) / (CPI × SPI(t))', ind.eacs.cpiSpit !== null && ind.eacs.cpiSpit > ind.bac ? 'fail' : '', 'Lo que falta, al ritmo de coste y de plazo actuales: el más pesimista cuando se va retrasado y caro') : ''}
+    ${kpi('comp-pendiente', 'Comprometido pendiente', eur(ind.comprometidoPendiente), `subcontratos: comprometido ${eur(ind.comprometido)} · facturado ${eur(ind.facturadoSub)}`, '', 'Provisión de la facturación pendiente de los subcontratos comprometidos (no entra en el AC ni en el CPI)')}
+    ${kpi('atado', 'Coste atado', eur(ind.atado), ind.atadoSobreEac ? 'por encima del EAC' : 'AC + comprometido pendiente', ind.atadoSobreEac ? 'fail' : '')}
   </div></div>
   <div class="cuadro-2">
     <div class="card" id="curva"><div class="row cab-curva"><h3>Curva S${cn ? ` <span class="muted small">${esc(cn.edt)} ${esc(cn.nombre)}</span>` : ''}</h3>${selAmbito}</div>${curvaSvg(vc)}</div>
-    <div class="card" id="es"><h3>Plazo (earned schedule)${cn ? ` <span class="muted small">${esc(cn.edt)} ${esc(cn.nombre)}</span>` : ''}</h3>
+    <div class="card" id="es"><h3>Cronograma ganado (earned schedule)${cn ? ` <span class="muted small">${esc(cn.edt)} ${esc(cn.nombre)}</span>` : ''}</h3>
       <div class="kpis kpis-2">
         ${kpi('spit', 'SPI(t) = ES / AT', f3(vc.es.spit), '', indice(vc.es.spit))}
         ${kpi('svt', 'SV(t) = ES − AT', dias(vc.es.svt), '', vc.es.svt < 0 ? 'fail' : vc.es.svt === null ? '' : 'ok')}
         ${kpi('tspit', 'TSPI(t) = (PD − ES) / (PD − AT)', f3(vc.es.tspit), vc.es.tspit === null ? 'pasado el fin planificado' : 'ritmo de plazo necesario para acabar en fecha', vc.es.tspit === null ? '' : vc.es.tspit > 1.1 ? 'fail' : vc.es.tspit > 1 ? 'warn' : 'ok', 'Por encima de 1, hay que ir más rápido que lo planificado para llegar a la fecha')}
         ${kpi('fin-plan', 'Fin planificado', esc(vc.es.finPlan || '—'), `${vc.es.pd} días hábiles`)}
         ${kpi('fin-prev', 'Fin previsto (ES)', esc(vc.es.finPrevisto || '—'), vc.es.at ? `ES ${f3(vc.es.es)} de ${vc.es.at} días transcurridos` : '', vc.es.finPrevisto && vc.es.finPlan && vc.es.finPrevisto > vc.es.finPlan ? 'fail' : '')}
-        ${kpi('av-tec', 'Avance técnico', p100(vc.avanceTecnico), 'Planificación')}
-        ${kpi('av-eco', 'Avance económico', p100(vc.avanceEconomico), 'VG / BAC')}
+        ${kpi('av-tec', 'Avance (Planificación)', p100(vc.avanceTecnico), 'avance técnico')}
+        ${kpi('av-eco', 'Porcentaje completado', p100(vc.avanceEconomico), 'EV / BAC')}
+        ${kpi('pct-gastado', 'Porcentaje gastado', vc.ac === null ? '—' : p100(vc.bac ? Math.round(100 * vc.ac / vc.bac) : null), vc.ac === null ? 'sin costes incurridos' : 'AC / BAC')}
       </div>
       ${avisos.length ? `<ul class="avisos small" id="avisos-cuadro">${avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : '<p class="small muted">Sin avisos.</p>'}</div>
   </div>
-  <div class="card"><h3>Por producto</h3><div class="tablewrap"><table class="t" id="productos"><thead><tr><th>Producto</th><th class="num">BAC</th><th class="num">VP</th><th class="num">VG</th><th class="num">SV</th><th class="num">SPI</th>${cr ? '<th class="num">CR</th><th class="num">CPI</th>' : ''}<th class="num">Pendiente</th><th class="num">Técnico</th><th class="num">Económico</th></tr></thead><tbody>
+  <div class="card"><h3>Por producto</h3><div class="tablewrap"><table class="t" id="productos"><thead><tr><th>Producto</th><th class="num">BAC</th><th class="num">PV</th><th class="num">EV</th><th class="num">SV</th><th class="num">SPI</th>${cr ? '<th class="num">AC</th><th class="num">CPI</th>' : ''}<th class="num">Pendiente</th><th class="num" title="Avance técnico de Planificación">Avance</th><th class="num">% completado</th></tr></thead><tbody>
       ${ind.productos.slice().sort((a, b) => b.bac - a.bac).map(p => `<tr data-producto="${esc(p.id)}"><td><b>${esc(p.nombre)}</b> <span class="muted small mono">${esc(p.edt)}</span>${p.incompleto ? inc(true) : ''}</td><td class="num">${eur(p.bac)}</td><td class="num">${eur(p.pv)}</td><td class="num">${eur(p.ev)}${prodUlt(p.id) ? `<div class="delta small">${p.ev - prodUlt(p.id).ev >= 0 ? '+' : '−'}${eur(Math.abs(p.ev - prodUlt(p.id).ev))}</div>` : ''}</td>
         <td class="num ${p.sv < 0 ? 'fail' : ''}">${eur(p.sv)}</td><td class="num ${indice(p.spi)}">${f3(p.spi)}</td>${cr ? `<td class="num">${eur(p.ac)}</td><td class="num ${indice(p.cpi)}">${f3(p.cpi)}</td>` : ''}<td class="num">${p.comprometidoPendiente ? eur(p.comprometidoPendiente) : '<span class="muted">—</span>'}</td><td class="num">${p100(p.avanceTecnico)}</td><td class="num">${p100(p.bac ? Math.round(100 * p.ev / p.bac) : null)}</td></tr>`).join('')}
       </tbody></table></div></div>
@@ -209,11 +210,11 @@ export function htmlResumen({ ind, edt, cierres, puede, corte, coh = null, comp 
       ${ind.porCategoria.map(c => `<div class="barra" data-cat="${esc(c.categoria)}"><span>${esc(c.categoria)}</span><div class="pistas"><div><i style="width:${(100 * c.importe / maxBarra).toFixed(1)}%"></i></div>${cr ? `<div><i class="cr" style="width:${(100 * crDe(c.categoria) / maxBarra).toFixed(1)}%"></i></div>` : ''}</div><b>${eur(c.importe)}${crCat(c.categoria)}</b></div>`).join('') || '<p class="muted small">Sin líneas con importe.</p>'}
   </div></div>
   <div class="card"><h3>Por meses</h3>
-    ${ind.meses.length ? `<div class="tablewrap"><table class="t" id="meses"><thead><tr><th>Mes</th><th class="num">VP del mes</th><th class="num">VP acumulado</th><th class="num">CR del mes</th><th class="num">CR acumulado</th></tr></thead><tbody>
+    ${ind.meses.length ? `<div class="tablewrap"><table class="t" id="meses"><thead><tr><th>Mes</th><th class="num">PV del mes</th><th class="num">PV acumulado</th><th class="num">AC del mes</th><th class="num">AC acumulado</th></tr></thead><tbody>
       ${ind.meses.map(m => `<tr data-mes="${esc(m.mes)}"${m.mes === corte.slice(0, 7) ? ' class="mes-corte"' : ''}><td><b>${esc(m.mes)}</b></td><td class="num">${eur(m.pv)}</td><td class="num">${eur(m.pvAcum)}</td><td class="num">${m.mes > corte.slice(0, 7) ? '<span class="muted">—</span>' : eur(m.ac)}</td><td class="num">${m.mes > corte.slice(0, 7) ? '<span class="muted">—</span>' : eur(m.acAcum)}</td></tr>`).join('')}
     </tbody></table></div>` : '<p class="small muted" id="meses">Sin presupuesto repartido en el tiempo.</p>'}</div>
   <div class="card"><h3>Cierres mensuales</h3>
-    ${cierres.length ? `<div class="tablewrap"><table class="t" id="cierres"><thead><tr><th>Mes</th><th>Corte</th><th>Línea base</th><th class="num">BAC</th><th class="num">VP</th><th class="num">VG</th><th class="num">CR</th><th class="num">SPI</th><th class="num">CPI</th><th class="num">Pendiente</th><th class="num">SPI(t)</th><th>Fin previsto</th><th class="num">Técnico</th><th class="num">Económico</th></tr></thead><tbody>
+    ${cierres.length ? `<div class="tablewrap"><table class="t" id="cierres"><thead><tr><th>Mes</th><th>Corte</th><th>Línea base</th><th class="num">BAC</th><th class="num">PV</th><th class="num">EV</th><th class="num">AC</th><th class="num">SPI</th><th class="num">CPI</th><th class="num">Pendiente</th><th class="num">SPI(t)</th><th>Fin previsto</th><th class="num" title="Avance técnico de Planificación">Avance</th><th class="num">% completado</th></tr></thead><tbody>
       ${cierres.slice().reverse().map(c => `<tr data-mes="${esc(c.mes)}"><td><b>${esc(c.mes)}</b></td><td>${esc(c.corte)}</td><td class="small">${esc(c.lineaBaseNombre || '—')}</td><td class="num">${eur(c.bac)}</td><td class="num">${eur(c.pv)}</td><td class="num">${eur(c.ev)}</td><td class="num">${eur(c.ac ?? null)}</td><td class="num ${indice(c.spi)}">${f3(c.spi)}</td><td class="num ${indice(c.cpi)}">${f3(c.cpi ?? null)}</td><td class="num">${c.comprometidoPendiente == null ? '<span class="muted">—</span>' : eur(c.comprometidoPendiente)}</td><td class="num ${indice(c.spit)}">${f3(c.spit)}</td><td>${esc(c.finPrevisto || '—')}</td><td class="num">${p100(c.avanceTecnico)}</td><td class="num">${p100(c.avanceEconomico)}</td></tr>`).join('')}
     </tbody></table></div>` : `<p class="small muted" id="cierres">Todavía no hay cierres. ${puede ? 'Guarda el cierre del mes con la fecha de corte a fin de mes para ver la tendencia.' : ''}</p>`}</div>
 </div>`;
@@ -231,18 +232,18 @@ export function htmlInforme({ ind, comp, cierres, proyecto, corte, avisos, emiti
   <article id="doc-informe">
   ${t('inf-cabecera', 'Informe de costes para Dirección', `<p class="inf-proy"><b>${esc(proyecto.nombre || 'Proyecto')}</b>${proyecto.codigo ? ` <span class="mono">${esc(proyecto.codigo)}</span>` : ''}</p>
     <p class="small">Fecha de corte <b>${esc(corte)}</b> · ${ind.lineaBase ? `Línea base de coste <b>«${esc(ind.lineaBase.nombre)}»</b>` : 'Sin línea base de coste (contra la planificación actual)'} · Emitido el ${esc(emitido)}</p>`)}
-  ${t('inf-kpis', 'Indicadores', `<div class="inf-kpis">${[k('BAC', eur(ind.bac)), k('Valor planificado (VP)', eur(ind.pv)), k('Valor ganado (VG)', eur(ind.ev)), k('Coste real (CR)', cr ? eur(ind.ac) : '—', cr ? '' : 'sin costes incurridos'),
-      k('Comprometido pendiente', eur(ind.comprometidoPendiente)), k('Coste atado', eur(ind.atado), 'CR + comprometido pendiente'), k('CPI', f3(ind.cpi)), k('SPI', f3(ind.spi)),
-      k('EAC', cr ? eur(ind.eac) : '—', 'BAC / CPI'), k('VAC', cr ? eur(ind.vac) : '—'), ...(ind.eacs ? [k('EAC según presupuesto', eur(ind.eacs.plan), 'CR + (BAC − VG)'), k('EAC con coste y plazo', eur(ind.eacs.cpiSpit), 'CR + (BAC − VG) / (CPI × SPI(t))')] : []), k('SPI(t)', f3(ind.es.spit)), k('TSPI(t)', f3(ind.es.tspit), 'necesario para acabar en fecha'), k('Fin previsto', esc(ind.es.finPrevisto || '—'), ind.es.finPlan ? `planificado ${esc(ind.es.finPlan)}` : '')].join('')}</div>`)}
+  ${t('inf-kpis', 'Indicadores', `<div class="inf-kpis">${[k('Presupuesto hasta la conclusión (BAC)', eur(ind.bac)), k('Valor planificado (PV)', eur(ind.pv)), k('Valor ganado (EV)', eur(ind.ev)), k('Coste real (AC)', cr ? eur(ind.ac) : '—', cr ? `porcentaje gastado ${p100(ind.gastado)}` : 'sin costes incurridos'),
+      k('Comprometido pendiente', eur(ind.comprometidoPendiente)), k('Coste atado', eur(ind.atado), 'AC + comprometido pendiente'), k('Índice de desempeño del coste (CPI)', f3(ind.cpi)), k('Índice de desempeño del cronograma (SPI)', f3(ind.spi)),
+      k('Estimación a la conclusión (EAC)', cr ? eur(ind.eac) : '—', 'BAC / CPI'), k('Estimación hasta la conclusión (ETC)', cr ? eur(ind.etc) : '—', 'EAC − AC'), k('Variación a la conclusión (VAC)', cr ? eur(ind.vac) : '—', 'BAC − EAC'), ...(ind.eacs ? [k('EAC: trabajo restante según presupuesto', eur(ind.eacs.plan), 'AC + (BAC − EV)'), k('EAC: trabajo restante con CPI y SPI(t)', eur(ind.eacs.cpiSpit), 'AC + (BAC − EV) / (CPI × SPI(t))')] : []), k('SPI(t)', f3(ind.es.spit)), k('TSPI(t)', f3(ind.es.tspit), 'necesario para acabar en fecha'), k('Fin previsto', esc(ind.es.finPrevisto || '—'), ind.es.finPlan ? `planificado ${esc(ind.es.finPlan)}` : '')].join('')}</div>`)}
   ${t('inf-curva', 'Curva S', curvaSvg(ind))}
-  ${t('inf-productos', 'Por producto', tabla([['Producto'], ['BAC', 1], ['VG', 1], ['CR', 1], ['CPI', 1], ['Pendiente', 1]],
+  ${t('inf-productos', 'Por producto', tabla([['Producto'], ['BAC', 1], ['EV', 1], ['AC', 1], ['CPI', 1], ['Pendiente', 1]],
       ind.productos.slice().sort((a, b) => b.bac - a.bac).map(p => `<tr><td>${esc(p.nombre)} <span class="muted mono small">${esc(p.edt)}</span></td><td class="num">${eur(p.bac)}</td><td class="num">${eur(p.ev)}</td><td class="num">${cr ? eur(p.ac) : '—'}</td><td class="num">${f3(p.cpi)}</td><td class="num">${eur(p.comprometidoPendiente || 0)}</td></tr>`)))}
-  ${t('inf-meses', 'Por meses', ind.meses.length ? tabla([['Mes'], ['VP del mes', 1], ['VP acumulado', 1], ['CR del mes', 1], ['CR acumulado', 1]],
+  ${t('inf-meses', 'Por meses', ind.meses.length ? tabla([['Mes'], ['PV del mes', 1], ['PV acumulado', 1], ['AC del mes', 1], ['AC acumulado', 1]],
       ind.meses.map(m => `<tr><td>${esc(m.mes)}</td><td class="num">${eur(m.pv)}</td><td class="num">${eur(m.pvAcum)}</td><td class="num">${m.mes > corte.slice(0, 7) ? '—' : eur(m.ac)}</td><td class="num">${m.mes > corte.slice(0, 7) ? '—' : eur(m.acAcum)}</td></tr>`)) : '<p class="small muted">Sin presupuesto repartido en el tiempo.</p>')}
   ${t('inf-subcontratos', 'Subcontratos', comp.filas.length ? tabla([['Pedido'], ['Paquete'], ['Proveedor'], ['Estado'], ['Comprometido', 1], ['Facturado', 1], ['Pendiente', 1]],
       [...comp.filas.map(f => `<tr><td class="mono">${esc(f.po || '—')}</td><td>${esc(f.nombre)}</td><td>${esc(f.proveedor || '—')}</td><td>${f.cerrado ? 'Finalizado' : esc(f.estado || '—')}</td><td class="num">${eur(f.comprometido)}</td><td class="num">${eur(f.facturado)}</td><td class="num">${eur(f.pendiente)}</td></tr>`),
         `<tr class="inf-total"><td colspan="4"><b>Total</b></td><td class="num"><b>${eur(comp.total.comprometido)}</b></td><td class="num"><b>${eur(comp.total.facturado)}</b></td><td class="num"><b>${eur(comp.total.pendiente)}</b></td></tr>`]) : '<p class="small muted">Sin subcontratos.</p>')}
-  ${t('inf-cierres', 'Últimos cierres y avisos', (ultimos.length ? tabla([['Mes'], ['BAC', 1], ['VG', 1], ['CR', 1], ['CPI', 1], ['SPI', 1], ['Pendiente', 1], ['Fin previsto']],
+  ${t('inf-cierres', 'Últimos cierres y avisos', (ultimos.length ? tabla([['Mes'], ['BAC', 1], ['EV', 1], ['AC', 1], ['CPI', 1], ['SPI', 1], ['Pendiente', 1], ['Fin previsto']],
       ultimos.map(c => `<tr data-mes="${esc(c.mes)}"><td>${esc(c.mes)}</td><td class="num">${eur(c.bac)}</td><td class="num">${eur(c.ev)}</td><td class="num">${eur(c.ac ?? null)}</td><td class="num">${f3(c.cpi ?? null)}</td><td class="num">${f3(c.spi)}</td><td class="num">${c.comprometidoPendiente == null ? '—' : eur(c.comprometidoPendiente)}</td><td>${esc(c.finPrevisto || '—')}</td></tr>`)) : '<p class="small muted">Todavía no hay cierres.</p>')
       + (avisos.length ? `<ul class="avisos small">${avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : '<p class="small muted">Sin avisos.</p>'))}
   </article>`;
@@ -292,7 +293,7 @@ export function htmlSubcontratos({ comp, puede, esAdmin, editando = null, hoy, c
 const MAX_FILAS = 400;
 export function htmlReales({ cr, edt, tarifas, puede, revision, filtro, hoy, pos = [] }) {
   const acts = [...edt.porActividad.values()].sort((a, b) => a.edt.localeCompare(b.edt, 'es', { numeric: true }));
-  const nombre = id => { const a = edt.porActividad.get(id); return a ? `<span class="mono">${esc(a.edt)}</span> ${esc(a.nombre)}` : `<span class="mono">${esc(id)}</span> <span class="incompleto" title="Ya no está en Planificación: no suma al CR">huérfano</span>`; };
+  const nombre = id => { const a = edt.porActividad.get(id); return a ? `<span class="mono">${esc(a.edt)}</span> ${esc(a.nombre)}` : `<span class="mono">${esc(id)}</span> <span class="incompleto" title="Ya no está en Planificación: no suma al AC">huérfano</span>`; };
   const meses = [...new Set(cr.lineas.map(l => l.fecha.slice(0, 7)))].sort().reverse();
   const todas = cr.lineas.filter(l => !filtro || l.fecha.startsWith(filtro)).sort((a, b) => b.fecha.localeCompare(a.fecha) || a.actividad.localeCompare(b.actividad));
   const filas = todas.slice(0, MAX_FILAS).map(l => `<tr data-real="${esc(l.id)}"><td>${esc(l.fecha)}</td><td>${nombre(l.actividad)}</td><td>${esc(l.categoria)}</td><td>${esc(l.concepto)}</td>
@@ -322,7 +323,7 @@ export function htmlReales({ cr, edt, tarifas, puede, revision, filtro, hoy, pos
     <textarea class="inp mono" id="reales-texto" rows="6" aria-label="Contenido CSV de costes incurridos" placeholder="${esc(CABECERA_REALES)}"></textarea>
     <div class="row"><button class="btn" id="reales-revisar">Revisar</button></div>${revision ? htmlRevisionReales(revision) : ''}</div>` : '';
   return `<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-end"><div><h3 style="margin:0">Costes incurridos</h3>
-      <p class="small muted" style="margin:2px 0 0">El coste real (CR) del cuadro resumen es la suma de lo anotado hasta la fecha de corte en actividades de la EDT.</p></div>
+      <p class="small muted" style="margin:2px 0 0">El coste real (AC) del cuadro resumen es la suma de lo anotado hasta la fecha de corte en actividades de la EDT.</p></div>
       <div class="kpi" id="cr-total">Incurrido <b>${eur(cr.total)}</b></div></div>
     <div class="row" style="margin-top:8px"><label class="small" for="filtro-mes">Mes</label><select class="inp" id="filtro-mes" style="width:auto"><option value="">Todos</option>${meses.map(m => `<option${m === filtro ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
       <span class="small muted">${todas.length} apuntes · ${eur(suma)}${todas.length > MAX_FILAS ? ` · se muestran los ${MAX_FILAS} más recientes` : ''}</span></div>
@@ -347,8 +348,8 @@ export function avisosCoherencia(coh, edt) {
   const lista = xs => xs.slice(0, 4).map(x => nombreAct(edt, x.id)).join(', ') + (xs.length > 4 ? ` y ${xs.length - 4} más` : '');
   return [
     coh.cambiadas.length ? `Presupuesto cambiado desde la línea base en ${acts(coh.cambiadas.length)} (${lista(coh.cambiadas)}): el cuadro sigue midiendo con el BAC congelado.` : '',
-    coh.nuevas.length ? `Alcance sin línea base: ${coh.nuevas.length === 1 ? '1 actividad con presupuesto que no estaba' : `${coh.nuevas.length} actividades con presupuesto que no estaban`} (${lista(coh.nuevas)}; ${eur(coh.nuevas.reduce((s, x) => s + x.bac, 0))}) ${coh.nuevas.length === 1 ? 'no cuenta' : 'no cuentan'} en VP ni VG. Guarda una línea base nueva en Planificación y fíjala aquí.` : '',
-    coh.eliminadas.length ? `${coh.eliminadas.length === 1 ? '1 actividad de la línea base ya no está' : `${coh.eliminadas.length} actividades de la línea base ya no están`} en Planificación (${lista(coh.eliminadas)}): ${coh.eliminadas.length === 1 ? 'sigue' : 'siguen'} en el VP con VG 0.` : '',
+    coh.nuevas.length ? `Alcance sin línea base: ${coh.nuevas.length === 1 ? '1 actividad con presupuesto que no estaba' : `${coh.nuevas.length} actividades con presupuesto que no estaban`} (${lista(coh.nuevas)}; ${eur(coh.nuevas.reduce((s, x) => s + x.bac, 0))}) ${coh.nuevas.length === 1 ? 'no cuenta' : 'no cuentan'} en PV ni EV. Guarda una línea base nueva en Planificación y fíjala aquí.` : '',
+    coh.eliminadas.length ? `${coh.eliminadas.length === 1 ? '1 actividad de la línea base ya no está' : `${coh.eliminadas.length} actividades de la línea base ya no están`} en Planificación (${lista(coh.eliminadas)}): ${coh.eliminadas.length === 1 ? 'sigue' : 'siguen'} en el PV con EV 0.` : '',
     coh.planBorrada ? 'Planificación ya no tiene esta línea base (se borró allí): Costes conserva su copia de las fechas, pero el Gantt ya no puede compararse con ella.' : ''].filter(Boolean);
 }
 export function htmlLineasBase({ lbs, activa, planLbs, coh, edt, puede, puedeBorrar }) {
@@ -359,7 +360,7 @@ export function htmlLineasBase({ lbs, activa, planLbs, coh, edt, puede, puedeBor
     <td>${puede ? `${l.id === activa ? `<button class="btn sm" data-usar-lb="">Medir sin línea base</button>` : `<button class="btn sm" data-usar-lb="${esc(l.id)}">Medir con esta</button>`}${puedeBorrar ? ` <button class="btn sm" data-borrar-lb="${esc(l.id)}" aria-label="Borrar la línea base ${esc(l.nombre)}">✕</button>` : ''}` : ''}</td></tr>`).join('');
   const av = avisosCoherencia(coh, edt);
   return `<div class="card" id="lineas-base"><h3>Línea base de coste</h3>
-    <p class="small muted">Para que costes y planificación midan lo mismo, la línea base de coste se fija sobre una <b>línea base de Planificación</b> (sus fechas y tramos, con el mismo nombre) y congela el presupuesto de cada actividad en ese momento. El cuadro resumen mide el VP y el VG contra ella. La fijan el Administrador o el Responsable; borrarla, solo el Administrador.</p>
+    <p class="small muted">Para que costes y planificación midan lo mismo, la línea base de coste se fija sobre una <b>línea base de Planificación</b> (sus fechas y tramos, con el mismo nombre) y congela el presupuesto de cada actividad en ese momento. El cuadro resumen mide el PV y el EV contra ella. La fijan el Administrador o el Responsable; borrarla, solo el Administrador.</p>
     ${lbs.length ? `<div class="tablewrap"><table class="t" id="tabla-lb"><thead><tr><th>Línea base</th><th>Planificación</th><th>Fijada</th><th class="num">BAC</th><th class="num">Actividades</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>` : '<p class="small" id="sin-lb">Todavía no hay línea base de coste: el cuadro mide contra la planificación y el presupuesto actuales.</p>'}
     ${av.length ? `<ul class="avisos small" id="coherencia">${av.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : activa ? '<p class="small ok-txt" id="coherencia">Coherente: el presupuesto y las actividades coinciden con la línea base.</p>' : ''}
     ${puede ? (libres.length ? `<div class="row"><select class="inp" id="lb-plan" aria-label="Línea base de Planificación" style="width:auto">${libres.map(p => `<option value="${esc(p.id)}">${esc(p.nombre)} · ${esc(p.fecha || '')}</option>`).join('')}</select>

@@ -11,7 +11,7 @@
    - CR: costes incurridos (js/reales.js) hasta la fecha de corte. EAC = BAC / CPI.
    Unidad de tiempo del earned schedule: días hábiles desde el inicio de la primera actividad con presupuesto.
    Sin dependencias del DOM. */
-export const CR_PENDIENTE = 'Sin costes incurridos anotados: CR, CV, CPI, EAC, VAC y TCPI quedan pendientes';
+export const CR_PENDIENTE = 'Sin costes incurridos anotados: AC, CV, CPI, EAC, ETC, VAC y TCPI quedan pendientes';
 const DIA = 864e5;
 const t = f => Date.parse(f + 'T00:00:00Z');
 const iso = ms => new Date(ms).toISOString().slice(0, 10);
@@ -53,9 +53,9 @@ export function indicadores(edt, totales, resumen, corte, reales = null, lb = nu
   }
   const fin = (bac, pv, ev) => ({ bac: euros(bac), pv: euros(pv), ev: euros(ev), sv: euros(ev - pv), spi: pv > 0 ? r3(ev / pv) : null });
   const coste = (bac, ev, ac) => {   // céntimos → indicadores de coste (null sin reales)
-    if (!hayCr) return { ac: null, cv: null, cpi: null, eac: null, vac: null, tcpi: null };
+    if (!hayCr) return { ac: null, cv: null, cpi: null, eac: null, etc: null, vac: null, tcpi: null };
     const cpi = ac > 0 ? ev / ac : null, eac = cpi > 0 ? Math.round(bac * ac / ev) : null;
-    return { ac: euros(ac), cv: euros(ev - ac), cpi: cpi === null ? null : r3(cpi), eac: eac === null ? null : euros(eac), vac: eac === null ? null : euros(bac - eac),
+    return { ac: euros(ac), cv: euros(ev - ac), cpi: cpi === null ? null : r3(cpi), eac: eac === null ? null : euros(eac), etc: eac === null ? null : euros(eac - ac), vac: eac === null ? null : euros(bac - eac),
       tcpi: bac - ac > 0 ? r3((bac - ev) / (bac - ac)) : null };
   };
   const acNodo = id => cent(reales?.porNodo.get(id)?.ac || 0);
@@ -133,7 +133,7 @@ export function indicadores(edt, totales, resumen, corte, reales = null, lb = nu
     atado, atadoSobreEac: !!comp && cp > 0 && eacC !== null && cent(atado) > cent(eacC), meses, lineaBase: lb ? { id: lb.id, nombre: lb.nombre, fechaPlan: lb.fechaPlan, fijada: lb.fijada } : null, bacActual: totales.total,
     pendiente: hayCr ? null : CR_PENDIENTE, ...fin(T.bac, T.pv, T.ev), ...coste(T.bac, T.ev, cent(reales?.ac || 0)),
     porCategoriaReal: reales?.porCategoria || [], huerfanoReal: reales?.huerfano || 0, realesIncompletos: reales?.incompletos || 0,
-    planificado: pct(T.pv, T.bac), avanceEconomico: pct(T.ev, T.bac), avanceTecnico: resumen?.avance ?? edt.raices.map(n => porNodo.get(n.id)?.avanceTecnico).find(x => x != null) ?? null,
+    planificado: pct(T.pv, T.bac), avanceEconomico: pct(T.ev, T.bac), gastado: hayCr ? pct(cent(reales.ac), T.bac) : null, avanceTecnico: resumen?.avance ?? edt.raices.map(n => porNodo.get(n.id)?.avanceTecnico).find(x => x != null) ?? null,
     porNodo, productos: productos.length ? productos : edt.raices.map(n => porNodo.get(n.id)),
     porCategoria: [...cat].sort((a, b) => b[1] - a[1]).map(([categoria, c]) => ({ categoria, importe: euros(c) })),
     curva, es, curvaDe, eacs, incompleto: totales.incompleto, huerfano: totales.huerfano,

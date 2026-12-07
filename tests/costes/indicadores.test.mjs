@@ -74,6 +74,7 @@ const conReales = corte => { const e = construirEdt(RES); return indicadores(e, 
 test('indicadores con reales: CR, CV, CPI, EAC, VAC y TCPI', () => {
   const b = conReales('2027-01-13');
   assert.deepEqual({ ac: b.ac, cv: b.cv, cpi: b.cpi, eac: b.eac, vac: b.vac, tcpi: b.tcpi }, { ac: 1000, cv: -500, cpi: 0.5, eac: 6000, vac: -3000, tcpi: 1.25 });
+  assert.equal(b.etc, 5000, 'ETC = EAC − AC'); assert.equal(b.gastado, 33, 'porcentaje gastado = AC / BAC');
   assert.equal(b.pendiente, null);
   const s = b.porNodo.get('S1'); assert.deepEqual([s.ac, s.cv, s.cpi], [600, -600, 0]);
   assert.equal(b.curva[1].ac, 400); assert.equal(b.curva[7].ac, 1000); assert.equal(b.curva[8].ac, null, 'después del corte no se pinta');

@@ -155,7 +155,7 @@ test('Costes: línea base de coste fijada sobre una de Planificación, con aviso
   await page.waitForFunction(() => /Alcance sin línea base/.test(document.querySelector('#coherencia')?.textContent || ''));
   await page.click('[data-vista="resumen"]'); await page.waitForSelector('#cuadro');
   assert.match(await page.locator('#contra').innerText(), /Aprobada CDR/);
-  assert.match(await page.locator('[data-kpi="bac"]').innerText(), /BAC \(línea base\)[\s\S]*presupuesto actual/);
+  assert.match(await page.locator('[data-kpi="bac"]').innerText(), /\(BAC, línea base\)[\s\S]*presupuesto actual/);
   assert.match(await page.locator('#avisos-cuadro').innerText(), /Alcance sin línea base/);
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
@@ -270,7 +270,7 @@ test('Costes: informe para Dirección y CSV por tabla', { timeout: 180000 }, asy
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('[data-csv="meses"]')]);
   assert.match(dl.suggestedFilename(), /^costes-meses-.+-2026-10-31\.csv$/);
   const fs = await import('node:fs'); const txt = fs.readFileSync(await dl.path(), 'utf8');
-  assert.ok(txt.startsWith('﻿Mes;VP del mes;VP acumulado;CR del mes;CR acumulado\r\n'));
+  assert.ok(txt.startsWith('﻿Mes;PV del mes;PV acumulado;AC del mes;AC acumulado\r\n'));
   // Informe
   await page.click('#informe'); await page.waitForSelector('#doc-informe');
   const ids = await page.locator('#doc-informe > section').evaluateAll(es => es.map(e => e.id));
