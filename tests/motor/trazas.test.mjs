@@ -38,9 +38,9 @@ test('objetos trazables: cada módulo dice qué se puede enlazar (con su tipo, e
   assert.match(o.planificacion[1].sub, /Sistema · Luis · At Risk/);
   assert.deepEqual(o.calificacion, [
     { ref: 'cal:q1', tipo: 'programa', etiqueta: 'UAS', titulo: 'Programa', sub: '1 requisitos · 0 cerrados' },
-    { ref: 'cal:q1/el/s', tipo: 'elemento', etiqueta: 'UAS', titulo: 'Sistema', sub: 'UAS · UAS' },
-    { ref: 'cal:q1/el/e', tipo: 'elemento', etiqueta: 'Datalink', titulo: 'Equipo', sub: 'UAS · UAS › Datalink' },
-    { ref: 'cal:q1/b1', tipo: 'requisito', estado: 'Propuesto', etiqueta: 'MIL-STD-461G RE102', titulo: 'Emisiones radiadas', sub: 'UAS · UAS › Datalink · Propuesto' }]);
+    { ref: 'cal:q1/el/s', tipo: 'elemento', etiqueta: 'UAS', titulo: 'Sistema', sub: 'UAS · UAS', cuelgaDe: ['cal:q1'] },
+    { ref: 'cal:q1/el/e', tipo: 'elemento', etiqueta: 'Datalink', titulo: 'Equipo', sub: 'UAS · UAS › Datalink', cuelgaDe: ['cal:q1/el/s'] },
+    { ref: 'cal:q1/b1', tipo: 'requisito', estado: 'Propuesto', etiqueta: 'MIL-STD-461G RE102', titulo: 'Emisiones radiadas', sub: 'UAS · UAS › Datalink · Propuesto', cuelgaDe: ['cal:q1/el/e'] }]);
   assert.deepEqual(o.vv, [{ ref: 'vv:I-04', tipo: 'actividad', estado: 'OK', ultima: 'E10', titulo: 'Pérdida de enlace', sub: 'Ensayo · HIL · OK' }]);
 });
 

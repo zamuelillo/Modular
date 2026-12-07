@@ -47,6 +47,12 @@ export function comprobarPaquete(por, ficheros) {
 /* Objetos que se pueden enlazar desde otros módulos: los requisitos vigentes (por su ID). */
 export async function objetosTrazables(io, P) {
   const d = await leerOficial(io, P).catch(() => null); if (!d) return [];
-  return Object.values(d.requisitos || {}).filter(r => r.estado !== 'Eliminado').sort((a, b) => M.natural(a.id, b.id))
-    .map(r => ({ ref: 'req:' + r.id, tipo: 'requisito', version: 'rev ' + r.rev, estado: r.estado, titulo: r.titulo || '(sin título)', sub: [r.nivel, r.estado].filter(Boolean).join(' · ') }));
+  /* cuelgaDe (Conexiones): el requisito padre vigente y el sistema; el sistema, de su sistema padre (req:sis/<código>). */
+  const sis = u => d.sistemas?.[u] ? 'req:sis/' + d.sistemas[u].codigo : null, vigente = p => p && !['Eliminado', 'Rechazado'].includes(p.estado);
+  const reqs = Object.values(d.requisitos || {}).filter(r => r.estado !== 'Eliminado').sort((a, b) => M.natural(a.id, b.id))
+    .map(r => ({ ref: 'req:' + r.id, tipo: 'requisito', version: 'rev ' + r.rev, estado: r.estado, titulo: r.titulo || '(sin título)', sub: [r.nivel, r.estado].filter(Boolean).join(' · '),
+      cuelgaDe: [vigente(d.requisitos[r.padre]) ? 'req:' + d.requisitos[r.padre].id : null, sis(r.sistema)].filter(Boolean) }));
+  const sistemas = Object.values(d.sistemas || {}).filter(s => s.codigo).sort((a, b) => M.natural(a.codigo, b.codigo))
+    .map(s => ({ ref: 'req:sis/' + s.codigo, tipo: 'sistema', etiqueta: s.codigo, titulo: s.nombre || s.codigo, sub: 'Sistema', cuelgaDe: [sis(s.padre)].filter(Boolean) }));
+  return [...reqs, ...sistemas];
 }

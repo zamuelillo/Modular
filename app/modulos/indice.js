@@ -30,7 +30,7 @@ export const MODULOS = [
    "objetos": {
     "requisito": "Requisito (por su ID, p. ej. req:EPS-L1-001)",
     "plan": "Plan VV de un requisito",
-    "sistema": "Sistema o subsistema"
+    "sistema": "Sistema o subsistema: req:sis/<código>"
    }
   },
   "resumen": "requisitos/resumen.json",

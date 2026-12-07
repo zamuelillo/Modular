@@ -16,6 +16,9 @@ export function comprobarPaquete(por) {
 /* Objetos que se pueden enlazar desde otros módulos: los nodos de la PBS (con su avance y estado si hay resumen). */
 export async function objetosTrazables(io, P) {
   const r = await leerResumen(io, P).catch(() => null);
-  const ns = r ? r.nodos : nodos(await leerPBS(io, P).catch(() => null));
-  return ns.map(n => ({ ref: 'plan:' + n.id, tipo: 'nodo', estado: n.estado, titulo: n.nombre, sub: [n.tipo, n.responsable, n.estado, n.avance != null ? n.avance + '%' : ''].filter(Boolean).join(' · ') }));
+  const pbs = r && r.nodos.some(n => !('padre' in n)) ? nodos(await leerPBS(io, P).catch(() => null)) : null;
+  const ns = r ? r.nodos : nodos(await leerPBS(io, P).catch(() => null)), padres = new Map((pbs || ns).map(n => [n.id, n.padre || null]));
+  /* cuelgaDe (Conexiones): el nodo padre de la PBS (si el resumen no lo trae, de la PBS). */
+  return ns.map(n => ({ ref: 'plan:' + n.id, tipo: 'nodo', estado: n.estado, titulo: n.nombre, sub: [n.tipo, n.responsable, n.estado, n.avance != null ? n.avance + '%' : ''].filter(Boolean).join(' · '),
+    cuelgaDe: padres.get(n.id) ? ['plan:' + padres.get(n.id)] : [] }));
 }

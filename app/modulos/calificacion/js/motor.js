@@ -18,6 +18,8 @@ export async function objetosTrazables(io, P) {
   if (!r) r = resumir(await leerProgramas(io, P), await catalogo(io, P).catch(() => null));
   const TIPO = { sistema: 'Sistema', subsistema: 'Subsistema', equipo: 'Equipo' };
   return [...(r.programas || []).map(g => ({ ref: g.ref || 'cal:' + g.id, tipo: 'programa', etiqueta: g.nombre || g.id, titulo: 'Programa', sub: `${g.requisitos || 0} requisitos · ${g.cerrados || 0} cerrados` })),
-    ...(r.elementos || []).map(e => ({ ref: e.ref, tipo: 'elemento', etiqueta: e.nombre, titulo: TIPO[e.tipo] || 'Elemento', sub: [e.programa, e.ruta].filter(Boolean).join(' · ') })),
-    ...r.items.map(i => ({ ref: i.ref, tipo: 'requisito', estado: i.estado, etiqueta: [i.norma, i.requisito].filter(Boolean).join(' ') || 'Requisito normativo', titulo: i.titulo || '', sub: [i.programa, i.elemento, i.estado].filter(Boolean).join(' · ') }))];
+    ...(r.elementos || []).map(e => ({ ref: e.ref, tipo: 'elemento', etiqueta: e.nombre, titulo: TIPO[e.tipo] || 'Elemento', sub: [e.programa, e.ruta].filter(Boolean).join(' · '),
+      cuelgaDe: [e.padreRef || String(e.ref).split('/el/')[0]] })),
+    ...r.items.map(i => ({ ref: i.ref, tipo: 'requisito', estado: i.estado, etiqueta: [i.norma, i.requisito].filter(Boolean).join(' ') || 'Requisito normativo', titulo: i.titulo || '', sub: [i.programa, i.elemento, i.estado].filter(Boolean).join(' · '),
+      cuelgaDe: i.elementoRef ? [i.elementoRef] : [] }))];
 }

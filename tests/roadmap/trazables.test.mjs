@@ -16,7 +16,7 @@ test('documento vacío con iteracion', () => {
 test('objetosTrazables añade infraestructuras, ventanas (migradas), hitos y ensayos', async () => {
   const io = new IoSimulado(new KvMemoria()); await PR.asegurarDemo(io, P, { cualquiera: true });
   await PUB.guardar(io, P, ana, d => { d.escenario = {
-    familias: [{ id: 'F-A', alias: 'A', nombre: 'Fam A', iocBase: '2030-01-01' }], nodos: [], decisiones: [],
+    familias: [{ id: 'F-A', alias: 'A', nombre: 'Fam A', iocBase: '2030-01-01' }], nodos: [], decisiones: [], capacidades: [{ id: 'CAP-1', nombre: 'Alcance', familia: 'F-A' }],
     infraestructuras: [{ id: 'INF-1', nombre: 'Banco', ubicacion: 'Getafe', fechaDisponible: '2027-01-01', duracionMeses: 2 }],
     incrementos: [{ id: 'Q-1', familia: 'F-A', nombre: 'Calificado', tipo: 'calificacion-componente', fecha: '2028-01-01' }],
     ensayos: [{ id: 'E-1', nombre: 'Ensayo', infra: 'INF-1', duracionSemanas: 4, tipo: 'calificacion' }] }; });
@@ -24,4 +24,8 @@ test('objetosTrazables añade infraestructuras, ventanas (migradas), hitos y ens
   assert.equal(tipo('infraestructura')[0].ref, 'road:INF-1');
   assert.equal(tipo('ventana')[0].ref, 'road:INF-1/V1'); assert.match(tipo('ventana')[0].sub, /2027-01-01 → 2027-03-01/);
   assert.equal(tipo('hito')[0].ref, 'road:Q-1'); assert.equal(tipo('ensayo')[0].ref, 'road:E-1');
+  // Conexiones: de qué cuelga cada uno (la ventana de un ensayo se calcula, no se guarda: cuelga de su infraestructura)
+  assert.deepEqual(tipo('capacidad')[0].cuelgaDe, ['road:F-A']); assert.deepEqual(tipo('hito')[0].cuelgaDe, ['road:F-A']);
+  assert.deepEqual(tipo('ventana')[0].cuelgaDe, ['road:INF-1']); assert.deepEqual(tipo('ensayo')[0].cuelgaDe, ['road:INF-1']);
+  assert.deepEqual(tipo('familia')[0].cuelgaDe ?? [], []);
 });

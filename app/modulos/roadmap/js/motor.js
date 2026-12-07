@@ -18,10 +18,10 @@ export async function objetosTrazables(io, P) {
   if (!Array.isArray(e.ventanas)) { e = JSON.parse(JSON.stringify(e)); migrarEscenario(e); }
   return [...(e.familias || []).map(f => ({ ref: 'road:' + f.id, tipo: 'familia', titulo: f.nombre, etiqueta: f.alias, sub: 'Familia · IOC ' + (f.iocBase || '') })),
     ...(e.nodos || []).map(n => ({ ref: 'road:' + n.id, tipo: 'nodo', titulo: n.nombre, etiqueta: n.codigo || n.id, sub: 'Nodo tecnológico · TRL ' + (n.trl ?? '') })),
-    ...(e.capacidades || []).map(c => ({ ref: 'road:' + c.id, tipo: 'capacidad', titulo: c.nombre, etiqueta: c.id, sub: 'Capacidad' + (c.familia ? ' · ' + c.familia : '') })),
+    ...(e.capacidades || []).map(c => ({ ref: 'road:' + c.id, tipo: 'capacidad', titulo: c.nombre, etiqueta: c.id, sub: 'Capacidad' + (c.familia ? ' · ' + c.familia : ''), cuelgaDe: c.familia ? ['road:' + c.familia] : [] })),
     ...(e.decisiones || []).map(x => ({ ref: 'road:' + x.id, tipo: 'decision', titulo: x.nombre, etiqueta: x.id, sub: 'Decisión · PNR ' + (x.pnr || '') })),
     ...(e.infraestructuras || []).map(i => ({ ref: 'road:' + i.id, tipo: 'infraestructura', titulo: i.nombre, etiqueta: i.id, sub: 'Infraestructura' + (i.ubicacion ? ' · ' + i.ubicacion : '') })),
-    ...(e.ventanas || []).map(v => ({ ref: `road:${v.infra}/${v.id}`, tipo: 'ventana', titulo: `${v.id} de ${v.infra}`, etiqueta: `${v.infra}/${v.id}`, sub: `Ventana · ${v.inicio} → ${v.fin} · ${v.estado}` })),
-    ...(e.incrementos || []).map(h => ({ ref: 'road:' + h.id, tipo: 'hito', titulo: h.nombre, etiqueta: h.id, sub: `Hito · ${h.tipo} · ${h.fecha}` })),
-    ...(e.ensayos || []).map(x => ({ ref: 'road:' + x.id, tipo: 'ensayo', titulo: x.nombre, etiqueta: x.id, sub: 'Ensayo previsto · ' + x.infra }))];
+    ...(e.ventanas || []).map(v => ({ ref: `road:${v.infra}/${v.id}`, tipo: 'ventana', titulo: `${v.id} de ${v.infra}`, etiqueta: `${v.infra}/${v.id}`, sub: `Ventana · ${v.inicio} → ${v.fin} · ${v.estado}`, cuelgaDe: v.infra ? ['road:' + v.infra] : [] })),
+    ...(e.incrementos || []).map(h => ({ ref: 'road:' + h.id, tipo: 'hito', titulo: h.nombre, etiqueta: h.id, sub: `Hito · ${h.tipo} · ${h.fecha}`, cuelgaDe: h.familia ? ['road:' + h.familia] : [] })),
+    ...(e.ensayos || []).map(x => ({ ref: 'road:' + x.id, tipo: 'ensayo', titulo: x.nombre, etiqueta: x.id, sub: 'Ensayo previsto · ' + x.infra, cuelgaDe: x.infra ? ['road:' + x.infra] : [] }))];
 }
