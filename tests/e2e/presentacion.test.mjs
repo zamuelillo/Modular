@@ -56,6 +56,30 @@ test('ATALAYA-200: Marta no ve Costes y Conexiones no le muestra paquetes de Cos
   await page.cerrar();
 });
 
+test('ATALAYA-200: Marta recorre los cuatro módulos, Roadmap y Conexiones sin errores', { timeout: 300000 }, async () => {
+  const page = await pagina(E);
+  await cargar(page);
+  await page.evaluate(async () => { const PR = await import('/motor/proyecto.js'); PR.fijarIdentidadDemo('DEMO\\marta'); });
+  for (const t of [1, 2, 3, 4]) await page.modulo(t, 5000);
+  for (const r of ['modulos/roadmap/index.html', 'conexiones.html']) await page.ir(r, 4000);
+  assert.equal(await page.evaluate(async () => (await import('/motor/proyecto.js')).identidadDemo().cuenta), 'DEMO\\marta');
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
+
+test('Inicio: una importación interrumpida se rehace al pulsar el botón', { timeout: 120000 }, async () => {
+  const page = await pagina(E);
+  await page.ir('inicio.html?elegir', 2000);
+  // Solo los primeros ficheros del paquete (los de los módulos van antes que proyecto.json y usuarios/)
+  await page.evaluate(async P => { const PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), paq = await (await fetch('/demo/ATALAYA-200.vertice')).json();
+    for (const f of paq.ficheros.slice(0, 20)) await io.escribir(P + '/' + f.ruta, f.texto); }, P);
+  await cargar(page);
+  const r = await page.evaluate(async P => { const PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), i = await PR.infoProyecto(io, P); return { ficha: i.ficha?.codigo || null, registro: !!i.registro }; }, P);
+  assert.deepEqual(r, { ficha: 'ATALAYA-200', registro: true });
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
+
 test('volver a UAV-X1 por recientes la deja intacta', { timeout: 120000 }, async () => {
   const page = await pagina(E);
   await page.ir('inicio.html?elegir', 2000);

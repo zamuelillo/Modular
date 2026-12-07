@@ -158,12 +158,16 @@ async function diagnostico() {
 const err = (d, t) => { const e = d.q('.err'); if (e) e.textContent = t; };
 async function elegirCarpeta(titulo) { try { return await window.__TAURI__.dialog.open({ directory: true, multiple: false, title: titulo }); } catch { return null; } }
 /* Demo web: el proyecto de presentación (app/demo/ATALAYA-200.vertice, generado con herramientas/proyecto-presentacion*.mjs).
-   Se importa en su carpeta solo la primera vez; después solo se activa (lo cambiado en él se conserva). */
+   Se importa en su carpeta solo la primera vez; después solo se activa (lo cambiado en él se conserva). Si la primera
+   importación se cortó (hay datos pero falta la ficha o el registro de usuarios), se vacía la carpeta y se rehace. */
 const PRESENTACION = 'demo/ATALAYA-200';
+async function vaciar(io, d) { for (const f of await io.listar(d)) { const r = d + '/' + f.n; if (f.d) await vaciar(io, r); else await io.borrar(r); } }
 async function cargarPresentacion() {
   const b = $('#p-presentacion'), err = $('#p-presentacion-error'); b.disabled = true; err.textContent = '';
   try {
-    if (!(await PR.infoProyecto(X.io, PRESENTACION)).almacen) {
+    const inf = await PR.infoProyecto(X.io, PRESENTACION);
+    if (!inf.ficha || !inf.registro) {
+      if (inf.almacen || inf.registro) await vaciar(X.io, PRESENTACION);
       const r = await fetch('demo/ATALAYA-200.vertice'); if (!r.ok) throw new Error('no se encuentra el fichero del proyecto de presentación');
       await PR.importarPaquete(X.io, PRESENTACION, X.ident, await r.json());
     }
