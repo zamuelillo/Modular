@@ -1,6 +1,6 @@
 # Conexiones del proyecto: impacto de un cambio y elementos sin conectar
 
-Estado: borrador para aprobar · 2026-12-07 · línea 2.0.x
+Estado: aprobado · 2026-12-07 · línea 2.0.x
 
 ## Intención
 
@@ -105,6 +105,12 @@ sinConectar(grafo, reglas = REGLAS) → [{ ref, regla }]
 - **Trazas:** aristas no dirigidas para el impacto (un cambio en cualquier extremo afecta al otro).
 - **Cuelga:** dirigidas de padre a hijo; el impacto solo baja (cambiar un padre afecta a sus hijos y a lo que cuelga de
   ellos; cambiar un hijo no impacta al padre). Hacia arriba se muestra como contexto, no como impacto.
+- **Regla de parada (decidida con el usuario):** al cruzar una traza no se pasa a un elemento del mismo tipo que el
+  elemento desde el que se llegó a ese nodo por traza. Ejemplo: requisito X → (traza) ACT-12 → no se sigue a los otros
+  requisitos que verifica ACT-12; sí a nodos PBS o requisitos normativos enlazados con ACT-12. Formalmente: si se llegó a
+  N por una traza desde un elemento de tipo T (módulo + tipo), desde N no se recorren trazas hacia elementos de tipo T.
+  Lo que cuelga de cada elemento alcanzado (aristas «cuelga» hacia abajo) se recorre siempre y lo alcanzado por
+  «cuelga» vuelve a poder cruzar trazas con normalidad. El selector de profundidad es un freno adicional.
 - Recorrido en anchura desde el elemento elegido; cada elemento afectado aparece una vez, con su menor número de saltos
   y el camino más corto, que es el «por qué».
 - Referencias de trazas que no existen en su módulo (objeto borrado) se muestran como «no existe en su módulo», igual que
@@ -124,9 +130,14 @@ sinConectar(grafo, reglas = REGLAS) → [{ ref, regla }]
 | Capacidad sin definir | capacidad del Roadmap | traza con un requisito |
 
 - Una regla solo se evalúa si los dos módulos implicados tienen datos en el proyecto (sin V&V, no hay «sin verificar»).
-- **Llamada mía:** un requisito con hijos cuenta como conectado si lo está él o si lo están todos sus hijos vigentes (la
-  cobertura se hereda hacia arriba); lo mismo un nodo PBS con hijos para «Nodo sin requisitos». Así no se marcan como
-  sueltos los padres de requisitos que se verifican en sus hijos.
+- **Herencia (decidida con el usuario):**
+  - Asignación a la PBS («Fuera de la PBS», «Elemento fuera de la PBS») se hereda **hacia abajo**: un requisito o un
+    elemento de Calificación está conectado si lo está él o cualquiera de sus antecesores por «cuelga» del mismo módulo.
+  - Verificación («Sin verificar», «Sin evidencia prevista») se mira en las hojas y sube: un elemento con hijos cuenta
+    como conectado si lo está él o si lo están todos sus hijos vigentes.
+  - «Nodo sin requisitos»: un nodo PBS con hijos cuenta como conectado si lo está él o todos sus hijos (llamada mía,
+    mismo criterio que la verificación).
+  - En Requisitos, la herencia sigue solo la arista al requisito padre, no la del sistema.
 - Requisitos en estado Eliminado o Rechazado no entran. El gancho de Requisitos solo quita los Eliminado y **no se cambia** (el panel Trazas sigue igual): los Rechazado se quitan en Conexiones, por su `estado`. (Llamada mía.)
 
 ### 4. Página Conexiones: `app/conexiones.html` + `app/motor/v-conexiones.js`
