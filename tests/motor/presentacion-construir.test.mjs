@@ -86,3 +86,27 @@ test('V&V: el vuelo fallido abre la no conformidad NC con su acción', async () 
   const nc = (await col.doc(`proyectos/${ctx.vv.proyecto}/ncs/${docs[0].n.replace(/\.json$/, '')}`).get()).data();
   assert.equal(nc.origen.ensayo, 'SYS-01'); assert.match(nc.accion, /1,6 kWh/); assert.deepEqual(nc.requisitos, ['HAL-L0-001']);
 });
+
+import * as CC from '../../herramientas/presentacion/construir/calificacion.mjs';
+import { leerProgramas, catalogo as catCal, resumir } from '../../app/modulos/calificacion/js/publico.js';
+test('calificación: un programa con los elementos y la normativa de la historia, evidencias según V&V', async () => {
+  const { io, ctx } = await construir([CM, CC]);
+  const ps = await leerProgramas(io, P), cat = await catCal(io, P);
+  assert.equal(ps.length, 1); const p = ps[0];
+  assert.equal(p.nodos.length, H.calificacion.elementos.length);
+  assert.equal(p.base.length, H.calificacion.requisitos.length);
+  assert.ok(p.base.every(b => b.aplicabilidad === 'aplica' && b.mocs.length));
+  const r = resumir(ps, cat, ['Propuesto', 'Acordado', 'En curso', 'Evidencia emitida', 'Cerrado']);
+  assert.ok(r.items.every(i => i.norma), 'cada ítem resuelve su norma en el catálogo');
+  assert.equal(r.items.filter(i => i.requisito).length, H.calificacion.requisitos.filter(q => q.ref).length, 'cada ref existe en el catálogo');
+  assert.ok(r.items.some(i => i.estado === 'Cerrado') && r.items.some(i => i.estado !== 'Cerrado'));
+  assert.equal(Object.keys(ctx.cal.items).length, H.calificacion.requisitos.length);
+  assert.equal(ctx.cal.programa, p.id);
+});
+test('trazas de calificación: normativa↔V&V y elemento↔PBS', async () => {
+  const { io, ctx } = await construir([CM, CR, CC, CT]);
+  const es = (await leerEnlaces(io, P)).filter(e => e.activo), pg = ctx.cal.programa;
+  for (const [k, q] of H.calificacion.requisitos.entries()) assert.ok(es.some(e => e.de === `cal:${pg}/${ctx.cal.items[k]}` && e.a === 'vv:' + q.actividad), q.titulo);
+  for (const e of H.calificacion.elementos.filter(x => x.tipo !== 'rama')) assert.ok(es.some(x => x.de === `cal:${pg}/el/${e.id}` && x.a === 'plan:' + e.nodoPbs), e.id);
+  assert.ok(!es.some(x => x.de === `cal:${pg}/el/el-aire`), 'las ramas no se enlazan');
+});
