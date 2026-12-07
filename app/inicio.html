@@ -108,6 +108,7 @@ h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spa
 .lateral .err{color:#cc2d27;font-size:13px}
 .pv-alta,.pv-csv{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
 .pv-alta input,.pv-alta select{font:inherit;font-size:13.5px;border:1px solid var(--line);border-radius:7px;padding:4px 8px;background:var(--surface);color:var(--ink);min-width:0;flex:1 1 120px}
+.demo a{color:var(--accent);margin-left:6px}.demo .err{color:#cc2d27}
 .demo button{font:inherit;font-size:13px;color:var(--accent);background:none;border:1px solid var(--line);border-radius:6px;padding:3px 9px;cursor:pointer;margin-left:6px}
 @media (max-width:760px){.perfil .desc{display:none}.perfil h2{min-width:0}}
 </style>
@@ -126,6 +127,7 @@ h1{font-family:var(--display);font-size:clamp(30px,5vw,40px);margin:0;letter-spa
     <span>Puedes cambiar de perfil en cualquier momento desde la cabecera.</span>
   </div>
   <p class="demo" id="demo" hidden>Demostración en el navegador: todos los módulos comparten una carpeta de proyecto simulada en este navegador. Los usuarios y sus roles son los mismos en todos; cambia de usuario arriba para probar permisos (Marta no tiene roles: ve todo en solo lectura). Ese selector solo existe en la demostración: en la aplicación de escritorio el usuario es tu cuenta de Windows y no se puede cambiar. El proyecto se abre, crea, importa o exporta arriba y vale para todos los módulos. <button type="button" id="reiniciar">Reiniciar los datos de demostración</button></p>
+  <p class="demo" id="demo-presentacion" hidden>Proyecto de presentación: un dron de vigilancia forestal con el ciclo completo, de la hoja de ruta al coste real, trazado entre todos los módulos. <button type="button" id="p-presentacion">Proyecto de presentación (ATALAYA-200)</button> <a id="p-presentacion-descarga" href="demo/ATALAYA-200.vertice" download>Descargar el .vertice</a> <span id="p-presentacion-error" class="err" role="alert"></span></p>
 </main>
 <script type="module" src="motor/inicio.js"></script>
 </body>

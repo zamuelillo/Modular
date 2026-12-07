@@ -34,7 +34,8 @@ function pintarModulos() {
   });
   (caja.querySelector('.perfil.ultimo') || caja.querySelector('.perfil'))?.focus();
   if (!PR.ESCRITORIO) {
-    $('#demo').hidden = false;
+    $('#demo').hidden = false; $('#demo-presentacion').hidden = false;
+    $('#p-presentacion').onclick = cargarPresentacion;
     $('#reiniciar').onclick = function () {
       if (!this.dataset.armado) { this.dataset.armado = '1'; this.textContent = 'Pulsa otra vez: se borran los datos de todos los módulos'; return; }
       try { localStorage.clear(); } catch { }
@@ -156,6 +157,19 @@ async function diagnostico() {
 }
 const err = (d, t) => { const e = d.q('.err'); if (e) e.textContent = t; };
 async function elegirCarpeta(titulo) { try { return await window.__TAURI__.dialog.open({ directory: true, multiple: false, title: titulo }); } catch { return null; } }
+/* Demo web: el proyecto de presentación (app/demo/ATALAYA-200.vertice, generado con herramientas/proyecto-presentacion*.mjs).
+   Se importa en su carpeta solo la primera vez; después solo se activa (lo cambiado en él se conserva). */
+const PRESENTACION = 'demo/ATALAYA-200';
+async function cargarPresentacion() {
+  const b = $('#p-presentacion'), err = $('#p-presentacion-error'); b.disabled = true; err.textContent = '';
+  try {
+    if (!(await PR.infoProyecto(X.io, PRESENTACION)).almacen) {
+      const r = await fetch('demo/ATALAYA-200.vertice'); if (!r.ok) throw new Error('no se encuentra el fichero del proyecto de presentación');
+      await PR.importarPaquete(X.io, PRESENTACION, X.ident, await r.json());
+    }
+    await activar(PRESENTACION);
+  } catch (e) { err.textContent = 'No se ha podido cargar: ' + (e.message || e); b.disabled = false; }
+}
 async function activar(P) { await PR.fijarProyecto(X.io, P); location.reload(); }
 const slug = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'proyecto';
 

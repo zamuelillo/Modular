@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Proyecto de presentación | En la demostración web, Inicio tiene un botón **Proyecto de presentación (ATALAYA-200)**: un dron de vigilancia forestal con el ciclo completo trazado entre los siete módulos (hoja de ruta, requisitos con línea base y un cambio, PBS y EDT, V&V con un vuelo fallido y su no conformidad, calificación, presupuesto, subcontratos y costes reales). Se importa la primera vez en `demo/ATALAYA-200` y convive con UAV-X1. Al lado, un enlace para descargar el `.vertice`, que el escritorio carga con «Importar proyecto completo…» |
+| Herramientas | `herramientas/proyecto-presentacion.mjs` genera el proyecto (determinista para una fecha de referencia) y `herramientas/proyecto-presentacion-asentar.mjs` lo abre en la app para que cada módulo publique sus resúmenes y escribe `app/demo/ATALAYA-200.vertice` |
+
 ## 2.0.26 · 7 de diciembre de 2026
 
 | Tema | Cambio |

@@ -174,6 +174,16 @@ El código y el nombre del proyecto los cambia solo el superusuario. Todos los m
 
 En el navegador, el bloque de usuarios incluye un selector de usuario de demostración. Marta no tiene roles y ve todo en solo lectura, lo que sirve para ver la aplicación con permisos mínimos. **Reiniciar los datos de demostración** vuelve al proyecto de ejemplo original.
 
+#### Proyecto de presentación (ATALAYA-200)
+
+Además del proyecto de ejemplo (UAV-X1), la demostración trae un proyecto completo pensado para presentar Vértice: **ATALAYA-200 · Dron de vigilancia forestal**. En él están trazados entre sí todos los módulos, desde la hoja de ruta hasta el coste real. Incluye un vuelo de autonomía fallido, su no conformidad, el cambio del requisito de batería que deja trazas por revisar y la repetición del vuelo, que se ve como desviación en Costes.
+
+- Pulsa **Proyecto de presentación (ATALAYA-200)**. La primera vez se importa en la carpeta `demo/ATALAYA-200`; las siguientes solo se activa, y lo que hayas cambiado en él se conserva.
+- Para volver a UAV-X1, elígelo en **Recientes**.
+- **Descargar el .vertice** baja el fichero del proyecto. En la aplicación de escritorio se carga con **Importar proyecto completo…** en una carpeta vacía (sección 12).
+- En **Conexiones**, «Sin conectar» solo muestra una capacidad futura del Roadmap (detección nocturna), que aún no tiene requisitos: es lo que Vértice avisa a propósito.
+- Costes compara con el día de hoy, así que el proyecto se ve como está previsto el día en que se generó (CDR pasado y ensayos en curso). Con el paso de los días, los indicadores de plazo se desplazan.
+
 ## 5. Interfaz común de los módulos
 
 Los cuatro módulos comparten la misma cabecera, el mismo buscador, el mismo buzón y el mismo tutorial. Lo que se aprende en uno sirve en los demás.
