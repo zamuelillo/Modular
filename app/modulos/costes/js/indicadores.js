@@ -95,7 +95,7 @@ export function indicadores(edt, totales, resumen, corte, reales = null, lb = nu
         curva.push(hayCr ? { fecha, pv: euros(acum), ac: fecha <= corte ? acEn(fecha) : null } : { fecha, pv: euros(acum) });
       }
     }
-    const es = { inicio: curva[0]?.fecha || null, finPlan: curva.at(-1)?.fecha || null, pd: curva.length, at: 0, es: 0, spit: null, svt: null, tspit: null, finPrevisto: null };
+    const es = { inicio: curva[0]?.fecha || null, finPlan: curva.at(-1)?.fecha || null, pd: curva.length, at: 0, es: 0, spit: null, svt: null, tspit: null, finPrevisto: null, p: null, adelantado: null };
     if (curva.length) {
       const PV = k => k ? cent(curva[k - 1].pv) : 0;
       let C = 0; while (C < es.pd && PV(C + 1) <= ev) C++;
@@ -105,6 +105,18 @@ export function indicadores(edt, totales, resumen, corte, reales = null, lb = nu
       if (es.at > 0) {
         es.spit = r3(es.es / es.at); es.svt = r2(es.es - es.at);
         if (es.spit > 0) es.finPrevisto = enesimoHabil(es.inicio, Math.ceil(es.at + (es.pd - es.es) / es.spit - 1e-9), labLb);
+      }
+      // Factor P (Lipke): del VG, la parte ganada donde tocaba a la fecha del ES. P = Σ min(VG_i, VP_i(ES)) / Σ VP_i(ES);
+      // lo ganado de más en cada actividad (fuera de orden) es el adelantado
+      if (es.es > 0) {
+        const k = Math.floor(es.es), fr = es.es - k, f1 = k ? curva[k - 1].fecha : null, f2 = curva[Math.min(k, es.pd - 1)].fecha;
+        const pvA = (x, f) => { if (!f) return 0; let v = 0; for (const [d, c] of x.diario) if (d <= f) v += c; return v; };
+        let pvEs = 0, dentro = 0, fuera = 0;
+        for (const x of conBac) {
+          const a = pvA(x, f1), v = a + (k < es.pd ? fr * (pvA(x, f2) - a) : 0);
+          pvEs += v; dentro += Math.min(x.ev, v); fuera += Math.max(0, x.ev - v);
+        }
+        if (pvEs > 0) { es.p = r3(dentro / pvEs); es.adelantado = euros(Math.round(fuera)); }
       }
     }
     return { curva, es };
@@ -116,6 +128,14 @@ export function indicadores(edt, totales, resumen, corte, reales = null, lb = nu
     const xs = [...porAct].filter(([k]) => ids.has(k)).map(([, x]) => x);
     return { id, nombre: n.nombre, edt: n.edt, ...curvaYEs(xs, xs.reduce((s, x) => s + x.ev, 0), hayCr ? reales.acEnDe(ids) : null) };
   };
+  // Cronograma ganado solo de las actividades de la ruta crítica de Planificación: el proyecto puede ir bien en conjunto
+  // con la ruta crítica retrasada. Se mide por duración (cada día hábil de la actividad vale lo mismo; ganado = días ×
+  // avance técnico), no por presupuesto: así cuenta también una actividad crítica sin presupuesto
+  const xsCriticas = (resumen?.actividades || []).filter(a => a.critica && edt.porActividad.has(a.id)).map(r => {
+    const a = (lb && lb.actividades?.[r.id]) || edt.porActividad.get(r.id), d = a.inicio && a.fin ? diasDe(a, labLb) : [];
+    return d.length ? { dias: d, diario: new Map(d.map(f => [f, 100])), ev: Math.round(d.length * avanceDe(r.id)) } : null;
+  }).filter(Boolean);
+  const critica = xsCriticas.length ? { n: xsCriticas.length, ...curvaYEs(xsCriticas, xsCriticas.reduce((s, x) => s + x.ev, 0), () => null) } : null;
   // EAC alternativos: al ritmo de coste (BAC / CPI), el resto según el presupuesto (CR + BAC − VG) y con coste y plazo (CR + (BAC − VG) / (CPI × SPI(t)))
   const acT = cent(reales?.ac || 0), cpiT = hayCr && acT > 0 ? T.ev / acT : null;
   const eacs = cpiT ? { cpi: euros(Math.round(T.bac * acT / T.ev)), plan: euros(acT + T.bac - T.ev),
@@ -143,7 +163,7 @@ export function indicadores(edt, totales, resumen, corte, reales = null, lb = nu
     planificado: pct(T.pv, T.bac), avanceEconomico: pct(T.ev, T.bac), avancePlanificado: (() => { let d = 0, k = 0; for (const y of tiempo.values()) { d += y.d; k += y.t; } return pct(k, d); })(), gastado: hayCr ? pct(cent(reales.ac), T.bac) : null, avanceTecnico: resumen?.avance ?? edt.raices.map(n => porNodo.get(n.id)?.avanceTecnico).find(x => x != null) ?? null,
     porNodo, productos: productos.length ? productos : edt.raices.map(n => porNodo.get(n.id)),
     porCategoria: [...cat].sort((a, b) => b[1] - a[1]).map(([categoria, c]) => ({ categoria, importe: euros(c) })),
-    curva, es, curvaDe, eacs, incompleto: totales.incompleto, huerfano: totales.huerfano,
+    curva, es, curvaDe, critica, eacs, incompleto: totales.incompleto, huerfano: totales.huerfano,
     actividades: { total: edt.porActividad.size, conPresupuesto: [...edt.porActividad.keys()].filter(id => (totales.porActividad.get(id)?.lineas || []).length).length,
       sinPresupuesto: [...edt.porActividad.keys()].filter(id => !(totales.porActividad.get(id)?.lineas || []).length).length,
       incompletas: [...edt.porActividad.keys()].filter(id => totales.porActividad.get(id)?.incompleto).length } };

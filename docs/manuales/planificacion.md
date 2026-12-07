@@ -83,6 +83,8 @@ En modo edición, **+ Añadir producto** (en el inicio) o **+ Añadir subnivel**
 - **Contrataciones**: los perfiles que hay que contratar, cuando el reparto deja tareas sin cubrir. Para cada uno, las tareas que lo necesitan, el periodo y la carga. **Agrupar en el mínimo de personas** reasigna sin superar el 100 % diario. Incluye el texto del puesto para RR. HH. y el seguimiento de la búsqueda externa (Propuesta → Encargo → Candidatos → Entrevistas → Oferta → Incorporado).
 - **Subcontratación**: lo asignado a «Subcontratación». Cada paquete sigue Propuesto → Solicitud de oferta → Adjudicado → En curso → Entregado → **Facturado** (ya no queda nada por facturar), con los proveedores de la lista del proyecto (Ajustes › Proveedores y socios en la pantalla inicial; la pestaña Proveedores de Planificación solo la muestra). La primera vez que se abre Planificación, los proveedores que tenía la PBS pasan a esa lista. No se registran importes, y lo subcontratado no cuenta como sobrecarga. Desde que se adjudica, el paquete lleva su **número de pedido (PO)**, único en el proyecto: es la traza con **Costes**, que compromete el coste del subcontrato y liga sus facturas por ese número, y solo deja finalizarlo cuando aquí está en **Facturado**. Quitar la adjudicación no borra el PO.
 
+El resumen público que lee Costes incluye, por cada actividad, si está en la **ruta crítica** y su **holgura**, los mismos que el Gantt: Costes los usa para calcular el fin previsto de la ruta crítica.
+
 ## Informes, validación y asistente
 
 - **Vista dirección**: compara el estado actual con una foto guardada: avance, mejoras, retrasos, nodos que entran o salen de riesgo y tareas hechas en el periodo.

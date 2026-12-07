@@ -333,7 +333,8 @@ test('Costes: EAC alternativos, TSPI(t) y curva S y plazo por nodo', { timeout: 
   await abrirCostes(page);
   await page.click('[data-vista="resumen"]'); await page.waitForSelector('#cuadro');
   await page.fill('#corte', '2026-10-31'); await page.locator('#corte').dispatchEvent('change'); await page.waitForTimeout(300);
-  for (const k of ['eac-plan', 'eac-cpispit', 'tspit']) assert.equal(await page.locator(`[data-kpi="${k}"]`).count(), 1, k);
+  for (const k of ['eac-plan', 'eac-cpispit', 'tspit', 'factor-p', 'fin-critica']) assert.equal(await page.locator(`[data-kpi="${k}"]`).count(), 1, k);
+  assert.match(await page.locator('[data-kpi="fin-critica"]').innerText(), /ruta crítica/i);
   assert.ok(await page.locator('#productos').evaluate(t => t.parentElement.scrollWidth <= t.parentElement.clientWidth), 'la tabla por producto cabe sin desplazamiento a 1400 px');
   const finProyecto = await page.locator('[data-kpi="fin-plan"] b').innerText();
   const opciones = await page.locator('#ambito option').evaluateAll(os => os.map(o => o.value));
@@ -348,6 +349,8 @@ test('Costes: EAC alternativos, TSPI(t) y curva S y plazo por nodo', { timeout: 
   const lleno = await page.locator('#productos tr[data-producto]').evaluateAll(trs => trs[0].dataset.producto);
   await page.selectOption('#ambito', lleno); await page.waitForTimeout(300);
   assert.equal(await page.locator('#curva svg').count(), 1);
+  assert.equal(await page.locator('[data-kpi="fin-critica"]').count(), 0, 'la ruta crítica es del proyecto');
+  assert.equal(await page.locator('[data-kpi="factor-p"]').count(), 1, 'el factor P también por nodo');
   assert.ok(await page.locator('[data-kpi="fin-plan"] b').innerText(), finProyecto);
   await page.selectOption('#ambito', ''); await page.waitForTimeout(300);
   assert.equal(await page.locator('[data-kpi="fin-plan"] b').innerText(), finProyecto);

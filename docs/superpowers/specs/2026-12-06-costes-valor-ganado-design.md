@@ -152,7 +152,8 @@ Unidad de tiempo: días hábiles del calendario de Planificación (agrupado por 
   - hechos después: EAC alternativos y TSPI(t), curva y ES por nodo;
   - **descartadas** (7-12-2026, con el usuario) las técnicas de EV por paquete (0/100, 50/50, hitos): el EV es el avance
     técnico de cada tarea de Planificación valorado con su presupuesto, sin pesos ni un segundo avance;
-  - lo que el diseño cita y no está: comparación del fin previsto con la ruta crítica, factor P (opcional).
+  - hechos después: comparación del fin previsto con la ruta crítica (cronograma ganado de las actividades críticas) y
+    factor P (adherencia al plan, con lo adelantado fuera de plan).
 
 ## Pendiente de decidir
 

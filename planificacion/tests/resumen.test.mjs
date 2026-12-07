@@ -65,3 +65,13 @@ test('resumen: un PO repetido no se guarda', async () => {
   const ok = await ev(() => { const [a, b] = treeRoots.flatMap(allNodes).slice(1, 3); a.owner = b.owner = SUBC; subPo(a.id, 'PO-X'); return [subPo(b.id, 'PO-X'), subPo(b.id, 'PO-Y')]; });
   assert.deepEqual(ok, [false, true]);
 });
+
+test('resumen: cada actividad dice si es de la ruta crítica y su holgura', async () => {
+  await ev(() => { cur().nodePlans = {}; cur().seeded = {}; });
+  assert.ok(await loadCsv(page, fx('mini.csv')));
+  const r = await ev(() => { const x = resumenActividades(), sch = schedule(gplan());
+    return x.actividades.map(a => ({ critica: a.critica, holgura: a.holgura, crit: !!sch.res[a.id].crit, slack: sch.res[a.id].slack })); });
+  assert.ok(r.length && r.every(a => typeof a.critica === 'boolean' && Number.isFinite(a.holgura)));
+  assert.ok(r.every(a => a.critica === a.crit && a.holgura === a.slack), 'los mismos que el Gantt');
+  assert.ok(r.some(a => a.critica), 'hay alguna actividad crítica');
+});

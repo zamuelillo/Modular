@@ -3910,6 +3910,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
         // actividades sin hitos; dias = días hábiles de trabajo (con tramos, solo los de tramo).
         // También los tramos de cada actividad (fechas de cada tramo), el calendario laboral y las líneas base (sin hitos), para
         // que Costes reparta en el tiempo con los mismos días y fije su línea base de coste sobre la misma foto de fechas.
+        // Cada actividad dice si es de la ruta crítica y su holgura, para que Costes calcule el cronograma ganado de la ruta crítica.
         function resumenActividades() {
             const { rows, sch } = planExportRows(null, { todos: true }), edtNodos = {}, actividades = [];
             const trsDe = id => { const r = sch.res[id]; return r && r.tramos ? r.tramos.map(t => [fromDay(t.s), fromDay(t.e - 1)]) : null; };
@@ -3917,7 +3918,8 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             rows.forEach(r => {
                 if (r.kind === 'node') { edtNodos[r.n.id] = r.num; nodo = r.n.id; return; }
                 if (r.ms) return;
-                const trs = tramosDe(r.i), a = { id: r.i.id, nodo, nombre: r.i.name, edt: r.num, inicio: fromDay(r.s), fin: fromDay(r.e), dias: trs ? trs.reduce((n, t) => n + t.dur, 0) : r.dur, avance: r.pr };
+                const trs = tramosDe(r.i), a = { id: r.i.id, nodo, nombre: r.i.name, edt: r.num, inicio: fromDay(r.s), fin: fromDay(r.e), dias: trs ? trs.reduce((n, t) => n + t.dur, 0) : r.dur, avance: r.pr,
+                    critica: !!r.crit, holgura: sch.res[r.i.id]?.slack ?? 0 };   // ruta crítica y holgura (días hábiles), como en el Gantt
                 const ft = trs && trsDe(r.i.id); if (ft) a.tramos = ft;
                 actividades.push(a);
             });

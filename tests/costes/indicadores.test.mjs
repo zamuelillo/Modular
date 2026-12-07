@@ -203,3 +203,27 @@ test('indicadores: avance planificado por tiempo, agregado por la duración de l
   assert.equal(ind('2027-01-01').avancePlanificado, 0);
   assert.equal(ind('2027-02-01').avancePlanificado, 100);
 });
+
+// A1 al 30 % y A2 al 10 %: VG 300 + 200 = 500, igual que con A1 al 50 %, pero ganado fuera de orden
+const conAvances = (a1, a2, crit = {}) => ({ ...RES, actividades: RES.actividades.map(a => ({ ...a, avance: a.id === 'A1' ? a1 : a.id === 'A2' ? a2 : a.avance, critica: !!crit[a.id] })) });
+test('indicadores: factor P, adherencia al plan del valor ganado', () => {
+  const b = ind('2027-01-13', PART, conAvances(50, 0));   // ES 5 (8 ene): PV de A1 500 y de A2 0
+  assert.equal(b.es.p, 1, 'ganado justo donde tocaba');
+  assert.equal(b.es.adelantado, 0);
+  const c = ind('2027-01-13', PART, conAvances(30, 10));
+  assert.equal(c.es.es, 5);
+  assert.equal(c.es.p, 0.6, '(min(500, 300) + min(0, 200)) / 500');
+  assert.equal(c.es.adelantado, 200, 'ganado en A2 antes de tiempo');
+  assert.equal(ind('2027-01-13', PART, conAvances(0, 0)).es.p, null, 'sin valor ganado no hay ES ni factor P');
+});
+
+test('indicadores: cronograma ganado de la ruta crítica (por duración)', () => {
+  const c = ind('2027-01-13', PART, conAvances(50, 10, { A2: true }));
+  assert.equal(c.critica.n, 1);
+  assert.deepEqual({ inicio: c.critica.es.inicio, pd: c.critica.es.pd, es: c.critica.es.es, at: c.critica.es.at, spit: c.critica.es.spit, fin: c.critica.es.finPrevisto },
+    { inicio: '2027-01-11', pd: 10, es: 1, at: 3, spit: 0.333, fin: '2027-02-22' });
+  assert.equal(ind('2027-01-13').critica, null, 'sin ruta crítica publicada');
+  // Una actividad crítica sin presupuesto también cuenta: el cronograma de la ruta crítica se mide por duración
+  const d = ind('2027-01-13', PART, conAvances(50, 10, { A3: true }));   // A3: 11-22 ene, sin presupuesto, al 100 %
+  assert.deepEqual({ n: d.critica.n, es: d.critica.es.es, at: d.critica.es.at, spit: d.critica.es.spit }, { n: 1, es: 10, at: 3, spit: 3.333 });
+});
