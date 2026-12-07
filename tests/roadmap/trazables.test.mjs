@@ -29,3 +29,11 @@ test('objetosTrazables añade infraestructuras, ventanas (migradas), hitos y ens
   assert.deepEqual(tipo('ventana')[0].cuelgaDe, ['road:INF-1']); assert.deepEqual(tipo('ensayo')[0].cuelgaDe, ['road:INF-1']);
   assert.deepEqual(tipo('familia')[0].cuelgaDe ?? [], []);
 });
+
+test('vistaDeRef: cada objeto del Roadmap abre la vista donde se ve', () => {
+  const e = { familias: [{ id: 'F-A' }], nodos: [{ id: 'N-1' }], capacidades: [{ id: 'CAP-1' }], decisiones: [{ id: 'D-1' }], infraestructuras: [{ id: 'INF-1' }],
+    ventanas: [{ id: 'V1', infra: 'INF-1' }], incrementos: [{ id: 'Q-1' }], ensayos: [{ id: 'E-1' }] };
+  assert.deepEqual(['F-A', 'N-1', 'CAP-1', 'D-1', 'INF-1', 'INF-1/V1', 'Q-1', 'E-1', 'NADA'].map(x => PUB.vistaDeRef(e, x)),
+    ['cartera', 'sinergias', 'capacidades', 'decisiones', 'iteraciones', 'iteraciones', 'iteraciones', 'iteraciones', null]);
+  assert.equal(PUB.vistaDeRef(null, 'F-A'), null);
+});

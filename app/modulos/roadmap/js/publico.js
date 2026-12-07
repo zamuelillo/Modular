@@ -20,3 +20,15 @@ export async function guardar(io, P, ident, cambio) {
   });
   return r.doc;
 }
+
+/* Vista de Roadmap donde se ve un objeto (para ?ir=road:<id>); null si no está en el escenario. */
+export function vistaDeRef(e, id) {
+  if (!e || !id) return null;
+  const en = k => (e[k] || []).some(x => x.id === id);
+  if (en('familias')) return 'cartera';
+  if (en('nodos')) return 'sinergias';
+  if (en('capacidades')) return 'capacidades';
+  if (en('decisiones')) return 'decisiones';
+  if (en('infraestructuras') || en('incrementos') || en('ensayos') || (e.ventanas || []).some(v => `${v.infra}/${v.id}` === id) || (e.infraestructuras || []).some(i => id.startsWith(i.id + '/'))) return 'iteraciones';
+  return null;
+}

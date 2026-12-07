@@ -16,8 +16,11 @@ async function proyecto() {
   const io = new IoSimulado(new KvMemoria()); await PR.asegurarDemo(io, P, { cualquiera: true });
   await io.escribir(P + '/pbs/pbs.json', JSON.stringify({ formato: 'vertice-pbs', revision: 1, dash: { title: 'PBS', csv: [H, 'TAC;;Product;Dron táctico;;;On Track;;;;;Eva;;;;;;;;', 'TAC-AIR;TAC;System;Célula;;;At Risk;;;;;Luis;;;;;;;;'].join('\n') } }));
   await io.escribir(P + '/calificacion/catalogo.json', JSON.stringify({ normas: [{ id: 'n1', codigo: 'MIL-STD-461G', titulo: 'EMC', requisitos: [{ id: 'r1', ref: 'RE102', titulo: 'Emisiones radiadas' }] }] }));
-  await io.escribir(P + '/calificacion/programas/q1.json', JSON.stringify({ id: 'q1', nombre: 'UAS', nodos: [{ id: 's', nombre: 'UAS', tipo: 'sistema' }, { id: 'e', nombre: 'Datalink', tipo: 'equipo', parentId: 's' }],
-    base: [{ id: 'b1', nodoId: 'e', normaId: 'n1', reqId: 'r1', aplicabilidad: 'aplica', justificacion: '', mocs: [], estado: 'Propuesto', evidencia: '' }], baselines: [] }));
+  await io.escribir(P + '/calificacion/programas/q1.json', JSON.stringify({ id: 'q1', nombre: 'UAS', nodos: [{ id: 's', nombre: 'UAS', tipo: 'sistema' }, { id: 'e', nombre: 'Datalink', tipo: 'equipo', parentId: 's' },
+      { id: 'r', nombre: 'Rama', tipo: 'rama', parentId: 's' }, { id: 'r0', nombre: 'Rama raíz', tipo: 'rama' }],
+    base: [{ id: 'b1', nodoId: 'e', normaId: 'n1', reqId: 'r1', aplicabilidad: 'aplica', justificacion: '', mocs: [], estado: 'Propuesto', evidencia: '' },
+      { id: 'b2', nodoId: 'r', normaId: 'n1', reqId: 'r1', aplicabilidad: 'aplica', justificacion: '', mocs: [], estado: 'Propuesto', evidencia: '' },
+      { id: 'b3', nodoId: 'r0', normaId: 'n1', reqId: 'r1', aplicabilidad: 'aplica', justificacion: '', mocs: [], estado: 'Propuesto', evidencia: '' }], baselines: [] }));
   const d = { formato: M.FORMATO, revision: 1, proyecto: { codigo: 'X', nombre: 'X' },
     sistemas: { S: { uid: 'S', codigo: 'SYS', nombre: 'Sistema' }, S1: { uid: 'S1', codigo: 'SUB', nombre: 'Subsistema', padre: 'S' } },
     requisitos: { u1: req('u1', 'R-1', { sistema: 'S1' }), u11: req('u11', 'R-1.1', { padre: 'u1' }), u2: req('u2', 'R-2', { estado: 'Rechazado' }), u3: req('u3', 'R-3', { padre: 'u2' }) } };
@@ -52,4 +55,6 @@ test('Calificación: elemento → padre o programa; requisito normativo → elem
   assert.deepEqual(de('cal:q1/el/s'), ['cal:q1']);
   assert.deepEqual(de('cal:q1/el/e'), ['cal:q1/el/s']);
   assert.deepEqual(de('cal:q1/b1'), ['cal:q1/el/e']);
+  assert.deepEqual(de('cal:q1/b2'), ['cal:q1/el/s'], 'colgado de una rama: cuelga del elemento publicado más cercano');
+  assert.deepEqual(de('cal:q1/b3'), ['cal:q1'], 'sin elemento publicado encima: del programa');
 });

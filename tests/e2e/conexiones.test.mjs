@@ -88,3 +88,24 @@ test('Conexiones: se ve bien a 390 px sin desplazamiento horizontal', { timeout:
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await page.cerrar();
 });
+
+test('Enlaces ?ir= de Costes y Roadmap abren el elemento, y «Volver» no admite otro sitio', { timeout: 240000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 6000);
+  const act = await page.evaluate(async () => { const PR = await import('/motor/proyecto.js'), PL = await import('/modulos/planificacion/js/publico.js');
+    const io = await PR.abrirIo(PR.identidadDemo()); return PL.actividades(await PL.leerResumen(io, PR.CARPETA_DEMO))[0]; });
+  await page.ir('modulos/costes/index.html?ir=' + encodeURIComponent('cos:' + act.id));
+  await page.waitForSelector('#ventana #v-tit', { timeout: 20000 });
+  assert.match(await page.locator('#ventana').innerText(), new RegExp('Actividad ' + act.id));
+  const fam = await page.evaluate(async () => { const PR = await import('/motor/proyecto.js'), RM = await import('/modulos/roadmap/js/publico.js');
+    const io = await PR.abrirIo(PR.identidadDemo()); return (await RM.leer(io, PR.CARPETA_DEMO))?.escenario?.decisiones?.[0]?.id || null; });
+  if (fam) {
+    await page.ir('modulos/roadmap/index.html?ir=' + encodeURIComponent('road:' + fam), 6000);
+    assert.equal(await page.evaluate(() => location.hash), '#decisiones');
+  }
+  await page.ir('conexiones.html?volver=' + encodeURIComponent('//evil.example/x.html'), 2500);
+  assert.equal(await page.getAttribute('#volver', 'href'), 'inicio.html?elegir');
+  await page.ir('conexiones.html?volver=' + encodeURIComponent('modulos/vv/index.html'), 2500);
+  assert.equal(await page.getAttribute('#volver', 'href'), 'modulos/vv/index.html');
+  await page.cerrar();
+});

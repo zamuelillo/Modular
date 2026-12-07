@@ -3,6 +3,7 @@
    según sus ajustes) y publica el resumen agregado para Dirección. La lógica está en tarifas.js, edt.js,
    presupuesto.js, resumen.js y publico.js; aquí solo se arranca, se pinta (vistas.js) y se atienden los eventos. */
 import * as PR from '../../../motor/proyecto.js';
+import { refPedida } from '../../../motor/modulos.js';
 import { montarCabecera, centroComun } from '../../../motor/interfaz/cabecera.js';
 import { abrirBuscador } from '../../../motor/interfaz/buscador.js';
 import { crearTutorial } from '../../../motor/interfaz/tutorial.js';
@@ -86,7 +87,7 @@ async function cargar(errorFrase) {
   X.doc ||= await guardar(X.io, X.P, X.ident, () => { });
   X.resPlan = await resumenPlan(X.io, X.P); X.edt = construirEdt(X.resPlan); X.corte ||= hoy();
   X.totales = bac(X.edt, X.doc.partidas, X.doc.tarifas, X.resPlan?.calendario);
-  pintar();
+  pintar(); irPedido();
   if (puede()) publicarResumen(X.io, rutaResumen(X.P), resumenCostes(X.edt, X.totales, X.doc.ajustes)).catch(err => console.warn('Resumen de Costes:', err));
 }
 function pintar() {
@@ -139,6 +140,12 @@ async function cambiar(fn, opts = {}, ok) {
 // ---------------------------------------------------------------- actividad
 let nId = 0;
 const idLinea = () => 'l' + Date.now().toString(36) + (nId++).toString(36);
+/* ?ir=cos:<id> (enlace directo desde otro módulo o desde Conexiones): abre ese paquete en Presupuesto, una vez. */
+function irPedido() {
+  if (X.irHecho) return; X.irHecho = true;
+  const x = refPedida('costes'); if (!x) return;
+  if (X.edt.porActividad.has(x.objeto)) { X.vista = 'presupuesto'; abrirActividad(x.objeto); } else toast(`El paquete ${x.objeto} no está en la PBS de Planificación`);
+}
 function abrirActividad(id) { X.abierta = id; X.borrador = JSON.parse(JSON.stringify(X.doc.partidas[id] || [])); pintar(); }
 function pintarActividad() {
   $('#ventana')?.remove();

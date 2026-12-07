@@ -676,7 +676,7 @@ La ficha de un requisito, un nodo, una actividad o un requisito normativo tiene 
 
 ### Enlaces directos
 
-Cada objeto tiene una referencia que lo identifica en todo el proyecto: `req:EPS-L1-001`, `req:sis/<código>` (sistema), `vv:ACT-12`, `plan:P-01`, `cal:<programa>/<id>`, `cos:<actividad>` (paquete de Costes). Un enlace con `?ir=<referencia>` abre el módulo correspondiente con ese objeto seleccionado. Es lo que usa el panel de trazas y lo que se puede pegar en un mensaje.
+Cada objeto tiene una referencia que lo identifica en todo el proyecto: `req:EPS-L1-001`, `req:sis/<código>` (sistema), `vv:ACT-12`, `plan:P-01`, `cal:<programa>/<id>`, `cos:<actividad>` (paquete de Costes). Un enlace con `?ir=<referencia>` abre el módulo correspondiente con ese objeto seleccionado (en Roadmap, la vista donde se ve; los sistemas de Requisitos y los programas de Calificación no tienen ficha propia). Es lo que usa el panel de trazas y lo que se puede pegar en un mensaje.
 
 ### Conexiones: impacto de un cambio y elementos sin conectar
 

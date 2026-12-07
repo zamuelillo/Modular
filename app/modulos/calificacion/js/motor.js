@@ -21,5 +21,5 @@ export async function objetosTrazables(io, P) {
     ...(r.elementos || []).map(e => ({ ref: e.ref, tipo: 'elemento', etiqueta: e.nombre, titulo: TIPO[e.tipo] || 'Elemento', sub: [e.programa, e.ruta].filter(Boolean).join(' · '),
       cuelgaDe: [e.padreRef || String(e.ref).split('/el/')[0]] })),
     ...r.items.map(i => ({ ref: i.ref, tipo: 'requisito', estado: i.estado, etiqueta: [i.norma, i.requisito].filter(Boolean).join(' ') || 'Requisito normativo', titulo: i.titulo || '', sub: [i.programa, i.elemento, i.estado].filter(Boolean).join(' · '),
-      cuelgaDe: i.elementoRef ? [i.elementoRef] : [] }))];
+      cuelgaDe: [i.elementoRef || String(i.ref).split('/')[0]] }))];
 }

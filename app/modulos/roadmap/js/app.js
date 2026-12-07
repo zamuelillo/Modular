@@ -7,7 +7,8 @@ import { abrirBuscador } from '../../../motor/interfaz/buscador.js';
 import { crearTutorial } from '../../../motor/interfaz/tutorial.js';
 import { crearBuzon } from '../../../motor/buzon.js';
 import * as MEN from '../../../motor/mensajes.js';
-import { leer, documentoVacio } from './publico.js';
+import { leer, documentoVacio, vistaDeRef } from './publico.js';
+import { refPedida } from '../../../motor/modulos.js';
 import { abrirAlmacen } from '../../../motor/almacen/almacen.js';
 import { textoEstado } from '../../../motor/interfaz/estado.js';
 import * as ITER from './iteraciones.js';
@@ -36,6 +37,12 @@ function buscar(q) {
     ...(d.decisiones || []).filter(x => ok(x.id + ' ' + x.nombre)).map(x => ({ id: 'd' + x.id, titulo: x.id + ' · ' + x.nombre, sub: 'Decisión (PNR ' + x.pnr + ')', abrir: ir('decisiones') })),
     ...(d.incrementos || []).filter(h => ok(h.id + ' ' + h.nombre)).map(h => { const e = window.SINERMAP?.S?.m?.it?.hitos?.[h.id]; return { id: 'h' + h.id, titulo: h.id + ' · ' + h.nombre, sub: 'Hito' + (e ? ' · ' + ({ cumplido: 'cumplido', entra: 'entra', riesgo: 'en riesgo', 'no-entra': 'no entra' })[e.estado] : ''), abrir: ir('iteraciones') }; }),
     ...VISTAS.filter(([, n]) => ok(n)).map(([v, n]) => ({ id: 'v' + v, titulo: n, sub: 'Vista', abrir: ir(v) }))];
+}
+/* ?ir=road:<id> (enlace directo desde otro módulo o desde Conexiones): abre la vista donde se ve ese objeto, una vez. */
+let irHecho = false;
+function irPedido(e) {
+  if (irHecho) return; irHecho = true;
+  const x = refPedida('roadmap'), v = x && vistaDeRef(e, x.objeto); if (v && location.hash.slice(1) !== v) location.hash = '#' + v;
 }
 let tutorial = null;
 const ITINERARIOS = [{ id: 'basico', titulo: 'Primeros pasos', desc: 'Las vistas de Roadmap y dónde se guardan los datos.', pasos: [
@@ -101,7 +108,7 @@ async function iniciar() {
     },
     nombre: () => PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario),
     /* El escenario guardado en la carpeta del proyecto, en el formato de registro de SinerMap (null: aún no hay). */
-    async leer() { const d = await leer(X.io, X.P); X.rev = d?.revision || 0; return d?.escenario ? { v: 1, data: d.escenario, log: d.registro || [], guardado: d.guardado || null, it: ITER.normalizarIteracion(d.iteracion) } : null; },
+    async leer() { const d = await leer(X.io, X.P); X.rev = d?.revision || 0; irPedido(d?.escenario); return d?.escenario ? { v: 1, data: d.escenario, log: d.registro || [], guardado: d.guardado || null, it: ITER.normalizarIteracion(d.iteracion) } : null; },
     /* Decisiones de iteración, lo revisado y los movimientos de ventana: fuera del escenario (no los borra «Reiniciar simulación»). */
     async guardarIteracion(it) { const d = await guardarSinPisar(d => { d.iteracion = it; }); X.rev = d.revision; },
     async guardar(rec) {

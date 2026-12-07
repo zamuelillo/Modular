@@ -21,3 +21,7 @@ export async function sha256(txt) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
   return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
+
+/* Destino del botón «Volver» (?volver=): solo una página .html de la propia app, con ruta relativa y sin subir de
+   carpeta (nada de //otro-sitio, protocolos ni ..); si no, null. */
+export const volverSeguro = v => typeof v === 'string' && /^(?![\/])(?!.*\.\.)(?!.*\/\/)[\w\-/.]+\.html(\?[\w=&]*)?$/.test(v) ? v : null;

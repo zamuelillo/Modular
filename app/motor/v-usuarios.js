@@ -4,6 +4,7 @@
    Los demás lo ven en solo lectura. */
 import * as PR from './proyecto.js';
 import * as MOD from './modulos.js';
+import { volverSeguro } from './util.js';
 
 const $ = s => document.querySelector(s);
 /* Se monta en un contenedor: la página «Usuarios y roles» (completa) o el bloque del proyecto de la pantalla inicial (compacto). */
@@ -18,7 +19,7 @@ const MODS = () => MOD.modulos(), clave = m => m.registro?.clave || m.id, claveF
 const leerJSON = async r => { try { const l = await X.io.leer(r); return l ? JSON.parse(l.texto) : null; } catch { return null; } };
 
 const volver = PAGINA ? new URLSearchParams(location.search).get('volver') : null;
-if (volver && /^[\w\-/.]+\.html(\?[\w=&]*)?$/.test(volver)) $('#volver').href = volver;
+if (volverSeguro(volver)) $('#volver').href = volver;
 
 async function cargar() {
   X.io = await PR.abrirIo(PR.ESCRITORIO ? null : PR.identidadDemo());

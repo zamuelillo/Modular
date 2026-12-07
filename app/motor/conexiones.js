@@ -56,10 +56,11 @@ export function impacto(G, ref, { profundidad = Infinity } = {}) {
   for (let i = 0; i < cola.length; i++) {
     const s = cola[i];
     if (s.saltos >= profundidad || (s.ref !== ref && !G.existe(s.ref))) continue;
-    const tN = G.tipo(s.ref);
+    // Origen que ya no existe en su módulo: su tipo no se sabe; la regla de parada frena por su módulo.
+    const tN = G.tipo(s.ref) || (s.ref === ref ? (MOD.leerRef(ref)?.modulo || '?') + ':*' : null);
     for (const v of G.vecinos(s.ref)) {
       if (v.clase === 'sube') continue;
-      if (v.clase === 'traza' && s.b && G.tipo(v.ref) === s.b) continue;
+      if (v.clase === 'traza' && s.b && (G.tipo(v.ref) === s.b || (s.b.endsWith(':*') && moduloDe(v.ref) + ':*' === s.b))) continue;
       if (visto.has(v.ref)) continue; visto.add(v.ref);
       const n = { ref: v.ref, b: v.clase === 'traza' ? tN : null, saltos: s.saltos + 1, camino: [...s.camino, { ref: v.ref, clase: v.clase }], porRevisar: v.porRevisar };
       cola.push(n); mejor.set(v.ref, n);

@@ -108,3 +108,15 @@ test('llamar: si el gancho de un módulo falla, los demás siguen respondiendo',
     assert.ok(!('roto' in r)); assert.ok(Object.keys(r).length > 0, 'responden los demás');
   } finally { MOD.olvidar('roto'); console.error = err; }
 });
+
+test('impacto: con un origen que ya no existe, la regla de parada frena por su módulo', () => {
+  const O2 = [o('vv:T', 'actividad'), o('req:Y', 'requisito'), o('plan:P', 'nodo')];
+  const r = impacto(grafo([t('req:BORRADO', 'vv:T'), t('vv:T', 'req:Y'), t('vv:T', 'plan:P')], O2), 'req:BORRADO').map(x => x.ref);
+  assert.ok(r.includes('vv:T') && r.includes('plan:P')); assert.ok(!r.includes('req:Y'), 'no se salta a otros requisitos');
+});
+test('volverSeguro: solo páginas .html de la propia app', async () => {
+  const { volverSeguro } = await import('../../app/motor/util.js');
+  assert.equal(volverSeguro('inicio.html?elegir'), 'inicio.html?elegir');
+  assert.equal(volverSeguro('modulos/vv/index.html'), 'modulos/vv/index.html');
+  for (const m of ['//evil.example/x.html', '/\\evil.example/x.html', 'https://x.html', 'javascript:x.html', '../../x.html', null, '']) assert.equal(volverSeguro(m), null, String(m));
+});

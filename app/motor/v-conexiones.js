@@ -5,6 +5,7 @@
    ===================================================================== */
 import * as PR from './proyecto.js';
 import * as MOD from './modulos.js';
+import { volverSeguro } from './util.js';
 import { grafo, impacto, sinConectar, REGLAS, tieneFicha } from './conexiones.js';
 import { datosTrazas } from './interfaz/trazas.js';
 import { abrirBuscador } from './interfaz/buscador.js';
@@ -153,5 +154,5 @@ function exportar() {
 }
 
 const volver = new URLSearchParams(location.search).get('volver');
-if (volver && /^[\w\-/.]+\.html(\?[\w=&]*)?$/.test(volver)) $('#volver').href = volver;
+if (volverSeguro(volver)) $('#volver').href = volver;
 cargar().catch(e => { console.error(e); $('#main').innerHTML = `<div class="note err">No se pudieron leer las conexiones: ${esc(e.message)}</div>`; });

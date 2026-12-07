@@ -40,7 +40,8 @@ export function resumir(progs, cat, estados = []) {
     for (const n of p.nodos || []) if (n.tipo !== 'rama') { const pa = padreDe(n); elementos.push({ ref: refElemento(p.id, n.id), programa: p.nombre, nombre: n.nombre, tipo: n.tipo, ruta: rutaNodo(p, n.id), padreRef: pa != null && pa !== '' ? refElemento(p.id, pa) : null }); }
     for (const b of base) {
       const n = normas.get(b.normaId), r = n && (n.requisitos || []).find(x => x.id === b.reqId);
-      items.push({ ref: refItem(p.id, b.id), elementoRef: refElemento(p.id, b.nodoId), programa: p.nombre, elemento: rutaNodo(p, b.nodoId), norma: n?.codigo || '', requisito: r?.ref || '', titulo: r?.titulo || n?.titulo || '',
+      const el = nodo(b.nodoId)?.tipo === 'rama' ? padreDe({ parentId: b.nodoId }) : b.nodoId;  // colgado de una rama: el elemento publicado más cercano
+      items.push({ ref: refItem(p.id, b.id), elementoRef: el != null && el !== '' ? refElemento(p.id, el) : null, programa: p.nombre, elemento: rutaNodo(p, b.nodoId), norma: n?.codigo || '', requisito: r?.ref || '', titulo: r?.titulo || n?.titulo || '',
         aplicabilidad: b.aplicabilidad, mocs: b.mocs || [], estado: b.estado || '', evidencia: b.evidencia || '' });
     }
   }
