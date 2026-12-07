@@ -48,6 +48,9 @@ test('ningún texto de la carpeta compartida se interpreta como HTML (cuatro mó
   const buscar = async (q, donde) => { await page.keyboard.press('Control+k'); await page.waitForTimeout(300); await page.keyboard.type(q); await page.waitForTimeout(500); await limpio(page, donde + ' · buscador'); await page.keyboard.press('Escape'); };
   await page.ir('inicio.html?elegir', 2500); await limpio(page, 'pantalla inicial');
   await page.ir('usuarios.html', 2500); await limpio(page, 'usuarios y roles');
+  await page.ir('conexiones.html?ref=' + encodeURIComponent('req:EPS-L1-001'), 4000); await limpio(page, 'Conexiones · impacto');
+  await page.ir('conexiones.html?ref=' + encodeURIComponent('plan:TAC-AIR'), 4000); await limpio(page, 'Conexiones · impacto de un nodo');
+  await page.click('#tab-sueltos'); await page.waitForTimeout(400); await limpio(page, 'Conexiones · sin conectar');
   await page.ir('modulos/requisitos/index.html?ir=req:EPS-L1-001', 6000); await limpio(page, 'Requisitos · ficha y trazas');
   for (const t of ['diagrama', 'baselines', 'registro', 'usuarios']) { const b = page.locator(`[data-tab="${t}"]`); if (await b.count()) { await b.first().click(); await page.waitForTimeout(800); await limpio(page, 'Requisitos · ' + t); } }
   await buzon('Requisitos'); await buscar('EPS', 'Requisitos');

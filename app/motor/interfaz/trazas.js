@@ -18,8 +18,8 @@ const VIGENCIA = 8000;
 /* «con»: módulos ('requisitos') o tipos de objeto de un módulo ('calificacion:requisito'). */
 const admite = (con, ref, ob) => { const m = MOD.leerRef(ref)?.modulo; return con.some(c => { const [cm, ct] = c.split(':'); return cm === m && (!ct || !ob || ob.tipo === ct); }); };
 
-/* Enlaces y objetos trazables del proyecto (con caché breve: la ficha se repinta a menudo). */
-async function datos(io, P, forzar = false) {
+/* Enlaces y objetos trazables del proyecto (con caché breve: la ficha se repinta a menudo). También la usa Conexiones. */
+export async function datosTrazas(io, P, forzar = false) {
   if (CACHE.P !== P) Object.assign(CACHE, { P, enlaces: null, objetos: null, tEnl: 0, tObj: 0 });
   const t = Date.now();
   if (forzar || !CACHE.enlaces || t - CACHE.tEnl > VIGENCIA) { CACHE.enlaces = await leerEnlaces(io, P).catch(() => []); CACHE.tEnl = t; }
@@ -71,17 +71,17 @@ export function montarTrazas(el, o) {
   };
   const crear = async otro => { const v = r => CACHE.objetos?.get(r)?.version, versiones = Object.fromEntries([[o.ref, v(o.ref)], [otro, v(otro)]].filter(x => x[1] != null));
     await crearTraza(o.io, o.P, { de: o.ref, a: otro, por: o.autor.nombre, cuenta: o.autor.cuenta, perfil: o.perfil, versiones: Object.keys(versiones).length ? versiones : null }); await recargar(); };
-  const recargar = async () => { pintar(await datos(o.io, o.P, true)); o.alCambiar?.(); };
+  const recargar = async () => { pintar(await datosTrazas(o.io, o.P, true)); o.alCambiar?.(); };
   pintar(CACHE.P === o.P ? CACHE : {});
-  datos(o.io, o.P).then(pintar).catch(e => { el.innerHTML = `<p class="vx-trz-vacio">No se pudieron leer las trazas: ${esc(e.message)}</p>`; });
+  datosTrazas(o.io, o.P).then(pintar).catch(e => { el.innerHTML = `<p class="vx-trz-vacio">No se pudieron leer las trazas: ${esc(e.message)}</p>`; });
 }
 
 /* Trazas por revisar de los objetos de un módulo (el otro extremo cambió después de enlazarlo): Set de referencias propias. */
 export async function porRevisar(io, P, prefijo) {
-  const C = await datos(io, P), out = new Set();
+  const C = await datosTrazas(io, P), out = new Set();
   for (const e of C.enlaces || []) { if (!e.activo || !e.versiones) continue;
     for (const [mio, otro] of [[e.de, e.a], [e.a, e.de]]) if (String(mio).startsWith(prefijo + ':') && trazaCambiada({ otro, versiones: e.versiones }, C.objetos?.get(otro)?.version)) out.add(mio); }
   return out;
 }
 /* Objeto trazable por referencia (de la caché del panel; null si aún no se ha cargado). */
-export async function objeto(io, P, ref) { return (await datos(io, P)).objetos?.get(ref) || null; }
+export async function objeto(io, P, ref) { return (await datosTrazas(io, P)).objetos?.get(ref) || null; }
