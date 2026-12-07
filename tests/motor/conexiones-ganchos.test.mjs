@@ -6,6 +6,7 @@ import * as MOD from '../../app/motor/modulos.js';
 import { IoSimulado, KvMemoria } from '../../app/motor/almacen/io.js';
 import * as M from '../../app/modulos/requisitos/js/modelo.js';
 import { carpetaAlmacen } from '../../app/modulos/requisitos/js/publico.js';
+import * as PLAN from '../../app/modulos/planificacion/js/publico.js';
 
 globalThis.location = globalThis.location || { search: '' };
 const P = PR.CARPETA_DEMO;
@@ -41,8 +42,9 @@ test('Planificación: el nodo cuelga de su padre', async () => {
 });
 test('Planificación: con resumen sin padre, lo toma de la PBS', async () => {
   const io = await proyecto();
-  await io.escribir(P + '/planificacion/resumen.json', JSON.stringify({ v: 1, nodos: [{ id: 'TAC', nombre: 'Dron táctico' }, { id: 'TAC-AIR', nombre: 'Célula' }] }));
+  await io.escribir(PLAN.rutaResumen(P), JSON.stringify({ formato: 'vertice-pbs-resumen', v: 1, nodos: [{ id: 'TAC', nombre: 'Dron táctico' }, { id: 'TAC-AIR', nombre: 'Célula del resumen' }] }));
   const o = (await MOD.llamar('objetosTrazables', io, P)).planificacion;
+  assert.equal(o.find(x => x.ref === 'plan:TAC-AIR').titulo, 'Célula del resumen', 'lee el resumen');
   assert.deepEqual(o.find(x => x.ref === 'plan:TAC-AIR').cuelgaDe, ['plan:TAC']);
 });
 test('Calificación: elemento → padre o programa; requisito normativo → elemento', async () => {
