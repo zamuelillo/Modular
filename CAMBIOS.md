@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.25 · 7 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Costes: avance planificado | Pasa a ser **PV / BAC**, el presupuesto previsto hasta la fecha de cálculo sobre el total, en lugar de los días transcurridos. El avance técnico sigue siendo el de Planificación |
