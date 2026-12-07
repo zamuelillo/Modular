@@ -40,13 +40,16 @@ Se entregan dos cosas:
 
 ## Nombre (decisión mía, a confirmar)
 
-**HALCÓN-200 · Dron de vigilancia forestal**:
-- código `HALCON-200`;
-- carpeta `demo/HALCON-200`;
-- en Inicio, «Proyecto de presentación (HALCÓN-200)».
+**ATALAYA-200 · Dron de vigilancia forestal**:
+- código `ATALAYA-200`;
+- carpeta `demo/ATALAYA-200`;
+- en Inicio, «Proyecto de presentación (ATALAYA-200)».
 
 Es otro producto con otra misión, de modo que no se confunde con «UAV-X1 · Prototipo de inspección». Se mantiene el
 dominio UAS porque el catálogo normativo de Calificación (STANAG 4703, SORA, DO-178C…) es de ese dominio.
+
+Primero se llamó HALCÓN-200. Se cambió al ver que el escenario de ejemplo de Roadmap ya trae las familias «HALCÓN» y
+«HALCÓN-X». ATALAYA no aparece en ningún dato de ejemplo de la app.
 
 ## Enfoques considerados
 
@@ -90,13 +93,13 @@ Además, cada módulo vuelve a publicar su resumen cuando lo abre un editor. Por
     vídeos siempre cae en el mismo punto de la historia (CDR pasado, ensayos en curso);
   - el determinismo se exige con la misma fecha de referencia y un reloj falso (`M.ahora`, `Date.now`, `Math.random`
     fijados durante la generación).
-- **Salida**: `app/demo/HALCON-200.vertice` (carpeta nueva). La copian la demo web (`empaquetar-demo.py`) y el
+- **Salida**: `app/demo/ATALAYA-200.vertice` (carpeta nueva). La copian la demo web (`empaquetar-demo.py`) y el
   instalador, porque ambos empaquetan `app/`.
 
 ### 2. Carga en la app
 
-- **Web**: en Inicio, solo en la demo de navegador, un botón «Proyecto de presentación (HALCÓN-200)». Importa
-  `demo/HALCON-200.vertice` con `importarPaquete` en la carpeta `demo/HALCON-200` si no existe y la activa (igual que
+- **Web**: en Inicio, solo en la demo de navegador, un botón «Proyecto de presentación (ATALAYA-200)». Importa
+  `demo/ATALAYA-200.vertice` con `importarPaquete` en la carpeta `demo/ATALAYA-200` si no existe y la activa (igual que
   un reciente). Si ya existe, solo la activa. Para volver a UAV-X1, se usa el selector de recientes que ya existe.
 - **Escritorio** (decisión mía): se importa con la importación de paquetes que ya existe. El fichero se puede descargar
   desde la demo web (un enlace junto al botón) y también va en `app/demo/` dentro del instalador.
@@ -122,7 +125,7 @@ magnitud, con la condición de que sean coherentes entre sí y creíbles para un
 
 ### 4. Grabación: `herramientas/grabar-presentacion.mjs`
 
-- Usa Playwright (ya instalado) contra la app servida en local con el proyecto HALCÓN-200 cargado. Graba un vídeo por
+- Usa Playwright (ya instalado) contra la app servida en local con el proyecto ATALAYA-200 cargado. Graba un vídeo por
   paso (`recordVideo`, webm, 1280×720) con un guion fijo: qué pantalla abrir, dónde pulsar, pausas para que se pueda leer.
 - Al terminar comprueba que no haya habido errores de consola ni avisos de error en ningún paso; si los hay, falla.
 - Deja los vídeos en una carpeta de salida fuera del repositorio. No se versionan binarios.
@@ -145,7 +148,7 @@ magnitud, con la condición de que sean coherentes entre sí y creíbles para un
   - comprueba que el generador es determinista: dos ejecuciones con la misma fecha de referencia dan los mismos
     contenidos (hash de los textos de los ficheros, no del sobre del paquete, que lleva `creado`).
 - La fase 2 hace las mismas comprobaciones de «Sin conectar» e impacto sobre el paquete asentado, que es el que vale.
-- `tests/e2e/presentacion.test.mjs`: el botón de Inicio carga HALCÓN-200 y abre los módulos sin errores.
+- `tests/e2e/presentacion.test.mjs`: el botón de Inicio carga ATALAYA-200 y abre los módulos sin errores.
 - Se apunta en `CAMBIOS.md` («Sin publicar») y en el manual de usuario (cómo cargar el proyecto de presentación).
 
 ## Lo que queda a quien lo construya

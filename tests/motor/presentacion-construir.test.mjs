@@ -12,19 +12,19 @@ import * as CR from '../../herramientas/presentacion/construir/requisitos.mjs';
 import * as CT from '../../herramientas/presentacion/construir/trazas.mjs';
 
 globalThis.location = globalThis.location || { search: '' };
-const F = '2026-12-07', P = 'demo/HALCON-200', H = historia(F), ana = PR.DEMO_USUARIOS[0];
+const F = '2026-12-07', P = 'demo/ATALAYA-200', H = historia(F), ana = PR.DEMO_USUARIOS[0];
 async function construir(pasos) {
   const io = new IoSimulado(new KvMemoria()), ctx = {}, r = fijarReloj(F);
   try { for (const p of pasos) Object.assign(ctx, await p.construir(io, P, H, ctx) || {}); } finally { r(); }
   return { io, ctx };
 }
 
-test('motor: ficha y registro de HALCÓN-200', async () => {
+test('motor: ficha y registro de ATALAYA-200', async () => {
   const { io } = await construir([CM]);
   const inf = await PR.infoProyecto(io, P);
-  assert.equal(inf.codigo, 'HALCON-200'); assert.equal(inf.nombre, H.proyecto.nombre);
+  assert.equal(inf.codigo, 'ATALAYA-200'); assert.equal(inf.nombre, H.proyecto.nombre);
   const R = await PR.leerRegistro(io, P);
-  assert.equal(R.proyecto.codigo, 'HALCON-200'); assert.ok(PR.esSuper(R, ana.cuenta));
+  assert.equal(R.proyecto.codigo, 'ATALAYA-200'); assert.ok(PR.esSuper(R, ana.cuenta));
 });
 test('requisitos: todos los de la historia, con su padre, aprobados, línea base y el cambio del estrella', async () => {
   const { io } = await construir([CM, CR]);
@@ -45,7 +45,7 @@ test('trazas: requisito↔V&V y nodo↔requisito de la historia, con versiones',
   const es = (await leerEnlaces(io, P)).filter(e => e.activo), hay = (a, b) => es.some(e => (e.de === a && e.a === b) || (e.de === b && e.a === a));
   for (const a of H.vv) for (const r of a.requisitos) assert.ok(hay('vv:' + a.id, 'req:' + r), `${a.id}–${r}`);
   for (const n of H.pbs) for (const r of n.requisitos) assert.ok(hay('plan:' + n.id, 'req:' + r), `${n.id}–${r}`);
-  const est = es.find(e => e.de === 'plan:HAL-ENE' && e.a === 'req:' + ESTRELLA);
+  const est = es.find(e => e.de === 'plan:ATA-ENE' && e.a === 'req:' + ESTRELLA);
   assert.equal(est.versiones['req:' + ESTRELLA], 'rev 1');
 });
 
@@ -59,8 +59,8 @@ test('planificación: la PBS con todos los nodos y sus actividades con fechas', 
   const filas = pbs.dash.csv.split('\n'), tareas = filas.filter(f => f.split(';')[2] === 'Task');
   assert.equal(tareas.length, H.edt.length);
   for (const t of H.edt) { const c = filas.find(f => f.startsWith(t.id + ';')).split(';'); assert.equal(c[1], t.nodo); assert.equal(c[13], t.inicio); assert.equal(c[14], t.fin); }
-  assert.match(filas.find(f => f.startsWith('HAL;')), /CDR:\d{4}-\d{2}-\d{2}/);
-  assert.equal(pbs.proyecto.codigo, 'HALCON-200');
+  assert.match(filas.find(f => f.startsWith('ATA;')), /CDR:\d{4}-\d{2}-\d{2}/);
+  assert.equal(pbs.proyecto.codigo, 'ATALAYA-200');
   const f = { texto: JSON.stringify(pbs) }; assert.deepEqual(comprobarPlan(r => r === 'pbs/pbs.json' ? f : null).problemas, []);
 });
 
@@ -69,7 +69,7 @@ import { abrirColeccion } from '../../app/motor/almacen/coleccion.js';
 test('V&V: proyecto vinculado, actividades y ejecuciones de la historia, con el vuelo fallido y su repetición', async () => {
   const { io, ctx } = await construir([CM, CR, CV]);
   const col = abrirColeccion(io, P + '/vv', { quien: () => ana.cuenta, sondeoMs: 1e9 }), base = 'proyectos/' + ctx.vv.proyecto;
-  const g = async r => (await col.doc(r).get()).data(), pr = await g(base); assert.equal(pr.vinculo.carpeta, P); assert.equal(pr.proyecto.codigo, 'HALCON-200');
+  const g = async r => (await col.doc(r).get()).data(), pr = await g(base); assert.equal(pr.vinculo.carpeta, P); assert.equal(pr.proyecto.codigo, 'ATALAYA-200');
   for (const a of H.vv) { const e = await g(`${base}/ensayos/${a.id}`); assert.ok(e, a.id); assert.deepEqual(e.verifica, a.requisitos, a.id); }
   const ejs = [];
   for (let n = 1; n <= ctx.vv.ejecuciones; n++) ejs.push(await g(`${base}/ejecuciones/E${n}`));
@@ -84,7 +84,7 @@ test('V&V: el vuelo fallido abre la no conformidad NC con su acción', async () 
   const docs = await io.listar(P + '/vv/vertice/proyectos/' + ctx.vv.proyecto + '/ncs').catch(() => []);
   assert.equal(docs.length, 1);
   const nc = (await col.doc(`proyectos/${ctx.vv.proyecto}/ncs/${docs[0].n.replace(/\.json$/, '')}`).get()).data();
-  assert.equal(nc.origen.ensayo, 'SYS-01'); assert.match(nc.accion, /1,6 kWh/); assert.deepEqual(nc.requisitos, ['HAL-L0-001']);
+  assert.equal(nc.origen.ensayo, 'SYS-01'); assert.match(nc.accion, /1,6 kWh/); assert.deepEqual(nc.requisitos, ['ATA-L0-001']);
 });
 
 import * as CC from '../../herramientas/presentacion/construir/calificacion.mjs';

@@ -1,4 +1,4 @@
-/* Ficha y registro de usuarios del proyecto de presentación: los usuarios y roles de la demo, con el nombre de HALCÓN-200. */
+/* Ficha y registro de usuarios del proyecto de presentación: los usuarios y roles de la demo, con el nombre de ATALAYA-200. */
 import * as PR from '../../../app/motor/proyecto.js';
 import { irA, dia } from '../reloj.mjs';
 

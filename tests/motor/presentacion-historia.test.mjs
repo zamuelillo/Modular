@@ -1,4 +1,4 @@
-// Coherencia de la historia del proyecto de presentación HALCÓN-200 (antes de convertirla en datos de cada módulo).
+// Coherencia de la historia del proyecto de presentación ATALAYA-200 (antes de convertirla en datos de cada módulo).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { historia, ESTRELLA } from '../../herramientas/presentacion/historia.mjs';
@@ -35,7 +35,7 @@ test('las partidas son de actividades de la EDT y las actividades de nodos de la
   for (const k of Object.keys(H.costes.partidas)) assert.ok(edt.has(k), k);
   for (const t of H.edt) assert.ok(nodos.has(t.nodo), t.id);
   for (const r of H.costes.reales) assert.ok(edt.has(r.actividad) && r.fecha <= F, JSON.stringify(r));
-  const rep = H.costes.reales.filter(r => r.actividad === 'HAL-VUE-T1' && r.categoria === 'subcontratación');
+  const rep = H.costes.reales.filter(r => r.actividad === 'ATA-VUE-T1' && r.categoria === 'subcontratación');
   assert.ok(rep.some(r => /Repetición/.test(r.concepto) && r.importe >= 15000), 'la repetición del vuelo se ve en Costes');
 });
 test('la normativa se demuestra con actividades de V&V y los elementos cuelgan de la PBS', () => {

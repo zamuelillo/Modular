@@ -24,7 +24,7 @@ export async function construir(io, P, H) {
   const escribir = (f, x) => io.escribir(dir + '/' + f, JSON.stringify(x, null, 2));
   await escribir('catalogo.json', s.catalogo); await escribir('config.json', s.config); await escribir('reglas.json', s.reglas);
   const norma = c => { const n = s.catalogo.normas.find(x => x.codigo === c); if (!n) throw new Error('Norma fuera del catálogo: ' + c); return n; };
-  const attrs = { 'el-hal': { ambito: 'civ', mtow: '25', configuracion: 'Ala fija', entorno: 'Exterior, forestal' }, 'el-ap': { dal: 'C', sw: true, hw: true, entorno: 'Bahía de aviónica' }, 'el-bat': { energeticos: true }, 'el-ir': { cots: true }, 'el-c2': { hw: true } };
+  const attrs = { 'el-ata': { ambito: 'civ', mtow: '25', configuracion: 'Ala fija', entorno: 'Exterior, forestal' }, 'el-ap': { dal: 'C', sw: true, hw: true, entorno: 'Bahía de aviónica' }, 'el-bat': { energeticos: true }, 'el-ir': { cots: true }, 'el-c2': { hw: true } };
   const nodos = H.calificacion.elementos.map(e => ({ id: e.id, parentId: e.padre, nombre: e.nombre, tipo: e.tipo, attrs: { ...ATTRS, ...(attrs[e.id] || {}) } }));
   const items = {}, base = H.calificacion.requisitos.map((q, k) => {
     const n = norma(q.norma), r = q.ref ? n.requisitos.find(x => x.ref === q.ref) : null;
@@ -35,7 +35,7 @@ export async function construir(io, P, H) {
       evidencia: ok ? `Informe de ${act.id} · ${act.nombre} (${ok.fecha})` : '', estado: ok ? (act.tipo === 'ensayo' ? 'Cerrado' : 'Evidencia emitida') : act.ejecuciones.length ? 'En curso' : 'Acordado',
       notas: '', origen: 'Selección del programa de calificación', creado: new Date().toISOString() };
   });
-  const id = 'prog-halcon-200', t = new Date().toISOString();
+  const id = 'prog-atalaya-200', t = new Date().toISOString();
   const prog = { id, nombre: H.calificacion.programa, nodos, base, baselines: [], creado: t, creadoPor: ana.nombre, modificado: t, modificadoPor: ana.nombre };
   irA(d(-30));
   prog.baselines.push({ id: 'bl-cdr', nombre: 'BL-CDR', desc: 'Base de calificación acordada en la CDR', fecha: new Date().toISOString(), autor: ana.nombre,

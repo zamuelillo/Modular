@@ -1,8 +1,8 @@
-# Proyecto de presentación HALCÓN-200 — plan de implementación
+# Proyecto de presentación ATALAYA-200 — plan de implementación
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Un proyecto de ejemplo, «HALCÓN-200 · Dron de vigilancia forestal», que cierra el ciclo de ingeniería y de
+**Goal:** Un proyecto de ejemplo, «ATALAYA-200 · Dron de vigilancia forestal», que cierra el ciclo de ingeniería y de
 seguimiento económico en todos los módulos. Se carga desde Inicio, y de él salen los vídeos y la presentación HTML
 para Dirección.
 
@@ -12,7 +12,7 @@ para Dirección.
   un reloj falso.
 - Fase 1 (Node): genera el paquete en bruto.
 - Fase 2 (Playwright): abre cada módulo para que publique sus resúmenes y exporta el paquete asentado,
-  `app/demo/HALCON-200.vertice`, que es el que se publica.
+  `app/demo/ATALAYA-200.vertice`, que es el que se publica.
 - Grabación y presentación a partir de ese paquete.
 
 **Tech Stack:** Node 22 (ESM), `node:test`, Playwright 1.63 (ya instalado), los módulos de `app/` sin modificar salvo
@@ -24,8 +24,8 @@ Inicio.
 
 - Rama `main`, línea 2.0.x. No se sube versión salvo que se pida. Los cambios se apuntan en `CAMBIOS.md`, en
   «Sin publicar».
-- Nombre: «HALCÓN-200 · Dron de vigilancia forestal». Código `HALCON-200`. Carpeta `demo/HALCON-200`. Botón
-  «Proyecto de presentación (HALCÓN-200)».
+- Nombre: «ATALAYA-200 · Dron de vigilancia forestal». Código `ATALAYA-200`. Carpeta `demo/ATALAYA-200`. Botón
+  «Proyecto de presentación (ATALAYA-200)».
 - No se toca la demo UAV-X1, sus `sembrarDemo` ni las pruebas existentes. No se añaden funciones a los módulos: solo
   Inicio cambia en `app/`.
 - Usuarios: `PR.DEMO_USUARIOS` (Ana, superusuaria, graba y asienta).
@@ -38,15 +38,15 @@ Inicio.
 
 ## Review Focus
 
-1. **Paquete importado en un navegador que ya tiene `demo/HALCON-200`.** El botón la activa sin reimportar ni
+1. **Paquete importado en un navegador que ya tiene `demo/ATALAYA-200`.** El botón la activa sin reimportar ni
    sobrescribir. Prueba e2e en la Task 10.
 2. **Un módulo republica al abrirse y descoloca lo que otro necesita** (ids de actividad de la EDT que usan las
    partidas de Costes). La segunda pasada de asentado no cambia ningún fichero, salvo las marcas de tiempo
    (`actualizado`, `generado`, `ts`). Comprobado en la Task 9.
-3. **Abrir HALCÓN-200 con Marta (solo lectura, sin Costes).** No hay errores: Costes no aparece y Conexiones oculta
+3. **Abrir ATALAYA-200 con Marta (solo lectura, sin Costes).** No hay errores: Costes no aparece y Conexiones oculta
    `cos:`. Prueba e2e en la Task 10.
-4. **Volver a UAV-X1 después de usar HALCÓN-200.** El selector de recientes devuelve la demo intacta, y
-   `asegurarDemo` no siembra nada en `demo/HALCON-200`. Prueba e2e en la Task 10.
+4. **Volver a UAV-X1 después de usar ATALAYA-200.** El selector de recientes devuelve la demo intacta, y
+   `asegurarDemo` no siembra nada en `demo/ATALAYA-200`. Prueba e2e en la Task 10.
 5. **Grabar un día distinto del de generación.** Si la `fechaRef` del paquete no es hoy, el script de grabación se
    niega y explica cómo regenerar. Prueba en la Task 11.
 
@@ -92,7 +92,7 @@ Inicio.
 **Interfaces:**
 - Produces:
   - `historia(fechaRef) -> H`, un objeto plano y sin ids aleatorios:
-    - `H.proyecto = { codigo: 'HALCON-200', nombre: 'HALCÓN-200 · Dron de vigilancia forestal' }`
+    - `H.proyecto = { codigo: 'ATALAYA-200', nombre: 'ATALAYA-200 · Dron de vigilancia forestal' }`
     - `H.sistemas: [{ codigo, nombre, padre }]`
     - `H.requisitos: [{ id, nivel: 'L0'|'L1'|'L2', sistema, titulo, texto /*EARS*/, metodo: 'T'|'D'|'A'|'I', padre }]`
     - `H.pbs: [{ id, padre, tipo, nombre, responsable, inicio, fin, avance, estado, requisitos: [id] }]`
@@ -129,7 +129,7 @@ Valores fijados (spec, punto 3):
 - [ ] **Step 3:** Escribe `historia.mjs` (títulos y cifras al criterio de quien lo construya, creíbles para un
   ingeniero) y `excepciones.mjs`.
 - [ ] **Step 4:** Run (PASS).
-- [ ] **Step 5:** Commit `herramientas: historia del proyecto de presentación HALCÓN-200`.
+- [ ] **Step 5:** Commit `herramientas: historia del proyecto de presentación ATALAYA-200`.
 
 ### Task 3: Constructores de motor, Requisitos y trazas
 
@@ -144,7 +144,7 @@ Valores fijados (spec, punto 3):
 - Produces: cada constructor es `async (io, P, H, ana) -> void`, escribe con las funciones públicas y se ejecuta dentro
   de `fijarReloj`.
   - `motor.mjs`: el registro con los roles de `modulo.json → demo` de cada módulo, igual que
-    `crearRegistroDemo(io, P)` (se puede llamar tal cual), más `cambiarFicha` con el código y el nombre de HALCÓN-200.
+    `crearRegistroDemo(io, P)` (se puede llamar tal cual), más `cambiarFicha` con el código y el nombre de ATALAYA-200.
   - `requisitos.mjs`:
     - escribe el documento oficial con la misma función de escritura que usa `app/modulos/requisitos/js/demo.js`
       (sistemas, requisitos y padres);
@@ -158,7 +158,7 @@ Valores fijados (spec, punto 3):
   - `leerOficial(io, P)` devuelve los requisitos de `H` con su padre;
   - `leerBaselines` tiene «LB-CDR»;
   - `leerEnlaces` da una traza por cada par de la historia;
-  - `infoProyecto(io, P).codigo === 'HALCON-200'`.
+  - `infoProyecto(io, P).codigo === 'ATALAYA-200'`.
 - [ ] **Step 2:** Run. Expected: FAIL.
 - [ ] **Step 3:** Implementa los tres constructores.
 - [ ] **Step 4:** Run (PASS).
@@ -253,7 +253,7 @@ Valores fijados (spec, punto 3):
 **Interfaces:**
 - Produces:
   - `export async function generarBruto({ fechaRef }) -> paquete`. Dentro de `fijarReloj(fechaRef)`, usa un io en
-    memoria con `P = 'demo/HALCON-200'`, ejecuta los constructores de las Tasks 3–7 en ese orden (motor, requisitos,
+    memoria con `P = 'demo/ATALAYA-200'`, ejecuta los constructores de las Tasks 3–7 en ese orden (motor, requisitos,
     planificación, V&V, calificación, roadmap, costes y trazas) y exporta con `PR.exportarPaquete(io, P, ana)`.
   - El paquete lleva `fechaRef` en la ficha (`proyecto.json → presentacion: { fechaRef }`), para la Task 11.
   - CLI: `node herramientas/proyecto-presentacion.mjs [--fecha AAAA-MM-DD] --salida <fichero>`.
@@ -267,7 +267,7 @@ Valores fijados (spec, punto 3):
 
 **Files:**
 - Create: `herramientas/proyecto-presentacion-asentar.mjs`
-- Create: `app/demo/HALCON-200.vertice` (generado)
+- Create: `app/demo/ATALAYA-200.vertice` (generado)
 - Test: `tests/motor/proyecto-presentacion.test.mjs`
 
 **Interfaces:**
@@ -275,15 +275,15 @@ Valores fijados (spec, punto 3):
 - Produces: `node herramientas/proyecto-presentacion-asentar.mjs [--fecha]`. Hace, en orden:
   1. genera el paquete en bruto;
   2. sirve `app/` con `arrancar()`;
-  3. como Ana, en la carpeta `demo/HALCON-200`, lo importa con `PR.importarPaquete` desde `page.evaluate` y fija la
+  3. como Ana, en la carpeta `demo/ATALAYA-200`, lo importa con `PR.importarPaquete` desde `page.evaluate` y fija la
      carpeta con la clave de `carpetaProyecto`;
   4. abre Requisitos, V&V (para vincular y crear el espejo), Planificación, Calificación, Costes, Roadmap y
      Conexiones, esperando a que cada uno publique;
   5. exporta;
   6. repite la importación y la apertura sobre el resultado y comprueba que ningún fichero cambia salvo sus marcas de
      tiempo (`actualizado`, `generado`, `ts`, `creado`);
-  7. escribe `app/demo/HALCON-200.vertice` y termina con un código distinto de 0 si hubo errores de consola.
-- [ ] **Step 1: Write the failing test** sobre `app/demo/HALCON-200.vertice`, cargado en un io en memoria con
+  7. escribe `app/demo/ATALAYA-200.vertice` y termina con un código distinto de 0 si hubo errores de consola.
+- [ ] **Step 1: Write the failing test** sobre `app/demo/ATALAYA-200.vertice`, cargado en un io en memoria con
   `importarPaquete`:
   - `comprobarPaquete(paq).ok`;
   - `sinConectar(G).sueltos` es exactamente `SUELTOS_PREVISTOS` (por `ref` y `regla`);
@@ -306,15 +306,15 @@ Valores fijados (spec, punto 3):
 
 **Interfaces:**
 - Produces:
-  - Botón `#p-presentacion` «Proyecto de presentación (HALCÓN-200)» y enlace `#p-presentacion-descarga`
-    («Descargar el .vertice», con `href="demo/HALCON-200.vertice"` y `download`). Ambos solo en la web
+  - Botón `#p-presentacion` «Proyecto de presentación (ATALAYA-200)» y enlace `#p-presentacion-descarga`
+    («Descargar el .vertice», con `href="demo/ATALAYA-200.vertice"` y `download`). Ambos solo en la web
     (`!PR.ESCRITORIO`).
-  - El botón hace `fetch('demo/HALCON-200.vertice')`. Importa con `PR.importarPaquete` en `demo/HALCON-200` solo si
+  - El botón hace `fetch('demo/ATALAYA-200.vertice')`. Importa con `PR.importarPaquete` en `demo/ATALAYA-200` solo si
     `infoProyecto` no encuentra proyecto ahí, y la activa como un reciente (la misma ruta que `activar(P)` tras
     importar).
   - CSP: comprueba con `aplicar-csp.py --comprobar` que `fetch` del mismo origen está permitido.
 - [ ] **Step 1: Write the failing e2e tests:**
-  - `el botón carga HALCÓN-200 y la ficha dice HALCON-200`;
+  - `el botón carga ATALAYA-200 y la ficha dice ATALAYA-200`;
   - `pulsarlo dos veces no reimporta`: tras cambiar algo, sigue ahí;
   - `abre los siete destinos sin errores`: los cuatro módulos más Costes, Roadmap y Conexiones, con `erroresReales`
     vacío;
@@ -343,7 +343,7 @@ Valores fijados (spec, punto 3):
   - `node herramientas/grabar-presentacion.mjs --salida <dir>`:
     1. aplica `comprobarFecha`;
     2. por cada entrada de `GUION`, abre un contexto con `recordVideo: { dir, size: { width: 1280, height: 720 } }`;
-    3. carga HALCÓN-200 con el botón de la Task 10 y ejecuta los pasos;
+    3. carga ATALAYA-200 con el botón de la Task 10 y ejecuta los pasos;
     4. guarda `<dir>/<id>.webm` y `<dir>/guion.json` (los ids, títulos, mensajes y datos);
     5. termina con un código distinto de 0 si `erroresReales` no está vacío.
 - [ ] **Step 1: Test:**
