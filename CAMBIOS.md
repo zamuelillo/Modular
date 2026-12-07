@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.24 · 7 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Costes: tabla por producto | Cabe sin desplazamiento lateral también cuando no cargan las fuentes de la app y se usa una más ancha del sistema (antes la columna *Económico* quedaba oculta; fallaba la prueba e2e en la integración continua) |
