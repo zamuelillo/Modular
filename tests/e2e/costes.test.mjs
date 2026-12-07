@@ -335,6 +335,8 @@ test('Costes: EAC alternativos, TSPI(t) y curva S y plazo por nodo', { timeout: 
   await page.fill('#corte', '2026-10-31'); await page.locator('#corte').dispatchEvent('change'); await page.waitForTimeout(300);
   for (const k of ['eac-plan', 'eac-cpispit', 'tspit', 'factor-p', 'fin-critica']) assert.equal(await page.locator(`[data-kpi="${k}"]`).count(), 1, k);
   assert.match(await page.locator('[data-kpi="fin-critica"]').innerText(), /ruta crítica/i);
+  // Con una fuente del sistema ancha (la que se usa si no cargan las de la app, como DejaVu Sans en Linux) también cabe
+  await page.addStyleTag({ content: '#productos{font-family:"DejaVu Sans",Verdana,sans-serif !important}' }); await page.waitForTimeout(200);
   assert.ok(await page.locator('#productos').evaluate(t => t.parentElement.scrollWidth <= t.parentElement.clientWidth), 'la tabla por producto cabe sin desplazamiento a 1400 px');
   const finProyecto = await page.locator('[data-kpi="fin-plan"] b').innerText();
   const opciones = await page.locator('#ambito option').evaluateAll(os => os.map(o => o.value));
