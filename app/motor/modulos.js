@@ -123,9 +123,11 @@ export async function ganchos(id) {
   if (!cache.has(id)) cache.set(id, import(new URL(`../modulos/${id}/${m.ganchos}`, import.meta.url).href).catch(e => { console.error(`Ganchos de ${id}:`, e); return {}; }));
   return cache.get(id);
 }
-/* Llama a un gancho en todos los módulos que lo tienen, en orden; devuelve { id: resultado }. */
+/* Llama a un gancho en todos los módulos que lo tienen, en orden; devuelve { id: resultado }. Si el de un módulo
+   falla, se anota en la consola y ese módulo no responde: los demás siguen (antes un fallo dejaba a todos sin datos). */
 export async function llamar(nombreGancho, ...args) {
   const out = {};
-  for (const m of LISTA) { const g = await ganchos(m.id); if (typeof g[nombreGancho] === 'function') out[m.id] = await g[nombreGancho](...args); }
+  for (const m of LISTA) { const g = await ganchos(m.id); if (typeof g[nombreGancho] !== 'function') continue;
+    try { out[m.id] = await g[nombreGancho](...args); } catch (e) { console.error(`${nombreGancho} de ${m.id}:`, e); } }
   return out;
 }

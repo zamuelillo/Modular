@@ -5,7 +5,7 @@
    ===================================================================== */
 import * as PR from './proyecto.js';
 import * as MOD from './modulos.js';
-import { grafo, impacto, sinConectar, REGLAS } from './conexiones.js';
+import { grafo, impacto, sinConectar, REGLAS, tieneFicha } from './conexiones.js';
 import { datosTrazas } from './interfaz/trazas.js';
 import { abrirBuscador } from './interfaz/buscador.js';
 
@@ -17,7 +17,7 @@ const MAX_SVG = 40;
 const moduloDe = ref => MOD.leerRef(ref)?.modulo || '';
 const etiqueta = ref => X.G?.nodos.get(ref)?.etiqueta || MOD.leerRef(ref)?.objeto || ref;
 const titulo = ref => X.G?.nodos.get(ref)?.titulo || '';
-const enlace = ref => X.G?.existe(ref) ? `<a class="cx-ref" href="${esc(MOD.urlRef(ref, ''))}" title="Abrir en ${esc(MOD.nombre(moduloDe(ref)))}">${esc(etiqueta(ref))}</a>` : `<span class="cx-ref">${esc(etiqueta(ref))}</span>`;
+const enlace = ref => X.G && tieneFicha(X.G, ref) ? `<a class="cx-ref" href="${esc(MOD.urlRef(ref, ''))}" title="Abrir en ${esc(MOD.nombre(moduloDe(ref)))}">${esc(etiqueta(ref))}</a>` : `<span class="cx-ref">${esc(etiqueta(ref))}</span>`;
 const nombreTipo = ref => { const o = X.G?.nodos.get(ref); return o ? `${MOD.nombre(moduloDe(ref))} · ${o.tipo}` : MOD.nombre(moduloDe(ref)); };
 
 async function cargar() {
@@ -111,7 +111,7 @@ function svg(todo) {
   const lineas = dibujados.map(d => { const prev = d.camino[d.camino.length - 2]?.ref, p = pos.get(prev); if (!p) return '';
     const cls = [d.camino[d.camino.length - 1].clase === 'traza' ? '' : 'cuelga', d.porRevisar ? 'revisar' : ''].filter(Boolean).join(' ');
     return `<line class="${cls}" x1="${p.px.toFixed(1)}" y1="${p.py.toFixed(1)}" x2="${d.px.toFixed(1)}" y2="${d.py.toFixed(1)}"/>`; }).join('');
-  const nodo = (ref, p, cls) => `<a href="${esc(X.G.existe(ref) ? MOD.urlRef(ref, '') : '#')}"><g data-ref="${esc(ref)}" class="${cls}"><title>${esc(`${etiqueta(ref)} · ${titulo(ref)} (${MOD.nombre(moduloDe(ref))})`)}</title><circle cx="${p.px.toFixed(1)}" cy="${p.py.toFixed(1)}" r="${cls.includes('origen') ? 9 : 6}"/><text x="${p.px.toFixed(1)}" y="${(p.py + 18).toFixed(1)}">${esc(corta(etiqueta(ref)))}</text></g></a>`;
+  const nodo = (ref, p, cls) => `${tieneFicha(X.G, ref) ? `<a href="${esc(MOD.urlRef(ref, ''))}">` : ''}<g data-ref="${esc(ref)}" class="${cls}"><title>${esc(`${etiqueta(ref)} · ${titulo(ref)} (${MOD.nombre(moduloDe(ref))})`)}</title><circle cx="${p.px.toFixed(1)}" cy="${p.py.toFixed(1)}" r="${cls.includes('origen') ? 9 : 6}"/><text x="${p.px.toFixed(1)}" y="${(p.py + 18).toFixed(1)}">${esc(corta(etiqueta(ref)))}</text></g>${tieneFicha(X.G, ref) ? '</a>' : ''}`;
   return `<svg id="impacto-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Entorno de ${esc(etiqueta(X.origen))}">
     <circle class="anillo" cx="${cx}" cy="${cy}" r="${RADIO[1]}"/><circle class="anillo" cx="${cx}" cy="${cy}" r="${RADIO[2]}"/>${lineas}
     ${dibujados.map(d => nodo(d.ref, d, d.existe ? '' : 'no-existe')).join('')}

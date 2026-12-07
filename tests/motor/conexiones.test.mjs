@@ -94,3 +94,17 @@ test('rendimiento: 1.000 elementos y 3.000 trazas en menos de 300 ms', () => {
   const t0 = performance.now(), G = grafo(en, ob); impacto(G, 'req:R0'); sinConectar(G); const ms = performance.now() - t0;
   assert.ok(ms < 300, `${ms.toFixed(0)} ms`);
 });
+
+test('tieneFicha: los sistemas de Requisitos y los programas de Calificación no abren ficha con ?ir=', async () => {
+  const { tieneFicha } = await import('../../app/motor/conexiones.js');
+  const G = grafo([], [o('req:A', 'requisito'), o('req:sis/S', 'sistema'), o('cal:q', 'programa'), o('cal:q/el/e', 'elemento')]);
+  assert.deepEqual(['req:A', 'req:sis/S', 'cal:q', 'cal:q/el/e', 'vv:NO'].map(r => tieneFicha(G, r)), [true, false, false, true, false]);
+});
+test('llamar: si el gancho de un módulo falla, los demás siguen respondiendo', async () => {
+  const MOD = await import('../../app/motor/modulos.js'), err = console.error; console.error = () => { };
+  MOD.registrar({ id: 'roto', nombre: 'Roto', tecla: 'z', ganchos: '../../../tests/motor/fixtures/gancho-roto.mjs', trazas: { prefijo: 'roto', objetos: { x: 'x' } } });
+  try {
+    const r = await MOD.llamar('objetosTrazables', null, 'P');
+    assert.ok(!('roto' in r)); assert.ok(Object.keys(r).length > 0, 'responden los demás');
+  } finally { MOD.olvidar('roto'); console.error = err; }
+});

@@ -42,6 +42,11 @@ export function grafo(enlaces, objetos, { ocultos = [] } = {}) {
   };
 }
 
+/* ¿Se puede abrir su ficha con ?ir=? Los sistemas de Requisitos y los programas de Calificación entran en el grafo
+   por la jerarquía, pero su módulo no tiene ficha para ellos: se muestran sin enlace. */
+const SIN_FICHA = new Set(['requisitos:sistema', 'calificacion:programa']);
+export const tieneFicha = (G, ref) => G.existe(ref) && !SIN_FICHA.has(G.tipo(ref));
+
 /* Impacto de un cambio en ref: [{ ref, saltos, camino: [{ ref, clase }], porRevisar, existe }], sin el propio ref.
    Trazas en los dos sentidos; «cuelga» solo hacia abajo. Regla de parada: si se llegó a N por traza desde un
    elemento de clase T, desde N no se cruzan trazas hacia elementos de clase T. Cada elemento se visita una vez, por
