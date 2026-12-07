@@ -110,3 +110,65 @@ test('trazas de calificación: normativa↔V&V y elemento↔PBS', async () => {
   for (const e of H.calificacion.elementos.filter(x => x.tipo !== 'rama')) assert.ok(es.some(x => x.de === `cal:${pg}/el/${e.id}` && x.a === 'plan:' + e.nodoPbs), e.id);
   assert.ok(!es.some(x => x.de === `cal:${pg}/el/el-aire`), 'las ramas no se enlazan');
 });
+
+test('planificación: línea base LB-CDR con todas las actividades y los dos subcontratos con pedido', async () => {
+  const { io } = await construir([CM, CP]);
+  const pbs = await leerPBS(io, P), lb = pbs.dash.lineasBase.find(l => l.nombre === 'LB-CDR');
+  assert.equal(lb.fecha, H.costes.lineaBase.fecha);
+  for (const t of H.edt) assert.deepEqual(lb.items[t.id], { s: t.inicio, e: t.fin }, t.id);
+  for (const s of H.costes.subcontratos) {
+    const nodo = H.edt.find(t => t.id === s.actividad).nodo, d = pbs.dash.subc[nodo];
+    assert.ok(d && d.po, nodo); assert.equal(d.award, s.proveedor); assert.equal(d.st, 'En curso');
+    assert.ok(pbs.dash.nodePlans[nodo].find(i => i.id === s.actividad).res.includes('Subcontratación'), s.actividad);
+  }
+});
+
+import * as CRM from '../../herramientas/presentacion/construir/roadmap.mjs';
+import { leer as leerRoad } from '../../app/modulos/roadmap/js/publico.js';
+import { objetosTrazables as trazablesRoad } from '../../app/modulos/roadmap/js/motor.js';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+/* El validador de SinerMap (el que hace que la página rechace un escenario y cargue su demo). */
+function validarEscenario(ds) {
+  const s = readFileSync(new URL('../../app/modulos/roadmap/js/sinermap.js', import.meta.url), 'utf8');
+  const cod = s.slice(s.indexOf('const esc='), s.indexOf('/* ---------- motor unificado'));
+  return JSON.parse(vm.runInNewContext(cod + '\nJSON.stringify(validate(ds))', { ds: JSON.parse(JSON.stringify(ds)) }));
+}
+test('roadmap: escenario válido con la familia, las capacidades de la historia, la decisión y los hitos', async () => {
+  const { io, ctx } = await construir([CM, CRM]);
+  const e = (await leerRoad(io, P)).escenario;
+  assert.deepEqual(validarEscenario(e), []);
+  assert.equal(e.meta.fechaSituacion, F);
+  assert.ok(e.familias.some(f => f.id === H.roadmap.familia.id && f.nombre === H.roadmap.familia.nombre));
+  for (const c of H.roadmap.capacidades) { assert.ok(e.capacidades.some(x => x.id === c.id && x.nombre === c.nombre), c.id); assert.equal(ctx.road.capacidades[c.id], 'road:' + c.id); }
+  assert.ok(e.decisiones.some(d => d.id === H.roadmap.decision.id));
+  assert.ok(e.incrementos.some(h => h.tipo === 'demostrador') && e.incrementos.some(h => h.tipo === 'IOC'));
+  const refs = new Set((await trazablesRoad(io, P)).map(o => o.ref));
+  for (const c of H.roadmap.capacidades) assert.ok(refs.has('road:' + c.id), c.id);
+});
+test('trazas de roadmap: cada capacidad con sus requisitos; CAP-NOC queda suelta', async () => {
+  const { io } = await construir([CM, CR, CRM, CT]);
+  const es = (await leerEnlaces(io, P)).filter(e => e.activo);
+  for (const c of H.roadmap.capacidades) for (const r of c.requisitos) assert.ok(es.some(e => e.de === 'road:' + c.id && e.a === 'req:' + r), `${c.id}–${r}`);
+  assert.ok(!es.some(e => e.de === 'road:CAP-NOC' || e.a === 'road:CAP-NOC'));
+});
+
+import * as CCO from '../../herramientas/presentacion/construir/costes.mjs';
+import { leer as leerCostes } from '../../app/modulos/costes/js/publico.js';
+test('costes: tasas, partidas de toda la EDT, reales, compromisos con el pedido de Planificación y línea base del CDR', async () => {
+  const { io } = await construir([CM, CP, CCO]);
+  const d = await leerCostes(io, P), pbs = await leerPBS(io, P);
+  assert.deepEqual(Object.keys(d.partidas).sort(), H.edt.map(t => t.id).sort());
+  const ids = [...Object.values(d.partidas).flat(), ...d.reales].map(x => x.id);
+  assert.ok(ids.every(Boolean)); assert.equal(new Set(ids).size, ids.length, 'ids únicos');
+  assert.equal(d.reales.length, H.costes.reales.length);
+  for (const s of H.costes.subcontratos) {
+    const nodo = H.edt.find(t => t.id === s.actividad).nodo, c = d.compromisos[nodo];
+    assert.equal(c.po, pbs.dash.subc[nodo].po); assert.equal(c.importe, s.importe); assert.equal(c.fecha, s.fecha);
+    assert.ok(d.reales.filter(r => r.actividad === s.actividad && r.categoria === 'subcontratación').every(r => r.po === c.po), 'facturas con su pedido');
+  }
+  const lb = d.lineasBase.find(l => l.id === d.lineaBase);
+  assert.equal(lb.nombre, 'LB-CDR'); assert.equal(lb.fechaPlan, H.costes.lineaBase.fecha);
+  assert.deepEqual(Object.keys(lb.actividades).sort(), H.edt.map(t => t.id).sort());
+  assert.equal(Math.round(lb.bac), Math.round(H.edt.reduce((s, t) => s + CP.presupuesto(H, t), 0)));
+});

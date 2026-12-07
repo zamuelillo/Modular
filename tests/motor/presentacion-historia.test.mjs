@@ -45,7 +45,7 @@ test('la normativa se demuestra con actividades de V&V y los elementos cuelgan d
   for (const a of H.vv) assert.ok(a.requisitos.length || H.calificacion.requisitos.some(q => q.actividad === a.id), `${a.id} no verifica nada`);
 });
 test('capacidades con requisitos salvo las previstas sueltas', () => {
-  const sueltas = new Set(SUELTOS_PREVISTOS.filter(s => s.regla === 'capacidad-sin-definir').map(s => s.ref.split('/').pop()));
+  const sueltas = new Set(SUELTOS_PREVISTOS.filter(s => s.regla === 'capacidad-sin-definir').map(s => s.ref.replace(/^road:/, '')));
   for (const c of H.roadmap.capacidades) assert.equal(c.requisitos.length === 0, sueltas.has(c.id), c.id);
 });
 test('la historia del requisito estrella: falla el vuelo, cambia el requisito, se repite el vuelo', () => {
