@@ -63,3 +63,26 @@ test('planificación: la PBS con todos los nodos y sus actividades con fechas', 
   assert.equal(pbs.proyecto.codigo, 'HALCON-200');
   const f = { texto: JSON.stringify(pbs) }; assert.deepEqual(comprobarPlan(r => r === 'pbs/pbs.json' ? f : null).problemas, []);
 });
+
+import * as CV from '../../herramientas/presentacion/construir/vv.mjs';
+import { abrirColeccion } from '../../app/motor/almacen/coleccion.js';
+test('V&V: proyecto vinculado, actividades y ejecuciones de la historia, con el vuelo fallido y su repetición', async () => {
+  const { io, ctx } = await construir([CM, CR, CV]);
+  const col = abrirColeccion(io, P + '/vv', { quien: () => ana.cuenta, sondeoMs: 1e9 }), base = 'proyectos/' + ctx.vv.proyecto;
+  const g = async r => (await col.doc(r).get()).data(), pr = await g(base); assert.equal(pr.vinculo.carpeta, P); assert.equal(pr.proyecto.codigo, 'HALCON-200');
+  for (const a of H.vv) { const e = await g(`${base}/ensayos/${a.id}`); assert.ok(e, a.id); assert.deepEqual(e.verifica, a.requisitos, a.id); }
+  const ejs = [];
+  for (let n = 1; n <= ctx.vv.ejecuciones; n++) ejs.push(await g(`${base}/ejecuciones/E${n}`));
+  const sys1 = ejs.filter(e => e.ensayo === 'SYS-01');
+  assert.deepEqual(sys1.map(e => e.valores.c1), [82, 93]);
+  assert.equal(ejs.length, H.vv.reduce((s, a) => s + a.ejecuciones.length, 0));
+  for (const r of H.requisitos) assert.ok(await g(`${base}/requisitos/${r.id}`), 'espejo ' + r.id);
+});
+test('V&V: el vuelo fallido abre la no conformidad NC con su acción', async () => {
+  const { io, ctx } = await construir([CM, CR, CV]);
+  const col = abrirColeccion(io, P + '/vv', { quien: () => ana.cuenta, sondeoMs: 1e9 });
+  const docs = await io.listar(P + '/vv/vertice/proyectos/' + ctx.vv.proyecto + '/ncs').catch(() => []);
+  assert.equal(docs.length, 1);
+  const nc = (await col.doc(`proyectos/${ctx.vv.proyecto}/ncs/${docs[0].n.replace(/\.json$/, '')}`).get()).data();
+  assert.equal(nc.origen.ensayo, 'SYS-01'); assert.match(nc.accion, /1,6 kWh/); assert.deepEqual(nc.requisitos, ['HAL-L0-001']);
+});
