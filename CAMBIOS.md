@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.23 · 7 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Planificación: pedido y Facturado | El paquete de subcontratación tiene **número de pedido (PO)**, único en el proyecto, desde que está adjudicado, y un estado nuevo, **Facturado**, tras Entregado. El resumen público publica los subcontratos (sin importes) |
