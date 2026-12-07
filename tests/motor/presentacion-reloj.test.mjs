@@ -22,3 +22,9 @@ test('dia desplaza días naturales', () => {
   assert.equal(dia('2026-12-07', -30), '2026-11-07');
   assert.equal(dia('2026-12-07', 45), '2027-01-21');
 });
+test('irA lleva el reloj fijo a otro día', async () => {
+  const { irA } = await import('../../herramientas/presentacion/reloj.mjs');
+  const r = fijarReloj('2026-12-07'); irA('2026-11-01'); const f = new Date().toISOString(); r();
+  assert.ok(f.startsWith('2026-11-01T09:00'), f);
+  assert.throws(() => irA('2026-11-01'));
+});
