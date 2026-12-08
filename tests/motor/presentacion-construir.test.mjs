@@ -123,6 +123,21 @@ test('planificación: línea base LB-CDR con todas las actividades y los dos sub
   }
 });
 
+import { leerProveedores } from '../../app/motor/proveedores.js';
+test('proveedores: las empresas de los subcontratos están en la lista del motor y cada paquete tiene ofertas y adjudicación', async () => {
+  const { io } = await construir([CM, CP]);
+  const lista = (await leerProveedores(io, P)).lista, nombres = lista.map(p => p.nombre);
+  const pbs = await leerPBS(io, P);
+  for (const s of H.costes.subcontratos) {
+    assert.ok(nombres.includes(s.proveedor), s.proveedor);
+    const d = pbs.dash.subc[H.edt.find(t => t.id === s.actividad).nodo];
+    assert.ok(d.offers.length >= 2, 'ofertas de ' + s.actividad);
+    for (const o of d.offers) assert.ok(nombres.includes(o.prov), o.prov);
+    assert.deepEqual(d.offers.filter(o => o.st === 'Adjudicada').map(o => o.prov), [s.proveedor]);
+    assert.ok(d.offers.some(o => o.st === 'No adjudicada'));
+  }
+});
+
 import * as CRM from '../../herramientas/presentacion/construir/roadmap.mjs';
 import { leer as leerRoad } from '../../app/modulos/roadmap/js/publico.js';
 import { objetosTrazables as trazablesRoad } from '../../app/modulos/roadmap/js/motor.js';

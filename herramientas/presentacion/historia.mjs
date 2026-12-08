@@ -196,8 +196,8 @@ export function historia(fechaRef) {
   reales.push({ fecha: d(-7), actividad: 'ATA-VUE-T1', tipo: 'importe', categoria: 'subcontratación', concepto: 'Repetición del vuelo de autonomía (NC-01)', importe: 18400, ref: 'F-REP-01' });
   const costes = { tarifas: TARIFAS.map(([codigo, nombre, importe]) => ({ codigo, nombre, perfil: nombre, unidad: 'hora', importe })),
     partidas: Object.fromEntries(edt.map(t => [t.id, t.partida])), reales,
-    subcontratos: [{ actividad: 'ATA-VUE-T1', proveedor: 'Centro de Ensayos en Vuelo del Noroeste', concepto: 'Campaña de ensayos en vuelo', importe: 48000, fecha: d(-45) },
-      { actividad: 'ATA-CAL-T1', proveedor: 'Laboratorio de Ensayos Ambientales', concepto: 'Ensayos ambientales y EMC', importe: 26500, fecha: d(-60) }],
+    subcontratos: [{ actividad: 'ATA-VUE-T1', proveedor: 'Centro de Ensayos en Vuelo del Noroeste', concepto: 'Campaña de ensayos en vuelo', importe: 48000, fecha: d(-45), descartado: 'Aeródromo Experimental de Levante' },
+      { actividad: 'ATA-CAL-T1', proveedor: 'Laboratorio de Ensayos Ambientales', concepto: 'Ensayos ambientales y EMC', importe: 26500, fecha: d(-60), descartado: 'Instituto de Compatibilidad Electromagnética' }],
     lineaBase: { nombre: 'LB-CDR', fecha: d(-30) } };
   const roadmap = { familia: { id: 'VIG', nombre: 'Vigilancia y emergencias' },
     capacidades: [{ id: 'CAP-AUT', nombre: 'Autonomía de 90 minutos', requisitos: ['ATA-L0-001', 'ENE-L1-001'] },

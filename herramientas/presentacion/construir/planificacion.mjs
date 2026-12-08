@@ -38,7 +38,7 @@ export async function construir(io, P, H) {
     if (!n.padre) H.roadmap.hitos.forEach((h, k) => nodePlans[n.id].push({ id: 'H' + (k + 1), type: 'ms', start: h.fecha, dur: 0, pred: [], res: [], pr: h.fecha <= H.fechaRef ? 100 : 0, w: 1, mk: true, nodeId: n.id, name: h.nombre, msDate: h.fecha }));
   }
   // Subcontratos: el paquete es el nodo de la actividad subcontratada; su pedido (PO) es la traza con Costes.
-  const subc = Object.fromEntries(H.costes.subcontratos.map((x, k) => [H.edt.find(t => t.id === x.actividad).nodo, { po: poDe(k), award: x.proveedor, st: 'En curso', offers: [] }]));
+  const subc = Object.fromEntries(H.costes.subcontratos.map((x, k) => [H.edt.find(t => t.id === x.actividad).nodo, { po: poDe(k), award: x.proveedor, st: 'En curso', offers: [{ prov: x.descartado, st: 'No adjudicada' }, { prov: x.proveedor, st: 'Adjudicada' }] }]));
   // Línea base del CDR: las fechas de la EDT tal y como se aprobaron (la propia herramienta la publica en su resumen).
   const lineasBase = [{ id: LB_ID, nombre: H.costes.lineaBase.nombre, fecha: H.costes.lineaBase.fecha, por: ana.nombre, items: Object.fromEntries(H.edt.map(t => [t.id, { s: t.inicio, e: t.fin }])) }];
   const personas = [...new Set(H.pbs.map(n => n.responsable))].sort();
