@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.27 · 8 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Datos sin recoger | Los resúmenes de Requisitos y Costes apuntan la versión del resumen de V&V y de Planificación con la que se calcularon. Si V&V o Planificación publican después, la pantalla inicial y Conexiones avisan de que ese módulo aún no ha recogido los últimos datos y de que se actualiza cuando lo abre alguien con rol. El motor solo avisa: no escribe datos de los módulos |
