@@ -6,7 +6,7 @@
 import * as PR from './proyecto.js';
 import * as MOD from './modulos.js';
 import { volverSeguro } from './util.js';
-import { grafo, impacto, sinConectar, REGLAS, tieneFicha } from './conexiones.js';
+import { grafo, impacto, sinConectar, REGLAS, tieneFicha, columnas } from './conexiones.js';
 import { datosTrazas } from './interfaz/trazas.js';
 import { datosSinRecoger } from './pendientes.js';
 import { abrirBuscador } from './interfaz/buscador.js';
@@ -14,7 +14,6 @@ import { abrirBuscador } from './interfaz/buscador.js';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const X = { io: null, P: '', G: null, origen: null, prof: 'todo', fmodImp: '', fmodSuel: '', fregla: '', pestana: 'impacto', sueltos: null };
-const MAX_SVG = 40;
 
 const moduloDe = ref => MOD.leerRef(ref)?.modulo || '';
 const etiqueta = ref => X.G?.nodos.get(ref)?.etiqueta || MOD.leerRef(ref)?.objeto || ref;
@@ -38,7 +37,20 @@ async function cargar() {
   const q = new URLSearchParams(location.search), ref = q.get('ref');
   if (ref && MOD.leerRef(ref)) X.origen = ref;
   if (q.get('ver') === 'sueltos') X.pestana = 'sueltos';
+  if (X.origen) history.replaceState({ ref: X.origen, prev: history.state?.prev || null }, '');
+  window.addEventListener('popstate', e => { const r = e.state?.ref || new URLSearchParams(location.search).get('ref');
+    X.origen = r && MOD.leerRef(r) ? r : null; X.pestana = 'impacto'; pintar(); });
   esqueleto(); pintar();
+}
+
+/* Centrar el recorrido en otro elemento. Cada cambio es un paso del historial (con el anterior en su estado),
+   así que «Volver a …» y el botón Atrás del navegador deshacen el recentrado. */
+function irA(ref) {
+  if (ref === X.origen) return;
+  const q = new URLSearchParams(location.search); q.set('ref', ref); q.delete('ver');
+  const st = { ref, prev: X.origen };
+  if (X.origen) history.pushState(st, '', '?' + q); else history.replaceState(st, '', '?' + q);
+  X.origen = ref; X.pestana = 'impacto'; pintar();
 }
 
 function esqueleto() {
@@ -65,12 +77,13 @@ function elegir() {
     buscar: q => { q = String(q || '').trim().toLowerCase();
       return [...X.G.nodos.values()].filter(o => !q || `${o.ref} ${o.etiqueta || ''} ${o.titulo || ''} ${o.sub || ''}`.toLowerCase().includes(q)).slice(0, 60)
         .map(o => ({ id: etiqueta(o.ref), titulo: o.titulo, sub: `${MOD.nombre(moduloDe(o.ref))}${o.sub ? ' · ' + o.sub : ''}`,
-          abrir: () => { X.origen = o.ref; history.replaceState(null, '', '?ref=' + encodeURIComponent(o.ref)); pintar(); } })); } });
+          abrir: () => irA(o.ref) })); } });
 }
 
 function pintarImpacto() {
   const el = $('#p-impacto');
   const barra = `<div class="cx-barra">
+      ${history.state?.prev && X.origen ? `<button type="button" class="btn" id="atras" title="Vuelve al elemento anterior del recorrido">← Volver a ${esc(etiqueta(history.state.prev))}</button>` : ''}
       <button type="button" class="btn primary" id="elegir">${X.origen ? 'Cambiar de elemento…' : 'Elegir elemento…'}</button>
       <label class="f">Profundidad<select class="inp" id="prof">${[['1', '1 salto'], ['2', '2 saltos'], ['3', '3 saltos'], ['todo', 'Todo']].map(([v, t]) => `<option value="${v}" ${X.prof === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="f">Módulo<select class="inp" id="fmod-imp"></select></label></div>`;
@@ -89,38 +102,64 @@ function pintarImpacto() {
     const existe = X.G.existe(X.origen);
     el.innerHTML = barra + `<p class="cx-origen" id="origen">${enlace(X.origen)} <span>${esc(titulo(X.origen))}</span> <span class="muted small">${esc(nombreTipo(X.origen))}</span>${existe ? '' : ' <span class="muted small">(no existe en su módulo o no tienes acceso)</span>'}</p>
       <p class="muted small">Afectados: <b>${todo.length}</b>${revisar ? ` · por revisar: <b>${revisar}</b>` : ''}. Las trazas cuentan en los dos sentidos; dentro de un módulo, solo lo que cuelga del elemento. Desde un elemento alcanzado por traza no se salta a otros del mismo tipo que el de partida (p. ej. de una actividad a los demás requisitos que verifica).</p>
-      <div class="cx-imp"><div class="cx-lista" id="impacto-lista">${vis.length ? [...grupos].map(([s, xs]) => `<section data-saltos="${s}"><h3>${s === 1 ? 'Directo' : s + ' saltos'} · ${xs.length}</h3><ul>${xs.map(fila).join('')}</ul></section>`).join('') : '<p class="muted">Nada afectado.</p>'}</div>
-      <div>${svg(todo)}<p class="cx-leyenda">Línea continua: traza · discontinua: cuelga · naranja: por revisar. Hasta 2 saltos y ${MAX_SVG} elementos; el resto se agrupa por módulo.</p></div></div>`;
+      ${recorrido(todo)}
+      <div class="cx-lista" id="impacto-lista">${vis.length ? [...grupos].map(([s, xs]) => `<section data-saltos="${s}"><h3>${s === 1 ? 'Directo' : s + ' saltos'} · ${xs.length}</h3><ul>${xs.map(fila).join('')}</ul></section>`).join('') : '<p class="muted">Nada afectado.</p>'}</div>`;
     $('#fmod-imp').innerHTML = `<option value="">Todos</option>` + mods.map(m => `<option value="${esc(m)}" ${X.fmodImp === m ? 'selected' : ''}>${esc(MOD.nombre(m))}</option>`).join('');
   }
   if (!X.origen) $('#fmod-imp').innerHTML = '<option value="">Todos</option>';
   $('#elegir').onclick = elegir;
+  if ($('#atras')) $('#atras').onclick = () => history.back();
+  const svgEl = $('#impacto-svg');
+  if (svgEl) {
+    const centrar = e => { const g = e.target.closest('g[data-clic]'); if (g) irA(g.dataset.ref); };
+    svgEl.addEventListener('click', centrar);
+    svgEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); centrar(e); } });
+  }
   $('#prof').onchange = e => { X.prof = e.target.value; pintarImpacto(); };
   $('#fmod-imp').onchange = e => { X.fmodImp = e.target.value; pintarImpacto(); };
 }
 
-/* Entorno del elemento: el origen en el centro y anillos para 1 y 2 saltos; lo que no cabe se agrupa por módulo. */
-function svg(todo) {
-  const W = 460, H = 420, cx = W / 2, cy = H / 2, RADIO = { 1: 105, 2: 185 }, cerca = todo.filter(x => x.saltos <= 2);
-  const dibujados = [], grupos = [];
-  for (const s of [1, 2]) {
-    const xs = cerca.filter(x => x.saltos === s), hueco = Math.max(0, MAX_SVG - dibujados.length), cabe = xs.length <= hueco ? xs : xs.slice(0, Math.max(0, hueco - new Set(xs.map(x => moduloDe(x.ref))).size));
-    const sobra = xs.filter(x => !cabe.includes(x)), porMod = new Map(); for (const x of sobra) porMod.set(moduloDe(x.ref), (porMod.get(moduloDe(x.ref)) || 0) + 1);
-    const anillo = [...cabe.map(x => ({ x })), ...[...porMod].map(([m, n]) => ({ grupo: { m, n } }))];
-    anillo.forEach((a, i) => { const ang = -Math.PI / 2 + (2 * Math.PI * i) / anillo.length + (s === 2 ? Math.PI / anillo.length : 0), px = cx + RADIO[s] * Math.cos(ang), py = cy + RADIO[s] * Math.sin(ang);
-      if (a.x) dibujados.push({ ...a.x, px, py }); else grupos.push({ ...a.grupo, s, px, py }); });
+/* Recorrido del impacto por columnas de saltos, de izquierda a derecha: el elemento, lo directo, 2 saltos…
+   Cada caja lleva el color de su módulo; lo que no cabe en una columna se agrupa por módulo. Pulsar una caja
+   centra el recorrido en ella. Con un filtro de módulo, las cajas de los demás se atenúan (el camino no se corta). */
+const CW = 204, BOX = 172, ROW = 34, TOP = 40;
+function recorrido(todo) {
+  const { cols, fuera } = columnas(todo);
+  const filas = Math.max(1, ...cols.map(c => c.nodos.length + c.grupos.length));
+  const W = (cols.length + 1) * CW + 12, H = TOP + filas * ROW + 8;
+  const yDe = (i, n) => TOP + ((filas - n) * ROW) / 2 + i * ROW + ROW / 2;
+  const pos = new Map([[X.origen, { x: 10, y: yDe(0, 1) }]]), gpos = new Map();
+  let cab = '<text class="col" x="10" y="22">Elemento</text>';
+  cols.forEach((c, j) => {
+    const x = 10 + (j + 1) * CW, n = c.nodos.length + c.grupos.length;
+    cab += `<text class="col" x="${x}" y="22">${c.saltos === 1 ? 'Directo' : c.saltos + ' saltos'} · ${c.total}</text>`;
+    c.nodos.forEach((d, i) => pos.set(d.ref, { x, y: yDe(i, n), d }));
+    c.grupos.forEach((g, i) => { const p = { x, y: yDe(c.nodos.length + i, n), g, s: c.saltos }; gpos.set(c.saltos + '|' + g.modulo, p); for (const it of g.items) pos.set(it.ref, { ...p, oculto: true }); });
+  });
+  const curva = (a, b, cls) => { const x1 = a.x + BOX, x2 = b.x, m = (x1 + x2) / 2;
+    return `<path class="${cls}" d="M${x1},${a.y.toFixed(1)} C${m},${a.y.toFixed(1)} ${m},${b.y.toFixed(1)} ${x2},${b.y.toFixed(1)}"/>`; };
+  const clase = d => [d.camino[d.camino.length - 1]?.clase === 'traza' ? '' : 'cuelga', d.porRevisar ? 'revisar' : ''].filter(Boolean).join(' ');
+  let lineas = '';
+  for (const c of cols) {
+    for (const d of c.nodos) { const a = pos.get(d.camino[d.camino.length - 2]?.ref); if (a) lineas += curva(a, pos.get(d.ref), clase(d)); }
+    for (const g of c.grupos) { const b = gpos.get(c.saltos + '|' + g.modulo), hechos = new Set();
+      for (const it of g.items) { const a = pos.get(it.camino[it.camino.length - 2]?.ref); const k = a && a.x + ',' + a.y; if (!a || hechos.has(k)) continue; hechos.add(k); lineas += curva(a, b, 'grupo'); } }
   }
-  const pos = new Map([[X.origen, { px: cx, py: cy }], ...dibujados.map(d => [d.ref, d])]);
-  const corta = t => (t = String(t)).length > 14 ? t.slice(0, 13) + '…' : t;
-  const lineas = dibujados.map(d => { const prev = d.camino[d.camino.length - 2]?.ref, p = pos.get(prev); if (!p) return '';
-    const cls = [d.camino[d.camino.length - 1].clase === 'traza' ? '' : 'cuelga', d.porRevisar ? 'revisar' : ''].filter(Boolean).join(' ');
-    return `<line class="${cls}" x1="${p.px.toFixed(1)}" y1="${p.py.toFixed(1)}" x2="${d.px.toFixed(1)}" y2="${d.py.toFixed(1)}"/>`; }).join('');
-  const nodo = (ref, p, cls) => `${tieneFicha(X.G, ref) ? `<a href="${esc(MOD.urlRef(ref, ''))}">` : ''}<g data-ref="${esc(ref)}" class="${cls}"><title>${esc(`${etiqueta(ref)} · ${titulo(ref)} (${MOD.nombre(moduloDe(ref))})`)}</title><circle cx="${p.px.toFixed(1)}" cy="${p.py.toFixed(1)}" r="${cls.includes('origen') ? 9 : 6}"/><text x="${p.px.toFixed(1)}" y="${(p.py + 18).toFixed(1)}">${esc(corta(etiqueta(ref)))}</text></g>${tieneFicha(X.G, ref) ? '</a>' : ''}`;
-  return `<svg id="impacto-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Entorno de ${esc(etiqueta(X.origen))}">
-    <circle class="anillo" cx="${cx}" cy="${cy}" r="${RADIO[1]}"/><circle class="anillo" cx="${cx}" cy="${cy}" r="${RADIO[2]}"/>${lineas}
-    ${dibujados.map(d => nodo(d.ref, d, d.existe ? '' : 'no-existe')).join('')}
-    ${grupos.map(g => `<g class="grupo" data-grupo="${esc(g.m)}"><title>${g.n} más en ${esc(MOD.nombre(g.m))}</title><circle cx="${g.px.toFixed(1)}" cy="${g.py.toFixed(1)}" r="7"/><text x="${g.px.toFixed(1)}" y="${(g.py + 18).toFixed(1)}">+${g.n} ${esc(corta(MOD.nombre(g.m)))}</text></g>`).join('')}
-    ${nodo(X.origen, { px: cx, py: cy }, 'origen')}</svg>`;
+  const corta = t => (t = String(t)).length > 21 ? t.slice(0, 20) + '…' : t;
+  const tenue = ref => X.fmodImp && moduloDe(ref) !== X.fmodImp;
+  const caja = (ref, p, origen) => { const m = moduloDe(ref), d = p.d, noEx = origen ? !X.G.existe(ref) : d && !d.existe;
+    const tip = `${etiqueta(ref)} · ${titulo(ref)} (${MOD.nombre(m)})`;
+    return `<g data-ref="${esc(ref)}" data-modulo="${esc(m)}" class="cx-n${origen ? ' origen' : ''}${noEx ? ' no-existe' : ''}${d?.porRevisar ? ' revisar' : ''}${tenue(ref) && !origen ? ' tenue' : ''}" style="--mc:var(--m-${esc(m)},var(--accent))"
+      ${origen ? '' : `data-clic tabindex="0" role="button" aria-label="${esc('Centrar en ' + etiqueta(ref))}"`}><title>${esc(tip)}</title>
+      <rect x="${p.x}" y="${(p.y - 13).toFixed(1)}" width="${BOX}" height="26" rx="6"/><text x="${p.x + 10}" y="${(p.y + 4).toFixed(1)}">${esc(corta(etiqueta(ref)))}</text></g>`; };
+  const nodos = [...pos].filter(([, p]) => p.d && !p.oculto).map(([r, p]) => caja(r, p, false)).join('');
+  const grupos = [...gpos.values()].map(p => `<g class="cx-g${tenue(p.g.items[0].ref) ? ' tenue' : ''}" data-grupo="${esc(p.g.modulo)}" style="--mc:var(--m-${esc(p.g.modulo)},var(--accent))"><title>${p.g.n} más en ${esc(MOD.nombre(p.g.modulo))}: están en la lista</title>
+      <rect x="${p.x}" y="${(p.y - 13).toFixed(1)}" width="${BOX}" height="26" rx="6"/><text x="${p.x + 10}" y="${(p.y + 4).toFixed(1)}">+${p.g.n} más en ${esc(corta(MOD.nombre(p.g.modulo)))}</text></g>`).join('');
+  const mods = [...new Set([X.origen, ...todo.map(x => x.ref)].map(moduloDe))];
+  return `<div class="cx-plano"><svg id="impacto-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Recorrido del impacto de ${esc(etiqueta(X.origen))} por saltos">
+      ${cab}${lineas}${grupos}${nodos}${caja(X.origen, pos.get(X.origen), true)}</svg></div>
+    <p class="cx-leyenda" id="leyenda">${mods.map(m => `<span><i style="background:var(--m-${esc(m)},var(--accent))"></i>${esc(MOD.nombre(m))}</span>`).join('')}<span>── traza</span><span>- - cuelga de él</span><span class="rev">── por revisar</span>
+      <span>Pulsa un elemento para centrar el recorrido en él.${fuera ? ` ${fuera} más a más de ${cols.length} saltos: están en la lista.` : ''}</span></p>`;
 }
 
 // ---------------------------------------------------------------- sin conectar

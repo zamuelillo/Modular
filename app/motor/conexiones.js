@@ -74,6 +74,23 @@ export function impacto(G, ref, { profundidad = Infinity } = {}) {
     .sort((a, b) => a.saltos - b.saltos || String(moduloDe(a.ref)).localeCompare(String(moduloDe(b.ref))) || a.ref.localeCompare(b.ref, 'es', { numeric: true }));
 }
 
+/* Recorrido por columnas para el gráfico: una columna por salto (hasta maxCol) con, como mucho, maxFilas filas.
+   Lo que no cabe en una columna se agrupa por módulo ({modulo, n}); lo «por revisar» se dibuja antes que lo demás.
+   fuera: elementos a más saltos de los que caben en el gráfico (siguen en la lista). */
+export function columnas(lista, { maxCol = 6, maxFilas = 11 } = {}) {
+  const cols = [];
+  for (let s = 1; s <= maxCol; s++) {
+    const xs = lista.filter(x => x.saltos === s); if (!xs.length) continue;
+    const orden = [...xs.filter(x => x.porRevisar), ...xs.filter(x => !x.porRevisar)];
+    let k = Math.min(xs.length, maxFilas);
+    const gruposDe = resto => [...resto.reduce((m, x) => m.set(moduloDe(x.ref), (m.get(moduloDe(x.ref)) || 0) + 1), new Map())].map(([modulo, n]) => ({ modulo, n, items: resto.filter(x => moduloDe(x.ref) === modulo) }));
+    while (k > 0 && k < xs.length && k + gruposDe(orden.slice(k)).length > maxFilas) k--;
+    const dentro = new Set(orden.slice(0, k));
+    cols.push({ saltos: s, total: xs.length, nodos: xs.filter(x => dentro.has(x)), grupos: gruposDe(orden.slice(k)) });
+  }
+  return { cols, fuera: lista.filter(x => x.saltos > maxCol).length };
+}
+
 /* Reglas de conexión esperada (tabla fija). herencia: 'sube' (cuenta si lo están todos sus hijos de la misma clase),
    'baja' (cuenta si lo está algún antecesor de la misma clase) o null. */
 export const REGLAS = [

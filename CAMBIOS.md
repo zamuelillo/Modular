@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Conexiones: recorrido por columnas | El dibujo del impacto pasa de anillos (hasta 2 saltos) a un recorrido a todo el ancho por columnas de saltos, hasta 6, con cajas del color de su módulo, curvas de traza, de «cuelga de él» y por revisar, y como mucho 11 cajas por columna (el resto, agrupado por módulo). Pulsar una caja centra el recorrido en ella y «← Volver a …» o Atrás deshacen el paso. El filtro de módulo atenúa las demás cajas. Cada módulo tiene su color en el motor |
+
 ## 2.0.27 · 8 de diciembre de 2026
 
 | Tema | Cambio |

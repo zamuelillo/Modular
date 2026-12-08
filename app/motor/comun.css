@@ -1,7 +1,8 @@
 /* Estilos de las páginas comunes del proyecto (pantalla inicial y usuarios y roles). */
 :root{--bg:#eef2f2;--surface:#fff;--surface2:#f5f8f8;--ink:#142120;--muted:#566766;--line:#d3dcdb;--accent:#0d6870;--accent2:#e3f0f0;--pend:#3a62c8;--ok:#1d8749;--warn:#c27300;--fail:#cc2d27;
+  --m-requisitos:#0d6870;--m-planificacion:#3a62c8;--m-vv:#1d8749;--m-calificacion:#8a4fb5;--m-costes:#b0661a;--m-roadmap:#b23a64;
   --display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;--body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1514;--surface:#162020;--surface2:#1b2727;--ink:#e2eae9;--muted:#93a4a2;--line:#2c3938;--accent:#4fb8c1;--accent2:#173236;--pend:#7f9bff;--ok:#3cc173;--warn:#f0a42a;--fail:#ff5d55;color-scheme:dark}}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1514;--surface:#162020;--surface2:#1b2727;--ink:#e2eae9;--muted:#93a4a2;--line:#2c3938;--accent:#4fb8c1;--accent2:#173236;--pend:#7f9bff;--ok:#3cc173;--warn:#f0a42a;--fail:#ff5d55;--m-requisitos:#4fb8c1;--m-planificacion:#7f9bff;--m-vv:#3cc173;--m-calificacion:#c39bea;--m-costes:#e9a45a;--m-roadmap:#f07aa6;color-scheme:dark}}
 *{box-sizing:border-box}
 body.pagina{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.45}
 h1,h2,h3{font-family:var(--display);margin:0;letter-spacing:.01em}

@@ -14,7 +14,8 @@ const calcular = page => page.evaluate(async () => {
   const conHijos = reqs.find(r => G.vecinos(r).some(v => v.clase === 'baja') && G.vecinos(r).some(v => v.clase === 'traza'))
     || reqs.find(r => G.vecinos(r).some(v => v.clase === 'baja'));
   const conPaquete = [...G.nodos.keys()].find(r => r.startsWith('plan:') && C.impacto(G, r).some(x => x.ref.startsWith('cos:')));
-  return { conHijos, conPaquete, hijos: G.vecinos(conHijos).filter(v => v.clase === 'baja').map(v => v.ref) };
+  const lleno = [...G.nodos.keys()].find(r => C.columnas(C.impacto(G, r)).cols.some(c => c.grupos.length));
+  return { conHijos, conPaquete, lleno, hijos: G.vecinos(conHijos).filter(v => v.clase === 'baja').map(v => v.ref) };
 });
 
 test('Conexiones: impacto de un requisito con hijos, profundidad y entorno acotado', { timeout: 240000 }, async () => {
@@ -27,12 +28,50 @@ test('Conexiones: impacto de un requisito con hijos, profundidad y entorno acota
   assert.equal(await page.locator('#p-sueltos').isVisible(), false);
   assert.ok(await page.locator('#impacto-lista section[data-saltos="1"] li').count() > 0);
   for (const h of d.hijos) assert.equal(await page.locator(`#impacto-lista li[data-ref="${h}"]`).count(), 1, `sale el hijo ${h}`);
-  assert.ok(await page.locator('svg#impacto-svg g[data-ref]').count() <= 41);
+  assert.ok(await page.locator('svg#impacto-svg g.cx-n').count() <= 1 + 6 * 11, 'como mucho 11 filas por columna');
+  assert.equal(await page.locator('svg#impacto-svg g.origen').getAttribute('data-ref'), d.conHijos);
+  assert.match(await page.locator('svg#impacto-svg text.col').nth(1).textContent(), /^Directo · \d+$/);
   const a = page.locator(`#impacto-lista li[data-ref="${d.hijos[0]}"] a`).first();
   assert.equal(await a.getAttribute('href'), 'modulos/requisitos/index.html?ir=' + encodeURIComponent(d.hijos[0]));
   await page.selectOption('#prof', '1'); await page.waitForTimeout(300);
   assert.equal(await page.locator('#impacto-lista section[data-saltos="2"]').count(), 0);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
+
+test('Conexiones: recorrido por columnas; pulsar una caja la centra y se puede volver atrás', { timeout: 240000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 6000);
+  const d = await calcular(page);
+  await page.ir('conexiones.html?volver=' + encodeURIComponent('inicio.html?elegir') + '&ref=' + encodeURIComponent(d.conHijos), 4000);
+  assert.equal(await page.locator('#atras').count(), 0, 'sin recorrido previo no hay «Volver a»');
+  const destino = await page.locator('svg#impacto-svg g.cx-n[data-clic]').first().getAttribute('data-ref');
+  await page.locator(`svg#impacto-svg g.cx-n[data-ref="${destino}"]`).click(); await page.waitForTimeout(400);
+  assert.equal(await page.locator('svg#impacto-svg g.origen').getAttribute('data-ref'), destino, 'se recentra');
+  assert.equal(new URL(page.url()).searchParams.get('ref'), destino);
+  assert.equal(new URL(page.url()).searchParams.get('volver'), 'inicio.html?elegir', 'conserva a dónde vuelve la página');
+  await page.click('#atras'); await page.waitForTimeout(400);
+  assert.equal(await page.locator('svg#impacto-svg g.origen').getAttribute('data-ref'), d.conHijos, '«Volver a» deshace el recentrado');
+  await page.goForward(); await page.waitForTimeout(400);
+  assert.equal(await page.locator('svg#impacto-svg g.origen').getAttribute('data-ref'), destino);
+  await page.goBack(); await page.waitForTimeout(400);
+  assert.equal(await page.locator('svg#impacto-svg g.origen').getAttribute('data-ref'), d.conHijos, 'Atrás del navegador también');
+  // Con teclado: Tab hasta una caja e Intro
+  await page.locator('svg#impacto-svg g.cx-n[data-clic]').first().focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  assert.notEqual(await page.locator('svg#impacto-svg g.origen').getAttribute('data-ref'), d.conHijos);
+  // Lo que no cabe en una columna se agrupa por módulo
+  assert.ok(d.lleno, 'la demo tiene un elemento con más de 11 en alguna columna');
+  await page.ir('conexiones.html?ref=' + encodeURIComponent(d.lleno), 4000);
+  assert.ok(await page.locator('svg#impacto-svg g.cx-g').count() > 0);
+  assert.match(await page.locator('svg#impacto-svg g.cx-g text').first().textContent(), /^\+\d+ más en /);
+  // Filtro de módulo: atenúa sin quitar
+  const antes = await page.locator('svg#impacto-svg g.cx-n').count();
+  const mod = await page.locator('#fmod-imp option').nth(1).getAttribute('value');
+  await page.selectOption('#fmod-imp', mod); await page.waitForTimeout(300);
+  assert.equal(await page.locator('svg#impacto-svg g.cx-n').count(), antes);
+  assert.equal(await page.locator(`svg#impacto-svg g.cx-n.tenue[data-modulo="${mod}"]`).count(), 0);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'el gráfico se desplaza dentro de su recuadro');
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });

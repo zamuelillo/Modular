@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../app/motor/proyecto.js';
-import { grafo, impacto, sinConectar, REGLAS } from '../../app/motor/conexiones.js';
+import { grafo, impacto, sinConectar, REGLAS, columnas } from '../../app/motor/conexiones.js';
 
 globalThis.location = globalThis.location || { search: '' };
 const o = (ref, tipo, x = {}) => ({ ref, tipo, titulo: ref, ...x });
@@ -122,4 +122,26 @@ test('volverSeguro: solo páginas .html de la propia app', async () => {
   assert.equal(volverSeguro('inicio.html?elegir'), 'inicio.html?elegir');
   assert.equal(volverSeguro('modulos/vv/index.html'), 'modulos/vv/index.html');
   for (const m of ['//evil.example/x.html', '/\\evil.example/x.html', 'https://x.html', 'javascript:x.html', '../../x.html', null, '']) assert.equal(volverSeguro(m), null, String(m));
+});
+
+/* Recorrido por columnas de saltos (gráfico de la página Conexiones). */
+const it = (ref, saltos, x = {}) => ({ ref, saltos, camino: [], porRevisar: false, ...x });
+test('columnas: una por salto, con su total, en el orden del impacto', () => {
+  const c = columnas([it('req:A', 1), it('vv:T1', 1), it('plan:P', 2)]);
+  assert.deepEqual(c.cols.map(x => [x.saltos, x.total, x.nodos.map(n => n.ref)]), [[1, 2, ['req:A', 'vv:T1']], [2, 1, ['plan:P']]]);
+  assert.equal(c.fuera, 0);
+});
+test('columnas: lo que no cabe se agrupa por módulo sin pasar del máximo de filas, y lo «por revisar» se queda', () => {
+  const xs = [...Array(14)].map((_, i) => it('vv:T' + String(i).padStart(2, '0'), 1)).concat([it('req:Z', 1, { porRevisar: true }), it('plan:Q', 1)]);
+  const [col] = columnas(xs, { maxFilas: 11 }).cols;
+  assert.equal(col.total, 16);
+  assert.ok(col.nodos.length + col.grupos.length <= 11, 'no pasa de 11 filas');
+  assert.ok(col.nodos.some(n => n.ref === 'req:Z'), 'el por revisar se dibuja');
+  assert.equal(col.nodos.length + col.grupos.reduce((s, g) => s + g.n, 0), 16, 'no se pierde ninguno');
+  assert.ok(col.grupos.every(g => g.n > 0 && g.modulo));
+});
+test('columnas: a partir del máximo de columnas, el resto cuenta como fuera del gráfico', () => {
+  const c = columnas([it('a:1', 1), it('a:2', 2), it('a:3', 3), it('a:4', 4)], { maxCol: 3 });
+  assert.deepEqual(c.cols.map(x => x.saltos), [1, 2, 3]);
+  assert.equal(c.fuera, 1);
 });
