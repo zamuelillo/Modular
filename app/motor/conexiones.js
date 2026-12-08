@@ -24,14 +24,17 @@ export function grafo(enlaces, objetos, { ocultos = [] } = {}) {
   const valida = ref => !!moduloDe(ref) && !oculto(ref) && !quitados.has(ref);
   for (const e of enlaces || []) {
     if (!e?.activo || !valida(e.de) || !valida(e.a) || e.de === e.a) continue;
+    // Por revisar: alguno de los dos extremos cambió de versión desde que se confirmó la traza. Se marca la traza
+    // vista desde los dos lados (quien cambió el elemento también ve qué tiene que revisar) y se dice qué lado cambió.
     const rev = otro => !!e.versiones && trazaCambiada({ otro, versiones: e.versiones }, nodos.get(otro)?.version);
-    add(e.de, { ref: e.a, clase: 'traza', uid: e.uid, porRevisar: rev(e.a) });
-    add(e.a, { ref: e.de, clase: 'traza', uid: e.uid, porRevisar: rev(e.de) });
+    const cambio = [e.de, e.a].filter(rev);
+    add(e.de, { ref: e.a, clase: 'traza', uid: e.uid, porRevisar: cambio.length > 0, cambio });
+    add(e.a, { ref: e.de, clase: 'traza', uid: e.uid, porRevisar: cambio.length > 0, cambio });
   }
   for (const ob of nodos.values()) for (const p of ob.cuelgaDe || []) {
     if (!nodos.has(p) || p === ob.ref) continue;
-    add(p, { ref: ob.ref, clase: 'baja', porRevisar: false });
-    add(ob.ref, { ref: p, clase: 'sube', porRevisar: false });
+    add(p, { ref: ob.ref, clase: 'baja', porRevisar: false, cambio: [] });
+    add(ob.ref, { ref: p, clase: 'sube', porRevisar: false, cambio: [] });
   }
   const modulosConDatos = new Set([...nodos.keys()].map(moduloDe));
   return {
@@ -47,12 +50,13 @@ export function grafo(enlaces, objetos, { ocultos = [] } = {}) {
 const SIN_FICHA = new Set(['requisitos:sistema', 'calificacion:programa']);
 export const tieneFicha = (G, ref) => G.existe(ref) && !SIN_FICHA.has(G.tipo(ref));
 
-/* Impacto de un cambio en ref: [{ ref, saltos, camino: [{ ref, clase }], porRevisar, existe }], sin el propio ref.
+/* Impacto de un cambio en ref: [{ ref, saltos, camino: [{ ref, clase }], porRevisar, cambio, existe }], sin el propio ref.
+   porRevisar y cambio (los extremos que cambiaron de versión) son de la traza por la que se llegó.
    Trazas en los dos sentidos; «cuelga» solo hacia abajo. Regla de parada: si se llegó a N por traza desde un
    elemento de clase T, desde N no se cruzan trazas hacia elementos de clase T. Cada elemento se visita una vez, por
    su llegada más corta (anchura): un camino más largo no lo vuelve a abrir con otra clase de llegada. */
 export function impacto(G, ref, { profundidad = Infinity } = {}) {
-  const visto = new Set([ref]), mejor = new Map(), cola = [{ ref, b: null, saltos: 0, camino: [{ ref, clase: null }], porRevisar: false }];
+  const visto = new Set([ref]), mejor = new Map(), cola = [{ ref, b: null, saltos: 0, camino: [{ ref, clase: null }], porRevisar: false, cambio: [] }];
   for (let i = 0; i < cola.length; i++) {
     const s = cola[i];
     if (s.saltos >= profundidad || (s.ref !== ref && !G.existe(s.ref))) continue;
@@ -62,11 +66,11 @@ export function impacto(G, ref, { profundidad = Infinity } = {}) {
       if (v.clase === 'sube') continue;
       if (v.clase === 'traza' && s.b && (G.tipo(v.ref) === s.b || (s.b.endsWith(':*') && moduloDe(v.ref) + ':*' === s.b))) continue;
       if (visto.has(v.ref)) continue; visto.add(v.ref);
-      const n = { ref: v.ref, b: v.clase === 'traza' ? tN : null, saltos: s.saltos + 1, camino: [...s.camino, { ref: v.ref, clase: v.clase }], porRevisar: v.porRevisar };
+      const n = { ref: v.ref, b: v.clase === 'traza' ? tN : null, saltos: s.saltos + 1, camino: [...s.camino, { ref: v.ref, clase: v.clase }], porRevisar: v.porRevisar, cambio: v.cambio || [] };
       cola.push(n); mejor.set(v.ref, n);
     }
   }
-  return [...mejor.values()].map(n => ({ ref: n.ref, saltos: n.saltos, camino: n.camino, porRevisar: n.porRevisar, existe: G.existe(n.ref) }))
+  return [...mejor.values()].map(n => ({ ref: n.ref, saltos: n.saltos, camino: n.camino, porRevisar: n.porRevisar, cambio: n.cambio, existe: G.existe(n.ref) }))
     .sort((a, b) => a.saltos - b.saltos || String(moduloDe(a.ref)).localeCompare(String(moduloDe(b.ref))) || a.ref.localeCompare(b.ref, 'es', { numeric: true }));
 }
 

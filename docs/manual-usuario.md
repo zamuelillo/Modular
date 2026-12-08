@@ -692,7 +692,7 @@ Cada objeto tiene una referencia que lo identifica en todo el proyecto: `req:EPS
 
 En la pantalla inicial, **Conexiones** muestra cómo están cosidos los elementos concretos del proyecto (no los módulos): las trazas entre módulos y, dentro de cada módulo, lo que cuelga de cada elemento. Solo lee; las trazas se siguen creando y retirando en el panel de cada ficha.
 
-**Impacto de un cambio.** Se elige un elemento (o se llega con `conexiones.html?ref=<referencia>`) y aparece todo lo que quedaría afectado si cambia, agrupado por saltos y por módulo. Cada fila dice por dónde llega («← TAC-AIR cuelga de él», «← EPS-L1-001 por traza»), marca las trazas **por revisar** y enlaza a su ficha. Al lado, un dibujo del entorno hasta dos saltos (como mucho 40 elementos; el resto se agrupa por módulo).
+**Impacto de un cambio.** Se elige un elemento (o se llega con `conexiones.html?ref=<referencia>`) y aparece todo lo que quedaría afectado si cambia, agrupado por saltos y por módulo. Cada fila dice por dónde llega («← TAC-AIR cuelga de él», «← EPS-L1-001 por traza»), marca las trazas **por revisar** (uno de sus dos extremos cambió de versión desde que se confirmó; la marca dice cuál y se ve desde los dos lados, también desde el elemento que cambió) y enlaza a su ficha. Al lado, un dibujo del entorno hasta dos saltos (como mucho 40 elementos; el resto se agrupa por módulo).
 
 - Las trazas cuentan en los dos sentidos.
 - Dentro de un módulo solo cuenta lo que **cuelga** del elemento: si cambia un requisito padre, sus hijos y lo que cuelga de ellos; si cambia un sistema, sus requisitos; si cambia un nodo de la PBS, sus nodos hijos y los paquetes de Costes de sus actividades. Cambiar un hijo no afecta al padre.

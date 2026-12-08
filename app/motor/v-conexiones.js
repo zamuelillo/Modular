@@ -82,7 +82,7 @@ function pintarImpacto() {
     const fila = x => { const prev = x.camino[x.camino.length - 2]?.ref, cls = [x.porRevisar ? 'por-revisar' : '', x.existe ? '' : 'no-existe'].filter(Boolean).join(' ');
       return `<li data-ref="${esc(x.ref)}" class="${cls}"><span class="cx-mod">${esc(MOD.nombre(moduloDe(x.ref)))}</span>${enlace(x.ref)}
         <span>${esc(titulo(x.ref))}</span><span class="cx-via">← ${esc(etiqueta(prev))} ${x.camino[x.camino.length - 1].clase === 'traza' ? 'por traza' : 'cuelga de él'}</span>
-        ${x.porRevisar ? '<span class="cx-marca">por revisar</span>' : ''}${x.existe ? '' : '<span class="cx-marca">no existe en su módulo</span>'}</li>`; };
+        ${x.porRevisar ? `<span class="cx-marca" title="La traza se confirmó con otra versión: revísala">por revisar · cambió ${esc(x.cambio.map(etiqueta).join(' y '))}</span>` : ''}${x.existe ? '' : '<span class="cx-marca">no existe en su módulo</span>'}</li>`; };
     const existe = X.G.existe(X.origen);
     el.innerHTML = barra + `<p class="cx-origen" id="origen">${enlace(X.origen)} <span>${esc(titulo(X.origen))}</span> <span class="muted small">${esc(nombreTipo(X.origen))}</span>${existe ? '' : ' <span class="muted small">(no existe en su módulo o no tienes acceso)</span>'}</p>
       <p class="muted small">Afectados: <b>${todo.length}</b>${revisar ? ` · por revisar: <b>${revisar}</b>` : ''}. Las trazas cuentan en los dos sentidos; dentro de un módulo, solo lo que cuelga del elemento. Desde un elemento alcanzado por traza no se salta a otros del mismo tipo que el de partida (p. ej. de una actividad a los demás requisitos que verifica).</p>

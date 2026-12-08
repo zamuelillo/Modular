@@ -43,11 +43,14 @@ test('grafo: ocultos quita Costes; Rechazado fuera; trazas retiradas fuera', () 
   assert.equal(G.tipo('req:A1'), 'requisitos:requisito'); assert.equal(G.tipo('nada:x'), null);
   assert.ok(!G.modulosConDatos.has('costes'));
 });
-test('grafo: porRevisar si el otro extremo cambió de versión', () => {
+test('grafo: la traza queda por revisar en sus dos extremos si uno cambió de versión, y dice cuál', () => {
   const O2 = [o('req:A', 'requisito', { version: 'rev 2' }), o('vv:T1', 'actividad')];
-  const r = impacto(grafo([t('vv:T1', 'req:A', { versiones: { 'req:A': 'rev 1' } })], O2), 'vv:T1');
-  assert.equal(r[0].porRevisar, true);
-  assert.equal(impacto(grafo([t('vv:T1', 'req:A', { versiones: { 'req:A': 'rev 2' } })], O2), 'vv:T1')[0].porRevisar, false);
+  const G = grafo([t('vv:T1', 'req:A', { versiones: { 'req:A': 'rev 1' } })], O2);
+  const desdeVV = impacto(G, 'vv:T1')[0], desdeReq = impacto(G, 'req:A')[0];
+  assert.equal(desdeVV.porRevisar, true); assert.deepEqual(desdeVV.cambio, ['req:A']);
+  assert.equal(desdeReq.porRevisar, true, 'desde el requisito que cambió también se ve'); assert.deepEqual(desdeReq.cambio, ['req:A']);
+  const igual = impacto(grafo([t('vv:T1', 'req:A', { versiones: { 'req:A': 'rev 2' } })], O2), 'req:A')[0];
+  assert.equal(igual.porRevisar, false); assert.deepEqual(igual.cambio, []);
 });
 test('impacto: ciclo en cuelga termina', () => {
   const r = impacto(grafo([], [o('plan:X', 'nodo', { cuelgaDe: ['plan:Y'] }), o('plan:Y', 'nodo', { cuelgaDe: ['plan:X'] })]), 'plan:X');
