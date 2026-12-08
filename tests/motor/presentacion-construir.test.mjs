@@ -208,3 +208,13 @@ test('fase 1: dos ejecuciones del generador con la misma fecha dan los mismos fi
     assert.deepEqual(firma('a'), firma('b'));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('motor: los superusuarios de la historia (cuenta de escritorio) se dan de alta además de Ana', async () => {
+  const H2 = { ...H, superusuarios: [{ cuenta: 'prueba01@equipo', nombre: 'Persona de prueba' }] };
+  const io = new IoSimulado(new KvMemoria()), r = fijarReloj(F);
+  try { await CM.construir(io, P, H2); } finally { r(); }
+  const R = await PR.leerRegistro(io, P);
+  assert.equal(PR.usuarioDe(R, 'prueba01@equipo')?.nombre, 'Persona de prueba');
+  assert.ok(PR.esSuper(R, 'PRUEBA01@EQUIPO'), 'superusuario; la cuenta no distingue mayúsculas');
+  assert.ok(PR.esSuper(R, PR.DEMO_USUARIOS[0].cuenta), 'Ana sigue siendo superusuaria');
+});

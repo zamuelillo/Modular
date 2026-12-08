@@ -209,6 +209,9 @@ export function historia(fechaRef) {
     // Las revisiones caen en día laborable (Planificación lleva los hitos al siguiente laborable)
     hitos: [['SRR', -150], ['PDR', -90], ['CDR', -30], ['TRR', 45]].map(([id, n]) => ({ id, nombre: id, fecha: laborable(d(n)) })) };
   return { fechaRef, proyecto: { codigo: CODIGO, nombre: NOMBRE },
+    // Superusuarios con su cuenta del escritorio (DOMINIO\usuario en Windows, usuario@equipo en macOS)
+    // Para dar acceso a alguien en su equipo: [{ cuenta: 'usuario@equipo', nombre: '…' }] (no se suben datos personales)
+    superusuarios: [],
     sistemas: SISTEMAS.map(([codigo, nombre, padre]) => ({ codigo, nombre, padre })),
     requisitos, pbs, edt, vv, calificacion: { programa: 'ATALAYA-200 · Calificación', elementos, requisitos: normativa }, roadmap, costes,
     lineaBaseRequisitos: { nombre: 'LB-CDR', fecha: laborable(d(-30)) },
