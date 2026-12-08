@@ -284,17 +284,18 @@
             return { rows: rows.filter(r => r.kind === 'act' || r.s !== null), sch };
         }
         // Para el resumen público (lo lee Costes): toda la PBS, sin el filtro de vista. Número EDT de cada nodo y
-        // actividades sin hitos; dias = días hábiles de trabajo (con tramos, solo los de tramo).
+        // actividades sin hitos (los hitos van aparte, con su fecha: Roadmap enseña los de los nodos raíz como revisiones);
+        // dias = días hábiles de trabajo (con tramos, solo los de tramo).
         // También los tramos de cada actividad (fechas de cada tramo), el calendario laboral y las líneas base (sin hitos), para
         // que Costes reparta en el tiempo con los mismos días y fije su línea base de coste sobre la misma foto de fechas.
         // Cada actividad dice si es de la ruta crítica y su holgura, para que Costes calcule el cronograma ganado de la ruta crítica.
         function resumenActividades() {
-            const { rows, sch } = planExportRows(null, { todos: true }), edtNodos = {}, actividades = [];
+            const { rows, sch } = planExportRows(null, { todos: true }), edtNodos = {}, actividades = [], hitos = [];
             const trsDe = id => { const r = sch.res[id]; return r && r.tramos ? r.tramos.map(t => [fromDay(t.s), fromDay(t.e - 1)]) : null; };
             let nodo = null;   // las actividades van justo detrás de la fila de su nodo
             rows.forEach(r => {
                 if (r.kind === 'node') { edtNodos[r.n.id] = r.num; nodo = r.n.id; return; }
-                if (r.ms) return;
+                if (r.ms) { if (r.s != null) hitos.push({ id: r.i.id, nodo: r.i.nodeId || nodo, nombre: r.i.name, fecha: fromDay(r.s) }); return; }
                 const trs = tramosDe(r.i), a = { id: r.i.id, nodo, nombre: r.i.name, edt: r.num, inicio: fromDay(r.s), fin: fromDay(r.e), dias: trs ? trs.reduce((n, t) => n + t.dur, 0) : r.dur, avance: r.pr,
                     critica: !!r.crit, holgura: sch.res[r.i.id]?.slack ?? 0 };   // ruta crítica y holgura (días hábiles), como en el Gantt
                 const ft = trs && trsDe(r.i.id); if (ft) a.tramos = ft;
@@ -312,7 +313,7 @@
             const subcontratos = subPackages().map(p => ({ id: p.n.id, po: p.d.po || '', nombre: p.n.name, nodo: p.n.id,
                 actividades: p.acts.length ? p.acts.map(a => a.id) : allNodes(p.n).flatMap(m => (nodePlans()[m.id] || []).filter(i => i.type === 'task').map(i => i.id)),
                 proveedor: p.d.award || '', estado: SUB_ST.includes(p.d.st) ? p.d.st : SUB_ST[0] }));
-            return { edtNodos, actividades, calendario: { noLaborables: dias(k.off), laborables: dias(k.on) }, lineasBase, subcontratos };
+            return { edtNodos, actividades, hitos, calendario: { noLaborables: dias(k.off), laborables: dias(k.on) }, lineasBase, subcontratos };
         }
         const planFileBase = scopeId => 'planificacion-' + (scopeId && globalNodes[scopeId] ? slugFile(globalNodes[scopeId].id) + '-' : '') + today();
         const slugFile = s => String(s || '').replace(/[^\w-]+/g, '_');
