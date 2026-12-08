@@ -46,6 +46,9 @@ export async function leerResumen(io, P) {
    anterior no las trae: tieneActividades() lo distingue de una PBS sin actividades. */
 export const tieneActividades = r => !!r && Array.isArray(r.actividades);
 export const actividades = r => tieneActividades(r) ? r.actividades : [];
+/* Hitos de la planificación (2.0.27): [{ id, nodo, nombre, fecha }]. Los de los nodos raíz son las revisiones del proyecto
+   (SRR, PDR, CDR…), que Roadmap enseña en su línea de tiempo. */
+export const hitos = r => Array.isArray(r?.hitos) ? r.hitos : [];
 /* Calendario laboral de la planificación ({ noLaborables: [aaaa-mm-dd], laborables: [aaaa-mm-dd] }; lunes a viernes salvo
    esos) y líneas base guardadas ([{ id, nombre, fecha, por, actividades: { [id]: { inicio, fin, tramos? } } }], sin hitos).
    Costes reparte en el tiempo con este calendario y fija su línea base de coste sobre una de estas líneas base. */

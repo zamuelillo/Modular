@@ -183,6 +183,13 @@ test('construirReales en los dos sentidos y solo con trazas activas', () => {
   assert.deepEqual(R.hitos['H-1'], [{ ref: 'cal:PR/el/X', nombre: 'X', total: 2, cerrados: 1, completo: false }]);
 });
 
+test('construirReales: revisiones del proyecto = hitos de los nodos raíz de Planificación, por fecha', () => {
+  const pbs = { formato: 'vertice-pbs-resumen', nodos: [{ id: 'R', padre: null, nombre: 'Raíz' }, { id: 'R-1', padre: 'R', nombre: 'Hijo' }],
+    hitos: [{ id: 'H2', nodo: 'R', nombre: 'CDR', fecha: '2027-03-01' }, { id: 'H1', nodo: 'R', nombre: 'PDR', fecha: '2026-11-01' }, { id: 'H9', nodo: 'R-1', nombre: 'Entrega', fecha: '2027-01-01' }, { id: 'H3', nodo: 'R', nombre: 'Sin fecha', fecha: '' }] };
+  assert.deepEqual(I.construirReales({ pbs }).revisiones, [{ id: 'H1', nombre: 'PDR', fecha: '2026-11-01' }, { id: 'H2', nombre: 'CDR', fecha: '2027-03-01' }]);
+  assert.equal(I.construirReales({ pbs: { formato: 'vertice-pbs-resumen', nodos: [] } }).revisiones, undefined, 'un resumen sin hitos no añade nada');
+});
+
 test('resumen ausente o de otro formato no rompe nada', () => {
   assert.deepEqual(I.construirReales({ enlaces: ENL, pbs: { formato: 'otro', nodos: PBS.nodos }, vv: null, cal: { formato: 'x' } }), { nodos: {}, ensayos: {}, hitos: {} });
   assert.deepEqual(I.construirReales({}), { nodos: {}, ensayos: {}, hitos: {} });

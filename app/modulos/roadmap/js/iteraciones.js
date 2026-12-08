@@ -185,6 +185,12 @@ export function evaluar(ds, ctx) {
 /* Trazas activas road:<id> ↔ plan:/vv:/cal: (en cualquier sentido) y los resúmenes públicos → datos reales por id de Roadmap. */
 export function construirReales({ enlaces = [], pbs = null, vv = null, cal = null, req = null } = {}) {
   const out = { nodos: {}, ensayos: {}, hitos: {} }, vistos = new Set(), add = (k, id, x) => { (out[k][id] ||= []).push(x); };
+  // Revisiones del proyecto: los hitos de los nodos raíz de Planificación (SRR, PDR, CDR…), para la línea de tiempo
+  if (pbs?.formato === 'vertice-pbs-resumen') {
+    const raices = new Set(lista(pbs.nodos).filter(n => !n.padre).map(n => String(n.id)));
+    const rv = lista(pbs.hitos).filter(h => raices.has(String(h.nodo)) && fechaValida(h.fecha)).map(h => ({ id: h.id, nombre: h.nombre || h.id, fecha: h.fecha })).sort((a, b) => a.fecha.localeCompare(b.fecha));
+    if (rv.length) out.revisiones = rv;
+  }
   // Requisitos: el enlazado y todo lo que cuelga de él; los rechazados y eliminados no cuentan
   const reqOk = req?.formato === 'vertice-requisitos-resumen', reqs = reqOk ? lista(req.requisitos) : [];
   if (reqOk) out.capacidades = {};

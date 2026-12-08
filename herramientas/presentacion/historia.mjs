@@ -160,6 +160,7 @@ const NORMATIVA = [
   ...['CE102', 'RE102'].map(r => ['MIL-STD-461G', r, 'el-ap', 'I-07']),
   ...['CE102', 'RE102'].map(r => ['MIL-STD-461G', r, 'el-ir', 'I-07'])];
 
+const laborable = f => { const x = new Date(f + 'T12:00:00Z'); while ([0, 6].includes(x.getUTCDay())) x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
 export function historia(fechaRef) {
   const d = n => dia(fechaRef, n);
   const crit = c => c && { nombre: c[0], unidad: c[1], dir: c[2], obj: c[3], acc: c[4], lim: c[5] };
@@ -198,17 +199,18 @@ export function historia(fechaRef) {
     partidas: Object.fromEntries(edt.map(t => [t.id, t.partida])), reales,
     subcontratos: [{ actividad: 'ATA-VUE-T1', proveedor: 'Centro de Ensayos en Vuelo del Noroeste', concepto: 'Campaña de ensayos en vuelo', importe: 48000, fecha: d(-45), descartado: 'Aeródromo Experimental de Levante' },
       { actividad: 'ATA-CAL-T1', proveedor: 'Laboratorio de Ensayos Ambientales', concepto: 'Ensayos ambientales y EMC', importe: 26500, fecha: d(-60), descartado: 'Instituto de Compatibilidad Electromagnética' }],
-    lineaBase: { nombre: 'LB-CDR', fecha: d(-30) } };
+    lineaBase: { nombre: 'LB-CDR', fecha: laborable(d(-30)) } };
   const roadmap = { familia: { id: 'VIG', nombre: 'Vigilancia y emergencias' },
     capacidades: [{ id: 'CAP-AUT', nombre: 'Autonomía de 90 minutos', requisitos: ['ATA-L0-001', 'ENE-L1-001'] },
       { id: 'CAP-DET', nombre: 'Detección temprana de focos', requisitos: ['ATA-L0-002', 'SEN-L1-001'] },
       { id: 'CAP-BVLOS', nombre: 'Operación más allá de la vista', requisitos: ['ATA-L0-003', 'ENL-L1-001'] },
       { id: 'CAP-NOC', nombre: 'Detección nocturna de focos', requisitos: [] }],
     decision: { id: 'DEC-01', nombre: 'Lanzar el desarrollo de ATALAYA-200', fecha: d(-180) },
-    hitos: [['SRR', -150], ['PDR', -90], ['CDR', -30], ['TRR', 45]].map(([id, n]) => ({ id, nombre: id, fecha: d(n) })) };
+    // Las revisiones caen en día laborable (Planificación lleva los hitos al siguiente laborable)
+    hitos: [['SRR', -150], ['PDR', -90], ['CDR', -30], ['TRR', 45]].map(([id, n]) => ({ id, nombre: id, fecha: laborable(d(n)) })) };
   return { fechaRef, proyecto: { codigo: CODIGO, nombre: NOMBRE },
     sistemas: SISTEMAS.map(([codigo, nombre, padre]) => ({ codigo, nombre, padre })),
     requisitos, pbs, edt, vv, calificacion: { programa: 'ATALAYA-200 · Calificación', elementos, requisitos: normativa }, roadmap, costes,
-    lineaBaseRequisitos: { nombre: 'LB-CDR', fecha: d(-30) },
+    lineaBaseRequisitos: { nombre: 'LB-CDR', fecha: laborable(d(-30)) },
     cambio: { requisito: ESTRELLA, fecha: d(-20), texto: 'The battery pack shall deliver a usable energy of ≥ 1.6 kWh.', criterio: { obj: 1600, acc: 1550, lim: 1500 }, motivo: 'NC-01: el vuelo de autonomía se quedó en 82 min' } };
 }

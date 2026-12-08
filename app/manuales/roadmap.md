@@ -36,7 +36,7 @@ Roadmap es la estrategia de la cartera: qué familias de producto comparten qué
 - **Infraestructura**: el calendario de medios de ensayo y sus cuellos de botella.
 - **Decisiones**: cada PNR, su ruta activa, las alternativas y si están en riesgo o forzadas.
 - **Capacidades**: el efecto de las rutas elegidas en los objetivos operativos.
-- **Roadmap**: los incrementos de cada familia en el tiempo.
+- **Roadmap**: los incrementos de cada familia en el tiempo. Con **Hitos del motor** se ven además el TRL estimado de cada nodo, los PNR, el fin de las infraestructuras y, en Vértice, las revisiones del proyecto (SRR, PDR, CDR…): los hitos de los nodos raíz de Planificación, en solo lectura (se cambian en Planificación).
 - **Iteraciones**: si cada hito entra en su fecha, con sus causas, y las decisiones de iteración.
 - **Grafos**: la cadena de impacto de un nodo o de una familia.
 - **Datos**: las tablas del escenario, para editarlas a mano o cargarlas por CSV o JSON.

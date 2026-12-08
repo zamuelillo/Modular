@@ -830,7 +830,9 @@ function vRoadmap(){
   const der=x=>{if(!ui.rder)return[];const o=[];
     x.lines.filter(l=>l.gap>0&&!l.d.cotsEf).forEach(l=>{const d=D.add(m.hoy,Math.ceil(l.gap*MPT));o.push({d,k:'trl',tone:l.trlRiesgo?'warn':'info',t:`${l.n.codigo||l.n.id} alcanza TRL ${x.f.trlRequerido} (${D.fmt(d)})${l.trlRiesgo?': después del IOC':''}`});});
     x.decs.forEach(o2=>o.push({d:o2.dec.pnr,k:'pnr',tone:DECST[o2.estado][1],t:`PNR ${o2.dec.id} ${o2.dec.nombre} (${D.fmt(o2.dec.pnr)}) · ${DECST[o2.estado][0]}`}));
-    [...m.I.values()].filter(i=>(i.iocFamilias||[]).includes(x.f.id)).forEach(i=>o.push({d:i.fin,k:'inf',tone:i.retrasoMeses>0?'warn':'mute',t:`Fin ${i.id} ${i.nombre} (${D.fmt(i.fin)})`}));return o;};
+    [...m.I.values()].filter(i=>(i.iocFamilias||[]).includes(x.f.id)).forEach(i=>o.push({d:i.fin,k:'inf',tone:i.retrasoMeses>0?'warn':'mute',t:`Fin ${i.id} ${i.nombre} (${D.fmt(i.fin)})`}));
+    // revisiones del proyecto (hitos de los nodos raíz de Planificación, en Vértice)
+    (((window.ROADMAP||{}).reales||{}).revisiones||[]).forEach(h=>o.push({d:h.fecha,k:'rev',tone:'info',n:h.nombre,t:`Revisión ${h.nombre} (${D.fmt(h.fecha)}) · Planificación`}));return o;};
   const dates=[m.hoy,...F.flatMap(x=>[x.f.iocBase,x.ioc,...incOf(x.f.id).flatMap(z=>[z.fecha,z.proj]),...der(x).map(z=>z.d)])].sort();
   const a=D.add(dates[0].slice(0,5)+'01-01',0),b=D.add(dates[dates.length-1].slice(0,8)+'01',8);
   const L=178,W=1000,R=16,span=D.diff(a,b),X=d=>L+D.diff(a,d)/span*(W-L-R),LH=92,T=30,H=T+F.length*LH+8;
@@ -854,7 +856,7 @@ function vRoadmap(){
       g.push(`<g><path d="M${X(x.ioc)} ${mid-7}l7 7-7 7-7-7z" style="fill:${TV[t]};stroke:${TV[t]}"/><text x="${X(x.ioc)}" y="${mid-12}" font-size="9.5" text-anchor="middle" style="fill:var(--fg)">IOC</text><title>IOC ${D.fmt(x.ioc)}${x.iocD?` (${fmtSign(x.iocD)} m)`:''}</title></g>`);}
     // derivados
     der(x).forEach(z=>{const xx=X(z.d),yy=y0+LH-12,c=TV[z.tone];
-      const shp=z.k==='trl'?`<path d="M${xx} ${yy-5}l5 9h-10z" style="fill:${c}"/>`:z.k==='pnr'?`<path d="M${xx} ${yy-5}l5 5-5 5-5-5z" style="fill:var(--panel);stroke:${c}" stroke-width="1.5"/>`:`<rect x="${xx-4}" y="${yy-4}" width="8" height="8" style="fill:var(--panel);stroke:${c}" stroke-width="1.5"/>`;
+      const shp=z.k==='rev'?`<path d="M${xx} ${yy+6}V${yy-7}h8l-2.5 3 2.5 3h-8" style="fill:var(--panel);stroke:${c}" stroke-width="1.5"/><text x="${xx+10}" y="${yy-1}" font-size="9.5" style="fill:var(--fg)">${esc(trunc(z.n,10))}</text>`:z.k==='trl'?`<path d="M${xx} ${yy-5}l5 9h-10z" style="fill:${c}"/>`:z.k==='pnr'?`<path d="M${xx} ${yy-5}l5 5-5 5-5-5z" style="fill:var(--panel);stroke:${c}" stroke-width="1.5"/>`:`<rect x="${xx-4}" y="${yy-4}" width="8" height="8" style="fill:var(--panel);stroke:${c}" stroke-width="1.5"/>`;
       g.push(`<g>${shp}<title>${esc(z.t)}</title></g>`);});
     // hitos
     list.forEach((z,i)=>{const[,tn]=INCST[z.estado],xp=X(z.proj),sel=ui.rinc===z.id,up=i%2===0;
@@ -874,7 +876,7 @@ function vRoadmap(){
     <span><svg width="20" height="20" viewBox="-10 -10 20 20">${incMarker('IOC',0,0,'info')}</svg> IOC / FOC</span>
     <span><svg width="18" height="18" viewBox="-9 -9 18 18">${incMarker('bloque',0,0,'mute',true)}</svg> fecha del plan</span>
     ${Object.values(INCST).map(([l,t])=>`<span class="${t}">● ${l}</span>`).join('')}
-    ${ui.rder?'<span>▲ nodo alcanza el TRL requerido · ◇ PNR de decisión · □ fin de infraestructura crítica</span>':''}</div>`;
+    ${ui.rder?'<span>▲ nodo alcanza el TRL requerido · ◇ PNR de decisión · □ fin de infraestructura crítica · ⚑ revisión del proyecto (Planificación)</span>':''}</div>`;
   return top+`<section class="panel"><div class="scroll">${svg}</div>${leg}</section>`+roadDetail(F);
 }
 function roadDetail(F){
@@ -1354,7 +1356,7 @@ function helpBody(){
       <li><b>Fecha proyectada</b> de un incremento: si su fecha del plan es igual o posterior al IOC base de la familia, se desplaza lo mismo que el IOC proyectado; si es anterior, se desplaza el mayor retraso de sus nodos en fallo.</li>
       <li>Estado: ${pill('Bloqueado','crit')} si integra un nodo en fallo que la familia consume en sinergia; ${pill('En riesgo','warn')} si alguna de sus capacidades está bajo umbral o un nodo está en riesgo; ${pill('Retrasado','warn')} si se desplaza; ${pill('Entregado','ok')} si su fecha proyectada ya pasó; ${pill('Planificado','info')} en otro caso.</li>
       <li>La banda de cada familia empieza en su primer hito y su grosor crece con las capacidades acumuladas en servicio.</li>
-      <li>Hitos del motor: fecha estimada en que cada nodo alcanza el TRL requerido (hoy + niveles que faltan × ${MPT} meses), PNR de sus decisiones y fin de sus infraestructuras críticas.</li>
+      <li>Hitos del motor: fecha estimada en que cada nodo alcanza el TRL requerido (hoy + niveles que faltan × ${MPT} meses), PNR de sus decisiones, fin de sus infraestructuras críticas y, en Vértice, las revisiones del proyecto (hitos de los nodos raíz de Planificación).</li>
     </ul>
     <h3 class="sec">Vista ejecutiva</h3>
     <ul class="ul">
