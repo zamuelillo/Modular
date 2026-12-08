@@ -1,6 +1,6 @@
 [package]
 name = "vertice"
-version = "2.0.27"
+version = "2.0.28"
 description = "Vértice · Trazabilidad V&V"
 edition = "2021"
 
