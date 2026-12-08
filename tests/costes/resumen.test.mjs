@@ -38,3 +38,10 @@ test('resumen: leerResumen', async () => {
   await io.escribir(rutaResumen('red/X'), JSON.stringify(hacer({})));
   assert.equal((await leerResumen(io, 'red/X')).bac, 770);
 });
+
+test('resumen: apunta la versión del resumen de Planificación que usó (fuentes), también reservado', () => {
+  const e = construirEdt(RES), t = bac(e, PART, TAR);
+  assert.deepEqual(resumenCostes(e, t, {}, { fuentePlan: '2026-12-01T10:00:00.000Z' }).fuentes, { planificacion: '2026-12-01T10:00:00.000Z' });
+  assert.deepEqual(resumenCostes(e, t, { cifrado: true }, { fuentePlan: 'X' }).fuentes, { planificacion: 'X' });
+  assert.deepEqual(resumenCostes(e, t, {}).fuentes, { planificacion: null });
+});

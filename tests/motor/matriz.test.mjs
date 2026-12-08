@@ -104,3 +104,9 @@ test('resumen de Requisitos: todos los requisitos con su verificación; se escri
   assert.equal(await RQP.escribirResumen(io, P, r), false, 'igual: no se reescribe');
   assert.equal((await RQP.leerResumen(io, P)).generado, g);
 });
+
+test('resumen de Requisitos: apunta la versión del resumen de V&V que usó (fuentes)', () => {
+  const x = doc();
+  assert.deepEqual(RQP.resumenRequisitos(x.d, { ...enl(x), resumenVV: { ...enl(x).resumenVV, generado: '2026-12-01T10:00:00.000Z' } }).fuentes, { vv: '2026-12-01T10:00:00.000Z' });
+  assert.deepEqual(RQP.resumenRequisitos(x.d, {}).fuentes, { vv: null });
+});

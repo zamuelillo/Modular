@@ -8,6 +8,7 @@ import * as MOD from './modulos.js';
 import { volverSeguro } from './util.js';
 import { grafo, impacto, sinConectar, REGLAS, tieneFicha } from './conexiones.js';
 import { datosTrazas } from './interfaz/trazas.js';
+import { datosSinRecoger } from './pendientes.js';
 import { abrirBuscador } from './interfaz/buscador.js';
 
 const $ = s => document.querySelector(s);
@@ -33,6 +34,7 @@ async function cargar() {
   const ocultos = MOD.modulo('costes') && PR.accesoModulo(R, ident.cuenta, 'costes') === 'no' ? ['costes'] : [];
   const d = await datosTrazas(X.io, X.P, true);
   X.G = grafo(d.enlaces || [], d.objetos || new Map(), { ocultos });
+  X.sinRecoger = await datosSinRecoger(X.io, X.P, { ocultos }).catch(() => []);
   const q = new URLSearchParams(location.search), ref = q.get('ref');
   if (ref && MOD.leerRef(ref)) X.origen = ref;
   if (q.get('ver') === 'sueltos') X.pestana = 'sueltos';
@@ -41,6 +43,7 @@ async function cargar() {
 
 function esqueleto() {
   $('#main').innerHTML = `
+    <div class="note warn" id="sin-recoger" role="status" ${X.sinRecoger?.length ? '' : 'hidden'}>${(X.sinRecoger || []).map(x => `<p style="margin:0">${esc(x.texto)}</p>`).join('')}</div>
     <div class="cx-tabs" role="tablist">
       <button type="button" role="tab" id="tab-impacto" aria-controls="p-impacto">Impacto de un cambio</button>
       <button type="button" role="tab" id="tab-sueltos" aria-controls="p-sueltos">Sin conectar</button>

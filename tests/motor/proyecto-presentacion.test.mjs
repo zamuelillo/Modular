@@ -7,10 +7,11 @@ import * as MOD from '../../app/motor/modulos.js';
 import { IoSimulado, KvMemoria } from '../../app/motor/almacen/io.js';
 import { leerEnlaces } from '../../app/motor/enlaces.js';
 import { grafo, impacto, sinConectar } from '../../app/motor/conexiones.js';
-import { leerResumen as resumenPlan, actividades } from '../../app/modulos/planificacion/js/publico.js';
+import { datosSinRecoger } from '../../app/motor/pendientes.js';
+import { leerResumen as resumenPlan, actividades, hitos as hitosPlan } from '../../app/modulos/planificacion/js/publico.js';
 import { leer as leerCostes } from '../../app/modulos/costes/js/publico.js';
 import { SUELTOS_PREVISTOS } from '../../herramientas/presentacion/excepciones.mjs';
-import { ESTRELLA } from '../../herramientas/presentacion/historia.mjs';
+import { ESTRELLA, historia } from '../../herramientas/presentacion/historia.mjs';
 
 globalThis.location = globalThis.location || { search: '' };
 const FICHERO = new URL('../../app/demo/ATALAYA-200.vertice', import.meta.url), P = 'demo/ATALAYA-200', ana = PR.DEMO_USUARIOS[0];
@@ -62,4 +63,15 @@ test('la línea base de coste cuadra con la de Planificación publicada y los su
   assert.equal(res.subcontratos.length, 2);
   const k = compromisosA(res.subcontratos, d.compromisos, d.reales, d.tarifas, '2999-12-31');
   assert.deepEqual(Object.fromEntries(Object.entries(k.avisos).map(([n, l]) => [n, l.length])), { sinComprometer: 0, poDesconocido: 0, fueraDePaquete: 0, huerfanos: 0, facturadoSinFinalizar: 0, finalizadoSinFacturado: 0 });
+});
+
+test('Planificación publica las revisiones del proyecto (SRR, PDR, CDR, TRR) con sus fechas, que Roadmap muestra', async () => {
+  const { io, paq } = await cargar(), F = JSON.parse(paq.ficheros.find(f => f.ruta === 'proyecto.json').texto).presentacion.fechaRef;
+  const r = await resumenPlan(io, P), raiz = r.nodos.find(n => !n.padre).id;
+  assert.deepEqual(hitosPlan(r).filter(h => h.nodo === raiz).map(h => [h.nombre, h.fecha]), historia(F).roadmap.hitos.map(h => [h.nombre, h.fecha]));
+});
+
+test('el paquete asentado está al día: ningún módulo tiene datos de otro sin recoger', async () => {
+  const { io } = await cargar();
+  assert.deepEqual(await datosSinRecoger(io, P), []);
 });

@@ -93,3 +93,17 @@ test('volver a UAV-X1 por recientes la deja intacta', { timeout: 120000 }, async
   assert.equal(despues.inf.codigo, antes.codigo); assert.deepEqual(despues.inf.modulos, antes.modulos);
   await page.cerrar();
 });
+
+test('Inicio y Conexiones avisan cuando V&V publicó después de lo que recogió Requisitos', { timeout: 120000 }, async () => {
+  const page = await pagina(E);
+  await cargar(page);
+  assert.equal(await page.locator('#sin-recoger').isHidden(), true, 'el proyecto asentado está al día');
+  await page.evaluate(async P => { const PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), l = await io.leer(P + '/vv/resumen.json');
+    await io.escribir(P + '/vv/resumen.json', JSON.stringify({ ...JSON.parse(l.texto), generado: '2099-01-01T00:00:00.000Z' })); }, P);
+  for (const r of ['inicio.html?elegir', 'conexiones.html']) {
+    await page.ir(r, 3000);
+    assert.match(await page.locator('#sin-recoger').innerText(), /Requisitos aún no ha recogido los últimos datos de V&V/, r);
+  }
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

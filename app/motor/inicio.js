@@ -9,6 +9,7 @@ import * as DG from './diagnostico.js';
 import * as MOD from './modulos.js';
 import { contar } from './buzon.js';
 import { icono } from './interfaz/iconos.js';
+import { datosSinRecoger } from './pendientes.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const X = { io: null, ident: null, P: '', R: null, inf: null };
@@ -60,7 +61,15 @@ async function iniciar() {
   X.inf = X.P ? await PR.infoProyecto(X.io, X.P) : null; X.R = X.inf?.registro || null;
   // El proyecto activo, el primero de los recientes y con su nombre y código
   if (X.P && X.inf) { const r0 = (await PR.recientes(X.io))[0]; if (!r0 || !PR.mismaCarpeta(r0.carpeta, X.P) || r0.nombre !== (X.inf.nombre || '') || r0.codigo !== (X.inf.codigo || '')) await PR.fijarProyecto(X.io, X.P, { nombre: X.inf.nombre || '', codigo: X.inf.codigo || '' }); }
-  await pintarProyecto(); await pintarSesion(); await pintarAjustesMotor();
+  await pintarProyecto(); await pintarSesion(); await pintarAjustesMotor(); await pintarSinRecoger();
+}
+/* Datos de otro módulo que un módulo aún no ha recogido (motor/pendientes.js): solo se avisa. Sin nombrar los módulos a los
+   que el usuario no tiene acceso. */
+async function pintarSinRecoger() {
+  const el = $('#sin-recoger'); if (!X.P || !X.inf?.almacen) { el.hidden = true; return; }
+  const ocultos = MOD.modulos().filter(m => PR.accesoModulo(X.R, X.ident.cuenta, m.id) === 'no').map(m => m.id);
+  const xs = await datosSinRecoger(X.io, X.P, { ocultos }).catch(() => []);
+  el.innerHTML = xs.map(x => `<p>${esc(x.texto)}</p>`).join(''); el.hidden = !xs.length;
 }
 /* Ajustes del motor (usuarios y roles, proveedores y socios…): un botón pequeño por ajuste con su panel lateral. */
 async function pintarAjustesMotor() {

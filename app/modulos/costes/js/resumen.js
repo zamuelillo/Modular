@@ -8,8 +8,9 @@
    Sin dependencias del DOM. */
 export const FORMATO_RESUMEN = 'vertice-costes-resumen';
 
-export function resumenCostes(edt, totales, ajustes = {}) {
-  const base = { formato: FORMATO_RESUMEN, version: 1, moneda: ajustes.moneda || 'EUR', cierre: ajustes.cierre || 'mensual' };
+export function resumenCostes(edt, totales, ajustes = {}, { fuentePlan = null } = {}) {
+  // fuentes: la versión del resumen de Planificación sobre la que se calculó (el motor avisa si Planificación publica otra después)
+  const base = { formato: FORMATO_RESUMEN, version: 1, moneda: ajustes.moneda || 'EUR', cierre: ajustes.cierre || 'mensual', fuentes: { planificacion: fuentePlan || null } };
   if (ajustes.cifrado && !ajustes.resumenDireccion) return { ...base, estado: 'reservado', indicadores: null };
   const nodo = n => { const t = totales.porNodo.get(n.id) || { bac: 0, incompleto: false }; return { id: n.id, edt: n.edt, nombre: n.nombre, tipo: n.tipo, bac: t.bac, incompleto: t.incompleto }; };
   return { ...base, estado: edt.estado, bac: totales.total, incompleto: totales.incompleto, huerfano: totales.huerfano,

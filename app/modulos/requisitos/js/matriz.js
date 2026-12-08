@@ -119,5 +119,6 @@ export function resumenRequisitos(doc, { enlaces = [], resumenVV = null, baselin
     ref: 'req:' + r.id, uid: r.uid, id: r.id, titulo: r.titulo, estado: r.estado, rev: r.rev, padre: doc.requisitos[r.padre]?.id || null,
     revBaseline: bl ? bl[r.uid] ?? null : null, verificado: V[r.uid].verificado, fallido: V[r.uid].fallido,
     planes: V[r.uid].planes.map(p => ({ uid: p.plan.uid, estado: p.estado, origen: p.origen })) }));
-  return { formato: FORMATO_RESUMEN, revision: doc.revision, baseline: bl ? baseline.id : null, requisitos };
+  // fuentes: la versión del resumen de V&V con la que se calculó la verificación (el motor avisa si V&V publica otra después)
+  return { formato: FORMATO_RESUMEN, revision: doc.revision, baseline: bl ? baseline.id : null, requisitos, fuentes: { vv: resumenVV?.generado || null } };
 }

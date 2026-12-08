@@ -79,6 +79,8 @@ Cada módulo muestra en su cabecera el estado: sincronizado, guardando, con camb
 
 Los módulos leen lo de los demás (trazas, mensajes y resúmenes) cada pocos segundos. Cada lectura falla por separado: si un fichero está a medio sincronizar, el resto sigue llegando y se reintenta, esperando un poco más tras cada error. Si algo no se sincroniza, **Diagnóstico de sincronización** (en la pantalla inicial) muestra de cuándo es lo publicado por cada módulo, las peticiones sin atender con su antigüedad, los conflictos de datos de los últimos 30 días por módulo y las copias en conflicto que haya creado OneDrive, con un texto para enviar a soporte.
 
+Algunos módulos calculan parte de lo que enseñan con lo que publica otro: Requisitos, el estado de verificación con lo de V&V, y Costes, su presupuesto por paquete con la EDT de Planificación. Ese cálculo se rehace cuando abre el módulo alguien con rol en él. Mientras tanto, la pantalla inicial y Conexiones avisan («Requisitos aún no ha recogido los últimos datos de V&V…»), porque lo que muestran de ese módulo puede no estar al día. El aviso no nombra módulos a los que el usuario no tiene acceso.
+
 ## 3. Instalación y primer uso
 
 Para empezar hacen falta tres cosas: una biblioteca compartida, la app instalada en cada equipo y un proyecto creado por quien vaya a ser su superusuario.
