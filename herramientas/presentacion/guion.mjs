@@ -31,6 +31,7 @@ export const GUION = [
       await page.ir('modulos/roadmap/index.html?ir=road:CAP-AUT', 6000); await recorrer(page);
       await page.ir('modulos/roadmap/index.html?ir=road:DEC-BAT', 6000); await recorrer(page, null, 2);
       await page.ir('modulos/roadmap/index.html?ir=road:INC-DEM', 6000); await recorrer(page, null, 2);
+      await pulsar(page, '#tabs [data-v="roadmap"]', 7000);   // la línea de tiempo, con las revisiones de Planificación
     } },
   { id: '2-requisitos', titulo: 'Requisitos', mensaje: 'Cada capacidad se convierte en requisitos verificables, con línea base y control de cambios',
     datos: H => [`${H.requisitos.length} requisitos L0, L1 y L2, con su método de verificación`, `Línea base ${H.lineaBaseRequisitos.nombre} aprobada el ${fecha(H.lineaBaseRequisitos.fecha)}`, `Cambio en ${H.cambio.requisito} tras el vuelo fallido: sus trazas quedan por revisar`],
