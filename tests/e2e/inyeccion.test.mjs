@@ -9,6 +9,7 @@ let E; before(async () => { E = await arrancar(); }); after(async () => { await 
 // Si se ejecuta, anota window.__xss; si se interpreta como HTML, deja un elemento [data-xss]
 const X = n => `${n} <img src=x data-xss onerror="window.__xss=(window.__xss||[]).concat('${n}')"> "><svg data-xss onload="window.__xss=['${n}']"></svg> '<b data-xss>${n}</b>`;
 const C = Object.fromEntries(['ficha', 'usuario', 'asunto', 'texto', 'autor', 'motivo', 'req-titulo', 'vv-actividad', 'vv-nc', 'pbs-nodo', 'pbs-tarea', 'cal-programa', 'cal-elemento', 'cal-evidencia'].map(n => [n, X(n)]));
+const seVe = async (page, n, donde) => assert.ok(await page.evaluate(n => document.body.innerText.includes(n + ' <img src=x data-xss'), n), `${n} no se ve como texto en ${donde}`);
 async function limpio(page, donde) {
   const r = await page.evaluate(() => ({ x: window.__xss || null, el: document.querySelectorAll('[data-xss]').length }));
   assert.deepEqual(r, { x: null, el: 0 }, `inyección interpretada en ${donde}: ${JSON.stringify(r)}`);
@@ -67,6 +68,45 @@ test('ningún texto de la carpeta compartida se interpreta como HTML (cuatro mó
   // Las cargas siguen ahí como texto: se ven, pero escapadas
   const visibles = await page.evaluate(() => document.body.innerText.includes('<img src=x data-xss'));
   assert.ok(visibles, 'la carga se muestra como texto');
+  assert.deepEqual(erroresReales(page).filter(e => !/x:1|\/x\b|Failed to load resource/.test(e)), []);
+  await page.cerrar();
+});
+
+test('tampoco en Costes, Roadmap, proveedores y Conexiones de sus objetos', { timeout: 300000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 4000); await page.waitForTimeout(2500);   // Planificación publica su resumen (actividades)
+  await page.modulo(5, 5000);                                     // Roadmap siembra su escenario
+  await page.ir('modulos/costes/index.html', 5000);               // Costes siembra su documento
+  const Y = Object.fromEntries(['cos-tasa', 'cos-concepto', 'rm-familia', 'rm-capacidad', 'rm-corto', 'rm-hito', 'rm-infra', 'prov', 'prov-area'].map(n => [n, X(n)]));
+  const refs = await page.evaluate(async Y => {
+    const PR = await import('/motor/proyecto.js'), CO = await import('/modulos/costes/js/publico.js'), RM = await import('/modulos/roadmap/js/publico.js'), PV = await import('/motor/proveedores.js');
+    const io = await PR.abrirIo(PR.identidadDemo()), P = PR.CARPETA_DEMO, [ana] = PR.DEMO_USUARIOS;
+    let act = null;
+    await CO.guardar(io, P, ana, d => { d.tarifas[0].nombre = Y['cos-tasa'];
+      const [id, ls] = Object.entries(d.partidas).find(([, ls]) => Array.isArray(ls) && ls.length) || []; if (ls) { act = id; ls[0].concepto = Y['cos-concepto']; } });
+    let fam = null, cap = null;
+    await RM.guardar(io, P, ana, d => { const e = d.escenario; e.familias[0].nombre = Y['rm-familia']; e.capacidades[0].nombre = Y['rm-capacidad']; e.capacidades[0].corto = Y['rm-corto'];
+      e.incrementos[0].nombre = Y['rm-hito']; if (e.infraestructuras?.[0]) e.infraestructuras[0].nombre = Y['rm-infra']; fam = e.familias[0].id; cap = e.capacidades[0].id; });
+    await PV.guardarProveedores(io, P, ana, [...(await PV.leerProveedores(io, P))?.lista || [], { nombre: Y.prov, tipo: 'socio', area: Y['prov-area'] }]);
+    return { act, fam, cap };
+  }, Y);
+  assert.ok(refs.act && refs.fam && refs.cap, 'cargas escritas: ' + JSON.stringify(refs));
+
+  await page.ir('modulos/costes/index.html', 5000);
+  for (const v of ['resumen', 'presupuesto', 'reales', 'subcontratos', 'tarifas', 'ajustes']) { const b = page.locator(`[data-vista="${v}"]`); if (await b.count()) { await b.first().click(); await page.waitForTimeout(900); await limpio(page, 'Costes · ' + v); if (v === 'tarifas') await seVe(page, 'cos-tasa', 'Costes · tasas'); } }
+  const abrir = page.locator(`tr.act[data-act="${refs.act}"] [data-abrir]`);
+  if (await abrir.count()) { await page.click('[data-vista="presupuesto"]'); await page.waitForTimeout(600); await abrir.first().click(); await page.waitForTimeout(800); await limpio(page, 'Costes · líneas de una actividad'); await page.keyboard.press('Escape'); }
+  await page.ir('modulos/roadmap/index.html', 6000);
+  for (const v of ['cartera', 'roadmap', 'capacidades', 'decisiones', 'sinergias', 'grafos', 'calendario', 'iteraciones', 'datos']) {
+    await page.evaluate(v => { location.hash = '#' + v; }, v); await page.waitForTimeout(900); await limpio(page, 'Roadmap · ' + v); if (v === 'roadmap') await seVe(page, 'rm-hito', 'Roadmap · roadmap'); if (v === 'decisiones') await seVe(page, 'rm-familia', 'Roadmap · decisiones'); }
+  await page.ir('inicio.html?elegir&usuario=' + encodeURIComponent('DEMO\\ana'), 2500);
+  await page.click('button.ajb[data-ajuste=proveedores]'); await page.waitForTimeout(800); await limpio(page, 'Proveedores y socios'); await seVe(page, 'prov', 'Proveedores y socios');
+  await page.keyboard.press('Escape');
+  for (const r of ['road:' + refs.fam, 'road:' + refs.cap, 'cos:' + refs.act]) {
+    await page.ir('conexiones.html?ref=' + encodeURIComponent(r), 4000); await limpio(page, 'Conexiones · ' + r); if (r.startsWith('road:F') || r === 'road:' + refs.fam) await seVe(page, 'rm-familia', 'Conexiones · ' + r);
+    await page.click('#tab-sueltos'); await page.waitForTimeout(400); await limpio(page, 'Conexiones · sin conectar · ' + r);
+  }
+  await page.ir('conexiones.html', 4000); await page.keyboard.press('Control+k'); await page.waitForTimeout(300); await page.keyboard.type('rm-'); await page.waitForTimeout(600); await limpio(page, 'Conexiones · buscador');
   assert.deepEqual(erroresReales(page).filter(e => !/x:1|\/x\b|Failed to load resource/.test(e)), []);
   await page.cerrar();
 });

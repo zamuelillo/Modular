@@ -2,6 +2,14 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Seguridad: paquetes | Al importar un paquete `.vertice` se rechaza entero si alguna ruta sale de la carpeta del proyecto (`..`, rutas absolutas, unidades, barras invertidas o caracteres de control): no se escribe nada. |
+| Seguridad: adjuntos | Un adjunto de V&V no abre ejecutables (`.exe`, `.bat`, `.ps1`, `.sh`, `.app`, `.js`…) ni rutas fuera de la carpeta del proyecto; los enlaces que no son web (`file:`, rutas de red o locales) piden confirmación antes de abrirse. |
+| Seguridad: CSV | Todas las exportaciones CSV (usuarios, proveedores, Conexiones, Requisitos, V&V, Planificación, Calificación, Roadmap, Costes) neutralizan las celdas que empiezan por `=`, `+`, `-`, `@`, tabulador o retorno con un apóstrofo, para que la hoja de cálculo no las ejecute como fórmulas; al importar se quita ese apóstrofo. Los números negativos no cambian. |
+| Seguridad: cifrado | Las claves de V&V y el fichero cifrado de Costes solo aceptan entre 100 000 y 10 000 000 iteraciones de PBKDF2: un fichero manipulado no puede bloquear el equipo ni debilitar la derivación. |
+| Pruebas | La prueba de inyección de HTML cubre también Costes, Roadmap, proveedores y socios y Conexiones de sus objetos. Pruebas nuevas de rutas, adjuntos, CSV e iteraciones. |
+
 ## 2.0.28 · 8 de diciembre de 2026
 
 | Tema | Cambio |

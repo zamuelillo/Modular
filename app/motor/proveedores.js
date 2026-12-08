@@ -4,6 +4,7 @@
    revisión, bloqueo e historial, como la ficha del proyecto.
    Sin dependencias del DOM.
    ===================================================================== */
+import { celdaCsv, celdaLeida } from './seguridad.js';
 import * as M from './util.js';
 import * as MOD from './modulos.js';
 import { escribirDirecto } from './almacen/directo.js';
@@ -61,7 +62,7 @@ export function fusionarProveedores(lista, entrantes, { modo = 'añadir' } = {})
 export const resolverProveedor = (lista, id) => (lista || []).find(p => p.id === id) || null;
 
 // ---------------------------------------------------------------- CSV
-const q = v => { v = String(v ?? ''); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+const q = v => celdaCsv(v);
 export const proveedoresACsv = lista => '﻿' + [['Nombre', 'Tipo', 'Área', 'Contacto'], ...lista.filter(p => p.activo !== false).map(p => [p.nombre, TIPOS_PROVEEDOR[p.tipo] || p.tipo, p.area, p.contacto])].map(r => r.map(q).join(';')).join('\r\n');
 
 function filas(texto) {
@@ -80,7 +81,7 @@ function filas(texto) {
 export function leerCsvProveedores(texto) {
   const fs = filas(texto); if (!fs.length) return [];
   const cab = fs[0].map(sinTildes), nuevo = cab[0] === 'nombre' && cab.includes('tipo'), conCab = nuevo || ['name', 'nombre', 'proveedor'].includes(cab[0]);
-  return (conCab ? fs.slice(1) : fs).map(f => f.map(x => x.trim())).filter(f => f[0]).map(f => nuevo
+  return (conCab ? fs.slice(1) : fs).map(f => f.map(x => celdaLeida(x.trim()))).filter(f => f[0]).map(f => nuevo
     ? { nombre: f[0], tipo: /^(socio|partner)$/.test(sinTildes(f[1])) ? 'socio' : 'proveedor', area: f[2] || '', contacto: f.slice(3).join(' ').trim() }
     : { nombre: f[0], tipo: 'proveedor', area: f[1] || '', contacto: f.slice(2).join(' ').trim() });
 }

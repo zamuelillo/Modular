@@ -58,3 +58,25 @@ test('un sobre de V&V alterado en el paquete se detecta', async () => {
   const f = paq.ficheros.find(x => x.ruta === 'vv/vertice/proyectos/p1/ensayos/ACT-12.json'); f.texto = f.texto.replace('resistencia', 'otra cosa');
   const c = await PR.comprobarPaquete(paq); assert.equal(c.ok, false); assert.match(c.problemas.join(' '), /ACT-12\.json/);
 });
+
+/* Seguridad: un paquete no puede escribir fuera de la carpeta del proyecto (los hashes los calcula quien lo fabrica). */
+test('rutaSegura: solo rutas relativas dentro de la carpeta', () => {
+  for (const r of ['usuarios/usuarios.json', 'vv/vertice/proyectos/p1.json', 'proyecto.json', 'a.b/c-d_e.json']) assert.equal(PR.rutaSegura(r), true, r);
+  for (const r of ['../x.json', 'vv/../../x.json', 'vv/..', '/etc/passwd', '\\\\servidor\\x', 'C:/Windows/x', 'c:x', 'vv\\..\\x', 'vv//x', '', './x', 'vv/./x', 'x\u0000.json', null, 42])
+    assert.equal(PR.rutaSegura(r), false, String(r));
+});
+test('importar: un paquete con una ruta que sale de la carpeta se rechaza y no escribe nada', async () => {
+  const { io } = await proyecto();
+  const paq = await PR.exportarPaquete(io, P, ana);
+  const malo = { ruta: '../../fuera/x.json', texto: '{}' };
+  malo.sha256 = await (await import('../../app/motor/util.js')).sha256(malo.texto);
+  paq.ficheros.push(malo);
+  const M = await import('../../app/motor/util.js');
+  paq.hash = await M.sha256(M.canon(paq.ficheros.map(f => [f.ruta, f.sha256])));
+  const c = await PR.comprobarPaquete(paq);
+  assert.equal(c.ok, false); assert.ok(c.problemas.some(p => p.includes('../../fuera/x.json')), c.problemas.join('; '));
+  const io2 = new IoSimulado(new KvMemoria());
+  await assert.rejects(PR.importarPaquete(io2, 'red/OTRO', ana, paq), /ruta/);
+  assert.equal(await io2.leer('fuera/x.json'), null);
+  assert.equal(await io2.leer('red/OTRO/usuarios/usuarios.json'), null, 'no escribe nada');
+});

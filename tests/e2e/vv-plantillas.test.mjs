@@ -78,6 +78,14 @@ test('V&V: criterio cualitativo (cumple / no cumple) y adjuntos de actividad y e
     const dl = page.waitForEvent('download', { timeout: 10000 });
     await page.click(`.adjuntos[data-adj="ej:${eid}"] [data-accion^="adjAbrir("]`);
     assert.equal((await dl).suggestedFilename(), 'telemetria.log');
+    // Seguridad: un adjunto manipulado en la carpeta compartida (ruta fuera de la carpeta o un programa) no se abre
+    for (const [ruta, nombre] of [['../../fuera/telemetria.log', 'telemetria.log'], [a.ruta, 'setup.exe']]) {
+      await V(page, `const x = V.S.ejecuciones.find(e => e.id === a[0]).adjuntos[0]; x.ruta = a[1]; x.nombre = a[2];`, [eid, ruta, nombre]);
+      let bajado = false; const onDl = () => { bajado = true; }; page.on('download', onDl);
+      await V(page, `await V.adjAbrir('ej', a, 0)`, eid); await page.waitForTimeout(600); page.off('download', onDl);
+      assert.equal(bajado, false, 'no se abre ' + ruta + ' · ' + nombre);
+      assert.match(await page.locator('#toast').innerText(), /carpeta del proyecto|programas ni guiones/);
+    }
   }
   await page.evaluate(() => { window.__autoConfirm = true; });
   await V(page, `await V.adjQuitar('act', a, 0)`, tid); await page.waitForTimeout(200);

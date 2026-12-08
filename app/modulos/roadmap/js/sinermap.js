@@ -195,8 +195,8 @@ const CSV={
       else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f='';}else f+=ch;}
     if(f!==''||row.length){row.push(f);rows.push(row);}
     const clean=rows.filter(r=>r.some(c=>c.trim()));if(!clean.length)return{header:[],records:[]};
-    const header=clean[0].map(h=>h.trim());return{header,records:clean.slice(1).map(r=>Object.fromEntries(header.map((h,i)=>[h,(r[i]??'').trim()])))};},
-  cell(v){const s=String(v??'');return/[;"\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;},
+    const header=clean[0].map(h=>h.trim());return{header,records:clean.slice(1).map(r=>Object.fromEntries(header.map((h,i)=>{const x=(r[i]??'').trim();return[h,(/^'[=+\-@\t\r]/.test(x)?x.slice(1):x)];})))};},
+  cell(v){let s=String(v??'');if(typeof v!=='number'){if(/^[=+\-@\t\r]/.test(s)&&!/^-?\d+([.,]\d+)?$/.test(s))s="'"+s;}return/[;"\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;},
   table(name,rows){const cols=SCHEMA[name].cols;return[cols.map(c=>c.k).join(';'),...rows.map(r=>cols.map(c=>this.cell(Codec.fmt(c,r[c.k],true))).join(';'))].join('\r\n');}
 };
 function detectTable(fileName,header){

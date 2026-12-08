@@ -1,4 +1,5 @@
 /* Registro, copias, usuarios y roles, configuración (proyecto, tipos, fases, sistemas). */
+import { celdaCsv } from '../../../motor/seguridad.js';
 import * as M from './modelo.js';
 import { esc, toast, modal, confirmar, fecha, opciones, descargar } from './ui.js';
 import * as PR from '../../../motor/proyecto.js';
@@ -17,7 +18,7 @@ export function vistaRegistro(main, C) {
     </tbody></table></div>`;
   main.querySelectorAll('[data-r]').forEach(a => a.onclick = ev => { ev.preventDefault(); C.irA('requisitos', a.dataset.r); });
   main.querySelector('#expReg').onclick = () => {
-    const q = x => { x = String(x ?? ''); return /[;"\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+    const q = x => celdaCsv(x);
     const csv = '﻿' + [['n', 'fecha', 'tipo', 'cuenta', 'rol', 'requisito', 'rev', 'de', 'a', 'comentario', 'hash'], ...d.registro.map(e => [e.n, e.fecha, e.tipo, e.cuenta, e.rol, d.requisitos[e.requisito]?.id || e.objetivo || '', e.rev, e.estadoDe, e.estadoA, e.comentario || e.detalle, e.hash])].map(r => r.map(q).join(';')).join('\r\n');
     descargar(C.io, `registro-${C.codigoProyecto()}.csv`, csv, 'text/csv');
   };

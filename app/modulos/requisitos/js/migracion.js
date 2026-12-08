@@ -8,6 +8,7 @@
    que dice simulación); la letra S sola es ambigua (Simulación o Similaridad) y no se migra salvo que se
    indique expresamente. S queda reservada para Similaridad.
    ===================================================================== */
+import { celdaCsv } from '../../../motor/seguridad.js';
 import * as M from './modelo.js';
 import { unir } from './sync.js';
 
@@ -232,7 +233,7 @@ export function aplicarMigracion(doc, out) {
 }
 
 export function informeCSV(inf) {
-  const esc = v => { v = String(v ?? ''); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const esc = v => celdaCsv(v);
   return '﻿' + [['nivel', 'tipo', 'requisito', 'detalle', 'fichero'], ...inf.discrepancias.map(d => [d.nivel, d.tipo, d.id, d.msg, d.fichero])].map(r => r.map(esc).join(';')).join('\r\n');
 }
 export function informeAgrupado(inf) {

@@ -741,7 +741,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
         function csvRows(raw, sep) {
             const s = String(raw || '').replace(/^﻿/, ''); sep = sep || detectSep(s);
             const out = []; let row = [], cell = '', q = false, ln = 1, start = 1, quoted = false;
-            const endCell = () => { row.push(quoted ? cell : cell.trim()); cell = ''; quoted = false; };
+            const endCell = () => { let c = quoted ? cell : cell.trim(); if (/^'[=+\-@\t]/.test(c)) c = c.slice(1); row.push(c); cell = ''; quoted = false; };
             const endRow = () => { endCell(); if (row.some(c => c !== '')) out.push({ ln: start, cells: row }); row = []; };
             for (let i = 0; i < s.length; i++) {
                 const ch = s[i];
@@ -757,7 +757,8 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             return out;
         }
         // Celda de salida: sin saltos de línea; entre comillas si lleva «;» o comillas
-        const cellOut = s => { const v = String(s == null ? '' : s).replace(/[\r\n]+/g, ' ').trim(); return /[;"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+        // Un texto que empieza por = + - @ va precedido de «'» para que la hoja de cálculo no lo tome por fórmula (csvRows lo quita al leer)
+        const cellOut = s => { let v = String(s == null ? '' : s).replace(/[\r\n]+/g, ' ').trim(); if (typeof s !== 'number' && /^[=+\-@\t]/.test(v) && !/^-?\d+([.,]\d+)?$/.test(v)) v = "'" + v; return /[;"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
         const listIn = s => String(s || '').split(/[;|]/).map(x => x.trim()).filter(Boolean);
         // Texto sin acentos, en minúsculas y sin espacios: para comparar cabeceras y nombres
         const fold = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();

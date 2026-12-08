@@ -2,6 +2,7 @@
      Código;Nombre;Perfil;Unidad;Importe;Vigente desde;Vigente hasta
    Unidad: hora, día o unidad. Importe en euros (coma o punto decimal). Fechas aaaa-mm-dd o dd/mm/aaaa; vacía = sin
    límite. Varias filas con el mismo código son tramos de vigencia de la misma tasa. Sin dependencias del DOM. */
+import { celdaLeida } from '../../../motor/seguridad.js';
 export const CABECERA = 'Código;Nombre;Perfil;Unidad;Importe;Vigente desde;Vigente hasta';
 export const UNIDADES = ['hora', 'día', 'unidad'];
 const COLS = ['codigo', 'nombre', 'perfil', 'unidad', 'importe', 'vigente desde', 'vigente hasta'];
@@ -14,7 +15,7 @@ export function celdas(linea) {
     if (q) { if (c === '"' && linea[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
     else if (c === '"') q = true; else if (c === ';') { out.push(cur); cur = ''; } else cur += c;
   }
-  out.push(cur); return out.map(x => x.trim());
+  out.push(cur); return out.map(x => celdaLeida(x.trim()));
 }
 /* «45,50» → 45.5 · «1.234,5» → 1234.5 · «12.5» → 12.5; no numérico → NaN. */
 export function numero(t) {

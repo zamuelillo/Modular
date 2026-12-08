@@ -42,7 +42,7 @@ export function parseCsvText(txt){
     if(ch==="\n"||ch==="\r"){ if(ch==="\r"&&txt[i+1]==="\n") i++; row.push(cell); cell=""; if(row.some(x=>x.trim()!=="")) rows.push(row); row=[]; continue; }
     cell+=ch;}
   row.push(cell); if(row.some(x=>x.trim()!=="")) rows.push(row);
-  return rows.map(r=>r.map(x=>x.trim()));
+  return rows.map(r=>r.map(x=>{x=x.trim(); return (/^'[=+\-@\t\r]/.test(x)?x.slice(1):x);}));
 }
 export const normKey=s=>String(s||"").trim().toLowerCase();
 export function analyzeImport(txt){

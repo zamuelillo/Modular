@@ -42,6 +42,9 @@ test("claves: frase de paso, firma y verificación",async()=>{
   await assert.rejects(A.unlockKey({enc:k.enc},"incorrecta"),/Frase de paso incorrecta/);
   const key=await A.unlockKey({enc:k.enc},"frase-de-prueba-1"); const sig=await A.signStr(key,"hola");
   assert.equal(await A.verifyStr(k.spki,sig,"hola"),true); assert.equal(await A.verifyStr(k.spki,sig,"hola!"),false);});
+test("claves: un fichero de clave con iteraciones manipuladas se rechaza sin derivar",async()=>{
+  const k=await A.createKeyPair("frase-de-prueba-1");
+  for(const iter of [1e12,1,"310000"]){const t0=Date.now(); await assert.rejects(A.unlockKey({enc:{...k.enc,iter}},"frase-de-prueba-1"),/iteraciones/,String(iter)); assert.ok(Date.now()-t0<1000);}});
 test("firma completa cierra la ejecución y un cambio la invalida",async()=>{fresh(); const t=T("SYS-05"), e=E("SYS-05");
   const roles=A.rolesNeeded(e); const people={}; const signers=[];
   for(const r of roles){const nombre="Persona "+r; people[r]=nombre; const k=await A.createKeyPair("frase-"+r+"-xxxx"); signers.push({r,nombre,k});}
@@ -216,3 +219,7 @@ test("criterios de requisitos pasan a las actividades",()=>{fresh();
   const I=A.analyzeImport(csv); assert.equal(I.errs.length,0); A.applyImport(I,{crearActs:true});
   assert.equal(T("AN-77").criterios.length,0); const res=A.applyCritImport(A.analyzeCritImport(FX("criterios-vertice.csv")));
   assert.equal(res.actividades,1); assert.equal(T("AN-77").criterios[0].nombre,"Position drift");});
+test("CSV: sin fórmulas al exportar y la marca se quita al importar (ida y vuelta)",()=>{
+  const csv=A.toCSV(["id","nombre"],[["U-01","=HYPERLINK(\"http://x\")"],["U-02","-nota"],["U-03",-2]]);
+  assert.ok(!/(^|;)"?[=+@]/m.test(csv.replace(/^﻿/,"")),csv);
+  assert.deepEqual(JSON.parse(JSON.stringify(A.parseCsvText(csv).slice(1))),[["U-01","=HYPERLINK(\"http://x\")"],["U-02","-nota"],["U-03","-2"]]);});

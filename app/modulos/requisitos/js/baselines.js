@@ -4,6 +4,7 @@
    - Cerrada: al cerrarla se congelan solo los aprobados, sellados con hash; ya no se modifica.
    Sin dependencias del DOM.
    ===================================================================== */
+import { celdaCsv } from '../../../motor/seguridad.js';
 import * as M from './modelo.js';
 
 export const FORMATO_BL = 'vertice-baseline';
@@ -64,7 +65,7 @@ export function comparar(b, d) {
   return { nuevos, eliminados, cambiados, estado, iguales: !nuevos.length && !eliminados.length && !cambiados.length && !estado.length };
 }
 export function csv(b) {
-  const q = x => { x = String(x ?? ''); return /[;"\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+  const q = x => celdaCsv(x);
   return '﻿' + [['baseline', 'estado', 'id', 'rev', 'estado_req', 'nivel', 'sistema', 'padre', 'titulo', 'texto', 'planes_vv'],
     ...b.requisitos.map(r => [b.nombre, b.estado, r.id, r.rev, r.estado, r.nivel, r.sistema, r.padre || '', r.titulo, r.texto, r.planes.map(p => `${p.metodo}/MOC${p.moc}`).join(' ')])].map(r => r.map(q).join(';')).join('\r\n');
 }

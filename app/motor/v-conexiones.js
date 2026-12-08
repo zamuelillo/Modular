@@ -3,6 +3,7 @@
    a través de las trazas y de lo que cuelga de cada elemento en su módulo. Solo lectura.
    Cálculo: motor/conexiones.js. Diseño: docs/superpowers/specs/2026-12-07-conexiones-proyecto-design.md
    ===================================================================== */
+import { celdaCsv } from './seguridad.js';
 import * as PR from './proyecto.js';
 import * as MOD from './modulos.js';
 import { volverSeguro } from './util.js';
@@ -187,7 +188,7 @@ function pintarSueltos() {
   $('#fregla').onchange = e => { X.fregla = e.target.value; pintarSueltos(); };
   $('#exportar-csv').onclick = exportar;
 }
-const celda = v => { const s = String(v ?? ''); return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const celda = v => celdaCsv(v);
 function exportar() {
   const filas = filasSueltos().map(s => [MOD.nombre(moduloDe(s.ref)), s.ref, [etiqueta(s.ref), titulo(s.ref)].filter(Boolean).join(' · '), nombreRegla(s.regla)]);
   const txt = '﻿' + [['Módulo', 'Referencia', 'Elemento', 'Regla'], ...filas].map(f => f.map(celda).join(';')).join('\r\n');

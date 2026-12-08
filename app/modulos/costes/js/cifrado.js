@@ -1,6 +1,7 @@
 /* Cifrado opcional del fichero de costes (se activa en sus ajustes): AES-GCM de 256 bits con la clave derivada de una
    frase de paso (PBKDF2, SHA-256). La frase no se guarda en ningún sitio: sin ella el fichero no se puede leer.
    WebCrypto (navegador y Node ≥ 20). Sin dependencias del DOM. */
+import { iteracionesValidas } from '../../../motor/seguridad.js';
 export const FORMATO_CIFRADO = 'vertice-costes-cifrado';
 const ITERACIONES = 310000;
 const b64 = u8 => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s); };
@@ -22,8 +23,9 @@ export async function cifrar(texto, frase) {
 /* Frase incorrecta (o sobre alterado): Error con code 'frase-incorrecta'. */
 export async function descifrar(sobre, frase) {
   if (!esSobre(sobre)) throw error('no-cifrado', 'No es un fichero de costes cifrado');
+  let it; try { it = iteracionesValidas(sobre.kdf?.iteraciones ?? ITERACIONES); } catch (e) { throw error('iteraciones', e.message); }
   try {
-    const k = await clave(frase, deB64(sobre.kdf.sal), sobre.kdf.iteraciones || ITERACIONES);
+    const k = await clave(frase, deB64(sobre.kdf.sal), it);
     return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deB64(sobre.iv) }, k, deB64(sobre.datos)));
   } catch { throw error('frase-incorrecta', 'La frase de paso no es correcta'); }
 }

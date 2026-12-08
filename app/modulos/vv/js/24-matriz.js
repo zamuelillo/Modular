@@ -46,7 +46,7 @@ export function matrixRows(){
     ts.forEach(id=>{const t=C.TT[id], ct=C.test[id]; rows.push(base.concat([id,TIPO_ACT[tipoOf(t)],LVL_TEST[t.nivel]||t.nivel,t.entorno,TEST_ST[ct.st].lbl,ct.exec?ct.exec.fecha:""]));});});
   return {head,rows};
 }
-export function csvEsc(v){v=String(v??""); return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
+export function csvEsc(v){if(v==null)return""; let s=String(v); if(typeof v!=="number"){if(/^[=+\-@\t\r]/.test(s)&&!/^-?\d+([.,]\d+)?$/.test(s))s="'"+s;} return /[;"\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
 export function toCSV(head,rows){return "﻿"+[head,...rows].map(r=>r.map(csvEsc).join(";")).join("\r\n");}
 export const fileStamp=()=>new Date().toISOString().slice(0,10);
 export function exportMatrixCSV(){const {head,rows}=matrixRows(); saveFile(`Matriz-${(S.proyecto.nombre||"proyecto").replace(/[^A-Za-z0-9]+/g,"_")}-${fileStamp()}.csv`,toCSV(head,rows));}

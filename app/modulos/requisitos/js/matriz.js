@@ -6,6 +6,7 @@
    El estado de verificación de cada plan es siempre el actual (estadoPlan: según V&V o declarado).
    Sin dependencias del DOM.
    ===================================================================== */
+import { celdaCsv } from '../../../motor/seguridad.js';
 import * as M from './modelo.js';
 import { ensayosDePlan, sugerenciaVV } from '../../vv/js/publico.js';
 
@@ -96,7 +97,7 @@ export function matrizTrazabilidad(doc, { enlaces = [], resumenVV = null, baseli
 }
 
 // ---------------------------------------------------------------- exportación
-const celda = v => { const t = Array.isArray(v) ? v.join(', ') : String(v ?? ''); return /[;"\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+const celda = v => celdaCsv(Array.isArray(v) ? v.join(', ') : v);
 const METODO = M.METODOS;
 /* CSV para Excel (UTF-8 con BOM, separador «;»). vista: 'directa' | 'inversa'. */
 export function csvMatriz(m, vista = 'directa') {

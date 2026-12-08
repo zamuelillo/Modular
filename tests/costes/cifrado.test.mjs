@@ -20,3 +20,17 @@ test('cifrado: sal e iv nuevos en cada cifrado y sin texto en claro', async () =
   assert.ok(!JSON.stringify(a).includes('ING-SR'));
   assert.equal(esSobre({ formato: 'vertice-costes' }), false); assert.equal(esSobre(null), false);
 });
+
+test('cifrado: un sobre manipulado con un número de iteraciones absurdo se rechaza sin intentar derivar la clave', async () => {
+  const s = await cifrar('{"a":1}', 'frase larga de prueba');
+  for (const n of [1e12, 1, '310000']) {
+    const t = Date.now();
+    await assert.rejects(descifrar({ ...s, kdf: { ...s.kdf, iteraciones: n } }, 'frase larga de prueba'), e => e.code === 'iteraciones' && /iteraciones/.test(e.message), String(n));
+    assert.ok(Date.now() - t < 1000, 'no se queda calculando');
+  }
+});
+
+test('CSV de tasas: una celda con la marca anti-fórmula se lee sin ella', async () => {
+  const { celdas } = await import('../../app/modulos/costes/js/tarifas.js');
+  assert.deepEqual(celdas("T1;'=Ingeniero;'-x;normal"), ['T1', '=Ingeniero', '-x', 'normal']);
+});

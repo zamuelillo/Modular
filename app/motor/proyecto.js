@@ -17,6 +17,7 @@
    admiten (V&V: firmas, briefings, informes). Quien no tiene rol en un módulo lo ve en solo lectura y puede
    comentar en el buzón. Sin dependencias del DOM.
    ===================================================================== */
+import { rutaSegura, celdaCsv, celdaLeida } from './seguridad.js';
 import * as M from './util.js';
 import * as MOD from './modulos.js';
 import { VERSION_VERTICE } from './version.js';
@@ -155,6 +156,7 @@ export async function crearProyecto(io, P, ident, { nombre, codigo, nombreUsuari
    excluya cada manifiesto (paquete.excluir). Cada módulo puede ajustar su parte con sus ganchos
    (filtrarExportacion, comprobarPaquete, ajustarImportado). */
 export const FORMATO_PAQ = 'vertice-paquete';
+export { rutaSegura };
 const excluir = historial => (r, f) => /\.lock$/.test(f.n) || MOD.excluidoDelPaquete(r) || (!historial && /(^|\/)historial(\/|$)/.test(r));
 async function recorrer(io, raiz, rel, out, fuera) {
   for (const f of await io.listar(rel ? raiz + '/' + rel : raiz)) { const r = rel ? rel + '/' + f.n : f.n; if (fuera(r, f)) continue; if (f.d) await recorrer(io, raiz, r, out, fuera); else out.push(r); }
@@ -179,7 +181,10 @@ export async function exportarPaquete(io, P, ident, { historial = false } = {}) 
 export async function comprobarPaquete(paq) {
   const problemas = []; if (!paq || paq.formato !== FORMATO_PAQ) return { ok: false, problemas: ['No es un paquete de proyecto de Vértice (.vertice)'] };
   const fs = paq.ficheros || [];
-  for (const f of fs) if (await M.sha256(f.texto) !== f.sha256) problemas.push(`${f.ruta}: su contenido no coincide con su hash`);
+  if (!Array.isArray(fs)) return { ok: false, problemas: ['El paquete no tiene lista de ficheros'] };
+  for (const f of fs) if (!rutaSegura(f?.ruta)) problemas.push(`${String(f?.ruta)}: ruta no válida (sale de la carpeta del proyecto)`);
+  if (problemas.length) return { ok: false, problemas };
+  for (const f of fs) if (typeof f.texto !== 'string' || await M.sha256(f.texto) !== f.sha256) problemas.push(`${String(f.ruta)}: su contenido no coincide con su hash`);
   if (paq.hash !== await M.sha256(M.canon(fs.map(f => [f.ruta, f.sha256])))) problemas.push('La lista de ficheros no coincide con el hash del paquete');
   const por = r => fs.find(f => f.ruta === r), jr = f => { try { return JSON.parse(f.texto); } catch { return null; } };
   const fu = por('usuarios/' + REG_F);
@@ -414,7 +419,7 @@ export function columnasCsvUsuarios() {
   return ['cuenta', 'nombre', 'superusuario', ...MOD.modulos().map(m => m.id), ...MOD.modulos().filter(m => claveF(m.id)).map(m => 'funciones_' + m.id)];
 }
 export function usuariosACsv(R) {
-  const cols = columnasCsvUsuarios(), q = v => /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  const cols = columnasCsvUsuarios(), q = v => celdaCsv(v);
   const fila = u => cols.map(c => {
     if (c === 'cuenta') return u.cuenta || ''; if (c === 'nombre') return u.nombre; if (c === 'superusuario') return u.super ? 'sí' : '';
     if (c.startsWith('funciones_')) return (u[claveF(c.slice(10))] || []).join('|');
@@ -425,7 +430,7 @@ export function usuariosACsv(R) {
 function leerCsv(texto) {
   const lineas = String(texto || '').replace(/^﻿/, '').split(/\r?\n/), cab = lineas[0] || '';
   const sep = [';', '\t', ','].sort((a, b) => cab.split(b).length - cab.split(a).length)[0];
-  const celdas = l => { const out = []; let c = '', q = false; for (let i = 0; i < l.length; i++) { const ch = l[i]; if (q) { if (ch === '"' && l[i + 1] === '"') { c += '"'; i++; } else if (ch === '"') q = false; else c += ch; } else if (ch === '"') q = true; else if (ch === sep) { out.push(c); c = ''; } else c += ch; } out.push(c); return out.map(x => x.trim()); };
+  const celdas = l => { const out = []; let c = '', q = false; for (let i = 0; i < l.length; i++) { const ch = l[i]; if (q) { if (ch === '"' && l[i + 1] === '"') { c += '"'; i++; } else if (ch === '"') q = false; else c += ch; } else if (ch === '"') q = true; else if (ch === sep) { out.push(c); c = ''; } else c += ch; } out.push(c); return out.map(x => celdaLeida(x.trim())); };
   return { cab: celdas(cab).map(sinTilde), filas: lineas.slice(1).map((l, i) => ({ linea: i + 2, v: celdas(l) })).filter(f => f.v.some(Boolean)) };
 }
 /* Analiza el CSV sobre una copia del registro y devuelve qué haría cada fila: { filas: [{linea, nombre, cuenta, accion, errores}], bajas, errores }.

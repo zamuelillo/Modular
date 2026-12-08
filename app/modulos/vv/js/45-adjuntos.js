@@ -10,6 +10,7 @@ import {
   DESK, deskProyecto, // 41-escritorio.js
   vincIo, // 42-vinculo.js
 } from './vv.js';
+import { adjuntoAbrible } from '../../../motor/seguridad.js';
 exponer(__este);
 /* ---------- Adjuntos de actividades y ejecuciones: fotos, vídeos, logs… y enlaces ----------
    Un fichero se copia a la adjCarpeta del proyecto (vv/adjuntos/<actividad o ejecución>/) con su huella SHA-256; un enlace
@@ -74,6 +75,9 @@ export async function adjGuardarEnlace(tipo, id) {
 export async function adjAbrir(tipo, id, i) {
   const o = adjObjDe(tipo, id), a = o && (o.adjuntos || [])[i]; if (!a) return;
   const T = window.__TAURI__;
+  // Lo que llega de la carpeta compartida puede apuntar a un programa o salir de la carpeta del proyecto
+  const ab = adjuntoAbrible(a); if (!ab.ok) return toast(ab.motivo);
+  if (ab.aviso && T?.opener && !await askConfirm({ titulo: 'Abrir el enlace', texto: ab.aviso, accion: 'Abrir' })) return;
   try {
     if (a.tipo === 'enlace') {
       if (/^https?:\/\//i.test(a.url)) { if (T?.opener) return T.opener.openUrl(a.url); return void window.open(a.url, '_blank', 'noopener'); }

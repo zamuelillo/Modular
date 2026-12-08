@@ -53,9 +53,9 @@ function parseCsv(text) {
     else cur += c;
   }
   if (cur || row.length) { row.push(cur); rows.push(row); }
-  return rows.filter(r => r.some(x => x.trim()));
+  return rows.filter(r => r.some(x => x.trim())).map(r => r.map(x => (/^'[=+\-@\t\r]/.test(x)?x.slice(1):x)));
 }
-const csvCell = v => /[;"\n\r]/.test(String(v ?? '')) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v ?? '');
+const csvCell = v => { if (v == null) return ''; let s = String(v); if (typeof v !== 'number') { if(/^[=+\-@\t\r]/.test(s)&&!/^-?\d+([.,]\d+)?$/.test(s))s="'"+s; } return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const toCsv = (head, rows) => '﻿' + [head, ...rows].map(r => r.map(csvCell).join(';')).join('\r\n');
 function download(name, content, type) {
   const a = document.createElement('a');

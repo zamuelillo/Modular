@@ -4,6 +4,7 @@
    actualizan al reimportar y en Vértice no se edita su contenido.
    ===================================================================== */
 
+import { celdaLeida } from '../../../motor/seguridad.js';
 import * as M from './modelo.js';
 import * as E from './ears.js';
 
@@ -46,7 +47,7 @@ export function leerCsv(texto) {
   const utiles = regs.filter(r => r.fila.some(x => x.trim() !== ''));
   if (!utiles.length) return { cabeceras: [], filas: [] };
   const cabeceras = utiles[0].fila.map(x => x.trim());
-  const filas = utiles.slice(1).map(({ linea, fila }) => ({ linea, celdas: Object.fromEntries(cabeceras.map((h, k) => [h, (fila[k] ?? '').trim()])) }));
+  const filas = utiles.slice(1).map(({ linea, fila }) => ({ linea, celdas: Object.fromEntries(cabeceras.map((h, k) => [h, celdaLeida((fila[k] ?? '').trim())])) }));
   return { cabeceras, filas };
 }
 
