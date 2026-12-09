@@ -25,13 +25,14 @@ function celdas(linea) {
   }
   out.push(cur); return out;
 }
-/* Nodos de la PBS (sin las tareas): [{ id, padre, tipo, nombre, responsable, estado, inicio, fin }]. */
+/* Nodos de la PBS (sin las tareas): [{ id, padre, tipo, nombre, responsable, estado, inicio, fin, trl }] (trl 1–9 o null). */
 export function nodos(pbs) {
   const csv = pbs?.dash?.csv || ''; const ls = csv.split(/\r?\n/).filter(x => x.trim()); if (ls.length < 2) return [];
   const cab = celdas(ls[0]).map(x => x.trim().toLowerCase()), col = n => cab.indexOf(n);
-  const [ci, cp, ct, cn, co, cs, cst, cd] = ['id', 'parent_id', 'type', 'name', 'owner', 'status', 'start', 'due'].map(col);
+  const [ci, cp, ct, cn, co, cs, cst, cd, ctrl] = ['id', 'parent_id', 'type', 'name', 'owner', 'status', 'start', 'due', 'trl'].map(col);
+  const trl = v => { const n = parseInt(v, 10); return n >= 1 && n <= 9 ? n : null; };
   // Las tareas también van en el CSV (tipo Task): no son elementos de la PBS
-  return ls.slice(1).map(celdas).filter(c => c[ci] && !/^(task|milestone)$/i.test(String(c[ct] || '').trim())).map(c => ({ id: c[ci], padre: c[cp] || null, tipo: TIPOS[c[ct]] || c[ct] || '', nombre: c[cn] || '', responsable: c[co] || '', estado: c[cs] || '', inicio: c[cst] || '', fin: c[cd] || '' }));
+  return ls.slice(1).map(celdas).filter(c => c[ci] && !/^(task|milestone)$/i.test(String(c[ct] || '').trim())).map(c => ({ id: c[ci], padre: c[cp] || null, tipo: TIPOS[c[ct]] || c[ct] || '', nombre: c[cn] || '', responsable: c[co] || '', estado: c[cs] || '', inicio: c[cst] || '', fin: c[cd] || '', trl: ctrl < 0 ? null : trl(c[ctrl]) }));
 }
 
 // ---------------------------------------------------------------- resumen público y trazas

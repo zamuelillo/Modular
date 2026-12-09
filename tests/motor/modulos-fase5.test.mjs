@@ -56,3 +56,10 @@ test('paquete .vertice con los cuatro módulos: se comprueba cada parte y se imp
   await PR.importarPaquete(io, 'red/COPIA', ana, paq);
   assert.equal((await PLAN.leerPBS(io, 'red/COPIA')).revision, 3); assert.equal((await CAL.programas(io, 'red/COPIA')).length, 1);
 });
+
+test('nodos() devuelve el TRL de la PBS', () => {
+  const pbs = { dash: { csv: 'ID;Parent_ID;Type;Name;TRL;Status;Start;Due\nA;;Product;Energía;5;OK;2026-01-01;2027-03-31\nB;A;System;Sin TRL;;OK;;\nC;A;Component;Cero;0;OK;;' } };
+  const ns = PLAN.nodos(pbs);
+  assert.equal(ns[0].trl, 5); assert.equal(ns[1].trl, null); assert.equal(ns[2].trl, null);
+  assert.equal(ns[0].fin, '2027-03-31');
+});
