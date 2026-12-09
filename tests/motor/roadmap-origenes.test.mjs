@@ -1,0 +1,72 @@
+// Roadmap: crear nodos, ensayos, capacidades e hitos desde los otros módulos (mapeo, ids, «ya en Roadmap» y cambios en el origen).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as O from '../../app/modulos/roadmap/js/origenes.js';
+
+const fuentes = {
+  pbs: [{ id: 'ATA-ENE', nombre: 'Energía', tipo: 'Sistema', trl: 5, fin: '2027-03-31' }, { id: 'ATA-NAV', nombre: 'Navegación', tipo: 'Sistema', trl: null, fin: '' }],
+  vv: { ensayos: [{ id: 'SYS-01', nombre: 'Vuelo de resistencia', tipo: 'ensayo', st: 'OK' }] },
+  req: { requisitos: { a: { id: 'ATA-L0-001', titulo: 'Autonomía 4 h', estado: 'Aprobado', nivel: 'L0' }, b: { id: 'ATA-L0-002', titulo: 'Fuera', estado: 'Eliminado' }, c: { id: 'ATA-L0-003', titulo: 'No', estado: 'Rechazado' } } },
+  planHitos: [{ id: 'H-CDR', nodo: 'ATA', nombre: 'CDR', fecha: '2027-01-15' }],
+  cal: { elementos: [{ ref: 'cal:p1/el/n1', nombre: 'Dron completo', tipo: 'sistema', programa: 'P1' }, { ref: 'cal:p1/el/n2', nombre: 'Batería', tipo: 'equipo', programa: 'P1' }] },
+};
+
+test('candidatos nodos copia nombre, código, TRL y fecha de fin', () => {
+  const cs = O.candidatos('nodos', fuentes);
+  assert.equal(cs[0].ref, 'plan:ATA-ENE'); assert.equal(cs[0].idBase, 'ATA-ENE');
+  assert.deepEqual(cs[0].campos, { nombre: 'Energía', codigo: 'ATA-ENE', trl: 5, fechaLista: '2027-03-31' });
+  assert.equal(cs[1].campos.trl, 1, 'sin TRL en la PBS: 1');
+});
+
+test('candidatos de ensayos y capacidades', () => {
+  assert.deepEqual(O.candidatos('ensayos', fuentes)[0], { ref: 'vv:SYS-01', idBase: 'SYS-01', titulo: 'Vuelo de resistencia', sub: O.candidatos('ensayos', fuentes)[0].sub, campos: { nombre: 'Vuelo de resistencia', tipo: 'desarrollo' } });
+  const caps = O.candidatos('capacidades', fuentes);
+  assert.deepEqual(caps.map(c => c.ref), ['req:ATA-L0-001'], 'capacidades excluye requisitos eliminados y rechazados');
+  assert.deepEqual(caps[0].campos, { nombre: 'Autonomía 4 h', corto: 'ATA-L0-001' });
+});
+
+test('candidatos de hitos: Planificación como bloque; Calificación: sistema → calificacion-sistema, equipo → calificacion-componente', () => {
+  const hs = O.candidatos('incrementos', fuentes);
+  assert.deepEqual(hs.map(h => [h.ref, h.campos.tipo]), [['plan-hito:H-CDR', 'bloque'], ['cal:p1/el/n1', 'calificacion-sistema'], ['cal:p1/el/n2', 'calificacion-componente']]);
+  assert.deepEqual(hs[0].campos, { nombre: 'CDR', fecha: '2027-01-15', tipo: 'bloque' });
+  assert.equal(hs[1].idBase, 'Dron completo'); assert.equal('fecha' in hs[1].campos, false);
+});
+
+test('fuentes que faltan: listas vacías sin romperse', () => {
+  for (const t of Object.keys(O.TABLAS)) assert.deepEqual(O.candidatos(t, {}), []);
+});
+
+test('idLibre: «ata ene» con ATA-ENE usado → ATA-ENE-2; dos seguidos → -2 y -3', () => {
+  const u = new Set(['ATA-ENE']);
+  assert.equal(O.idLibre('ata ene', u), 'ATA-ENE-2');
+  const v = new Set(['X']);
+  const base = () => ({ id: '', nombre: '', riesgo: null });
+  const c = { idBase: 'x', campos: { nombre: 'Uno' } };
+  assert.deepEqual([O.filaNueva('nodos', c, v, base()).id, O.filaNueva('nodos', c, v, base()).id], ['X-2', 'X-3']);
+  assert.equal(O.idLibre('Dron <completo>/1', new Set()), 'DRON-COMPLETO1');
+});
+
+test('filaNueva parte de la fila por defecto y aplica los campos copiados', () => {
+  const f = O.filaNueva('nodos', O.candidatos('nodos', fuentes)[0], new Set(), { id: '', codigo: '', nombre: '', trl: 1, riesgo: null, dominio: '' });
+  assert.deepEqual(f, { id: 'ATA-ENE', codigo: 'ATA-ENE', nombre: 'Energía', trl: 5, riesgo: null, dominio: '', fechaLista: '2027-03-31' });
+});
+
+test('enRoadmap por foto y por traza activa; una traza retirada no cuenta', () => {
+  const c = { ref: 'plan:ATA-ENE' };
+  assert.equal(O.enRoadmap(c, 'nodos', { fotos: { 'nodos/N1': { ref: 'plan:ATA-ENE' } }, enlaces: [], ids: new Set(['N1']) }), 'N1');
+  assert.equal(O.enRoadmap(c, 'nodos', { fotos: {}, enlaces: [{ de: 'road:N2', a: 'plan:ATA-ENE', activo: true }], ids: new Set(['N2']) }), 'N2');
+  assert.equal(O.enRoadmap(c, 'nodos', { fotos: {}, enlaces: [{ de: 'plan:ATA-ENE', a: 'road:N2', activo: true }], ids: new Set(['N2']) }), 'N2', 'en los dos sentidos');
+  assert.equal(O.enRoadmap(c, 'nodos', { fotos: {}, enlaces: [{ de: 'road:N2', a: 'plan:ATA-ENE', activo: false }], ids: new Set(['N2']) }), null);
+  assert.equal(O.enRoadmap(c, 'nodos', { fotos: {}, enlaces: [{ de: 'road:H1', a: 'plan:ATA-ENE', activo: true }], ids: new Set(['N2']) }), null, 'la traza es de otra tabla');
+});
+
+test('cambios: avisa del nombre cambiado; no avisa de un campo no vigilado; falta:true si el origen desaparece', () => {
+  const fotos = { 'nodos/N1': { ref: 'plan:A', campos: { nombre: 'Viejo', codigo: 'A', trl: 3, fechaLista: '' } },
+    'ensayos/E1': { ref: 'vv:E1', campos: { nombre: 'Igual', tipo: 'desarrollo' } },
+    'capacidades/C1': { ref: 'req:R1', campos: { nombre: 'X', corto: 'R1' } } };
+  const actuales = new Map([['plan:A', { nombre: 'Nuevo', codigo: 'A', trl: 3, fechaLista: '' }], ['vv:E1', { nombre: 'Igual', tipo: 'sistema' }]]);
+  const cs = O.cambios(fotos, actuales);
+  assert.deepEqual(cs.map(c => [c.clave, c.tabla, c.id, !!c.falta]), [['nodos/N1', 'nodos', 'N1', false], ['capacidades/C1', 'capacidades', 'C1', true]]);
+  assert.deepEqual(cs[0].ahora, { nombre: 'Nuevo', codigo: 'A', trl: 3, fechaLista: '' });
+  assert.deepEqual(cs[0].campos, ['nombre']);
+});
