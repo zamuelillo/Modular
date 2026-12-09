@@ -175,7 +175,9 @@ test('ficha del proyecto: la crea el proyecto nuevo, la cambia solo un superusua
 test('roles estándar: un registro anterior los deduce de las funciones de V&V y un superusuario los normaliza', async () => {
   const { io } = await demo(); const R0 = await PR.leerRegistro(io, P), clave = c => PR.usuarioDe(R0, c.cuenta).clave;
   // registro como los de antes: sin roles estándar de V&V
+  // (coherente: la cadena también sin ellos y vuelta a sellar, como la habría escrito una versión anterior)
   const l = await io.leer(P + '/usuarios/usuarios.json'), J = JSON.parse(l.texto); delete J.rolesEstandar; for (const u of Object.values(J.usuarios)) u.vvr = [];
+  for (const e of J.registro) { if (e.datos) delete e.datos.vvr; delete e.hash; delete e.prev; } await PR.sellar(J);
   await io.escribir(P + '/usuarios/usuarios.json', JSON.stringify(J));
   let R = await PR.leerRegistro(io, P);
   assert.deepEqual(PR.rolesVV(R, castillo.cuenta).sort(), ['admin', 'resp']); assert.deepEqual(PR.rolesVV(R, luis.cuenta), ['tec']); assert.deepEqual(PR.rolesVV(R, ferrer.cuenta), []);

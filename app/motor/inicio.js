@@ -70,6 +70,8 @@ async function pintarSinRecoger() {
   const el = $('#sin-recoger'); if (!X.P || !X.inf?.almacen) { el.hidden = true; return; }
   const ocultos = MOD.modulos().filter(m => PR.accesoModulo(X.R, X.ident.cuenta, m.id) === 'no').map(m => m.id);
   const xs = await datosSinRecoger(X.io, X.P, { ocultos }).catch(() => []);
+  const ig = X.R?.integridad;   // registro de usuarios editado fuera de Vértice
+  if (ig && !ig.ok) xs.unshift({ texto: ig.roto != null ? 'El registro de usuarios se modificó fuera de Vértice y su cadena está rota: los cambios desde la rotura no cuentan hasta que un superusuario lo repare en Usuarios y roles.' : 'El registro de usuarios se editó fuera de Vértice: se aplican los permisos registrados, no los editados. Revísalo en Usuarios y roles.' });
   el.innerHTML = xs.map(x => `<p>${esc(x.texto)}</p>`).join(''); el.hidden = !xs.length;
 }
 /* Ajustes del motor (usuarios y roles, proveedores y socios…): un botón pequeño por ajuste con su panel lateral. */

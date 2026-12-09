@@ -310,9 +310,16 @@ export function normalizar(d) {
   for (const u of Object.values(d.usuarios)) { for (const k of claves()) u[k] = u[k] || []; u.lectura = u.lectura || []; u.acceso = u.acceso !== false; u.activo = u.activo !== false; u.super = !!u.super; }
   return d;
 }
+/* El registro con su integridad comprobada (R.integridad = { ok, problemas, roto }) y los permisos que valen: los
+   registrados en la cadena, no lo editado a mano (ver integrar). La comprobación se recuerda por texto leído. */
+let ultimaLectura = { texto: null, json: null };
 export async function leerRegistro(io, P) {
   const l = await io.leer(rutas(P).registro); if (!l) return null;
-  const d = JSON.parse(l.texto); return d && d.formato === FORMATO_REG ? normalizar(d) : null;
+  if (l.texto === ultimaLectura.texto) return JSON.parse(ultimaLectura.json);
+  const d = JSON.parse(l.texto); if (!d || d.formato !== FORMATO_REG) return null;
+  const R = await integrar(normalizar(d));
+  ultimaLectura = { texto: l.texto, json: JSON.stringify(R) };
+  return R;
 }
 const slug = s => bajo(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'persona';
 /* Lo que se registra de cada usuario (y se verifica). Los campos marcados «siempre» en el manifiesto van siempre
@@ -330,25 +337,45 @@ const foto = u => {
 
 /* Cambia el registro con bloqueo y publicación condicionada (como el almacén de Requisitos).
    cambio(R) modifica R y devuelve los eventos [{tipo, objetivo, detalle}]; si lanza un error no se publica nada. */
-export async function modificarRegistro(io, P, ident, cambio, { crear = false } = {}) {
+export async function modificarRegistro(io, P, ident, cambio, { crear = false, reparar = false } = {}) {
   const R0 = rutas(P), dir = R0.usuarios;
   if (crear) { try { await io.escribir(dir + '/LEEME.txt', 'Registro de usuarios y roles del proyecto Vértice. No edites usuarios.json a mano: usa la aplicación.\r\n'); } catch { } }
   let R = null;
   await escribirDirecto(io, { carpeta: dir, fichero: REG_F, bloqueo: REG_L, ident, copias: 50, mensaje: tit => `El registro de usuarios está ocupado por ${tit?.cuenta || 'otro equipo'}; inténtalo de nuevo` }, async (actual, { token, revision }) => {
-    R = actual ? normalizar(actual) : null;
+    R = actual ? await integrar(normalizar(actual)) : null;
+    if (R && R.integridad.roto != null && !reparar) throw new Error('El registro de usuarios está dañado (se modificó fuera de Vértice): un superusuario debe repararlo en Usuarios y roles antes de hacer cambios');
+    const integridad = R?.integridad; if (R) delete R.integridad;
     if (!R && !crear) throw new Error('El proyecto todavía no tiene registro de usuarios');
     if (R && crear) throw new Error('El proyecto ya tiene registro de usuarios');
     if (!R) R = registroVacio();
+    if (integridad) Object.defineProperty(R, 'integridad', { value: integridad, configurable: true, enumerable: false });   // para cambio(R); no se guarda
     const eventos = [].concat(await cambio(R) || []).filter(Boolean);
+    delete R.integridad;
     if (!eventos.length) return undefined;
     comprobar(R);
     const t = M.ahora();
-    for (const e of eventos) R.registro.push({ n: (R.registro.at(-1)?.n || 0) + 1, uid: M.uid('g'), fecha: t, cuenta: ident.cuenta, ...e, datos: e.objetivo && R.usuarios[e.objetivo] ? foto(R.usuarios[e.objetivo]) : e.datos ?? null });
+    const ultimoN = () => Math.max(0, ...R.registro.map(e => e.n || 0), ...(R.descartado || []).map(e => e.n || 0));
+    for (const e of eventos) R.registro.push({ n: ultimoN() + 1, uid: M.uid('g'), fecha: t, cuenta: ident.cuenta, ...e, datos: e.objetivo && R.usuarios[e.objetivo] ? foto(R.usuarios[e.objetivo]) : e.datos ?? null });
     await sellar(R);
     R.revision = revision; R.actualizado = t; R.publicadoPor = { cuenta: ident.cuenta, equipo: ident.equipo || '', fecha: t, sello: token + ':' + M.uid('p') };
     return R;
   });
+  if (R) R.integridad = { ok: true, problemas: [], roto: null };
   return R;
+}
+/* Repara un registro con la cadena rota: aparta (en R.descartado, para auditoría) las entradas desde la rotura y anota
+   la reparación. Solo un superusuario según lo registrado. Los usuarios quedan como dice lo registrado. */
+export async function repararRegistro(io, P, ident) {
+  return modificarRegistro(io, P, ident, async R => {
+    if (!esSuper(R, ident.cuenta)) throw new Error('Solo un superusuario (según lo registrado) repara el registro de usuarios');
+    const { roto, problemas } = R.integridad || {}; if (roto == null) return [];
+    R.descartado = [...(R.descartado || []), ...R.registro.filter(e => e.n >= roto)];
+    R.registro = R.registro.filter(e => e.n < roto);
+    // Quien no cuadra con lo que queda (su alta estaba en lo apartado) se registra como está: sin acceso
+    const v = await verificarRegistro(R), sueltos = Object.keys(R.usuarios).filter(k => !M.igual(v.ultimo[k] ?? null, foto(R.usuarios[k])));
+    return [{ tipo: 'integridad', detalle: 'Reparación del registro: se apartan las entradas desde la ' + roto + '. ' + problemas.join('; ') },
+      ...sueltos.map(k => ({ tipo: 'integridad', objetivo: k, detalle: 'Sin alta registrada tras la reparación: queda sin acceso' }))];
+  }, { reparar: true });
 }
 /* Reglas que el registro cumple siempre. */
 export function comprobar(R) {
@@ -375,18 +402,38 @@ export async function sellar(R) {
   for (const e of R.registro) { if (!e.hash) { e.prev = prev; const { hash: _h, ...sin } = e; e.hash = await M.sha256(prev + M.canon(sin)); } prev = e.hash; }
   return R;
 }
-/* Cadena íntegra y usuarios iguales a lo último registrado de cada uno. */
+/* Cadena íntegra y usuarios iguales a lo último registrado de cada uno.
+   roto: número de la primera entrada que no cuadra (null si la cadena está bien). ultimo: lo registrado de cada
+   usuario hasta la rotura. */
 export async function verificarRegistro(R) {
-  const problemas = [], ultimo = {}; let prev = '';
+  const problemas = [], ultimo = {}; let prev = '', roto = null;
   for (const e of R.registro) {
     const { hash, ...sin } = e;
     if (e.prev !== prev) problemas.push(`Entrada ${e.n}: el enlace con la anterior no coincide`);
     if (hash !== await M.sha256((e.prev ?? '') + M.canon(sin))) problemas.push(`Entrada ${e.n} (${e.tipo}): su contenido se ha modificado`);
-    prev = hash; if (e.objetivo) ultimo[e.objetivo] = e.datos;
+    if (problemas.length && roto == null) roto = e.n ?? 0;
+    prev = hash; if (roto == null && e.objetivo) ultimo[e.objetivo] = e.datos;
   }
   for (const [k, u] of Object.entries(R.usuarios)) if (!M.igual(ultimo[k] ?? null, foto(u))) problemas.push(`${u.nombre}: no coincide con lo registrado`);
   for (const k of Object.keys(ultimo)) if (ultimo[k] && !R.usuarios[k]) problemas.push(`Falta ${ultimo[k].nombre}, que tiene alta registrada`);
-  return { ok: !problemas.length, problemas };
+  return { ok: !problemas.length, problemas, roto, ultimo };
+}
+/* Aplica lo registrado: cada usuario que no coincide con su última foto íntegra pasa a ser esa foto (lo que no está en
+   ella, sin roles); quien no tiene alta registrada queda sin acceso; quien falta y tiene alta se recupera. Marca
+   R.integridad. Así, editar usuarios.json a mano (o la cadena) no da permisos. */
+export async function integrar(R) {
+  const v = await verificarRegistro(R);
+  R.integridad = { ok: v.ok, problemas: v.problemas, roto: v.roto };
+  if (v.ok) return R;
+  const vaciar = u => { const o = { ...u }; for (const k of Object.keys(o)) if (Array.isArray(o[k])) o[k] = []; return o; };
+  for (const k of new Set([...Object.keys(R.usuarios), ...Object.keys(v.ultimo)])) {
+    const u = R.usuarios[k], s = v.ultimo[k] ?? null;
+    if (u && M.igual(s, foto(u))) continue;
+    if (!s) { if (u) R.usuarios[k] = { ...vaciar(u), acceso: false, super: false }; continue; }
+    R.usuarios[k] = usuarioVacio({ ...vaciar(u || { clave: k }), ...M.clone(s) });
+  }
+  normalizar(R);
+  return R;
 }
 
 /* Alta o cambio de un usuario. El superusuario, todo; el Administrador de un módulo, los roles y funciones de ese

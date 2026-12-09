@@ -155,7 +155,7 @@ Cada persona ocupa una línea: nombre y cuenta, la insignia de superusuario si l
 - **Editar** (o **Ver**, si no puedes gestionarla): cambia los roles de una persona. Cada módulo es un bloque plegable con su resumen en la cabecera; vienen abiertos los que tienen roles o funciones. Cada administrador solo asigna los roles de su módulo; el superusuario, todos.
 - **Funciones de V&V**: las funciones de ensayo de cada persona (Chief Engineer, Piloto, Calidad…). Pueden darse a personas sin acceso a Vértice, que aparecen solo para firmar.
 - **Qué hace cada rol**: la ayuda de los cuatro roles estándar en cada módulo.
-- **Historial de cambios**: quién dio de alta, cambió o retiró cada rol y cuándo. El registro va firmado y su integridad se comprueba al leerlo.
+- **Historial de cambios**: quién dio de alta, cambió o retiró cada rol y cuándo. Cada cambio va encadenado por hash al anterior y la cadena se comprueba cada vez que un módulo lee el registro.
 
 * **Solo lectura (sin rol)**: casilla por módulo. Sin rol ni esta casilla, la persona no ve el módulo. La concede el administrador de ese módulo.
 * **Exportar CSV** y **Cargar CSV…**: la lista de personas con sus roles en un fichero con las columnas `cuenta;nombre;superusuario;requisitos;vv;planificacion;calificacion;roadmap;costes;funciones_vv` (Costes no admite `lectura`). En cada módulo, los roles (Administrador, Responsable, Técnico, Revisor) y/o `lectura`, separados por `|`; vacío es sin acceso. **Revisar** muestra qué hará cada línea (alta, cambio, sin cambios o error) y **Aplicar** solo se activa sin errores. El modo **Sustituir**, solo para el superusuario, da de baja a quien no está en el fichero.
@@ -167,6 +167,8 @@ Casos especiales:
 - **Proyecto sin registro de usuarios** (proyectos antiguos): aparece «Este proyecto todavía no tiene registro de usuarios» y el botón **Crear el registro de usuarios**.
 - **Adoptar las funciones de V&V**: si un proyecto de V&V antiguo ya tenía personas en sus funciones de ensayo, se pueden incorporar al registro común con un clic.
 - **Normalizar roles**: convierte roles antiguos de cada módulo a los cuatro roles estándar.
+- **Registro editado fuera de Vértice**: si alguien cambia `usuarios/usuarios.json` a mano (por ejemplo, para darse un rol), Vértice no aplica lo editado: valen los últimos permisos que quedaron registrados en la cadena, y quien no tiene alta registrada queda sin acceso. La pantalla inicial y este panel lo avisan; el siguiente cambio guardado desde aquí deja el fichero como lo registrado.
+- **Cadena rota**: si lo manipulado es el propio historial, los cambios desde la entrada rota no cuentan y no se pueden hacer cambios hasta que un superusuario pulse **Reparar el registro**. Las entradas apartadas se conservan en el fichero para auditoría, y la reparación queda anotada en el historial. Las personas cuya alta estaba en lo apartado quedan sin acceso: vuelve a darlas de alta si corresponde.
 
 ### Ficha del proyecto
 
@@ -894,7 +896,7 @@ Accesibilidad:
 
 **¿La aprobación de un requisito es una firma digital?** No. Se registra con tu cuenta de Windows, que no es una firma personal. En V&V, en cambio, las ejecuciones se firman con la clave de cada firmante; y si se exige firma cualificada, con un certificado reconocido.
 
-**¿Se puede editar la carpeta del proyecto a mano?** No se debe. Los registros van encadenados por hash, así que Vértice detecta y avisa de las ediciones externas, pero no las impide. La protección real es dar escritura solo a quien usa Vértice.
+**¿Se puede editar la carpeta del proyecto a mano?** No se debe. Los registros van encadenados por hash, así que Vértice detecta las ediciones externas y avisa; en el registro de usuarios, además, no las aplica (valen los permisos registrados). La cadena no es una firma: quien tenga escritura en la carpeta y conozca el formato podría rehacerla. La protección real es dar escritura solo a quien usa Vértice.
 
 **¿Cómo paso un proyecto a otra carpeta u organización?** Con el paquete `.vertice` (sección 12).
 
