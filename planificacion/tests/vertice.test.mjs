@@ -54,7 +54,8 @@ test('vértice: en el escritorio, las exportaciones usan el diálogo «Guardar c
   const { page, close } = await pagina(() => {
     if (!/\/planificacion\//.test(location.pathname)) return;
     window.__escritos = [];
-    window.__TAURI__ = { dialog: { save: async o => '/Users/ana/Documentos/' + o.defaultPath }, core: { invoke: async (cmd, a) => { window.__escritos.push({ cmd, ...a }); return null; } } };
+    // El diálogo «Guardar como» es una orden de la app (elegir_guardar), que deja permitido ese fichero
+    window.__TAURI__ = { core: { invoke: async (cmd, a) => { if (cmd === 'elegir_guardar') return '/Users/ana/Documentos/' + a.nombre; window.__escritos.push({ cmd, ...a }); return null; } } };
   });
   await page.goto(base + 'modulos/planificacion/index.html'); await listo(page);
   assert.equal(await page.evaluate(() => saveFile('prueba.csv', 'a;b\n1;2')), true);
