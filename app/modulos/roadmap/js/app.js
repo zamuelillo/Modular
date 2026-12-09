@@ -138,7 +138,7 @@ async function iniciar() {
       const hay = (a, b) => enlaces.some(e => e.activo !== false && ((e.de === a && e.a === b) || (e.de === b && e.a === a)));
       for (const n of nuevos) {
         if (String(n.ref).startsWith('plan-hito:') || hay('road:' + n.id, n.ref)) continue;
-        await crearTraza(X.io, X.P, { de: 'road:' + n.id, a: n.ref, ...autor, motivo: 'Creado en Roadmap desde ' + ORI.moduloDeRef(n.ref) });
+        await crearTraza(X.io, X.P, { de: 'road:' + n.id, a: n.ref, ...autor, versiones: ORI.versionesTraza('road:' + n.id, n), motivo: 'Creado en Roadmap desde ' + ORI.moduloDeRef(n.ref) });
       }
       X.enlaces = null; X.firmaEnlaces = null; sondeo?.pronto('reales');
     },

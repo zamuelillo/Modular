@@ -1782,12 +1782,12 @@ async function abrirDesde(t){if(!puedeDesde(t))return;document.querySelector('.r
   caja.querySelector('[data-desde-buscar]').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();caja.querySelectorAll('.rm-desde-lista label').forEach(l=>{l.hidden=!!q&&!l.dataset.txt.includes(q);});});
   add.addEventListener('click',()=>{const sel=marcados().map(x=>r.lista[+x.dataset.i]);if(!sel.length)return;
     const usados=new Set((ui.draft[t]||[]).map(x=>x.id));
-    for(const c of sel){const fila=window.ORIGENES.filaNueva(t,c,usados,filaVacia(t));ui.draft[t].push(fila);ui.origenDe.set(fila,{ref:c.ref,campos:c.campos});}
+    for(const c of sel){const fila=window.ORIGENES.filaNueva(t,c,usados,filaVacia(t));ui.draft[t].push(fila);ui.origenDe.set(fila,{ref:c.ref,campos:c.campos,version:c.version});}
     ui.dirty=true;ui.errs=validate(ui.draft);cerrar();render();toast(`${sel.length} añadido(s) al borrador: completa lo que falte y aplica`);});
   caja.querySelector('[data-desde-buscar]').focus();}
 /* Tras Aplicar: fotos y trazas de lo creado desde otros módulos; fuera las fotos de filas que ya no existen. */
 function aplicarOrigenes(dr){if(!puedeOrigen())return;const nuevos=[],vivos=new Set();
-  for(const t of Object.keys(window.ORIGENES.TABLAS))for(const f of dr[t]||[]){vivos.add(t+'/'+f.id);const o=ui.origenDe.get(f);if(o)nuevos.push({tabla:t,id:f.id,ref:o.ref,campos:o.campos});}
+  for(const t of Object.keys(window.ORIGENES.TABLAS))for(const f of dr[t]||[]){vivos.add(t+'/'+f.id);const o=ui.origenDe.get(f);if(o)nuevos.push({tabla:t,id:f.id,ref:o.ref,campos:o.campos,version:o.version});}
   ui.origenDe=new WeakMap();
   const sobran=Object.keys(window.ROADMAP.fotos||{}).some(k=>!vivos.has(k));if(!nuevos.length&&!sobran)return;
   window.ROADMAP.aplicarOrigenes(nuevos,vivos).then(()=>{ui.oriT=0;if(nuevos.length)toast(`${nuevos.length} elemento(s) enlazado(s) con su origen`);}).catch(e=>toast('No se guardó el enlace con el origen: '+e.message));}

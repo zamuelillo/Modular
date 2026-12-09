@@ -93,3 +93,10 @@ test('cargarOrigen: sin resumen de V&V → lista vacía y aviso; Requisitos y Ca
   const e = await O.cargarOrigen('ensayos', { ...mods(), VV: { leerResumen: async () => { throw new Error('roto'); } } });
   assert.deepEqual(e.falta, [falta('V&V')], 'un error de lectura cuenta como que falta');
 });
+
+test('capacidades llevan la revisión del requisito (para que la traza quede «por revisar» si cambia)', () => {
+  const c = O.candidatos('capacidades', { req: { requisitos: { a: { id: 'R1', titulo: 'T', estado: 'Aprobado', rev: 3 } } } })[0];
+  assert.equal(c.version, 'rev 3');
+  assert.deepEqual(O.versionesTraza('road:CAP-1', c), { 'req:R1': 'rev 3' });
+  assert.equal(O.versionesTraza('road:N1', O.candidatos('nodos', fuentes)[0]), null);
+});

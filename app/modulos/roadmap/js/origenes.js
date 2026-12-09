@@ -33,13 +33,17 @@ export function candidatos(tabla, fuentes = {}) {
     campos: { nombre: t.nombre || t.id, tipo: 'desarrollo' } }));
   if (tabla === 'capacidades') return Object.values(f.req?.requisitos || {}).filter(r => r && r.id && !['Eliminado', 'Rechazado'].includes(r.estado))
     .sort((a, b) => String(a.id).localeCompare(String(b.id), 'es', { numeric: true }))
-    .map(r => ({ ref: 'req:' + r.id, idBase: r.id, titulo: r.titulo || r.id, sub: sub(r.id, r.nivel, r.estado), campos: { nombre: r.titulo || r.id, corto: r.id } }));
+    .map(r => ({ ref: 'req:' + r.id, idBase: r.id, titulo: r.titulo || r.id, sub: sub(r.id, r.nivel, r.estado), campos: { nombre: r.titulo || r.id, corto: r.id },
+      ...(r.rev != null ? { version: 'rev ' + r.rev } : {}) }));
   if (tabla === 'incrementos') return [
     ...(f.planHitos || []).map(h => ({ ref: 'plan-hito:' + h.id, idBase: h.id, titulo: h.nombre || h.id, sub: sub('Hito de Planificación', h.fecha), campos: { nombre: h.nombre || h.id, fecha: h.fecha || '', tipo: 'bloque' } })),
     ...(f.cal?.elementos || []).map(e => ({ ref: e.ref, idBase: e.nombre || String(e.ref).split('/').pop(), titulo: e.nombre || e.ref, sub: sub('Calificación', TIPO_CAL[e.tipo] || e.tipo, e.programa),
       campos: { nombre: e.nombre || e.ref, tipo: e.tipo === 'sistema' ? 'calificacion-sistema' : 'calificacion-componente' } }))];
   return [];
 }
+
+/* Versiones de la traza road:<id> ↔ origen (como las del panel de trazas: la revisión del requisito), o null. */
+export const versionesTraza = (de, cand) => cand?.version != null ? { [cand.ref]: cand.version } : null;
 
 /* Id legible y libre en la tabla: mayúsculas, sin acentos, espacios → «-»; si está usado, -2, -3… */
 export function idLibre(base, usados) {
@@ -99,4 +103,4 @@ export async function cargarOrigen(tabla, { io, P, PL, VV, RQ, CAL }) {
   return { fuentes, falta };
 }
 
-if (typeof window !== 'undefined') window.ORIGENES = { TABLAS, VIGILADOS, moduloDeRef, candidatos, idLibre, filaNueva, enRoadmap, cambios };
+if (typeof window !== 'undefined') window.ORIGENES = { versionesTraza, TABLAS, VIGILADOS, moduloDeRef, candidatos, idLibre, filaNueva, enRoadmap, cambios };
