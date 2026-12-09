@@ -627,3 +627,47 @@ test('al pasar el ratón la línea se resalta y dice tipo, actividades y desfase
   await page.mouse.move(5, 5);
   assert.notEqual(antes, durante);
 });
+
+// ---------- Alargar y acortar tramos tirando de sus bordes
+const arrastrarBorde = async (tramo, lado, dias) => {
+  await ev(() => { if (!editMode) toggleMode(); openPlan(); ganttOf = treeRoots[0].id; refreshPlanView(); });
+  const sel = `[data-fila="a:C2-T1"] [data-tramo="${tramo}"] [data-drag="${lado}"]`;
+  const ppd = await ev(s => { const w = document.querySelector(s).closest('[data-tn]'); return w.getBoundingClientRect().width / +w.dataset.tn; }, sel);
+  const b = await page.locator(sel).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down();
+  await page.mouse.move(x + dias * ppd * 0.5, y, { steps: 3 }); await page.mouse.move(x + dias * ppd, y, { steps: 3 }); await page.mouse.up();
+  await ev(() => { if (editMode) toggleMode(); });
+};
+test('cada tramo tiene bordes para alargar o acortar (y la barra con tramos no tiene los de la tarea entera)', async () => {
+  await fresh(); await conTramos('2027-03-01', T3);
+  const r = await ev(() => { if (!editMode) toggleMode(); openPlan(); ganttOf = treeRoots[0].id; refreshPlanView();
+    const f = document.querySelector('[data-fila="a:C2-T1"]'), a = [...f.querySelectorAll('[data-tramo] [data-drag]')].map(e => e.closest('[data-tramo]').dataset.tramo + ':' + e.dataset.drag);
+    const sueltos = f.querySelectorAll('[data-drag="move"] > [data-drag="l"], [data-drag="move"] > [data-drag="r"]').length; toggleMode(); return [a, sueltos]; });
+  assert.deepEqual(r, [['t1:tl', 't1:tr', 't2:tl', 't2:tr', 't3:tl', 't3:tr'], 0]);
+});
+test('tirar del borde derecho de un tramo lo alarga y acorta el hueco con el siguiente', async () => {
+  await fresh(); await conTramos('2027-03-01', T3);
+  await arrastrarBorde('t2', 'tr', 1);
+  assert.deepEqual((await tramosDeC2()).tramos, [['t1', 'Diseño', 3, 0], ['t2', 'Montaje', 3, 3], ['t3', 'Ensayo', 2, 2]]);
+});
+test('tirar del borde izquierdo de un tramo intermedio lo alarga hacia atrás', async () => {
+  await fresh(); await conTramos('2027-03-01', T3);
+  await arrastrarBorde('t3', 'tl', -1);
+  const r = await tramosDeC2();
+  assert.deepEqual([r.tramos, r.fechas[2]], [[['t1', 'Diseño', 3, 0], ['t2', 'Montaje', 2, 3], ['t3', 'Ensayo', 3, 2]], ['2027-03-15', '2027-03-17']]);
+});
+test('redimensionar tramos: primer tramo por la izquierda, último por la derecha, mínimo 1 día y fusión al tocarse', async () => {
+  await fresh(); await conTramos('2027-03-01', T3);
+  await ev(() => redimTramo('C2-T1', 't1', 'tl', 1));
+  let r = await tramosDeC2();
+  assert.deepEqual([r.start, r.tramos, r.fechas[1]], ['2027-03-02', [['t1', 'Diseño', 2, 0], ['t2', 'Montaje', 2, 3], ['t3', 'Ensayo', 2, 3]], ['2027-03-09', '2027-03-10']]);
+  await fresh(); await conTramos('2027-03-01', T3);
+  await ev(() => redimTramo('C2-T1', 't3', 'tr', 2));
+  r = await tramosDeC2(); assert.deepEqual([r.dur, r.tramos[2]], [15, ['t3', 'Ensayo', 4, 3]]);
+  await fresh(); await conTramos('2027-03-01', T3);
+  await ev(() => redimTramo('C2-T1', 't2', 'tr', -5));
+  assert.deepEqual((await tramosDeC2()).tramos.slice(1), [['t2', 'Montaje', 1, 3], ['t3', 'Ensayo', 2, 4]]);
+  await fresh(); await conTramos('2027-03-01', T3);
+  await ev(() => redimTramo('C2-T1', 't1', 'tr', 3));
+  assert.deepEqual((await tramosDeC2()).tramos, [['t1', 'Diseño', 8, 0], ['t3', 'Ensayo', 2, 3]]);
+});

@@ -312,7 +312,7 @@
             if (!h || e.button) return;
             const bar = h.closest('[data-id]'), wrap = bar && bar.parentElement, w = wrap ? wrap.getBoundingClientRect().width : 0, tn = wrap ? +wrap.dataset.tn : 0;
             if (!w || !tn) return;
-            planDrag = { id: bar.dataset.id, mode: h.dataset.drag, tramo: h.dataset.tramo, el: h, x0: e.clientX, ppd: w / tn, tn, s: +bar.dataset.s, e: +bar.dataset.e, bar, l0: parseFloat(bar.style.left), moved: false, delta: 0 };
+            planDrag = { id: bar.dataset.id, mode: h.dataset.drag, tramo: h.dataset.tramo || h.dataset.trb, el: h, x0: e.clientX, ppd: w / tn, tn, s: +bar.dataset.s, e: +bar.dataset.e, bar, l0: parseFloat(bar.style.left), moved: false, delta: 0 };
             e.preventDefault();
         });
         document.addEventListener('pointermove', e => {
@@ -322,6 +322,12 @@
             d.moved = true; window.__pdrag = true;
             d.delta = Math.round(dx / d.ppd);
             if (d.mode === 'tramo') { d.el.style.transform = `translateX(${d.delta * d.ppd}px)`; d.el.style.zIndex = 5; return; }
+            if (d.mode === 'tl' || d.mode === 'tr') {
+                const b = d.el.parentElement, px = d.delta * d.ppd; if (!d.w0) d.w0 = b.getBoundingClientRect().width;
+                if (d.mode === 'tl') { const m = Math.min(px, d.w0 - d.ppd); b.style.transform = `translateX(${m}px)`; b.style.width = (d.w0 - m) + 'px'; }
+                else b.style.width = Math.max(d.ppd, d.w0 + px) + 'px';
+                b.style.zIndex = 5; return;
+            }
             const { ns, ne } = dragRange(d);
             d.bar.style.left = (d.l0 + (ns - d.s) / d.tn * 100) + '%'; d.bar.style.width = Math.max((ne - ns) / d.tn * 100, 0.6) + '%';
             let tip = document.getElementById('drag-tip');
@@ -341,6 +347,14 @@
                 if (!t || !moverTramo(it.id, t.id, idxDia(sch.days, nextWork(t.s + d.delta)) - t.es)) refreshPlanView();
                 return;
             }
+            if (d.mode === 'tl' || d.mode === 'tr') {
+                const sch = schedule(gplan()), t = ((sch.res[it.id] || {}).tramos || []).find(x => x.id === d.tramo);
+                let dw = 0;
+                if (t && d.mode === 'tl') dw = idxDia(sch.days, t.s + d.delta) - t.es;
+                else if (t) { const u = t.e - 1 + d.delta; let k = idxDia(sch.days, u); if (sch.days[k] > u) k--; dw = k + 1 - t.ef; }
+                if (!t || !redimTramo(it.id, t.id, d.mode, dw)) refreshPlanView();
+                return;
+            }
             const { ns, ne } = dragRange(d);
             if (!isFinite(ns) || !isFinite(ne)) { refreshPlanView(); return; }
             if (d.mode === 'move') it.start = fromDay(ns);
@@ -353,16 +367,33 @@
         // Mover un tramo dw días hábiles: cambian su hueco con el anterior y con el siguiente; los demás tramos no se mueven
         // (mover el primero cambia el inicio de la tarea). Si se solapa o se toca con otro, se fusionan en uno que conserva el
         // nombre del primero; las dependencias del absorbido pasan al fusionado. Si queda uno solo, la tarea vuelve a ser continua.
+        // Intervalos de los tramos en días hábiles desde el inicio de la tarea: [{ id, nombre, o, a, b }]
+        function intervalosTramos(trs) { let p = 0; return trs.map((t, o) => { p += o ? t.hueco : 0; const x = { id: t.id, nombre: t.nombre, o, a: p, b: p + t.dur }; p = x.b; return x; }); }
         function moverTramo(id, tramoId, dw) {
             const it = planItems().find(x => x.id === id), trs = tramosDe(it); if (!trs || !dw) return false;
             const k = trs.findIndex(t => t.id === tramoId); if (k < 0) return false;
-            let p = 0; const iv = trs.map((t, o) => { p += o ? t.hueco : 0; const x = { id: t.id, nombre: t.nombre, o, a: p, b: p + t.dur }; p = x.b; return x; });
+            const iv = intervalosTramos(trs);
             const t = iv[k], len = t.b - t.a, lo = k ? iv[k - 1].a - len + 1 : -Infinity, hi = k < iv.length - 1 ? iv[k + 1].b - 1 : Infinity;
             t.a = Math.min(hi, Math.max(lo, t.a + dw)); t.b = t.a + len;
-            const grupos = [];
+            return rehacerTramos(it, iv);
+        }
+        // Alargar o acortar un tramo dw días hábiles tirando de su borde izquierdo ('tl') o derecho ('tr'). Los demás tramos no se
+        // mueven: cambia el hueco con el vecino (el borde izquierdo del primero cambia el inicio de la tarea). Mínimo 1 día; si toca
+        // a otro tramo, se fusionan como al moverlo.
+        function redimTramo(id, tramoId, lado, dw) {
+            const it = planItems().find(x => x.id === id), trs = tramosDe(it); if (!trs || !dw) return false;
+            const k = trs.findIndex(t => t.id === tramoId); if (k < 0) return false;
+            const iv = intervalosTramos(trs), t = iv[k];
+            if (lado === 'tl') t.a = Math.min(t.b - 1, t.a + dw); else t.b = Math.max(t.a + 1, t.b + dw);
+            return rehacerTramos(it, iv);
+        }
+        // Rehace los tramos de la tarea a partir de sus intervalos: fusiona los que se tocan o solapan (nombre del primero; las
+        // dependencias del absorbido pasan al fusionado) y, si el primero ya no empieza en 0, mueve el inicio de la tarea.
+        function rehacerTramos(it, iv) {
+            const id = it.id, grupos = [];
             iv.slice().sort((x, y) => x.a - y.a || x.o - y.o).forEach(x => { const g = grupos[grupos.length - 1]; if (g && x.a <= g.b) { g.b = Math.max(g.b, x.b); g.m.push(x); } else grupos.push({ a: x.a, b: x.b, m: [x] }); });
             const fus = {}, nuevos = grupos.map((g, j) => { const r = g.m.reduce((u, x) => x.o < u.o ? x : u); g.m.forEach(x => { if (x !== r) fus[x.id] = r.id; }); return { id: r.id, nombre: r.nombre, dur: g.b - g.a, hueco: j ? g.a - grupos[j - 1].b : 0 }; });
-            if (grupos[0].a) { const sch = schedule(gplan()), r = sch.res[id]; if (r) it.start = fromDay(sch.days[r.es + grupos[0].a]); }
+            if (grupos[0].a) { const sch = schedule(gplan()), r = sch.res[id], d = r && sch.days[r.es + grupos[0].a]; if (r && d === undefined) return false; if (d !== undefined) it.start = fromDay(d); }
             const uno = nuevos.length < 2, cambia = v => uno ? '' : fus[v] || v;
             planItems().forEach(x => (x.pred || []).forEach(q => { if (q.id === id && q.de) { q.de = cambia(q.de); if (!q.de) delete q.de; } }));
             (it.pred || []).forEach(q => { if (q.a) { q.a = cambia(q.a); if (!q.a) delete q.a; } });
