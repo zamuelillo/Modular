@@ -13,17 +13,21 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 
 /* Acciones comunes. tutorial() y buscar() las aporta el módulo; perfil es el enlace a la pantalla inicial.
    antesDeSalir(): opcional; si devuelve false no se sale (p. ej. hay cambios sin guardar).
+   deshacer: opcional, la pila de motor/deshacer.js; pone ↶ Deshacer y ↷ Rehacer (#vx-deshacer, #vx-rehacer) y los atajos
+   Ctrl/⌘+Z, Ctrl/⌘+Y y Ctrl/⌘+Mayús+Z fuera de los campos de texto.
    Devuelve { el, ponerBuzon(boton) }: el buzón (✉) se coloca cuando el módulo lo tiene. */
-export function crearAcciones({ tutorial, buscar, perfil = 'inicio.html?elegir', textoPerfil = 'Cambiar perfil', antesDeSalir } = {}) {
+export function crearAcciones({ tutorial, buscar, perfil = 'inicio.html?elegir', textoPerfil = 'Cambiar perfil', antesDeSalir, deshacer } = {}) {
   activarAccesibilidad();
   const el = document.createElement('span'); el.className = 'vx-acc';
-  el.innerHTML = `<span class="vx-buzon"></span>`
+  el.innerHTML = (deshacer ? `<span class="vx-deshacer"><button class="btn sm" id="vx-deshacer" type="button" disabled aria-label="Deshacer (Ctrl+Z)">↶ Deshacer</button><button class="btn sm" id="vx-rehacer" type="button" disabled aria-label="Rehacer (Ctrl+Y)">↷ Rehacer</button></span>` : '')
+    + `<span class="vx-buzon"></span>`
     + (tutorial ? `<button class="btn sm" id="vx-tut" type="button">Tutorial</button>` : '')
     + (buscar ? `<button class="btn sm" id="vx-buscar" type="button" aria-label="Buscar (Ctrl+K)">Buscar <kbd>Ctrl K</kbd></button>` : '')
     + (perfil ? `<a class="btn sm" id="vx-perfil" href="${esc(perfil)}" title="Volver a la pantalla inicial de Vértice">${esc(textoPerfil)}</a>` : '');
   if (tutorial) el.querySelector('#vx-tut').onclick = () => tutorial();
   if (buscar) el.querySelector('#vx-buscar').onclick = () => buscar();
   if (perfil && antesDeSalir) el.querySelector('#vx-perfil').onclick = async e => { e.preventDefault(); if (await antesDeSalir() !== false) location.href = perfil; };
+  if (deshacer) botonesDeshacer(el, deshacer);
   const hueco = el.querySelector('.vx-buzon');
   return { el, ponerBuzon(boton) { if (boton) { if (boton.parentNode !== hueco) hueco.replaceChildren(boton); } else hueco.replaceChildren(); } };
 }
@@ -39,6 +43,28 @@ export function montarCabecera(contenedor, { modulo, centro = '', ...acciones })
   ponerCentro(centro);
   if (acciones.buscar) atajoBuscar(acciones.buscar);
   return { centro: zona, ponerCentro, ponerBuzon: acc.ponerBuzon, acciones: acc.el };
+}
+
+/* ↶ ↷: se repintan con cada cambio de la pila. Los atajos se instalan una vez y usan la última pila montada. */
+let pilaAtajo = null, atajoDeshacer = false;
+function botonesDeshacer(el, d) {
+  const bd = el.querySelector('#vx-deshacer'), br = el.querySelector('#vx-rehacer');
+  const pintar = () => {
+    const e = d.estado(), ocupado = d.aplicando;
+    bd.disabled = !e.deshacer || ocupado; br.disabled = !e.rehacer || ocupado;
+    bd.title = e.deshacer ? `Deshacer: ${e.deshacer} (Ctrl+Z)` : 'Nada que deshacer';
+    br.title = e.rehacer ? `Rehacer: ${e.rehacer} (Ctrl+Y)` : 'Nada que rehacer';
+  };
+  bd.onclick = () => d.deshacer(); br.onclick = () => d.rehacer();
+  d.escuchar(pintar); pintar();
+  pilaAtajo = d;
+  if (atajoDeshacer) return; atajoDeshacer = true;
+  document.addEventListener('keydown', e => {
+    if (!pilaAtajo || !(e.ctrlKey || e.metaKey) || e.altKey || editando() || document.querySelector('[aria-modal="true"]')) return;
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); pilaAtajo.deshacer(); }
+    else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); pilaAtajo.rehacer(); }
+  });
 }
 
 /* Atajo de teclado común: Ctrl K (o ⌘K) en cualquier momento y «/» fuera de un campo de texto. */

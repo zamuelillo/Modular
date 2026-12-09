@@ -92,3 +92,5 @@
 .vx-estado[data-fase="ok"]::before{background:#2e8b57}
 .vx-estado[data-fase="pendiente"]::before,.vx-estado[data-fase="guardando"]::before,.vx-estado[data-fase="conflicto"]::before{background:#c8891b}
 .vx-estado[data-fase="sin-conexion"]::before,.vx-estado[data-fase="error"]::before{background:#c0392b}
+.vx-deshacer{display:inline-flex;gap:2px}
+.vx-acc .btn:disabled{opacity:.45;cursor:default;border-color:var(--line,#d3dcdb)}

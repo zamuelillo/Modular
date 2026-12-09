@@ -5,6 +5,7 @@
 import * as PR from '../../../motor/proyecto.js';
 import { refPedida } from '../../../motor/modulos.js';
 import { montarCabecera, centroComun } from '../../../motor/interfaz/cabecera.js';
+import { crearDeshacer, diferencias, elementos, comprobar, reponer, ErrorCambiado } from '../../../motor/deshacer.js';
 import { abrirBuscador } from '../../../motor/interfaz/buscador.js';
 import { crearTutorial } from '../../../motor/interfaz/tutorial.js';
 import { crearBuzon } from '../../../motor/buzon.js';
@@ -65,7 +66,7 @@ async function iniciar() {
   if (!PR.ESCRITORIO) await PR.asegurarDemo(X.io, X.P);
   X.R = await PR.leerRegistro(X.io, X.P).catch(() => null);
   if (!PR.exigirAcceso(X.R, X.ident.cuenta, ID)) return;
-  const cab = montarCabecera($('#cab'), { modulo: NOMBRE, perfil: INICIO,
+  const cab = montarCabecera($('#cab'), { modulo: NOMBRE, perfil: INICIO, deshacer: PILA,
     buscar: () => abrirBuscador({ placeholder: 'Buscar actividades y tasas…', buscar, irA: IR_A }),
     tutorial: () => (tutorial ||= crearTutorial({ modulo: NOMBRE, intro: 'Visitas guiadas por Costes.', itinerarios: ITINERARIOS, clave: 'tutorial-' + ID })).abrirLista() });
   const buzon = crearBuzon({ perfil: ID, io: () => X.io, P: () => X.P, ident: () => X.ident, nombre: () => PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), mensajes: () => X.mensajes, enlaces: () => [],
@@ -133,8 +134,23 @@ function exportarCsv(tabla) {
 }
 
 // ---------------------------------------------------------------- guardar
+/* Deshacer: un paso por guardado, con los elementos del documento que cambió (motor/deshacer.js). El cifrado y los cierres
+   de mes son actos de registro: no se deshacen y vacían la pila. */
+const OMITIR = ['revision', 'actualizado', 'publicadoPor'], fotoDoc = d => elementos(d, { omitir: OMITIR });
+const esRegistro = (cambios, opts) => !!opts.fraseNueva || cambios.some(c => c.clave === 'ajustes/cifrado' || /^cierres([#/]|$)/.test(c.clave));
+const PILA = crearDeshacer({ avisar: m => toast(m), aplicar: async (cambios, sentido) => {
+  await guardar(X.io, X.P, X.ident, d => { if (comprobar(fotoDoc(d), cambios, sentido).length) throw new ErrorCambiado(); reponer(d, cambios, sentido); }, { frase: X.frase });
+  await cargar();
+} });
 async function cambiar(fn, opts = {}, ok) {
-  try { await guardar(X.io, X.P, X.ident, fn, { frase: X.frase, ...opts }); if (opts.fraseNueva) X.frase = opts.fraseNueva; if (ok) toast(ok); await cargar(); return true; }
+  let antes = null, despues = null;
+  const conFoto = async d => { antes = fotoDoc(JSON.parse(JSON.stringify(d))); await fn(d); despues = fotoDoc(d); };
+  try {
+    await guardar(X.io, X.P, X.ident, conFoto, { frase: X.frase, ...opts }); if (opts.fraseNueva) X.frase = opts.fraseNueva;
+    const cambios = antes && despues ? diferencias(antes, despues) : [];
+    if (esRegistro(cambios, opts)) PILA.vaciar(); else PILA.registrar({ etiqueta: ok || 'último cambio', cambios });
+    if (ok) toast(ok); await cargar(); return true;
+  }
   catch (e) { toast(e.message); return false; }
 }
 
