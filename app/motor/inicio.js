@@ -1,6 +1,7 @@
 /* Pantalla inicial: el proyecto activo (abrir, crear, importar y exportar el proyecto completo), quién eres,
    y una tarjeta por módulo (de su manifiesto) con tus roles y lo que te espera en los mensajes.
    El proyecto vale para todos los módulos. */
+import * as ESC from './escritorio.js';
 import * as PR from './proyecto.js';
 import { VERSION_VERTICE } from './version.js';
 import * as V from './mensajes.js';
@@ -165,7 +166,7 @@ async function diagnostico() {
   d.q('#diag-cp').onclick = async () => { try { await navigator.clipboard.writeText(DG.texto(r)); } catch { d.q('#diag-txt').select(); } };
 }
 const err = (d, t) => { const e = d.q('.err'); if (e) e.textContent = t; };
-async function elegirCarpeta(titulo) { try { return await window.__TAURI__.dialog.open({ directory: true, multiple: false, title: titulo }); } catch { return null; } }
+async function elegirCarpeta(titulo) { try { return await ESC.elegirCarpeta(titulo); } catch { return null; } }
 /* Demo web: el proyecto de presentación (app/demo/ATALAYA-200.vertice, generado con herramientas/proyecto-presentacion*.mjs).
    Se importa en su carpeta solo la primera vez; después solo se activa (lo cambiado en él se conserva). Si la primera
    importación se cortó (hay datos pero falta la ficha o el registro de usuarios), se vacía la carpeta y se rehace. */
@@ -231,6 +232,7 @@ async function nuevo(carpeta) {
     const nombre = d.q('#n-n').value.trim(), codigo = cod.value.trim().toUpperCase(), P = car.value.trim();
     if (!nombre || !codigo || !P) return err(d, 'Indica nombre, código y carpeta.');
     d.q('#n-ok').disabled = true;
+    if (PR.ESCRITORIO && !(await ESC.autorizarCarpeta(P).catch(ex => (err(d, ex.message || String(ex)), null)))) { d.q('#n-ok').disabled = false; return; }
     try { const u = PR.DEMO_USUARIOS.find(x => x.cuenta === X.ident.cuenta); await PR.crearProyecto(X.io, P, X.ident, { nombre, codigo, nombreUsuario: u?.nombre || X.ident.usuario }); await activar(P); }
     catch (ex) { d.q('#n-ok').disabled = false; err(d, ex.message || String(ex)); }
   };
@@ -262,6 +264,7 @@ async function importar(destino) {
   };
   d.q('#i-ok').onclick = async () => {
     const P = d.q('#i-p').value.trim(), cb = d.q('#i-r'); d.q('#i-ok').disabled = true;
+    if (PR.ESCRITORIO && !(await ESC.autorizarCarpeta(P).catch(ex => (err(d, ex.message || String(ex)), null)))) { d.q('#i-ok').disabled = false; return; }
     try { const r = await PR.importarPaquete(X.io, P, X.ident, paq, { reemplazar: !!(cb && cb.checked) }); if (r.copia) alertaCopia(r.copia); await activar(P); }
     catch (ex) { d.q('#i-ok').disabled = false; err(d, ex.message || String(ex)); }
   };
@@ -276,7 +279,7 @@ async function exportar() {
     d.q('#e-ok').disabled = true;
     try {
       const paq = await PR.exportarPaquete(X.io, X.P, X.ident, { historial: d.q('#e-h').checked }), txt = JSON.stringify(paq), nombre = `${slug(X.inf?.codigo || 'proyecto')}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.vertice`;
-      if (PR.ESCRITORIO && window.__TAURI__?.dialog?.save) { const ruta = await window.__TAURI__.dialog.save({ defaultPath: nombre }); if (ruta) await X.io.escribir(ruta, txt); }
+      if (PR.ESCRITORIO) { const ruta = await ESC.elegirGuardar(nombre); if (ruta) await X.io.escribir(ruta, txt); }
       else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = nombre; document.body.append(a); a.click(); a.remove(); }
       d.cerrar();
     } catch (ex) { d.q('#e-ok').disabled = false; err(d, ex.message || String(ex)); }

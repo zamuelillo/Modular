@@ -119,8 +119,8 @@ function pintar() {
 // ---------------------------------------------------------------- exportar
 /* Descarga un texto: en el escritorio, con el diálogo de guardar; en el navegador, como enlace (como en Requisitos). */
 async function descargar(nombre, texto, tipo = 'text/csv;charset=utf-8') {
-  if (X.io?.tipo === 'escritorio' && window.__TAURI__?.dialog?.save) {
-    const ruta = await window.__TAURI__.dialog.save({ defaultPath: nombre }); if (!ruta) return;
+  if (X.io?.tipo === 'escritorio') {
+    const ruta = await (await import('../../../motor/escritorio.js')).elegirGuardar(nombre); if (!ruta) return;
     await X.io.escribir(ruta, texto); toast('Guardado en ' + ruta); return;
   }
   const url = URL.createObjectURL(new Blob([texto], { type: tipo })), a = document.createElement('a');

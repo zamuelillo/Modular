@@ -368,8 +368,8 @@
         }
         async function guardarBinario(nombre, bytes, mime) {
             const b64 = () => { let s = ''; for (let k = 0; k < bytes.length; k += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(k, k + 0x8000)); return btoa(s); };
-            if (window.__TAURI__ && window.__TAURI__.dialog && window.__TAURI__.core) {
-                const p = await window.__TAURI__.dialog.save({ defaultPath: nombre, title: 'Guardar' }); if (!p) return false;
+            if (window.__TAURI__ && window.__TAURI__.core) {
+                const p = await window.__TAURI__.core.invoke('elegir_guardar', { nombre, titulo: 'Guardar' }); if (!p) return false;
                 await window.__TAURI__.core.invoke('write_b64', { path: String(p), data: b64() }); toast('Archivo guardado: ' + String(p).split(/[\\/]/).pop()); return true;
             }
             const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: mime })); a.download = nombre; document.body.append(a); a.click(); a.remove();

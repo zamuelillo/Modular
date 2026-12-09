@@ -40,7 +40,7 @@ export async function adjFicheros(tipo, id) {
   const o = adjObjDe(tipo, id); if (!o) return;
   if (DESK.on) {
     try {
-      const sel = await window.__TAURI__.dialog.open({ multiple: true, title: 'Adjuntar ficheros' }); if (!sel) return;
+      const sel = await window.__TAURI__.core.invoke('elegir_ficheros', { titulo: 'Adjuntar ficheros' }); if (!sel) return;
       const P = await deskProyecto(); if (!P) return toast('No hay adjCarpeta de proyecto abierta.');
       for (const de of [].concat(sel)) {
         const nombre = String(de).split(/[\\/]/).pop(), rel = `${adjCarpeta(tipo, o)}/${Date.now().toString(36)}-${nombre}`;
@@ -77,15 +77,14 @@ export async function adjAbrir(tipo, id, i) {
   const T = window.__TAURI__;
   // Lo que llega de la carpeta compartida puede apuntar a un programa o salir de la carpeta del proyecto
   const ab = adjuntoAbrible(a); if (!ab.ok) return toast(ab.motivo);
-  if (ab.aviso && T?.opener && !await askConfirm({ titulo: 'Abrir el enlace', texto: ab.aviso, accion: 'Abrir' })) return;
   try {
     if (a.tipo === 'enlace') {
       if (/^https?:\/\//i.test(a.url)) { if (T?.opener) return T.opener.openUrl(a.url); return void window.open(a.url, '_blank', 'noopener'); }
-      if (T?.opener) return T.opener.openPath(a.url);
+      if (DESK.on) return void await T.core.invoke('abrir_enlace', { ruta: a.url });   // confirma en un diálogo nativo
       await navigator.clipboard?.writeText(a.url).catch(() => {}); return toast('Ruta copiada al portapapeles: ábrela desde el explorador de archivos.');
     }
     const P = await deskProyecto();
-    if (DESK.on && T?.opener) return T.opener.openPath(adjUnir(P, a.ruta));
+    if (DESK.on) return void await T.core.invoke('abrir_ruta', { ruta: adjUnir(P, a.ruta) });
     const io = await vincIo(), l = await io.leer(adjUnir(P, a.ruta)); if (!l) return toast('El fichero ya no está en la adjCarpeta del proyecto.');
     const bin = atob(l.texto.trim()), u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
     const url = URL.createObjectURL(new Blob([u], { type: a.mime || 'application/octet-stream' })), el = document.createElement('a');

@@ -121,7 +121,7 @@ export function vvProyectoVacio(nombre){
 /* Carpeta del proyecto activo (pantalla inicial). */
 export async function deskProyecto(){try{const V=await vincListo(); return (await V.PR.carpetaProyecto(await vincIo()))||"";}catch(e){return "";}}
 export async function deskPickFolder(){
-  try{const dlg=window.__TAURI__&&window.__TAURI__.dialog; const r=dlg?await dlg.open({directory:true,multiple:false,title:"Carpeta sincronizada de SharePoint"}):prompt("Ruta de la carpeta");
+  try{const r=DESK.on?await window.__TAURI__.core.invoke("elegir_carpeta",{titulo:"Carpeta sincronizada de SharePoint"}):prompt("Ruta de la carpeta");
     if(r){UI.deskRoot=String(r); renderModal();}}catch(e){toast("No se pudo abrir el selector: "+(e&&e.message||e));}}
 export async function deskConnect(){
   const root=(UI.deskRoot||deskCfg().root||"").trim(), who=(document.getElementById("dk-who")||{}).value||"";
@@ -161,8 +161,8 @@ export function deskPanel(){ if(!DESK.carpeta) return ""; DESK.lastScan=DESK.db&
 
 /* ---- Descargas en escritorio: diálogo Guardar como ---- */
 export async function deskSave(name,data){
-  const dlg=window.__TAURI__&&window.__TAURI__.dialog; if(!dlg) return false;
-  const p=await dlg.save({defaultPath:name,title:"Guardar"}); if(!p) return true;
+  if(!DESK.on) return false;
+  const p=await window.__TAURI__.core.invoke("elegir_guardar",{nombre:name,titulo:"Guardar"}); if(!p) return true;
   if(typeof data==="string") await deskIO.write(String(p),data);
   else { const buf=data instanceof Blob?new Uint8Array(await data.arrayBuffer()):data instanceof ArrayBuffer?new Uint8Array(data):data; let s=""; for(let i=0;i<buf.length;i+=32768) s+=String.fromCharCode.apply(null,buf.subarray(i,i+32768)); await deskIO.writeB64(String(p),btoa(s)); }
   toast("Guardado en "+String(p).split(/[\\/]/).pop()); return true;

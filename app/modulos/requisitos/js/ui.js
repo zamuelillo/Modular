@@ -41,8 +41,8 @@ export function confirmar(titulo, texto, { boton = 'Confirmar', peligro = false,
   });
 }
 export async function descargar(io, nombre, texto, tipo = 'text/plain') {
-  if (io.tipo === 'escritorio' && window.__TAURI__?.dialog?.save) {
-    const ruta = await window.__TAURI__.dialog.save({ defaultPath: nombre }); if (!ruta) return;
+  if (io.tipo === 'escritorio') {
+    const ruta = await (await import('../../../motor/escritorio.js')).elegirGuardar(nombre); if (!ruta) return;
     await io.escribir(ruta, texto); toast('Guardado en ' + ruta); return;
   }
   const url = URL.createObjectURL(new Blob([texto], { type: tipo })); const a = document.createElement('a'); a.href = url; a.download = nombre; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);

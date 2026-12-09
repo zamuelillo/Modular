@@ -133,7 +133,7 @@ async function adoptar(id) {
 }
 
 async function guardarTexto(nombre, txt) {
-  if (PR.ESCRITORIO && window.__TAURI__?.dialog?.save) { const ruta = await window.__TAURI__.dialog.save({ defaultPath: nombre }); if (ruta) await X.io.escribir(ruta, txt); return; }
+  if (PR.ESCRITORIO) { const ruta = await (await import('./escritorio.js')).elegirGuardar(nombre); if (ruta) await X.io.escribir(ruta, txt); return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv' })); a.download = nombre; document.body.append(a); a.click(); a.remove();
 }
 /* Cargar usuarios desde un CSV: vista previa por línea (alta, cambio, sin cambios o error) y, sin errores, aplicar. */

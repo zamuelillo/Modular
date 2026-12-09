@@ -874,6 +874,8 @@ Accesibilidad:
 | Windows avisa con SmartScreen al instalar | Los instaladores no están firmados: **Más información › Ejecutar de todas formas** |
 | macOS no deja abrir la app o dice que «está dañada» | **Ajustes del Sistema › Privacidad y seguridad › Abrir igualmente**; si sigue, en Terminal: `xattr -dr com.apple.quarantine "/Applications/Vértice.app"` |
 | En macOS la cabecera dice «no se puede leer» | Da permiso a Vértice en **Privacidad y seguridad › Archivos y carpetas** (o Acceso total al disco) y vuelve a abrirla |
+| Vértice pide «Acceso a una carpeta» | Por seguridad, la app de escritorio solo lee y escribe en las carpetas que eliges con **Elegir…** o que confirmas en ese aviso. Sale una vez por carpeta: al abrir un proyecto de una versión anterior o una carpeta escrita a mano. Acepta solo si es la carpeta del proyecto que quieres abrir |
+| Un adjunto no se abre: «no abre programas ni scripts» | Vértice no abre ejecutables (`.exe`, `.bat`, `.ps1`, `.sh`, `.app`…) ni ficheros fuera de la carpeta del proyecto. Los enlaces a rutas de red o locales piden confirmación antes de abrirse |
 | Veo todo en solo lectura | No tienes rol en ese módulo, tu rol no edita o tu cuenta no está en el registro. Pídeselo al administrador del módulo o al superusuario |
 | Un compañero no ve mis cambios | Espera a que OneDrive sincronice (normalmente menos de un minuto). Comprueba el estado en la cabecera y que la carpeta está en «Mantener siempre en este dispositivo» |
 | Un usuario no ve los datos de V&V | En la web de SharePoint, comprueba que `vv/vertice/proyectos` tiene ficheros. En su equipo, pulsa el aviso de la cabecera de V&V › **Diagnóstico** |

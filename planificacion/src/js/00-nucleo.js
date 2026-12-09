@@ -41,9 +41,9 @@
                 try { const ok = await window.pbsDesktop.exportFile(filename, data); if (ok) toast('Archivo guardado: ' + filename); return ok; }
                 catch (e) { showText('No se pudo guardar · copia el texto en un archivo ' + filename, String(data)); return false; }
             }
-            if (window.__TAURI__ && window.__TAURI__.dialog && window.__TAURI__.core) { // dentro de Vértice (escritorio): diálogo «Guardar como»
+            if (window.__TAURI__ && window.__TAURI__.core) { // dentro de Vértice (escritorio): diálogo «Guardar como»
                 try {
-                    const p = await window.__TAURI__.dialog.save({ defaultPath: filename, title: 'Guardar' });
+                    const p = await window.__TAURI__.core.invoke('elegir_guardar', { nombre: filename, titulo: 'Guardar' });
                     if (!p) return false;
                     await window.__TAURI__.core.invoke('write_text', { path: String(p), text: String(data) });
                     toast('Archivo guardado: ' + String(p).split(/[\\/]/).pop()); return true;

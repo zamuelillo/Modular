@@ -67,8 +67,11 @@ const K_P = 'vertice-proyecto', K_R = 'vertice-recientes';
 async function cfgLocal(io) { try { const l = await io.leer((await io.dirLocal()) + '/config.json'); return l ? JSON.parse(l.texto) : {}; } catch { return {}; } }
 export async function carpetaProyecto(io) {
   if (!ESCRITORIO) { try { return localStorage.getItem(K_P) || CARPETA_DEMO; } catch { return CARPETA_DEMO; } }
-  return (await cfgLocal(io)).carpeta || '';
+  const P = (await cfgLocal(io)).carpeta || '';
+  if (P && !pedidas.has(P)) { pedidas.add(P); await io.autorizar?.(P).catch(() => false); }   // proyecto de una versión anterior: se confirma una vez
+  return P;
 }
+const pedidas = new Set();
 /* Recientes: [{ carpeta, nombre, codigo }] (las versiones anteriores guardaban solo la carpeta). */
 const N_RECIENTES = 10;
 const normRec = x => typeof x === 'string' ? { carpeta: x, nombre: '', codigo: '' } : { carpeta: x?.carpeta || '', nombre: x?.nombre || '', codigo: x?.codigo || '' };
@@ -84,7 +87,9 @@ async function guardarRecientes(io, rec, P) {
 }
 /* Fija el proyecto activo y lo pone el primero de los recientes (con su nombre y código, si se conocen). */
 export async function fijarProyecto(io, P, { nombre, codigo } = {}) {
-  P = limpia(P); const ant = await recientes(io), prev = ant.find(x => mismaCarpeta(x.carpeta, P));
+  P = limpia(P);
+  if (ESCRITORIO && io.autorizar && !(await io.autorizar(P))) throw new Error('Sin acceso a la carpeta del proyecto: ' + P);
+  const ant = await recientes(io), prev = ant.find(x => mismaCarpeta(x.carpeta, P));
   const rec = [{ carpeta: P, nombre: nombre ?? prev?.nombre ?? '', codigo: codigo ?? prev?.codigo ?? '' }, ...ant.filter(x => !mismaCarpeta(x.carpeta, P))].slice(0, N_RECIENTES);
   await guardarRecientes(io, rec, P);
 }

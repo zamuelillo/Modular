@@ -22,7 +22,8 @@ export class IoTauri {
   publicar(dir, fichero, bloqueo, token, esperada, texto, copias) { return this.inv('publicar', { dir, fichero, bloqueo, token, esperada, texto, copias }); }
   borrarPrueba(dir) { return this.inv('borrar_prueba', { dir }); }
   borrar(path) { return this.inv('remove_file', { path }); }
-  async elegirCarpeta() { const o = { directory: true, multiple: false, title: 'Carpeta del almacén de requisitos' }; const d = window.__TAURI__.dialog; return d ? d.open(o) : this.inv('plugin:dialog|open', { options: o }); }
+  elegirCarpeta() { return this.inv('elegir_carpeta', { titulo: 'Carpeta del almacén de requisitos' }); }
+  autorizar(carpeta) { return this.inv('autorizar_carpeta', { carpeta }); }
 }
 
 // ------------------------------------------------ almacenes clave-valor
@@ -62,6 +63,7 @@ export class IoSimulado {
   async _p() { if (this.caida) throw new Error('No se puede acceder a la carpeta de red (simulado)'); if (this.latencia) await new Promise(r => setTimeout(r, this.latencia)); }
   async identidad() { return this.ident; }
   async dirLocal() { return 'local'; }
+  async autorizar() { return true; }
   async listar(dir) {
     await this._p(); const pre = norm(dir) + '/', out = new Map();
     for (const k of await this.kv.keys(pre)) {

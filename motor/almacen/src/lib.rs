@@ -16,6 +16,8 @@
 //! El navegador no puede garantizar nada de esto sobre una carpeta de red; por eso vive aquí, en la app
 //! de escritorio. Aun así, la condición crítica debe comprobarse en la carpeta real con el binario
 //! `prueba-concurrencia` (o la prueba técnica de la app) desde dos equipos a la vez.
+pub mod ambito;
+
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Read, Write};
