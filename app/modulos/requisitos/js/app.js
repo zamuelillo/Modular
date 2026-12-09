@@ -27,7 +27,7 @@ import { vistaMatriz } from './v-matriz.js';
 import { vistaConflictos } from './v-conflictos.js';
 import { vistaRegistro, vistaCopias, vistaUsuarios, vistaConfig } from './v-admin.js';
 import { vistaMigracion } from './v-migracion.js';
-import { vistaDoors } from './v-doors.js';
+import { vistaImportar } from './v-csv.js';
 import { vistaPrueba } from './v-prueba.js';
 
 const ESCRITORIO = !!(window.__TAURI__ && window.__TAURI__.core);
@@ -190,7 +190,7 @@ async function antesDeSalir() {
 }
 async function cambiarPerfil() { if (await antesDeSalir()) location.href = INICIO; }
 let CAB = null;
-const TABS = [['requisitos', 'Requisitos'], ['diagrama', 'Diagrama'], ['matriz', 'Matriz'], ['baselines', 'Baselines'], ['conflictos', 'Conflictos'], ['registro', 'Registro'], ['copias', 'Copias'], ['usuarios', 'Usuarios y roles'], ['config', 'Configuración'], ['migracion', 'Migración'], ['doors', 'Importar de DOORS'], ['prueba', 'Prueba técnica']];
+const TABS = [['requisitos', 'Requisitos'], ['diagrama', 'Diagrama'], ['matriz', 'Matriz'], ['baselines', 'Baselines'], ['conflictos', 'Conflictos'], ['registro', 'Registro'], ['copias', 'Copias'], ['usuarios', 'Usuarios y roles'], ['config', 'Configuración'], ['migracion', 'Migración'], ['doors', 'Importar CSV'], ['prueba', 'Prueba técnica']];
 /* Las cinco vistas de trabajo van en pestañas; el resto, dentro de «Ajustes» (con su propio menú). */
 const PRINCIPALES = ['requisitos', 'diagrama', 'matriz', 'baselines', 'conflictos'], AJUSTES = TABS.filter(([k]) => !PRINCIPALES.includes(k));
 const enAjustes = t => AJUSTES.some(([k]) => k === t);
@@ -198,7 +198,7 @@ let ultimoAjuste = 'config';
 function pestañas() {
   const n = C.sync?.conflictos.length || 0;
   return TABS.filter(([k]) => PRINCIPALES.includes(k)).map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${C.tab === k}">${l}${k === 'conflictos' && n ? `<span class="badge">${n}</span>` : ''}</button>`).join('')
-    + `<button role="tab" data-tab="ajustes" aria-selected="${enAjustes(C.tab)}" title="Registro, copias, usuarios y roles, configuración, migración, importar de DOORS y prueba técnica">⚙ Ajustes</button>`;
+    + `<button role="tab" data-tab="ajustes" aria-selected="${enAjustes(C.tab)}" title="Registro, copias, usuarios y roles, configuración, migración, importar CSV y prueba técnica">⚙ Ajustes</button>`;
 }
 const menuAjustes = () => `<nav class="subtabs" role="tablist" aria-label="Ajustes">${AJUSTES.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${C.tab === k}">${l}</button>`).join('')}</nav>`;
 function avisos() {
@@ -233,7 +233,7 @@ function pantallaInicio() {
 }
 
 // ------------------------------------------------ render
-const VISTAS = { requisitos: vistaRequisitos, diagrama: vistaDiagrama, matriz: vistaMatriz, baselines: vistaBaselines, conflictos: vistaConflictos, registro: vistaRegistro, copias: vistaCopias, usuarios: vistaUsuarios, config: vistaConfig, migracion: vistaMigracion, doors: vistaDoors, prueba: vistaPrueba };
+const VISTAS = { requisitos: vistaRequisitos, diagrama: vistaDiagrama, matriz: vistaMatriz, baselines: vistaBaselines, conflictos: vistaConflictos, registro: vistaRegistro, copias: vistaCopias, usuarios: vistaUsuarios, config: vistaConfig, migracion: vistaMigracion, doors: vistaImportar, prueba: vistaPrueba };
 /* Repintar sin perder el sitio: si sigues en la misma pestaña y el mismo requisito, se conserva el desplazamiento
    de la página y de los paneles con desplazamiento propio (árbol, ficha…). */
 let ultimaVista = '';

@@ -263,7 +263,7 @@ Requisitos es donde se escriben, revisan y aprueban los requisitos del proyecto,
 | Usuarios y roles | Acceso directo a la gestión común de usuarios |
 | Configuración | Sistemas, tipos, fases, tolerancias y unidades SWaP |
 | Migración | Importar datos de Vértice 1.x o del Redactor sin tocar el origen |
-| Importar de DOORS | Traer y reimportar requisitos de DOORS por CSV (ver el manual de Requisitos) |
+| Importar CSV | Cargar requisitos nuevos (entran como Propuesto, con plantilla) o traer y reimportar requisitos de DOORS (ver el manual de Requisitos) |
 | Prueba técnica | Comprobar que la carpeta de red bloquea bien entre equipos |
 
 ### El árbol y los filtros
@@ -317,12 +317,12 @@ Trabajas sobre tu copia; Vértice publica unos segundos después de cada cambio 
 
 ### Administración
 
-Registro, Copias, Usuarios y roles, Configuración, Migración, Importar de DOORS y Prueba técnica están dentro de la pestaña **⚙ Ajustes**, con un menú lateral; al volver a Ajustes se abre la última sección usada.
+Registro, Copias, Usuarios y roles, Configuración, Migración, Importar CSV y Prueba técnica están dentro de la pestaña **⚙ Ajustes**, con un menú lateral; al volver a Ajustes se abre la última sección usada.
 
 
 - **Configuración**: sistemas y subsistemas, los 13 tipos (Funcional, Prestaciones, Interfaz…), fases de V&V, tolerancias del criterio y unidades y crecimiento SWaP por madurez.
 - **Migración**: lee datos de Vértice 1.x o del Redactor, permite elegir la correspondencia de niveles y muestra un informe de discrepancias antes de publicar. Los requisitos entran sin aprobación.
-- **Importar de DOORS**: trae requisitos de DOORS por CSV y los actualiza al reimportar; quedan bloqueados («Gestionado por DOORS») y se trabaja su V&V. Ver el manual de Requisitos.
+- **Importar CSV**: con **Requisitos nuevos** carga requisitos que no vienen de DOORS (entran como Propuesto y siguen el flujo de aprobación; hay plantilla para descargar). Con **De DOORS** trae requisitos de DOORS por CSV y los actualiza al reimportar; quedan bloqueados («Gestionado por DOORS») y se trabaja su V&V. Ver el manual de Requisitos.
 - **Prueba técnica**: obligatoria antes de usar una carpeta de red nueva. Se ejecuta a la vez en varios equipos y la verificación debe dar CORRECTO; si no, esa carpeta no garantiza el bloqueo entre equipos y no debe usarse.
 
 ### El Redactor

@@ -12,6 +12,7 @@ test('Requisitos: importar de DOORS, vista previa, importación y ficha bloquead
   await page.modulo(1, 5000);
   await page.click('nav.tabs [data-tab=ajustes]'); await page.waitForTimeout(400);
   await page.click('nav.subtabs [data-tab=doors]'); await page.waitForTimeout(400);
+  await page.click('[data-imp-modo=doors]'); await page.waitForTimeout(300);
   await page.locator('#dr-fich').setInputFiles({ name: 'srs.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV) });
   await page.waitForSelector('#dr-modnuevo');
   await page.fill('#dr-modnuevo', 'SRS'); await page.press('#dr-modnuevo', 'Enter'); await page.waitForTimeout(300);

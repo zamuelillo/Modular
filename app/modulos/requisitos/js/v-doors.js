@@ -25,7 +25,7 @@ export function vistaDoors(main, C) {
     a = D.analizar(d, S.csv.filas, S.conf, { cuenta: C.ident.cuenta });
   }
   const r = a?.resumen;
-  main.innerHTML = `<div class="view"><h2>Importar de DOORS</h2>
+  main.innerHTML = `<div>
     <p class="muted">Carga un CSV exportado de DOORS. Los requisitos se reconocen por <b>módulo + ID de DOORS</b>: al volver a importar se actualizan (revisión nueva si cambia su contenido). En Vértice no se edita su contenido; se trabaja su validación, sus relaciones y sus notas.</p>
     ${admin ? '' : '<div class="note">Solo el Administrador de Requisitos importa de DOORS.</div>'}
     <div class="card"><h3>1 · Fichero</h3><div class="row"><input type="file" id="dr-fich" accept=".csv,.txt,text/csv" aria-label="Fichero CSV de DOORS">
