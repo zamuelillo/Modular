@@ -106,9 +106,39 @@ async function dialogoDocumento(p, blId = '') {
   }
   if (opt.formato === 'html') return download(nombre + '.html', html, 'text/html;charset=utf-8');
   if (opt.formato === 'doc') return download(nombre + '.doc', '﻿' + html, 'application/msword');
-  const fr = document.createElement('iframe');
-  fr.style.cssText = 'position:fixed;width:0;height:0;border:0';
-  document.body.appendChild(fr);
-  fr.onload = () => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); };
-  fr.srcdoc = html;
+  imprimirDocumento(html);
 }
+
+/* Imprimir (y desde ahí «Guardar como PDF») el documento. En el navegador, con un iframe oculto. En el escritorio, la vista
+   web de macOS ignora la impresión del iframe: se muestra el documento a pantalla completa (lo demás no se imprime) y se
+   abre el diálogo nativo de la ventana; «Volver» lo cierra. */
+function imprimirDocumento(html) {
+  if (!window.__TAURI__?.core) {
+    const fr = document.createElement('iframe');
+    fr.style.cssText = 'position:fixed;width:0;height:0;border:0';
+    document.body.appendChild(fr);
+    fr.onload = () => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 60000); };
+    fr.srcdoc = html;
+    return;
+  }
+  document.getElementById('cal-imp')?.remove();
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const ov = document.createElement('div'); ov.id = 'cal-imp';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9999;overflow:auto;background:#fff;color:#111';
+  const css = document.createElement('style');
+  css.textContent = [...doc.querySelectorAll('style')].map(x => x.textContent).join('\n')
+    + '\n#cal-imp .cal-imp-barra{position:sticky;top:0;display:flex;gap:8px;justify-content:flex-end;padding:8px 12px;background:#f3f4f6;border-bottom:1px solid #ddd}'
+    + '\n#cal-imp .cal-imp-doc{padding:16px 24px;max-width:900px;margin:0 auto}'
+    + '\n@media print{body>*:not(#cal-imp){display:none!important}#cal-imp{position:static!important;overflow:visible!important}#cal-imp .cal-imp-barra{display:none!important}#cal-imp .cal-imp-doc{padding:0;max-width:none}}';
+  const barra = document.createElement('div'); barra.className = 'cal-imp-barra';
+  const otra = document.createElement('button'); otra.type = 'button'; otra.className = 'btn'; otra.textContent = 'Imprimir de nuevo';
+  const volver = document.createElement('button'); volver.type = 'button'; volver.className = 'btn'; volver.dataset.volver = ''; volver.textContent = 'Volver';
+  barra.append(otra, volver);
+  const cuerpo = document.createElement('div'); cuerpo.className = 'cal-imp-doc';
+  cuerpo.append(...[...doc.body.childNodes].map(n => document.importNode(n, true)));
+  ov.append(css, barra, cuerpo); document.body.append(ov);
+  const imprimir = () => Promise.resolve(window.__TAURI__?.core?.invoke('imprimir')).catch(e => alert('No se pudo imprimir: ' + (e?.message || e)));
+  volver.onclick = () => ov.remove(); otra.onclick = imprimir;
+  imprimir();
+}
+window.imprimirDocumento = imprimirDocumento;

@@ -58,7 +58,7 @@ export function filaNueva(tabla, cand, usados, base = {}) {
 }
 /* Id de Roadmap del elemento ya creado desde ese objeto (por su foto o por una traza activa con un id de la tabla), o null. */
 export function enRoadmap(cand, tabla, { fotos = {}, enlaces = [], ids = new Set() } = {}) {
-  for (const [k, f] of Object.entries(fotos || {})) { const [t, ...r] = k.split('/'); if (t === tabla && f?.ref === cand.ref) return r.join('/'); }
+  for (const [k, f] of Object.entries(fotos || {})) { const [t, ...r] = k.split('/'); if (t === tabla && f?.ref === cand.ref && ids.has(r.join('/'))) return r.join('/'); }
   for (const e of enlaces || []) {
     if (e.activo === false) continue;
     const otro = e.de === cand.ref ? e.a : e.a === cand.ref ? e.de : null;
@@ -68,11 +68,11 @@ export function enRoadmap(cand, tabla, { fotos = {}, enlaces = [], ids = new Set
 }
 /* Elementos cuyo origen cambió desde la foto: [{ clave, tabla, id, ref, antes, ahora, campos, falta }].
    Solo cuentan los campos vigilados que tiene la foto; falta: el objeto ya no está en su módulo. */
-export function cambios(fotos, actuales) {
+export function cambios(fotos, actuales, ids = null) {
   const out = [];
   for (const [clave, f] of Object.entries(fotos || {})) {
     const [tabla, ...r] = clave.split('/'), id = r.join('/'), ahora = actuales.get(f?.ref);
-    if (!f || !VIGILADOS[tabla]) continue;
+    if (!f || !VIGILADOS[tabla] || (ids && !(ids[tabla] || new Set()).has(id))) continue;  // ids: { tabla: Set } de lo que hay en Roadmap
     if (!ahora) { out.push({ clave, tabla, id, ref: f.ref, antes: f.campos, ahora: null, campos: [], falta: true }); continue; }
     const campos = VIGILADOS[tabla].filter(k => k in (f.campos || {}) && String(f.campos[k] ?? '') !== String(ahora[k] ?? ''));
     if (campos.length) out.push({ clave, tabla, id, ref: f.ref, antes: f.campos, ahora, campos, falta: false });

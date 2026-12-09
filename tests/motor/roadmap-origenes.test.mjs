@@ -100,3 +100,12 @@ test('capacidades llevan la revisión del requisito (para que la traza quede «p
   assert.deepEqual(O.versionesTraza('road:CAP-1', c), { 'req:R1': 'rev 3' });
   assert.equal(O.versionesTraza('road:N1', O.candidatos('nodos', fuentes)[0]), null);
 });
+
+test('lo que ya no existe en Roadmap (p. ej. tras restaurar la demostración) no cuenta ni avisa', () => {
+  const fotos = { 'nodos/N1': { ref: 'plan:A', campos: { nombre: 'Viejo' } } };
+  assert.equal(O.enRoadmap({ ref: 'plan:A' }, 'nodos', { fotos, enlaces: [], ids: new Set(['OTRO']) }), null);
+  const actuales = new Map([['plan:A', { nombre: 'Nuevo' }]]);
+  assert.equal(O.cambios(fotos, actuales).length, 1, 'sin ids, como antes');
+  assert.deepEqual(O.cambios(fotos, actuales, { nodos: new Set(['OTRO']) }), []);
+  assert.equal(O.cambios(fotos, actuales, { nodos: new Set(['N1']) }).length, 1);
+});

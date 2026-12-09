@@ -1741,22 +1741,27 @@ function cellInput(t,c,v,i){
 }
 /* ---- Crear desde otros módulos (js/origenes.js como window.ORIGENES; lecturas y guardado en js/app.js, window.ROADMAP) ---- */
 ui.origenDe=new WeakMap();  // fila del borrador → { ref, campos } (se mantiene aunque cambie su id o su posición)
+ui.fotoPend={};  // «Actualizar» pendiente de aplicar: clave → foto nueva (se guarda al aplicar; se pierde si se descarta el borrador)
 const puedeOrigen=()=>!!(window.ORIGENES&&window.ROADMAP&&window.ROADMAP.origenes&&window.ROADMAP.puedeEditar&&window.ROADMAP.puedeEditar());
 const puedeDesde=t=>puedeOrigen()&&!!window.ORIGENES.TABLAS[t];
 const filaVacia=t=>Object.fromEntries(SCHEMA[t].cols.map(c=>[c.k,Codec.def(c)]));
 /* Avisos de cambio en el origen: se recalculan al pintar Datos como mucho cada 8 s (las lecturas van en app.js). */
 function refrescarAvisos(forzar){if(!puedeOrigen()||ui.oriCargando||(!forzar&&ui.oriT&&Date.now()-ui.oriT<8000))return;ui.oriCargando=true;ui.oriT=Date.now();
-  window.ROADMAP.actuales().then(m=>{const av=window.ORIGENES.cambios(window.ROADMAP.fotos||{},m),antes=JSON.stringify(ui.oriAv||[]);ui.oriAv=av;if(JSON.stringify(av)!==antes&&ui.draft)render();})
+  window.ROADMAP.actuales().then(m=>{const base=ui.draft||S.data,ids=Object.fromEntries(Object.keys(window.ORIGENES.TABLAS).map(t=>[t,new Set((base[t]||[]).map(x=>x.id))]));
+    const av=window.ORIGENES.cambios(window.ROADMAP.fotos||{},m,ids),antes=JSON.stringify(ui.oriAv||[]);ui.oriAv=av;
+    // No se repinta mientras se escribe en un campo (se perdería el foco): sale en el siguiente repintado
+    const foco=document.activeElement;if(JSON.stringify(av)!==antes&&ui.draft&&!(foco&&foco.matches&&foco.matches('input,textarea,select')))render();})
     .catch(e=>console.warn('Orígenes de Roadmap:',e)).finally(()=>{ui.oriCargando=false;});}
-function avisosOrigen(t){refrescarAvisos();const av=(ui.oriAv||[]).filter(a=>a.tabla===t);if(!av.length||!puedeOrigen())return'';
+function avisosOrigen(t){refrescarAvisos();const av=(ui.oriAv||[]).filter(a=>a.tabla===t&&!ui.fotoPend[a.clave]);if(!av.length||!puedeOrigen())return'';
   const val=v=>v==null||v===''?'(vacío)':String(v);
   return`<div class="banner rm-oriav" style="border-color:var(--warn)"><b>Cambiaron en su origen (${av.length})</b>
     <ul style="margin:6px 0 0;padding-left:18px">${av.map(a=>`<li><b>${esc(a.id)}</b> · ${a.falta?`ya no está en ${esc(window.ORIGENES.moduloDeRef(a.ref))}`:`${esc(window.ORIGENES.moduloDeRef(a.ref))}: ${a.campos.map(k=>`${esc(k)} «${esc(val(a.antes[k]))}» → «${esc(val(a.ahora[k]))}»`).join(', ')}
       <button class="btn sm" data-act="oriact" data-k="${esc(a.clave)}">Actualizar</button><button class="btn sm ghost" data-act="orimant" data-k="${esc(a.clave)}">Mantener</button>`}</li>`).join('')}</ul></div>`;}
 /* Foto nueva de un elemento con lo que hay ahora en su origen (solo los campos que tenía la foto). */
-async function fotoAlDia(a){const fotos={...(window.ROADMAP.fotos||{})},f=fotos[a.clave];if(!f||!a.ahora)return;
+function fotoNueva(a){const f=(window.ROADMAP.fotos||{})[a.clave];if(!f||!a.ahora)return null;
   const campos={...f.campos};for(const k of Object.keys(campos))if(k in a.ahora)campos[k]=a.ahora[k];
-  fotos[a.clave]={...f,campos,fecha:new Date().toISOString()};await window.ROADMAP.guardarFotos(fotos);ui.oriAv=(ui.oriAv||[]).filter(x=>x.clave!==a.clave);}
+  return{...f,campos,fecha:new Date().toISOString()};}
+async function fotoAlDia(a){const fn=fotoNueva(a);if(!fn)return;await window.ROADMAP.guardarFotos({...(window.ROADMAP.fotos||{}),[a.clave]:fn});ui.oriAv=(ui.oriAv||[]).filter(x=>x.clave!==a.clave);}
 /* Panel «Añadir desde…»: lista del origen con casillas; lo marcado entra en el borrador. */
 async function abrirDesde(t){if(!puedeDesde(t))return;document.querySelector('.rm-desde')?.remove();
   const ov=document.createElement('div');ov.className='rm-trz rm-desde';
@@ -1788,9 +1793,9 @@ async function abrirDesde(t){if(!puedeDesde(t))return;document.querySelector('.r
 /* Tras Aplicar: fotos y trazas de lo creado desde otros módulos; fuera las fotos de filas que ya no existen. */
 function aplicarOrigenes(dr){if(!puedeOrigen())return;const nuevos=[],vivos=new Set();
   for(const t of Object.keys(window.ORIGENES.TABLAS))for(const f of dr[t]||[]){vivos.add(t+'/'+f.id);const o=ui.origenDe.get(f);if(o)nuevos.push({tabla:t,id:f.id,ref:o.ref,campos:o.campos,version:o.version});}
-  ui.origenDe=new WeakMap();
-  const sobran=Object.keys(window.ROADMAP.fotos||{}).some(k=>!vivos.has(k));if(!nuevos.length&&!sobran)return;
-  window.ROADMAP.aplicarOrigenes(nuevos,vivos).then(()=>{ui.oriT=0;if(nuevos.length)toast(`${nuevos.length} elemento(s) enlazado(s) con su origen`);}).catch(e=>toast('No se guardó el enlace con el origen: '+e.message));}
+  const pend=ui.fotoPend;ui.origenDe=new WeakMap();ui.fotoPend={};
+  const sobran=Object.keys(window.ROADMAP.fotos||{}).some(k=>!vivos.has(k));if(!nuevos.length&&!sobran&&!Object.keys(pend).length)return;
+  window.ROADMAP.aplicarOrigenes(nuevos,vivos,pend).then(()=>{ui.oriT=0;if(nuevos.length)toast(`${nuevos.length} elemento(s) enlazado(s) con su origen`);}).catch(e=>toast('No se guardó el enlace con el origen: '+e.message));}
 function vDatos(){
   if(!ui.draft)ui.draft=clone(S.data);
   const dr=ui.draft,t=ui.dtab,sch=SCHEMA[t],M=dr.meta;
@@ -1935,9 +1940,10 @@ document.addEventListener('click',e=>{
     case'desde':abrirDesde(ui.dtab);break;
     case'oriact':case'orimant':{const a2=b.dataset.act,a=(ui.oriAv||[]).find(x=>x.clave===b.dataset.k);if(!a||a.falta)break;
       if(a2==='oriact'){const fila=(ui.draft[a.tabla]||[]).find(x=>x.id===a.id);if(!fila){toast('Esa fila ya no está en el borrador');break;}
-        for(const k of a.campos)fila[k]=a.ahora[k];ui.dirty=true;ui.errs=validate(ui.draft);}
-      fotoAlDia(a).then(()=>{render();toast(a2==='oriact'?'Actualizado en el borrador: aplica para guardarlo':'Se mantiene como está');}).catch(e=>toast(e.message));break;}
-    case'discard':ui.draft=null;ui.dirty=false;ui.errs=[];render();toast('Borrador descartado');break;
+        // Al borrador; la foto nueva se guarda al aplicar (si se descarta el borrador, el aviso vuelve)
+        for(const k of a.campos)fila[k]=a.ahora[k];const fn=fotoNueva(a);if(fn)ui.fotoPend[a.clave]=fn;ui.dirty=true;ui.errs=validate(ui.draft);render();toast('Actualizado en el borrador: aplica para guardarlo');break;}
+      fotoAlDia(a).then(()=>{render();toast('Se mantiene como está');}).catch(e=>toast(e.message));break;}
+    case'discard':ui.draft=null;ui.fotoPend={};ui.oriT=0;ui.dirty=false;ui.errs=[];render();toast('Borrador descartado');break;
     case'copy':{const ta=$('exptxt');const sel=()=>{ta.focus();ta.select();toast('Texto seleccionado: cópialo con el menú');};
       try{navigator.clipboard.writeText(ta.value).then(()=>toast('Copiado al portapapeles'),sel);}catch(err){sel();}break;}
     case'import':importText($('imptxt').value,ui.impName);break;

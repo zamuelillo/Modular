@@ -87,6 +87,19 @@ test('Roadmap: crear nodos desde la PBS, con traza y aviso de cambio', { timeout
   const fila = await page.evaluate(() => [...document.querySelectorAll('[id$="-id"][data-cell="nodos"]')].find(x => x.value === 'X-DOS').dataset.i);
   assert.equal(await page.inputValue(`#c-nodos-${fila}-nombre`), 'Batería de sodio');
   assert.match(await page.locator('#dirty').innerText(), /Cambios sin aplicar/);
+  assert.equal(await page.locator('.rm-oriav').count(), 0, 'pendiente de aplicar: no avisa');
+  // Descartar el borrador: el «Actualizar» no se guardó y el aviso vuelve
+  await page.click('[data-act="discard"]'); await page.waitForTimeout(400); await tabNodos(page); await page.waitForTimeout(2500);
+  assert.match(await page.locator('.rm-oriav').innerText(), /Batería de sodio/);
+  assert.equal((await estado(page)).origenes['nodos/X-DOS'].campos.nombre, 'Batería de estado sólido');
+  // Actualizar y aplicar: se guardan la fila y la foto
+  await page.locator('.rm-oriav [data-act="oriact"]').first().click(); await page.waitForTimeout(500);
+  await page.click('[data-act="apply"]'); await page.waitForTimeout(3000);
+  s = await estado(page);
+  assert.equal(s.nodos.find(n => n.id === 'X-DOS').nombre, 'Batería de sodio');
+  assert.equal(s.origenes['nodos/X-DOS'].campos.nombre, 'Batería de sodio');
+  await tabNodos(page); await page.waitForTimeout(2500);
+  assert.equal(await page.locator('.rm-oriav').count(), 0);
   assert.deepEqual(erroresReales(page), []);
 });
 

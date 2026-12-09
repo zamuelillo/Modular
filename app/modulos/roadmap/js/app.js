@@ -130,8 +130,9 @@ async function iniciar() {
     async guardarFotos(fotos) { const d = await guardarSinPisar(d => { d.origenes = fotos; }); X.rev = d.revision; window.ROADMAP.fotos = fotos; },
     /* Tras Aplicar: fotos de lo creado ([{ tabla, id, ref, campos }]), fuera las de filas que ya no existen (vivos: Set «tabla/id»)
        y trazas road:<id> ↔ origen. */
-    async aplicarOrigenes(nuevos, vivos) {
+    async aplicarOrigenes(nuevos, vivos, pendientes = {}) {
       const fotos = Object.fromEntries(Object.entries(window.ROADMAP.fotos || {}).filter(([k]) => vivos.has(k))), fecha = new Date().toISOString();
+      for (const [k, f] of Object.entries(pendientes)) if (vivos.has(k)) fotos[k] = f;  // «Actualizar» aplicado
       for (const n of nuevos) fotos[n.tabla + '/' + n.id] = { ref: n.ref, campos: n.campos, fecha };
       await window.ROADMAP.guardarFotos(fotos);
       const enlaces = await leerEnlaces(X.io, X.P).catch(() => []), autor = { por: window.ROADMAP.nombre(), cuenta: X.ident.cuenta, perfil: ID };
