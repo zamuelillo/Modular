@@ -99,6 +99,14 @@ test('tampoco en Costes, Roadmap, proveedores y Conexiones de sus objetos', { ti
   await page.ir('modulos/roadmap/index.html', 6000);
   for (const v of ['cartera', 'roadmap', 'capacidades', 'decisiones', 'sinergias', 'grafos', 'calendario', 'iteraciones', 'datos']) {
     await page.evaluate(v => { location.hash = '#' + v; }, v); await page.waitForTimeout(900); await limpio(page, 'Roadmap · ' + v); if (v === 'roadmap') await seVe(page, 'rm-hito', 'Roadmap · roadmap'); if (v === 'decisiones') await seVe(page, 'rm-familia', 'Roadmap · decisiones'); }
+  // «Añadir desde…» de Datos: lo que llega de otro módulo (aquí, una actividad de V&V) y el aviso de cambio en el origen
+  await page.evaluate(async n => { const VV = await import('/modulos/vv/js/publico.js'), PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo());
+    await VV.escribirResumen(io, PR.CARPETA_DEMO, { ensayos: [{ id: 'ACT-XSS', nombre: n, tipo: n, entorno: n, st: 'PEND' }], ejecuciones: [] }); }, X('rm-origen'));
+  await page.click('[data-act="dtab"][data-t="ensayos"]'); await page.waitForTimeout(400);
+  await page.click('[data-act="desde"]'); await page.waitForSelector('.rm-desde [data-desde-add]', { timeout: 10000 });
+  await limpio(page, 'Roadmap · Añadir desde V&V'); await seVe(page, 'rm-origen', 'Roadmap · Añadir desde V&V');
+  await page.locator('.rm-desde input[data-ref="vv:ACT-XSS"]').check(); await page.click('.rm-desde [data-desde-add]'); await page.waitForTimeout(500);
+  await limpio(page, 'Roadmap · borrador desde V&V');
   await page.ir('inicio.html?elegir&usuario=' + encodeURIComponent('DEMO\\ana'), 2500);
   await page.click('button.ajb[data-ajuste=proveedores]'); await page.waitForTimeout(800); await limpio(page, 'Proveedores y socios'); await seVe(page, 'prov', 'Proveedores y socios');
   await page.keyboard.press('Escape');

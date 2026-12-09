@@ -1,0 +1,111 @@
+// Roadmap: crear nodos, ensayos, capacidades e hitos desde los otros módulos (Datos › «Añadir desde…»): borrador, traza, foto
+// del origen y aviso cuando el origen cambia.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { arrancar, pagina, erroresReales } from './entorno.mjs';
+
+let E; before(async () => { E = await arrancar(); }); after(async () => { await E?.cerrar(); });
+
+const nodosPBS = nombreDos => [
+  { id: 'X-UNO', nombre: 'Motor eléctrico', tipo: 'Componente', estado: 'En curso', avance: 10, inicio: '2026-01-01', fin: '2027-06-30' },
+  { id: 'X-DOS', nombre: nombreDos, tipo: 'Componente', estado: 'En curso', avance: 10, inicio: '2026-01-01', fin: '2027-09-30' },
+  { id: 'X-TRES', nombre: 'Tren de aterrizaje', tipo: 'Componente', estado: 'En curso', avance: 10, inicio: '2026-01-01', fin: '2028-01-31' }];
+const escribirPBS = (page, nombreDos) => page.evaluate(async ns => {
+  const PL = await import('/modulos/planificacion/js/publico.js'), PR = await import('/motor/proyecto.js');
+  const io = await PR.abrirIo(PR.identidadDemo());
+  await io.escribir(PL.rutaResumen(PR.CARPETA_DEMO), JSON.stringify({ formato: PL.FORMATO_RESUMEN, nodos: ns }));
+}, nodosPBS(nombreDos));
+const estado = page => page.evaluate(async () => {
+  const RM = await import('/modulos/roadmap/js/publico.js'), EN = await import('/motor/enlaces.js'), PR = await import('/motor/proyecto.js');
+  const io = await PR.abrirIo(PR.identidadDemo()), d = await RM.leer(io, PR.CARPETA_DEMO), en = await EN.leerEnlaces(io, PR.CARPETA_DEMO);
+  return { origenes: d.origenes || {}, nodos: d.escenario.nodos.map(n => ({ id: n.id, nombre: n.nombre, codigo: n.codigo, trl: n.trl })),
+    trazas: en.filter(e => e.activo !== false).map(e => [e.de, e.a]) };
+});
+const tabNodos = async page => { await page.click('[data-act="dtab"][data-t="nodos"]'); await page.waitForTimeout(400); };
+const contador = page => page.locator('[data-act="dtab"][data-t="nodos"] .mute').innerText().then(Number);
+const filas = page => page.locator('table.edit tbody tr').count();
+const fijar = async (page, sel, v) => { await page.fill(sel, v); await page.dispatchEvent(sel, 'change'); };
+const abrirPanel = async page => { await page.click('[data-act="desde"]'); await page.waitForSelector('.rm-desde [data-desde-add]', { timeout: 10000 }); };
+
+test('Roadmap: crear nodos desde la PBS, con traza y aviso de cambio', { timeout: 300000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(5, 4000);
+  await escribirPBS(page, 'Batería de litio');
+  await page.ir('modulos/roadmap/index.html#datos', 6000);
+  await tabNodos(page);
+  const n0 = await contador(page);
+  await abrirPanel(page);
+  const caja = page.locator('.rm-desde');
+  assert.match(await caja.innerText(), /Motor eléctrico/);
+  await caja.locator('input[data-ref="plan:X-UNO"]').check();
+  await caja.locator('input[data-ref="plan:X-DOS"]').check();
+  assert.match(await caja.locator('[data-desde-add]').innerText(), /Añadir 2 al borrador/);
+  await caja.locator('[data-desde-add]').click(); await page.waitForTimeout(500);
+  assert.equal(await contador(page), n0 + 2);
+  // El de X-UNO se renombra en el borrador; a los dos se les pone el riesgo (obligatorio)
+  const i1 = n0, i2 = n0 + 1;
+  assert.equal(await page.inputValue(`#c-nodos-${i1}-id`), 'X-UNO');
+  assert.equal(await page.inputValue(`#c-nodos-${i1}-codigo`), 'X-UNO');
+  assert.equal(await page.inputValue(`#c-nodos-${i1}-fechaLista`), '2027-06-30');
+  await fijar(page, `#c-nodos-${i1}-id`, 'NUEVO-1');
+  for (const i of [i1, i2]) await fijar(page, `#c-nodos-${i}-riesgo`, '30');
+  // Un tercero que se borra antes de aplicar
+  await abrirPanel(page);
+  assert.match(await page.locator('.rm-desde').innerText(), /ya en el borrador/);
+  await page.locator('.rm-desde input[data-ref="plan:X-TRES"]').check();
+  await page.locator('.rm-desde [data-desde-add]').click(); await page.waitForTimeout(500);
+  assert.equal(await contador(page), n0 + 3);
+  await page.click(`[data-act="delrow"][data-i="${n0 + 2}"]`); await page.waitForTimeout(300);
+  await page.click('[data-act="apply"]'); await page.waitForTimeout(3000);
+  let s = await estado(page);
+  assert.equal(s.origenes['nodos/NUEVO-1']?.ref, 'plan:X-UNO', 'la foto usa el id final');
+  assert.equal(s.origenes['nodos/X-DOS']?.ref, 'plan:X-DOS');
+  assert.ok(!Object.values(s.origenes).some(f => f.ref === 'plan:X-TRES'), 'la fila borrada no deja foto');
+  assert.ok(s.trazas.some(([de, a]) => de === 'road:NUEVO-1' && a === 'plan:X-UNO'), 'traza road:NUEVO-1 ↔ plan:X-UNO');
+  assert.ok(!s.trazas.some(([de, a]) => [de, a].includes('plan:X-TRES')), 'la fila borrada no deja traza');
+  // Ya en Roadmap
+  await tabNodos(page); await abrirPanel(page);
+  assert.match(await page.locator('.rm-desde').innerText(), /ya en Roadmap \(NUEVO-1\)/);
+  assert.equal(await page.locator('.rm-desde input[data-ref="plan:X-UNO"]').count(), 0);
+  await page.click('.rm-desde [data-desde-cerrar]');
+
+  // Cambia el nombre en la PBS: aviso; «Mantener» lo quita sin tocar la fila
+  await escribirPBS(page, 'Batería de estado sólido');
+  await page.ir('modulos/roadmap/index.html#datos', 6000); await tabNodos(page); await page.waitForTimeout(1500);
+  const aviso = page.locator('.rm-oriav');
+  assert.match(await aviso.innerText(), /X-DOS/); assert.match(await aviso.innerText(), /Batería de estado sólido/);
+  await aviso.locator('[data-act="orimant"]').first().click(); await page.waitForTimeout(2500);
+  assert.equal(await page.locator('.rm-oriav').count(), 0);
+  s = await estado(page);
+  assert.equal(s.nodos.find(n => n.id === 'X-DOS').nombre, 'Batería de litio');
+  assert.equal(s.origenes['nodos/X-DOS'].campos.nombre, 'Batería de estado sólido');
+
+  // Otro cambio: «Actualizar» lo lleva al borrador
+  await escribirPBS(page, 'Batería de sodio');
+  await page.ir('modulos/roadmap/index.html#datos', 6000); await tabNodos(page); await page.waitForTimeout(1500);
+  await page.locator('.rm-oriav [data-act="oriact"]').first().click(); await page.waitForTimeout(2500);
+  const fila = await page.evaluate(() => [...document.querySelectorAll('[id$="-id"][data-cell="nodos"]')].find(x => x.value === 'X-DOS').dataset.i);
+  assert.equal(await page.inputValue(`#c-nodos-${fila}-nombre`), 'Batería de sodio');
+  assert.match(await page.locator('#dirty').innerText(), /Cambios sin aplicar/);
+  assert.deepEqual(erroresReales(page), []);
+});
+
+test('Roadmap: un ensayo creado desde V&V sin infraestructura no se puede aplicar', { timeout: 240000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(5, 4000);
+  await page.evaluate(async () => {
+    const VV = await import('/modulos/vv/js/publico.js'), PR = await import('/motor/proyecto.js');
+    const io = await PR.abrirIo(PR.identidadDemo());
+    await VV.escribirResumen(io, PR.CARPETA_DEMO, { ensayos: [{ id: 'ACT-ORI', nombre: 'Vuelo de prueba', tipo: 'ensayo', st: 'PEND' }], ejecuciones: [] });
+  });
+  await page.ir('modulos/roadmap/index.html#datos', 6000);
+  await page.click('[data-act="dtab"][data-t="ensayos"]'); await page.waitForTimeout(400);
+  const n = await filas(page);
+  await abrirPanel(page);
+  await page.locator('.rm-desde input[data-ref="vv:ACT-ORI"]').check();
+  await page.locator('.rm-desde [data-desde-add]').click(); await page.waitForTimeout(500);
+  assert.equal(await filas(page), n + 1);
+  await page.click('[data-act="apply"]'); await page.waitForTimeout(1000);
+  assert.match(await page.locator('.errs').innerText(), /error/);
+  assert.deepEqual(erroresReales(page), []);
+});

@@ -1259,6 +1259,7 @@ function helpBody(){
     <div class="row">${pill('Verde · viable / nominal','ok')}${pill('Ámbar · en riesgo','warn')}${pill('Rojo · bloqueado / crítico','crit')}${pill('Azul · aviso o ruta activa','info')}${pill('Violeta · COTS','cots')}</div>
     <p class="small mute">Los cambios se guardan en este navegador. Exporta el JSON desde Datos para conservar o compartir un escenario.</p>`;
   if(t==='datos')return`<p>El escenario se compone de <b>9 tablas</b> y unos pocos <b>parámetros</b>. Hay tres formas de cargarlo, siempre en la pestaña Datos:</p>
+    <p>También puedes crear nodos, ensayos, capacidades e hitos desde la PBS, V&amp;V, Requisitos o Calificación con <b>Añadir desde…</b>: quedan enlazados y Roadmap avisa si cambian en su origen.</p>
     <ul class="ul">
       <li><b>Con IA</b>: copia las instrucciones de la pestaña «Exportar para IA», pégalas en otra IA con tu información y pega su respuesta completa en la caja de importación. Se reconocen los 9 bloques CSV de una vez.</li>
       <li><b>Por CSV</b>: sube o pega un CSV por tabla (separador ; , o tabulador). La tabla se reconoce por el nombre del archivo o por las cabeceras. Usa las plantillas de abajo.</li>
@@ -1738,6 +1739,58 @@ function cellInput(t,c,v,i){
   if(c.t==='date')return`<input type="date" ${a} value="${esc(D.valid(v)?v:'')}">`;
   return`<input type="text" ${a} value="${esc(Codec.fmt(c,v))}" ${c.t==='num'||c.t==='int'?'inputmode="decimal" style="text-align:right"':''}>`;
 }
+/* ---- Crear desde otros módulos (js/origenes.js como window.ORIGENES; lecturas y guardado en js/app.js, window.ROADMAP) ---- */
+ui.origenDe=new WeakMap();  // fila del borrador → { ref, campos } (se mantiene aunque cambie su id o su posición)
+const puedeOrigen=()=>!!(window.ORIGENES&&window.ROADMAP&&window.ROADMAP.origenes&&window.ROADMAP.puedeEditar&&window.ROADMAP.puedeEditar());
+const puedeDesde=t=>puedeOrigen()&&!!window.ORIGENES.TABLAS[t];
+const filaVacia=t=>Object.fromEntries(SCHEMA[t].cols.map(c=>[c.k,Codec.def(c)]));
+/* Avisos de cambio en el origen: se recalculan al pintar Datos como mucho cada 8 s (las lecturas van en app.js). */
+function refrescarAvisos(forzar){if(!puedeOrigen()||ui.oriCargando||(!forzar&&ui.oriT&&Date.now()-ui.oriT<8000))return;ui.oriCargando=true;ui.oriT=Date.now();
+  window.ROADMAP.actuales().then(m=>{const av=window.ORIGENES.cambios(window.ROADMAP.fotos||{},m),antes=JSON.stringify(ui.oriAv||[]);ui.oriAv=av;if(JSON.stringify(av)!==antes&&ui.draft)render();})
+    .catch(e=>console.warn('Orígenes de Roadmap:',e)).finally(()=>{ui.oriCargando=false;});}
+function avisosOrigen(t){refrescarAvisos();const av=(ui.oriAv||[]).filter(a=>a.tabla===t);if(!av.length||!puedeOrigen())return'';
+  const val=v=>v==null||v===''?'(vacío)':String(v);
+  return`<div class="banner rm-oriav" style="border-color:var(--warn)"><b>Cambiaron en su origen (${av.length})</b>
+    <ul style="margin:6px 0 0;padding-left:18px">${av.map(a=>`<li><b>${esc(a.id)}</b> · ${a.falta?`ya no está en ${esc(window.ORIGENES.moduloDeRef(a.ref))}`:`${esc(window.ORIGENES.moduloDeRef(a.ref))}: ${a.campos.map(k=>`${esc(k)} «${esc(val(a.antes[k]))}» → «${esc(val(a.ahora[k]))}»`).join(', ')}
+      <button class="btn sm" data-act="oriact" data-k="${esc(a.clave)}">Actualizar</button><button class="btn sm ghost" data-act="orimant" data-k="${esc(a.clave)}">Mantener</button>`}</li>`).join('')}</ul></div>`;}
+/* Foto nueva de un elemento con lo que hay ahora en su origen (solo los campos que tenía la foto). */
+async function fotoAlDia(a){const fotos={...(window.ROADMAP.fotos||{})},f=fotos[a.clave];if(!f||!a.ahora)return;
+  const campos={...f.campos};for(const k of Object.keys(campos))if(k in a.ahora)campos[k]=a.ahora[k];
+  fotos[a.clave]={...f,campos,fecha:new Date().toISOString()};await window.ROADMAP.guardarFotos(fotos);ui.oriAv=(ui.oriAv||[]).filter(x=>x.clave!==a.clave);}
+/* Panel «Añadir desde…»: lista del origen con casillas; lo marcado entra en el borrador. */
+async function abrirDesde(t){if(!puedeDesde(t))return;document.querySelector('.rm-desde')?.remove();
+  const ov=document.createElement('div');ov.className='rm-trz rm-desde';
+  ov.innerHTML=`<div class="rm-trz-caja" role="dialog" aria-modal="true" aria-label="${esc(window.ORIGENES.TABLAS[t].boton)}"><div class="row between"><h2 style="margin:0">${esc(SCHEMA[t].t)} · ${esc(window.ORIGENES.TABLAS[t].boton.replace(/…$/,''))}</h2><button class="btn sm" data-desde-cerrar>Cerrar</button></div><p class="small mute">Cargando…</p></div>`;
+  document.body.append(ov);
+  const cerrar=()=>{ov.remove();document.removeEventListener('keydown',tecla,true);};
+  const tecla=e=>{if(e.key==='Escape'){e.stopPropagation();cerrar();}};
+  document.addEventListener('keydown',tecla,true);
+  ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('[data-desde-cerrar]'))cerrar();});
+  let r;try{r=await window.ROADMAP.origenes(t,(ui.draft[t]||[]).map(x=>x.id));}catch(e){ov.querySelector('p').textContent='No se pudo leer: '+e.message;return;}
+  if(!ov.isConnected)return;
+  const enBorrador=new Map((ui.draft[t]||[]).filter(x=>ui.origenDe.has(x)).map(x=>[ui.origenDe.get(x).ref,x.id]));
+  const caja=ov.querySelector('.rm-trz-caja');
+  caja.querySelector('p').outerHTML=`<p class="small mute" style="margin:0">Se añaden al borrador con lo que traen de su módulo; completa lo que falte y pulsa <b>Aplicar cambios</b>: entonces quedan enlazados por traza y Roadmap avisa si cambian en su origen.</p>
+    ${r.falta.map(f=>`<p class="small warn" style="margin:0">${esc(f)}</p>`).join('')}
+    <input type="search" data-desde-buscar placeholder="Buscar…" aria-label="Buscar en la lista">
+    <div class="rm-desde-lista" style="display:grid;gap:4px;max-height:55vh;overflow:auto">${r.lista.length?r.lista.map((c,i)=>{const ya=c.enRoadmap||enBorrador.get(c.ref);
+      return`<label class="card" data-txt="${esc((c.titulo+' '+c.sub+' '+c.ref).toLowerCase())}" style="padding:6px 10px;display:flex;gap:8px;align-items:baseline">${ya?'<span style="width:16px"></span>':`<input type="checkbox" data-i="${i}" data-ref="${esc(c.ref)}">`}
+        <span><b>${esc(c.titulo)}</b> <span class="small mute">${esc(c.sub)}</span>${ya?` <span class="small mute">· ${c.enRoadmap?`ya en Roadmap (${esc(c.enRoadmap)})`:`ya en el borrador (${esc(enBorrador.get(c.ref))})`}</span>`:''}</span></label>`;}).join(''):'<p class="small mute">No hay nada que añadir.</p>'}</div>
+    <div class="row" style="justify-content:flex-end"><button class="btn pri" data-desde-add disabled>Añadir 0 al borrador</button></div>`;
+  const add=caja.querySelector('[data-desde-add]'),marcados=()=>[...caja.querySelectorAll('input[type=checkbox]:checked')];
+  caja.addEventListener('change',()=>{const n=marcados().length;add.textContent=`Añadir ${n} al borrador`;add.disabled=!n;});
+  caja.querySelector('[data-desde-buscar]').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();caja.querySelectorAll('.rm-desde-lista label').forEach(l=>{l.hidden=!!q&&!l.dataset.txt.includes(q);});});
+  add.addEventListener('click',()=>{const sel=marcados().map(x=>r.lista[+x.dataset.i]);if(!sel.length)return;
+    const usados=new Set((ui.draft[t]||[]).map(x=>x.id));
+    for(const c of sel){const fila=window.ORIGENES.filaNueva(t,c,usados,filaVacia(t));ui.draft[t].push(fila);ui.origenDe.set(fila,{ref:c.ref,campos:c.campos});}
+    ui.dirty=true;ui.errs=validate(ui.draft);cerrar();render();toast(`${sel.length} añadido(s) al borrador: completa lo que falte y aplica`);});
+  caja.querySelector('[data-desde-buscar]').focus();}
+/* Tras Aplicar: fotos y trazas de lo creado desde otros módulos; fuera las fotos de filas que ya no existen. */
+function aplicarOrigenes(dr){if(!puedeOrigen())return;const nuevos=[],vivos=new Set();
+  for(const t of Object.keys(window.ORIGENES.TABLAS))for(const f of dr[t]||[]){vivos.add(t+'/'+f.id);const o=ui.origenDe.get(f);if(o)nuevos.push({tabla:t,id:f.id,ref:o.ref,campos:o.campos});}
+  ui.origenDe=new WeakMap();
+  const sobran=Object.keys(window.ROADMAP.fotos||{}).some(k=>!vivos.has(k));if(!nuevos.length&&!sobran)return;
+  window.ROADMAP.aplicarOrigenes(nuevos,vivos).then(()=>{ui.oriT=0;if(nuevos.length)toast(`${nuevos.length} elemento(s) enlazado(s) con su origen`);}).catch(e=>toast('No se guardó el enlace con el origen: '+e.message));}
 function vDatos(){
   if(!ui.draft)ui.draft=clone(S.data);
   const dr=ui.draft,t=ui.dtab,sch=SCHEMA[t],M=dr.meta;
@@ -1757,8 +1810,9 @@ function vDatos(){
       <label><span class="lbl">Meses por nivel de TRL</span><input type="text" id="m-mpt" data-meta="mesesPorTRL" value="${esc(String(M.mesesPorTRL??18).replace('.',','))}"></label>
     </div>
     <div class="tchips">${chips}</div>
+    ${avisosOrigen(t)}
     <div class="scroll"><table class="edit"><thead><tr>${head}<th></th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="row"><button class="btn" data-act="addrow">Añadir fila</button></div>
+    <div class="row"><button class="btn" data-act="addrow">Añadir fila</button>${puedeDesde(t)?`<button class="btn" data-act="desde">${esc(window.ORIGENES.TABLAS[t].boton)}</button>`:''}</div>
     ${ui.errs.length?`<div class="errs"><b>${ui.errs.length} error(es); corrígelos antes de aplicar:</b><ul>${ui.errs.slice(0,40).map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>`:''}
     <div class="row between"><div class="row"><button class="btn pri" data-act="apply">Aplicar cambios</button><button class="btn" data-act="discard">Descartar borrador</button></div>
       <button class="btn ${ui.confirm==='demo'?'danger':''}" data-act="demo">${ui.confirm==='demo'?'Pulsa otra vez para confirmar':'Restaurar datos de demostración'}</button></div>
@@ -1877,7 +1931,12 @@ document.addEventListener('click',e=>{
     case'addrow':{const t=ui.dtab;ui.draft[t].push(Object.fromEntries(SCHEMA[t].cols.map(c=>[c.k,Codec.def(c)])));ui.dirty=true;render();break;}
     case'delrow':ui.draft[ui.dtab].splice(+b.dataset.i,1);ui.dirty=true;render();break;
     case'apply':{const errs=validate(ui.draft);ui.errs=errs;if(errs.length){render();toast('Hay errores en los datos');break;}
-      S.loadDataset(ui.draft,'aplicados');ui.draft=null;ui.dirty=false;render();toast('Datos aplicados y recalculados');break;}
+      {const dr=ui.draft;S.loadDataset(dr,'aplicados');ui.draft=null;ui.dirty=false;render();toast('Datos aplicados y recalculados');aplicarOrigenes(dr);}break;}
+    case'desde':abrirDesde(ui.dtab);break;
+    case'oriact':case'orimant':{const a2=b.dataset.act,a=(ui.oriAv||[]).find(x=>x.clave===b.dataset.k);if(!a||a.falta)break;
+      if(a2==='oriact'){const fila=(ui.draft[a.tabla]||[]).find(x=>x.id===a.id);if(!fila){toast('Esa fila ya no está en el borrador');break;}
+        for(const k of a.campos)fila[k]=a.ahora[k];ui.dirty=true;ui.errs=validate(ui.draft);}
+      fotoAlDia(a).then(()=>{render();toast(a2==='oriact'?'Actualizado en el borrador: aplica para guardarlo':'Se mantiene como está');}).catch(e=>toast(e.message));break;}
     case'discard':ui.draft=null;ui.dirty=false;ui.errs=[];render();toast('Borrador descartado');break;
     case'copy':{const ta=$('exptxt');const sel=()=>{ta.focus();ta.select();toast('Texto seleccionado: cópialo con el menú');};
       try{navigator.clipboard.writeText(ta.value).then(()=>toast('Copiado al portapapeles'),sel);}catch(err){sel();}break;}
