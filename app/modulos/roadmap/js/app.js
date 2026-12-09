@@ -19,6 +19,8 @@ import * as RQ from '../../requisitos/js/publico.js';
 import { leerEnlaces } from '../../../motor/enlaces.js';
 import { crearSondeo } from '../../../motor/sondeo.js';
 import { montarTrazas } from '../../../motor/interfaz/trazas.js';
+import { crearTraza } from '../../../motor/enlaces.js';
+import * as ORI from './origenes.js';
 
 const ID = 'roadmap', NOMBRE = 'Roadmap', INICIO = '../../inicio.html?elegir';
 let sondeo = null;
@@ -76,7 +78,7 @@ async function iniciar() {
       usuario: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), roles: su ? ['Superusuario'] : roles().map(r => PR.nombreRol(X.R, ID, r)), modulo: NOMBRE })); };
   X.centro(); X.alm.on('estado', () => X.centro());
   if (!puedeEditar()) { const ro = $('#ro'); ro.hidden = false; ro.textContent = rs.length ? 'Solo lectura: como Revisor revisas el escenario; lo editan el Técnico, el Responsable y el Administrador de Roadmap. Puedes simular, pero no se guarda.' : 'Solo lectura: no tienes rol en Roadmap. Puedes simular, pero no se guarda.'; }
-  window.ITERACIONES = ITER;
+  window.ITERACIONES = ITER; window.ORIGENES = ORI;
   /* Guardado sin pisar a otro: si alguien ha guardado desde que se cargó la página (otra revisión), no se escribe
      (ganaría el último y se perdería lo del otro); se avisa y se recarga con su versión. */
   const guardarSinPisar = async cambio => {
@@ -108,8 +110,38 @@ async function iniciar() {
     },
     nombre: () => PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario),
     /* El escenario guardado en la carpeta del proyecto, en el formato de registro de SinerMap (null: aún no hay). */
-    async leer() { const d = await leer(X.io, X.P); X.rev = d?.revision || 0; irPedido(d?.escenario); return d?.escenario ? { v: 1, data: d.escenario, log: d.registro || [], guardado: d.guardado || null, it: ITER.normalizarIteracion(d.iteracion) } : null; },
+    async leer() { const d = await leer(X.io, X.P); X.rev = d?.revision || 0; window.ROADMAP.fotos = d?.origenes || {}; irPedido(d?.escenario); return d?.escenario ? { v: 1, data: d.escenario, log: d.registro || [], guardado: d.guardado || null, it: ITER.normalizarIteracion(d.iteracion) } : null; },
     /* Decisiones de iteración, lo revisado y los movimientos de ventana: fuera del escenario (no los borra «Reiniciar simulación»). */
+    /* Crear desde otros módulos (Datos › «Añadir desde…»): fotos de lo copiado (roadmap.json → origenes, fuera del escenario). */
+    fotos: {},
+    /* Candidatos de la tabla con «ya en Roadmap» (ids: los de esa tabla en el borrador) y lo que falta por publicar. */
+    async origenes(tabla, ids = []) {
+      const [{ fuentes, falta }, enlaces] = await Promise.all([ORI.cargarOrigen(tabla, { io: X.io, P: X.P, PL, VV, RQ, CAL }), enlacesDe()]);
+      const ctx = { fotos: window.ROADMAP.fotos, enlaces, ids: new Set(ids) };
+      return { lista: ORI.candidatos(tabla, fuentes).map(c => ({ ...c, enRoadmap: ORI.enRoadmap(c, tabla, ctx) })), falta };
+    },
+    /* Lo actual en los orígenes de todas las tablas (Map ref → campos), para avisar de cambios; caché de 8 s. */
+    async actuales() {
+      if (X.actuales && Date.now() - X.actuales.t < 8000) return X.actuales.m;
+      const m = new Map();
+      for (const t of Object.keys(ORI.TABLAS)) { const { fuentes } = await ORI.cargarOrigen(t, { io: X.io, P: X.P, PL, VV, RQ, CAL }); for (const c of ORI.candidatos(t, fuentes)) m.set(c.ref, c.campos); }
+      X.actuales = { t: Date.now(), m }; return m;
+    },
+    async guardarFotos(fotos) { const d = await guardarSinPisar(d => { d.origenes = fotos; }); X.rev = d.revision; window.ROADMAP.fotos = fotos; },
+    /* Tras Aplicar: fotos de lo creado ([{ tabla, id, ref, campos }]), fuera las de filas que ya no existen (vivos: Set «tabla/id»)
+       y trazas road:<id> ↔ origen (no los hitos de Planificación, que no son trazables). */
+    async aplicarOrigenes(nuevos, vivos) {
+      const fotos = Object.fromEntries(Object.entries(window.ROADMAP.fotos || {}).filter(([k]) => vivos.has(k))), fecha = new Date().toISOString();
+      for (const n of nuevos) fotos[n.tabla + '/' + n.id] = { ref: n.ref, campos: n.campos, fecha };
+      await window.ROADMAP.guardarFotos(fotos);
+      const enlaces = await leerEnlaces(X.io, X.P).catch(() => []), autor = { por: window.ROADMAP.nombre(), cuenta: X.ident.cuenta, perfil: ID };
+      const hay = (a, b) => enlaces.some(e => e.activo !== false && ((e.de === a && e.a === b) || (e.de === b && e.a === a)));
+      for (const n of nuevos) {
+        if (String(n.ref).startsWith('plan-hito:') || hay('road:' + n.id, n.ref)) continue;
+        await crearTraza(X.io, X.P, { de: 'road:' + n.id, a: n.ref, ...autor, motivo: 'Creado en Roadmap desde ' + ORI.moduloDeRef(n.ref) });
+      }
+      X.enlaces = null; X.firmaEnlaces = null; sondeo?.pronto('reales');
+    },
     async guardarIteracion(it) { const d = await guardarSinPisar(d => { d.iteracion = it; }); X.rev = d.revision; },
     async guardar(rec) {
       const d = await guardarSinPisar(d => { d.escenario = rec.data; d.registro = (rec.log || []).slice(0, 60); d.guardado = rec.guardado; d.por = PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario); });

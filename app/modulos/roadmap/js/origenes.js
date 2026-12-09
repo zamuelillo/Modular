@@ -76,4 +76,27 @@ export function cambios(fotos, actuales) {
   return out;
 }
 
+/* Lee lo que necesita cada tabla de los módulos de origen (su API pública): { fuentes, falta: [textos] }.
+   m: { io, P, PL, VV, RQ, CAL } (los publico.js de Planificación, V&V, Requisitos y Calificación). */
+const FALTA = mod => mod + ': sin resumen publicado (se publica al abrir ese módulo con permiso de edición)';
+export async function cargarOrigen(tabla, { io, P, PL, VV, RQ, CAL }) {
+  const leer = f => Promise.resolve().then(f).catch(() => null), falta = [], fuentes = {};
+  if (tabla === 'nodos') {
+    const [res, pbs] = await Promise.all([leer(() => PL.leerResumen(io, P)), leer(() => PL.leerPBS(io, P))]);
+    const dePbs = pbs ? PL.nodos(pbs) : [], trl = new Map(dePbs.map(n => [n.id, n.trl ?? null]));
+    const base = res?.nodos?.length ? res.nodos : dePbs;
+    if (!base.length) falta.push(FALTA('Planificación'));
+    fuentes.pbs = base.map(n => ({ id: n.id, nombre: n.nombre, tipo: n.tipo, fin: n.fin || '', trl: trl.get(n.id) ?? n.trl ?? null }));
+  } else if (tabla === 'ensayos') {
+    fuentes.vv = await leer(() => VV.leerResumen(io, P)); if (!fuentes.vv) falta.push(FALTA('V&V'));
+  } else if (tabla === 'capacidades') {
+    fuentes.req = await leer(() => RQ.leerOficial(io, P)); if (!fuentes.req) falta.push(FALTA('Requisitos'));
+  } else if (tabla === 'incrementos') {
+    const [res, cal] = await Promise.all([leer(() => PL.leerResumen(io, P)), leer(() => CAL.leerResumen(io, P))]);
+    if (!res) falta.push(FALTA('Planificación')); if (!cal) falta.push(FALTA('Calificación'));
+    fuentes.planHitos = res ? PL.hitos(res) : []; fuentes.cal = cal;
+  }
+  return { fuentes, falta };
+}
+
 if (typeof window !== 'undefined') window.ORIGENES = { TABLAS, VIGILADOS, moduloDeRef, candidatos, idLibre, filaNueva, enRoadmap, cambios };

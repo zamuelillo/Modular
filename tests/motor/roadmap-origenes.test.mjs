@@ -70,3 +70,26 @@ test('cambios: avisa del nombre cambiado; no avisa de un campo no vigilado; falt
   assert.deepEqual(cs[0].ahora, { nombre: 'Nuevo', codigo: 'A', trl: 3, fechaLista: '' });
   assert.deepEqual(cs[0].campos, ['nombre']);
 });
+
+const falta = m => m + ': sin resumen publicado (se publica al abrir ese módulo con permiso de edición)';
+const mods = (o = {}) => ({ io: {}, P: 'x',
+  PL: { leerResumen: async () => o.planRes ?? null, leerPBS: async () => o.pbs ?? null, nodos: pbs => pbs ? pbs.ns : [], hitos: r => r?.hitos || [] },
+  VV: { leerResumen: async () => o.vv ?? null }, RQ: { leerOficial: async () => o.req ?? null }, CAL: { leerResumen: async () => o.cal ?? null } });
+
+test('cargarOrigen: nodos une TRL de la PBS y fin del resumen', async () => {
+  const r = await O.cargarOrigen('nodos', mods({ planRes: { nodos: [{ id: 'A', nombre: 'Energía', tipo: 'Sistema', fin: '2027-03-31' }] }, pbs: { ns: [{ id: 'A', nombre: 'Energía', trl: 6, fin: '2026-01-01' }] } }));
+  assert.deepEqual(r.falta, []);
+  assert.deepEqual(r.fuentes.pbs.map(n => [n.id, n.trl, n.fin]), [['A', 6, '2027-03-31']]);
+  const s = await O.cargarOrigen('nodos', mods({ pbs: { ns: [{ id: 'B', nombre: 'Solo PBS', trl: 4, fin: '2026-05-01' }] } }));
+  assert.deepEqual(s.fuentes.pbs.map(n => [n.id, n.trl, n.fin]), [['B', 4, '2026-05-01']], 'sin resumen, de la PBS');
+});
+
+test('cargarOrigen: sin resumen de V&V → lista vacía y aviso; Requisitos y Calificación igual', async () => {
+  const r = await O.cargarOrigen('ensayos', mods());
+  assert.deepEqual(r.falta, [falta('V&V')]); assert.deepEqual(O.candidatos('ensayos', r.fuentes), []);
+  assert.deepEqual((await O.cargarOrigen('capacidades', mods())).falta, [falta('Requisitos')]);
+  assert.deepEqual((await O.cargarOrigen('incrementos', mods())).falta, [falta('Planificación'), falta('Calificación')]);
+  assert.deepEqual((await O.cargarOrigen('nodos', mods())).falta, [falta('Planificación')]);
+  const e = await O.cargarOrigen('ensayos', { ...mods(), VV: { leerResumen: async () => { throw new Error('roto'); } } });
+  assert.deepEqual(e.falta, [falta('V&V')], 'un error de lectura cuenta como que falta');
+});
