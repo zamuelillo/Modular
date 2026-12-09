@@ -14,5 +14,8 @@ export const autorizarCarpeta = carpeta => inv('autorizar_carpeta', { carpeta })
 export const abrirRuta = ruta => inv('abrir_ruta', { ruta });
 /* Abrir un enlace a un fichero fuera del proyecto, con confirmación nativa. true si se abrió. */
 export const abrirEnlace = ruta => inv('abrir_enlace', { ruta });
+/* Imprimir la página (y desde ahí «Guardar como PDF»): en el escritorio con el diálogo nativo, porque la vista web de
+   macOS ignora window.print(); en el navegador, window.print(). */
+export const imprimir = () => window.__TAURI__?.core ? inv('imprimir') : window.print();
 /* Error de una orden por ruta fuera del ámbito. */
 export const sinAcceso = e => /^SIN_ACCESO/.test(String(e?.message || e));

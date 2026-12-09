@@ -4,6 +4,7 @@ import * as MZ from './matriz.js';
 import * as B from './baselines.js';
 import * as M from './modelo.js';
 import { VV } from './v-verificacion.js';
+import { imprimir } from '../../../motor/escritorio.js';
 import { esc, toast, chipEstado, chipVV, fecha, descargar } from './ui.js';
 
 const F = { vista: 'directa', huecos: false, q: '', base: 'actual' };
@@ -65,5 +66,5 @@ export async function vistaMatriz(main, C) {
     try { await descargar(C.io, `matriz-${F.vista}-${C.codigoProyecto()}-${new Date().toISOString().slice(0, 10)}.csv`, MZ.csvMatriz(m, F.vista), 'text/csv;charset=utf-8'); }
     catch (e) { toast(e.message, 'err'); }
   };
-  main.querySelector('#mz-imp').onclick = () => window.print();
+  main.querySelector('#mz-imp').onclick = () => imprimir().catch(e => toast(e.message || String(e)));
 }

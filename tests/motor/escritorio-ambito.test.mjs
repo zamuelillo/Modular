@@ -35,3 +35,22 @@ test('cada orden que invoca la página está registrada en la app de escritorio'
   assert.ok(usadas.has('elegir_guardar') && usadas.has('abrir_ruta'), [...usadas].join(' '));
   assert.deepEqual([...usadas].filter(o => !reg.has(o)), []);
 });
+
+test('imprimir: en el escritorio, con el diálogo nativo (la vista web de macOS ignora window.print); en el navegador, window.print', async () => {
+  const llamadas = [];
+  globalThis.window = { __TAURI__: { core: { invoke: async (o, a) => { llamadas.push(o); } } }, print: () => llamadas.push('window.print') };
+  const ESC = await import('../../app/motor/escritorio.js?escritorio');
+  await ESC.imprimir();
+  assert.deepEqual(llamadas, ['imprimir']);
+  delete globalThis.window.__TAURI__; llamadas.length = 0;
+  await ESC.imprimir();
+  assert.deepEqual(llamadas, ['window.print']);
+  delete globalThis.window;
+});
+
+test('nadie llama a window.print() directamente: pasa por imprimir() para que funcione en el escritorio', () => {
+  // Vale window.print() solo como alternativa del navegador junto a la orden nativa (scripts que no son módulos).
+  const directos = fuentes.filter(f => f !== 'app/motor/escritorio.js' && /(^|[^.\w])window\.print\(\)/.test(leer(f))
+    && !/invoke\('imprimir'\)\s*:\s*window\.print\(\)/.test(leer(f)));
+  assert.deepEqual(directos, []);
+});

@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Imprimir / PDF en el escritorio | Corregido: en la app de escritorio de macOS no hacía nada **Imprimir / PDF** (informe para la Dirección de Costes, matriz de Requisitos, manuales y la alternativa al PDF del plan de Planificación), porque su vista web ignora la impresión de la página. Ahora abre el diálogo de impresión del sistema, desde el que se guarda como PDF. En el navegador no cambia nada |
+
 ## 2.0.29 · 9 de diciembre de 2026
 
 | Tema | Cambio |

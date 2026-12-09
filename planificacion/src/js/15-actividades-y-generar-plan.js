@@ -422,7 +422,7 @@
         async function exportPlanPdf(scopeId) {
             if (!planExportRows(scopeId).rows.length) return toast('No hay actividades planificadas que exportar.');
             try { await guardarBinario(planFileBase(scopeId) + '.pdf', await planToPdf(scopeId), 'application/pdf'); }
-            catch (e) { toast('No se pudo generar el PDF (' + e.message + '). Usa Imprimir › Guardar como PDF.'); window.print(); }
+            catch (e) { toast('No se pudo generar el PDF (' + e.message + '). Usa Imprimir › Guardar como PDF.'); window.__TAURI__?.core ? window.__TAURI__.core.invoke('imprimir') : window.print(); }
         }
 
         // Importación desde Microsoft Project (XML MSPDI: en Project, Archivo › Guardar como › XML). Sin bibliotecas externas.

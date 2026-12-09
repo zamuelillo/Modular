@@ -205,6 +205,12 @@ async fn abrir_enlace(app: tauri::AppHandle, ruta: String) -> Result<bool, Strin
     Ok(true)
 }
 
+/// Imprimir la ventana con el diálogo nativo (desde él, «Guardar como PDF»): la vista web de macOS ignora window.print().
+#[tauri::command]
+async fn imprimir(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.print().map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -223,7 +229,7 @@ pub fn run() {
             requisitos::identidad, requisitos::listar, requisitos::leer, requisitos::escribir, requisitos::copiar,
             requisitos::hora_servidor, requisitos::bloquear, requisitos::renovar, requisitos::liberar,
             requisitos::titular, requisitos::publicar, requisitos::dir_local, requisitos::borrar_prueba,
-            elegir_carpeta, elegir_guardar, elegir_ficheros, autorizar_carpeta, abrir_ruta, abrir_enlace
+            elegir_carpeta, elegir_guardar, elegir_ficheros, autorizar_carpeta, abrir_ruta, abrir_enlace, imprimir
         ])
         .run(tauri::generate_context!())
         .expect("no se pudo iniciar Vértice");

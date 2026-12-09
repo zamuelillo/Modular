@@ -24,6 +24,7 @@ import { compromisosA, comprometer, finalizar, reabrir, quitarHuerfano } from '.
 import { subcontratos } from '../../planificacion/js/publico.js';
 import { csvIndicadores, csvMeses, csvCierres, csvSubcontratos, nombreCsv } from './exportar.js';
 import * as V from './vistas.js';
+import { imprimir } from '../../../motor/escritorio.js';
 
 const ID = 'costes', NOMBRE = 'Costes', INICIO = '../../inicio.html?elegir';
 const $ = s => document.querySelector(s);
@@ -189,7 +190,7 @@ async function alPulsar(ev) {
   const d = b.dataset;
   if (d.vista) { X.vista = d.vista; X.revision = null; X.revisionReales = null; pintar(); }
   else if (b.id === 'informe') { X.informe = true; pintar(); window.scrollTo(0, 0); }
-  else if (b.id === 'imprimir') window.print();
+  else if (b.id === 'imprimir') await imprimir().catch(e => toast(e.message || String(e)));
   else if (b.id === 'volver') { X.informe = false; pintar(); }
   else if (d.csv) { await exportarCsv(d.csv).catch(e => toast(e.message)); }
   else if (d.comprometer) { if (!puede()) return; X.comprometiendo = d.comprometer; pintar(); $('#c-importe')?.focus(); }

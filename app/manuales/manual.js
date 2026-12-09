@@ -1,5 +1,6 @@
 /* Manuales: imprimir (o guardar como PDF) y descargar el Markdown. En la app de escritorio se guarda con el diálogo del sistema. */
-document.getElementById('imprimir').onclick = () => window.print();
+/* En el escritorio, diálogo nativo: la vista web de macOS ignora window.print(). */
+document.getElementById('imprimir').onclick = () => window.__TAURI__?.core ? window.__TAURI__.core.invoke('imprimir') : window.print();
 const d = document.getElementById('descargar'), T = window.__TAURI__;
 if (T && T.core) d.onclick = async e => {
   e.preventDefault();
