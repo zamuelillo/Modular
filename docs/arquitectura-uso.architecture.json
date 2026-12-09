@@ -1,0 +1,435 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Vértice 2.0 · cómo se usa: usuarios, módulos e información",
+    "output": "docs/arquitectura-uso.html",
+    "locale": "es",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "personas",
+      "type": "external",
+      "label": "Personas",
+      "sublabel": "cuenta de Windows",
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        130,
+        60
+      ]
+    },
+    {
+      "id": "inicio",
+      "type": "frontend",
+      "label": "Pantalla inicial",
+      "sublabel": "proyecto activo",
+      "tag": "solo módulos con acceso",
+      "pos": [
+        220,
+        40
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "usuarios",
+      "type": "security",
+      "label": "Usuarios y roles",
+      "sublabel": "roles por módulo",
+      "tag": "superusuario",
+      "pos": [
+        470,
+        40
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "hoja",
+      "type": "external",
+      "label": "Hoja de usuarios",
+      "sublabel": "CSV",
+      "pos": [
+        730,
+        40
+      ],
+      "size": [
+        130,
+        60
+      ]
+    },
+    {
+      "id": "carpeta",
+      "type": "database",
+      "label": "Carpeta del proyecto",
+      "sublabel": "SharePoint · .vertice",
+      "pos": [
+        40,
+        170
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "conexiones",
+      "type": "frontend",
+      "label": "Conexiones",
+      "sublabel": "impacto · sin conectar",
+      "pos": [
+        220,
+        170
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "proveedores",
+      "type": "backend",
+      "label": "Proveedores y socios",
+      "sublabel": "lista del motor",
+      "pos": [
+        470,
+        170
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "ia",
+      "type": "external",
+      "label": "IA local",
+      "sublabel": "Ollama · modelo abierto",
+      "pos": [
+        930,
+        170
+      ],
+      "size": [
+        150,
+        60
+      ]
+    },
+    {
+      "id": "roadmap",
+      "type": "backend",
+      "label": "5 · Roadmap",
+      "sublabel": "familias · capacidades · iteraciones",
+      "pos": [
+        430,
+        300
+      ],
+      "size": [
+        220,
+        64
+      ]
+    },
+    {
+      "id": "req",
+      "type": "backend",
+      "label": "1 · Requisitos",
+      "sublabel": "EARS · baselines · matriz",
+      "pos": [
+        180,
+        480
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "vv",
+      "type": "backend",
+      "label": "2 · V&V",
+      "sublabel": "actividades · ejecuciones · NC",
+      "pos": [
+        430,
+        480
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "plan",
+      "type": "backend",
+      "label": "3 · Planificación",
+      "sublabel": "PBS · Gantt · subcontratos",
+      "pos": [
+        680,
+        480
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "cal",
+      "type": "backend",
+      "label": "4 · Calificación",
+      "sublabel": "base normativa · MC0–MC9",
+      "pos": [
+        930,
+        480
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "costes",
+      "type": "backend",
+      "label": "7 · Costes",
+      "sublabel": "presupuesto · reales · comprometido",
+      "pos": [
+        680,
+        630
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "doors",
+      "type": "external",
+      "label": "DOORS y redactor",
+      "sublabel": "CSV · Excel",
+      "pos": [
+        180,
+        800
+      ],
+      "size": [
+        150,
+        60
+      ]
+    },
+    {
+      "id": "project",
+      "type": "external",
+      "label": "Microsoft Project",
+      "sublabel": "XML · PDF del Gantt",
+      "pos": [
+        430,
+        800
+      ],
+      "size": [
+        150,
+        60
+      ]
+    },
+    {
+      "id": "informes",
+      "type": "external",
+      "label": "Informes y paquete",
+      "sublabel": "PDF · Word · Excel · CSV",
+      "pos": [
+        680,
+        800
+      ],
+      "size": [
+        170,
+        60
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "security-group",
+      "label": "Motor · usuarios, proveedores y trazas",
+      "wraps": [
+        "inicio",
+        "usuarios",
+        "conexiones",
+        "proveedores"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Módulos · trazas y buzón entre módulos · enlaces ?ir=",
+      "wraps": [
+        "roadmap",
+        "req",
+        "vv",
+        "plan",
+        "cal",
+        "costes"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "entra",
+      "from": "personas",
+      "to": "inicio",
+      "label": "entra",
+      "variant": "emphasis"
+    },
+    {
+      "id": "gestiona",
+      "from": "inicio",
+      "to": "usuarios",
+      "label": "gestiona"
+    },
+    {
+      "id": "csv-usuarios",
+      "from": "usuarios",
+      "to": "hoja",
+      "label": "CSV ida y vuelta"
+    },
+    {
+      "id": "abre-carpeta",
+      "from": "inicio",
+      "to": "carpeta",
+      "label": "abre · importa",
+      "variant": "dashed"
+    },
+    {
+      "id": "abre-conexiones",
+      "from": "inicio",
+      "to": "conexiones",
+      "label": "abre"
+    },
+    {
+      "id": "lee-trazas",
+      "from": "conexiones",
+      "to": "carpeta",
+      "label": "lee trazas"
+    },
+    {
+      "id": "lista-proveedores",
+      "from": "inicio",
+      "to": "proveedores",
+      "label": "edita"
+    },
+    {
+      "id": "propietario",
+      "from": "proveedores",
+      "to": "req",
+      "label": "propietario"
+    },
+    {
+      "id": "subcontratos",
+      "from": "proveedores",
+      "to": "plan",
+      "label": "subcontratos"
+    },
+    {
+      "id": "verificacion",
+      "from": "req",
+      "to": "vv",
+      "label": "verificación"
+    },
+    {
+      "id": "evidencia",
+      "from": "vv",
+      "to": "req",
+      "label": "evidencia"
+    },
+    {
+      "id": "nodos-pbs",
+      "from": "cal",
+      "to": "plan",
+      "label": "nodos PBS"
+    },
+    {
+      "id": "capacidades",
+      "from": "req",
+      "to": "roadmap",
+      "label": "capacidades"
+    },
+    {
+      "id": "ensayos",
+      "from": "vv",
+      "to": "roadmap",
+      "label": "ensayos"
+    },
+    {
+      "id": "nodos-hitos",
+      "from": "plan",
+      "to": "roadmap",
+      "label": "nodos · hitos"
+    },
+    {
+      "id": "hitos-calificados",
+      "from": "cal",
+      "to": "roadmap",
+      "label": "hitos"
+    },
+    {
+      "id": "copiloto",
+      "from": "ia",
+      "to": "cal",
+      "label": "copiloto"
+    },
+    {
+      "id": "edt",
+      "from": "plan",
+      "to": "costes",
+      "label": "EDT · PO"
+    },
+    {
+      "id": "xml",
+      "from": "plan",
+      "to": "project",
+      "label": "XML ida y vuelta"
+    },
+    {
+      "id": "direccion",
+      "from": "costes",
+      "to": "informes",
+      "label": "informe Dirección"
+    },
+    {
+      "id": "csv-doors",
+      "from": "doors",
+      "to": "req",
+      "label": "CSV"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Motor",
+      "items": [
+        "La pantalla inicial abre el proyecto y solo los módulos con acceso",
+        "Usuarios, roles y proveedores y socios son comunes a todos los módulos",
+        "Conexiones enseña el impacto de un cambio y lo que queda sin conectar"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Módulos",
+      "items": [
+        "Cada módulo guarda su parte en la carpeta del proyecto",
+        "Se enlazan por trazas y se avisan por el buzón; ?ir= abre el objeto enlazado",
+        "Roadmap crea nodos, ensayos, capacidades e hitos desde los demás y toma de ellos los datos reales"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Entradas y salidas",
+      "items": [
+        "Requisitos importa CSV de DOORS y del redactor",
+        "Planificación va y vuelve con Microsoft Project",
+        "Costes saca el informe para la Dirección en CSV y PDF"
+      ]
+    }
+  ]
+}

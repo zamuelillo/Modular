@@ -5202,7 +5202,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <!-- Main Diagram -->
     <div class="diagram-container" data-detail-level="read"
          data-preset-badge-editorial-plate="ARCHIFY / LÁMINA 04">
-      <svg viewBox="0 0 1050 878" role="img" lang="es" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14">
+      <svg viewBox="0 0 1150 928" role="img" lang="es" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14">
         <title id="archify-diagram-title">Vértice 2.0 · cómo se usa: usuarios, módulos e información</title>
         <desc id="archify-diagram-description">Un diagrama de arquitectura generado por Archify.</desc>
         <!-- Definitions -->
@@ -5249,332 +5249,419 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <rect width="100%" height="100%" fill="url(#grid)" />
 
         <!-- Boundaries (behind everything) -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="Trazas y buzón entre módulos · enlaces ?ir=" x="440" y="10" width="280" height="650" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="security-group" data-composition-frame-id="0" data-composition-frame-label="Motor · usuarios, proveedores y trazas" x="190" y="10" width="460" height="244" rx="8" class="c-security-group" stroke-width="1"/>
+
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" data-composition-frame-label="Módulos · trazas y buzón entre módulos · enlaces ?ir=" x="150" y="270" width="960" height="444" rx="12" class="c-region" stroke-width="1"/>
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 150 290 L 230 290" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="personas" data-edge-to="inicio" data-edge-label="entra" data-edge-key="0" data-edge-id="entra" data-composition-points="150,290;230,290" data-composition-crossover="halo" data-composition-independent="true" d="M 150 290 L 230 290" class="a-emphasis" data-animate="edge" style="--step:0" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 170 63.95 L 220 63.95" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="personas" data-edge-to="inicio" data-edge-label="entra" data-edge-key="0" data-edge-id="entra" data-composition-points="170,63.95;220,63.95" data-composition-crossover="halo" data-composition-independent="true" d="M 170 63.95 L 220 63.95" class="a-emphasis" data-animate="edge" style="--step:0" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
-          <path data-graph-role="automatic-crossover-underlay" d="M 230 431 L 150 431" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="inicio" data-edge-to="usuarios" data-edge-label="gestiona" data-edge-key="1" data-edge-id="gestiona" data-composition-points="230,431;150,431" data-composition-crossover="halo" data-composition-independent="true" d="M 230 431 L 150 431" class="a-security" data-animate="edge" style="--step:1" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 390 65 L 470 65" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="inicio" data-edge-to="usuarios" data-edge-label="gestiona" data-edge-key="1" data-edge-id="gestiona" data-composition-points="390,65;470,65" data-composition-crossover="halo" data-composition-independent="true" d="M 390 65 L 470 65" class="a-default" data-animate="edge" style="--step:1" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 85 575 L 85 485" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="csvus" data-edge-to="usuarios" data-edge-label="CSV ida y vuelta" data-edge-key="2" data-edge-id="csv-us" data-composition-points="85,575;85,485" data-composition-crossover="halo" data-composition-independent="true" d="M 85 575 L 85 485" class="a-default" data-animate="edge" style="--step:2" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 620 72 L 730 72" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="usuarios" data-edge-to="hoja" data-edge-label="CSV ida y vuelta" data-edge-key="2" data-edge-id="csv-usuarios" data-composition-points="620,72;730,72" data-composition-crossover="halo" data-composition-independent="true" d="M 620 72 L 730 72" class="a-default" data-animate="edge" style="--step:2" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
-          <path data-graph-role="automatic-crossover-underlay" d="M 310 640 L 310 730" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="inicio" data-edge-to="carpeta" data-edge-label="todo se guarda" data-edge-key="3" data-edge-id="guarda" data-composition-points="310,640;310,730" data-composition-crossover="halo" data-composition-independent="true" d="M 310 640 L 310 730" class="a-default" data-animate="edge" style="--step:3" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 220 88 L 182 88 Q 174 88 174 96 L 174 170" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="inicio" data-edge-to="carpeta" data-edge-label="abre · importa" data-edge-key="3" data-edge-id="abre-carpeta" data-composition-points="220,88;174,88;174,170" data-composition-crossover="halo" data-composition-independent="true" d="M 220 88 L 182 88 Q 174 88 174 96 L 174 170" class="a-dashed" data-animate="edge" style="--step:3" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:4">
-          <path data-graph-role="automatic-crossover-underlay" d="M 390 104 L 470 104" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="inicio" data-edge-to="req" data-edge-key="4" data-edge-id="a-req" data-composition-points="390,104;470,104" data-composition-crossover="halo" data-composition-independent="true" d="M 390 104 L 470 104" class="a-default" data-animate="edge" style="--step:4" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 305 104 L 305 170" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="inicio" data-edge-to="conexiones" data-edge-label="abre" data-edge-key="4" data-edge-id="abre-conexiones" data-composition-points="305,104;305,170" data-composition-crossover="halo" data-composition-independent="true" d="M 305 104 L 305 170" class="a-default" data-animate="edge" style="--step:4" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
-          <path data-graph-role="automatic-crossover-underlay" d="M 390 326 L 422 326 Q 430 326 430 318 L 430 218 Q 430 210 438 210 L 470 210" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="inicio" data-edge-to="vv" data-edge-key="5" data-edge-id="a-vv" data-composition-points="390,326;430,326;430,210;470,210" data-composition-crossover="halo" data-composition-independent="true" d="M 390 326 L 422 326 Q 430 326 430 318 L 430 218 Q 430 210 438 210 L 470 210" class="a-default" data-animate="edge" style="--step:5" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 220 202 L 204 202 Q 196 202 196 210 L 196 250 Q 196 258 188 258 L 123 258 Q 115 258 115 250 L 115 234" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="conexiones" data-edge-to="carpeta" data-edge-label="lee trazas" data-edge-key="5" data-edge-id="lee-trazas" data-composition-points="220,202;196,202;196,258;115,258;115,234" data-composition-crossover="halo" data-composition-independent="true" d="M 220 202 L 204 202 Q 196 202 196 210 L 196 250 Q 196 258 188 258 L 123 258 Q 115 258 115 250 L 115 234" class="a-default" data-animate="edge" style="--step:5" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:6">
-          <path data-graph-role="automatic-crossover-underlay" d="M 390 340 L 470 340" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="inicio" data-edge-to="cal" data-edge-key="6" data-edge-id="a-cal" data-composition-points="390,340;470,340" data-composition-crossover="halo" data-composition-independent="true" d="M 390 340 L 470 340" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 390 79 L 422 79 Q 430 79 430 87 L 430 194 Q 430 202 438 202 L 470 202" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="inicio" data-edge-to="proveedores" data-edge-label="edita" data-edge-key="6" data-edge-id="lista-proveedores" data-composition-points="390,79;430,79;430,202;470,202" data-composition-crossover="halo" data-composition-independent="true" d="M 390 79 L 422 79 Q 430 79 430 87 L 430 194 Q 430 202 438 202 L 470 202" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:7">
-          <path data-graph-role="automatic-crossover-underlay" d="M 390 354 L 422 354 Q 430 354 430 362 L 430 462 Q 430 470 438 470 L 470 470" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="inicio" data-edge-to="plan" data-edge-key="7" data-edge-id="a-plan" data-composition-points="390,354;430,354;430,470;470,470" data-composition-crossover="halo" data-composition-independent="true" d="M 390 354 L 422 354 Q 430 354 430 362 L 430 462 Q 430 470 438 470 L 470 470" class="a-default" data-animate="edge" style="--step:7" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 538 234 L 538 250 Q 538 258 530 258 L 263 258 Q 255 258 255 266 L 255 480" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="proveedores" data-edge-to="req" data-edge-label="propietario" data-edge-key="7" data-edge-id="propietario" data-composition-points="538,234;538,258;255,258;255,480" data-composition-crossover="halo" data-composition-independent="true" d="M 538 234 L 538 250 Q 538 258 530 258 L 263 258 Q 255 258 255 266 L 255 480" class="a-default" data-animate="edge" style="--step:7" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:8">
-          <path data-graph-role="automatic-crossover-underlay" d="M 390 576 L 470 576" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="inicio" data-edge-to="roadmap" data-edge-key="8" data-edge-id="a-roadmap" data-composition-points="390,576;470,576" data-composition-crossover="halo" data-composition-independent="true" d="M 390 576 L 470 576" class="a-default" data-animate="edge" style="--step:8" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 620 202 L 754 202 Q 762 202 762 210 L 762 480" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="proveedores" data-edge-to="plan" data-edge-label="subcontratos" data-edge-key="8" data-edge-id="subcontratos" data-composition-points="620,202;762,202;762,480" data-composition-crossover="halo" data-composition-independent="true" d="M 620 202 L 754 202 Q 762 202 762 210 L 762 480" class="a-default" data-animate="edge" style="--step:8" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:9">
-          <path data-graph-role="automatic-crossover-underlay" d="M 580 120 L 580 170" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="req" data-edge-to="vv" data-edge-label="petición de verificación" data-edge-key="9" data-edge-id="peticion" data-composition-points="580,120;580,170" data-composition-crossover="halo" data-composition-independent="true" d="M 580 120 L 580 170" class="a-emphasis" data-animate="edge" style="--step:9" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 330 526 L 430 526" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="req" data-edge-to="vv" data-edge-label="verificación" data-edge-key="9" data-edge-id="verificacion" data-composition-points="330,526;430,526" data-composition-crossover="halo" data-composition-independent="true" d="M 330 526 L 430 526" class="a-default" data-animate="edge" style="--step:9" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:10">
-          <path data-graph-role="automatic-crossover-underlay" d="M 580 250 L 580 300" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="vv" data-edge-to="cal" data-edge-label="evidencia emitida" data-edge-key="10" data-edge-id="evidencia" data-composition-points="580,250;580,300" data-composition-crossover="halo" data-composition-independent="true" d="M 580 250 L 580 300" class="a-emphasis" data-animate="edge" style="--step:10" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 505 544 L 505 560 Q 505 568 497 568 L 277 568 Q 269 568 269 560 L 269 544" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="vv" data-edge-to="req" data-edge-label="evidencia" data-edge-key="10" data-edge-id="evidencia" data-composition-points="505,544;505,568;269,568;269,544" data-composition-crossover="halo" data-composition-independent="true" d="M 505 544 L 505 560 Q 505 568 497 568 L 277 568 Q 269 568 269 560 L 269 544" class="a-default" data-animate="edge" style="--step:10" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:11">
-          <path data-graph-role="automatic-crossover-underlay" d="M 580 430 L 580 380" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="plan" data-edge-to="cal" data-edge-label="añadir desde la PBS" data-edge-key="11" data-edge-id="desde-pbs" data-composition-points="580,430;580,380" data-composition-crossover="halo" data-composition-independent="true" d="M 580 430 L 580 380" class="a-default" data-animate="edge" style="--step:11" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 930 512 L 830 512" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="cal" data-edge-to="plan" data-edge-label="nodos PBS" data-edge-key="11" data-edge-id="nodos-pbs" data-composition-points="930,512;830,512" data-composition-crossover="halo" data-composition-independent="true" d="M 930 512 L 830 512" class="a-default" data-animate="edge" style="--step:11" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:12">
-          <path data-graph-role="automatic-crossover-underlay" d="M 580 560 L 580 510" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="roadmap" data-edge-to="plan" data-edge-label="nodos trazados con la PBS" data-edge-key="12" data-edge-id="traza-road" data-composition-points="580,560;580,510" data-composition-crossover="halo" data-composition-independent="true" d="M 580 560 L 580 510" class="a-dashed" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 314 480 L 314 356 Q 314 348 322 348 L 430 348" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="req" data-edge-to="roadmap" data-edge-label="capacidades" data-edge-key="12" data-edge-id="capacidades" data-composition-points="314,480;314,348;430,348" data-composition-crossover="halo" data-composition-independent="true" d="M 314 480 L 314 356 Q 314 348 322 348 L 430 348" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:13">
-          <path data-graph-role="automatic-crossover-underlay" d="M 820 80 L 690 80" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="redactor" data-edge-to="req" data-edge-label="CSV ida y vuelta" data-edge-key="13" data-edge-id="x-redactor" data-composition-points="820,80;690,80" data-composition-crossover="halo" data-composition-independent="true" d="M 820 80 L 690 80" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 505 480 L 505 364" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="vv" data-edge-to="roadmap" data-edge-label="ensayos" data-edge-key="13" data-edge-id="ensayos" data-composition-points="505,480;505,364" data-composition-crossover="halo" data-composition-independent="true" d="M 505 480 L 505 364" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:14">
-          <path data-graph-role="automatic-crossover-underlay" d="M 690 210 L 820 210" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="vv" data-edge-to="informes" data-edge-label="exporta" data-edge-key="14" data-edge-id="x-informes" data-composition-points="690,210;820,210" data-composition-crossover="halo" data-composition-independent="true" d="M 690 210 L 820 210" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 696 480 L 696 356 Q 696 348 688 348 L 650 348" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="plan" data-edge-to="roadmap" data-edge-label="nodos · hitos" data-edge-key="14" data-edge-id="nodos-hitos" data-composition-points="696,480;696,348;650,348" data-composition-crossover="halo" data-composition-independent="true" d="M 696 480 L 696 356 Q 696 348 688 348 L 650 348" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:15">
-          <path data-graph-role="automatic-crossover-underlay" d="M 690 340 L 820 340" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="cal" data-edge-to="ia" data-edge-label="consulta al copiloto" data-edge-key="15" data-edge-id="x-ia" data-composition-points="690,340;820,340" data-composition-crossover="halo" data-composition-independent="true" d="M 690 340 L 820 340" class="a-dashed" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 998 480 L 998 340 Q 998 332 990 332 L 650 332" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="cal" data-edge-to="roadmap" data-edge-label="hitos" data-edge-key="15" data-edge-id="hitos-calificados" data-composition-points="998,480;998,332;650,332" data-composition-crossover="halo" data-composition-independent="true" d="M 998 480 L 998 340 Q 998 332 990 332 L 650 332" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:16">
-          <path data-graph-role="automatic-crossover-underlay" d="M 820 470 L 690 470" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="project" data-edge-to="plan" data-edge-label="XML ida y vuelta" data-edge-key="16" data-edge-id="x-project" data-composition-points="820,470;690,470" data-composition-crossover="halo" data-composition-independent="true" d="M 820 470 L 690 470" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 1012 230 L 1012 480" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="ia" data-edge-to="cal" data-edge-label="copiloto" data-edge-key="16" data-edge-id="copiloto" data-composition-points="1012,230;1012,480" data-composition-crossover="halo" data-composition-independent="true" d="M 1012 230 L 1012 480" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:17">
+          <path data-graph-role="automatic-crossover-underlay" d="M 762 544 L 762 630" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="plan" data-edge-to="costes" data-edge-label="EDT · PO" data-edge-key="17" data-edge-id="edt" data-composition-points="762,544;762,630" data-composition-crossover="halo" data-composition-independent="true" d="M 762 544 L 762 630" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:18">
+          <path data-graph-role="automatic-crossover-underlay" d="M 748 544 L 748 560 Q 748 568 740 568 L 513 568 Q 505 568 505 576 L 505 800" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="plan" data-edge-to="project" data-edge-label="XML ida y vuelta" data-edge-key="18" data-edge-id="xml" data-composition-points="748,544;748,568;505,568;505,800" data-composition-crossover="halo" data-composition-independent="true" d="M 748 544 L 748 560 Q 748 568 740 568 L 513 568 Q 505 568 505 576 L 505 800" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:19">
+          <path data-graph-role="automatic-crossover-underlay" d="M 765 694 L 765 800" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="costes" data-edge-to="informes" data-edge-label="informe Dirección" data-edge-key="19" data-edge-id="direccion" data-composition-points="765,694;765,800" data-composition-crossover="halo" data-composition-independent="true" d="M 765 694 L 765 800" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:20">
+          <path data-graph-role="automatic-crossover-underlay" d="M 255 800 L 255 544" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="doors" data-edge-to="req" data-edge-label="CSV" data-edge-key="20" data-edge-id="csv-doors" data-composition-points="255,800;255,544" data-composition-crossover="halo" data-composition-independent="true" d="M 255 800 L 255 544" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
 
         <!-- Components -->
         <g id="node-personas" data-node-id="personas" data-node-label="Personas" tabindex="0" role="button" aria-label="Enfocar Personas, cuenta de Windows, Componente de arquitectura" aria-pressed="false" data-node-kind="external" data-node-sublabel="cuenta de Windows" data-node-context="Componente de arquitectura">
           <title>Personas · cuenta de Windows · Componente de arquitectura</title>
-          <rect x="20" y="255" width="130" height="70" rx="8" class="c-mask"/>
-          <rect x="20" y="255" width="130" height="70" rx="8" class="c-external" data-animate="node" style="--step:0" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(26 261) scale(0.6875)">
+          <rect x="40" y="40" width="130" height="60" rx="8" class="c-mask"/>
+          <rect x="40" y="40" width="130" height="60" rx="8" class="c-external" data-animate="node" style="--step:0" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(46 46) scale(0.6875)">
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="85" y="288" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Personas</text>
-        <text data-detail="context" x="85" y="304" class="t-muted" font-size="9" text-anchor="middle">cuenta de Windows</text>
+          <text data-node-label="" data-detail-anchor="" x="105" y="68" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Personas</text>
+        <text data-detail="context" x="105" y="84" class="t-muted" font-size="9" text-anchor="middle">cuenta de Windows</text>
         </g>
 
-        <g id="node-usuarios" data-node-id="usuarios" data-node-label="Usuarios y roles" tabindex="0" role="button" aria-label="Enfocar Usuarios y roles, roles por módulo, Componente de arquitectura" aria-pressed="false" data-node-kind="security" data-node-sublabel="roles por módulo" data-node-tag="superusuario" data-node-context="Componente de arquitectura">
-          <title>Usuarios y roles · roles por módulo · Componente de arquitectura · superusuario</title>
-          <rect x="20" y="415" width="130" height="70" rx="8" class="c-mask"/>
-          <rect x="20" y="415" width="130" height="70" rx="8" class="c-security" data-animate="node" style="--step:2" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(26 421) scale(0.6875)">
-            <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
-            <path d="m5.8 8 1.5 1.5 3-3"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="85" y="448" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Usuarios y roles</text>
-        <text data-detail="context" x="85" y="464" class="t-muted" font-size="9" text-anchor="middle">roles por módulo</text>
-        <text data-detail="fine" x="85" y="477" class="t-security" font-size="7" text-anchor="middle">superusuario</text>
-        </g>
-
-        <g id="node-csvus" data-node-id="csvus" data-node-label="Hoja de usuarios" tabindex="0" role="button" aria-label="Enfocar Hoja de usuarios, CSV, Componente de arquitectura" aria-pressed="false" data-node-kind="external" data-node-sublabel="CSV" data-node-context="Componente de arquitectura">
-          <title>Hoja de usuarios · CSV · Componente de arquitectura</title>
-          <rect x="20" y="575" width="130" height="64" rx="8" class="c-mask"/>
-          <rect x="20" y="575" width="130" height="64" rx="8" class="c-external" data-animate="node" style="--step:2" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(26 581) scale(0.6875)">
-            <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
-            <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="85" y="605" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Hoja de usuarios</text>
-        <text data-detail="context" x="85" y="621" class="t-muted" font-size="9" text-anchor="middle">CSV</text>
-        </g>
-
-        <g id="node-inicio" data-node-id="inicio" data-node-label="Pantalla inicial" tabindex="0" role="button" aria-label="Enfocar Pantalla inicial, proyecto activo, Componente de arquitectura" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="proyecto activo" data-node-tag="solo módulos con acceso" data-node-context="Componente de arquitectura">
-          <title>Pantalla inicial · proyecto activo · Componente de arquitectura · solo módulos con acceso</title>
-          <rect x="230" y="40" width="160" height="600" rx="8" class="c-mask"/>
-          <rect x="230" y="40" width="160" height="600" rx="8" class="c-frontend" data-animate="node" style="--step:1" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(236 46) scale(0.6875)">
+        <g id="node-inicio" data-node-id="inicio" data-node-label="Pantalla inicial" tabindex="0" role="button" aria-label="Enfocar Pantalla inicial, proyecto activo, Motor · usuarios, proveedores y trazas" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="proyecto activo" data-node-tag="solo módulos con acceso" data-node-context="Motor · usuarios, proveedores y trazas">
+          <title>Pantalla inicial · proyecto activo · Motor · usuarios, proveedores y trazas · solo módulos con acceso</title>
+          <rect x="220" y="40" width="170" height="64" rx="8" class="c-mask"/>
+          <rect x="220" y="40" width="170" height="64" rx="8" class="c-frontend" data-animate="node" style="--step:1" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(226 46) scale(0.6875)">
             <rect x="2" y="3" width="12" height="10" rx="2"/>
             <path d="M2 6.5h12"/>
             <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="310" y="338" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Pantalla inicial</text>
-        <text data-detail="context" x="310" y="354" class="t-muted" font-size="9" text-anchor="middle">proyecto activo</text>
-        <text data-detail="fine" x="310" y="632" class="t-frontend" font-size="7" text-anchor="middle">solo módulos con acceso</text>
+          <text data-node-label="" data-detail-anchor="" x="305" y="70" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Pantalla inicial</text>
+        <text data-detail="context" x="305" y="86" class="t-muted" font-size="9" text-anchor="middle">proyecto activo</text>
+        <text data-detail="fine" x="305" y="96" class="t-frontend" font-size="7" text-anchor="middle">solo módulos con acceso</text>
+        </g>
+
+        <g id="node-usuarios" data-node-id="usuarios" data-node-label="Usuarios y roles" tabindex="0" role="button" aria-label="Enfocar Usuarios y roles, roles por módulo, Motor · usuarios, proveedores y trazas" aria-pressed="false" data-node-kind="security" data-node-sublabel="roles por módulo" data-node-tag="superusuario" data-node-context="Motor · usuarios, proveedores y trazas">
+          <title>Usuarios y roles · roles por módulo · Motor · usuarios, proveedores y trazas · superusuario</title>
+          <rect x="470" y="40" width="150" height="64" rx="8" class="c-mask"/>
+          <rect x="470" y="40" width="150" height="64" rx="8" class="c-security" data-animate="node" style="--step:2" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(476 46) scale(0.6875)">
+            <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
+            <path d="m5.8 8 1.5 1.5 3-3"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="545" y="70" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Usuarios y roles</text>
+        <text data-detail="context" x="545" y="86" class="t-muted" font-size="9" text-anchor="middle">roles por módulo</text>
+        <text data-detail="fine" x="545" y="96" class="t-security" font-size="7" text-anchor="middle">superusuario</text>
+        </g>
+
+        <g id="node-hoja" data-node-id="hoja" data-node-label="Hoja de usuarios" tabindex="0" role="button" aria-label="Enfocar Hoja de usuarios, CSV, Componente de arquitectura" aria-pressed="false" data-node-kind="external" data-node-sublabel="CSV" data-node-context="Componente de arquitectura">
+          <title>Hoja de usuarios · CSV · Componente de arquitectura</title>
+          <rect x="730" y="40" width="130" height="60" rx="8" class="c-mask"/>
+          <rect x="730" y="40" width="130" height="60" rx="8" class="c-external" data-animate="node" style="--step:3" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(736 46) scale(0.6875)">
+            <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
+            <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="795" y="68" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Hoja de usuarios</text>
+        <text data-detail="context" x="795" y="84" class="t-muted" font-size="9" text-anchor="middle">CSV</text>
         </g>
 
         <g id="node-carpeta" data-node-id="carpeta" data-node-label="Carpeta del proyecto" tabindex="0" role="button" aria-label="Enfocar Carpeta del proyecto, SharePoint · .vertice, Componente de arquitectura" aria-pressed="false" data-node-kind="database" data-node-sublabel="SharePoint · .vertice" data-node-context="Componente de arquitectura">
           <title>Carpeta del proyecto · SharePoint · .vertice · Componente de arquitectura</title>
-          <rect x="225" y="730" width="170" height="80" rx="8" class="c-mask"/>
-          <rect x="225" y="730" width="170" height="80" rx="8" class="c-database" data-animate="node" style="--step:4" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(231 736) scale(0.6875)">
+          <rect x="40" y="170" width="150" height="64" rx="8" class="c-mask"/>
+          <rect x="40" y="170" width="150" height="64" rx="8" class="c-database" data-animate="node" style="--step:4" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(46 176) scale(0.6875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="310" y="768" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Carpeta del proyecto</text>
-        <text data-detail="context" x="310" y="784" class="t-muted" font-size="9" text-anchor="middle">SharePoint · .vertice</text>
+          <text data-node-label="" data-detail-anchor="" x="115" y="200" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Carpeta del proyecto</text>
+        <text data-detail="context" x="115" y="216" class="t-muted" font-size="9" text-anchor="middle">SharePoint · .vertice</text>
         </g>
 
-        <g id="node-req" data-node-id="req" data-node-label="1 · Requisitos" tabindex="0" role="button" aria-label="Enfocar 1 · Requisitos, EARS · criterios · baselines, Trazas y buzón entre módulos · enlaces ?ir=" aria-pressed="false" data-node-kind="backend" data-node-sublabel="EARS · criterios · baselines" data-node-context="Trazas y buzón entre módulos · enlaces ?ir=">
-          <title>1 · Requisitos · EARS · criterios · baselines · Trazas y buzón entre módulos · enlaces ?ir=</title>
-          <rect x="470" y="40" width="220" height="80" rx="8" class="c-mask"/>
-          <rect x="470" y="40" width="220" height="80" rx="8" class="c-backend" data-animate="node" style="--step:5" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(476 46) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+        <g id="node-conexiones" data-node-id="conexiones" data-node-label="Conexiones" tabindex="0" role="button" aria-label="Enfocar Conexiones, impacto · sin conectar, Motor · usuarios, proveedores y trazas" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="impacto · sin conectar" data-node-context="Motor · usuarios, proveedores y trazas">
+          <title>Conexiones · impacto · sin conectar · Motor · usuarios, proveedores y trazas</title>
+          <rect x="220" y="170" width="170" height="64" rx="8" class="c-mask"/>
+          <rect x="220" y="170" width="170" height="64" rx="8" class="c-frontend" data-animate="node" style="--step:5" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(226 176) scale(0.6875)">
+            <rect x="2" y="3" width="12" height="10" rx="2"/>
+            <path d="M2 6.5h12"/>
+            <circle cx="4.1" cy="4.8" r=".7" class="sigil-fill"/>
+            <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="580" y="78" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">1 · Requisitos</text>
-        <text data-detail="context" x="580" y="94" class="t-muted" font-size="9" text-anchor="middle">EARS · criterios · baselines</text>
+          <text data-node-label="" data-detail-anchor="" x="305" y="200" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Conexiones</text>
+        <text data-detail="context" x="305" y="216" class="t-muted" font-size="9" text-anchor="middle">impacto · sin conectar</text>
         </g>
 
-        <g id="node-vv" data-node-id="vv" data-node-label="2 · V&amp;V" tabindex="0" role="button" aria-label="Enfocar 2 · V&amp;V, actividades · ejecuciones · firmas · NC, Trazas y buzón entre módulos · enlaces ?ir=" aria-pressed="false" data-node-kind="backend" data-node-sublabel="actividades · ejecuciones · firmas · NC" data-node-context="Trazas y buzón entre módulos · enlaces ?ir=">
-          <title>2 · V&amp;V · actividades · ejecuciones · firmas · NC · Trazas y buzón entre módulos · enlaces ?ir=</title>
-          <rect x="470" y="170" width="220" height="80" rx="8" class="c-mask"/>
-          <rect x="470" y="170" width="220" height="80" rx="8" class="c-backend" data-animate="node" style="--step:6" stroke-width="1.5"/>
+        <g id="node-proveedores" data-node-id="proveedores" data-node-label="Proveedores y socios" tabindex="0" role="button" aria-label="Enfocar Proveedores y socios, lista del motor, Motor · usuarios, proveedores y trazas" aria-pressed="false" data-node-kind="backend" data-node-sublabel="lista del motor" data-node-context="Motor · usuarios, proveedores y trazas">
+          <title>Proveedores y socios · lista del motor · Motor · usuarios, proveedores y trazas</title>
+          <rect x="470" y="170" width="150" height="64" rx="8" class="c-mask"/>
+          <rect x="470" y="170" width="150" height="64" rx="8" class="c-backend" data-animate="node" style="--step:7" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(476 176) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="580" y="208" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">2 · V&amp;V</text>
-        <text data-detail="context" x="580" y="224" class="t-muted" font-size="9" text-anchor="middle">actividades · ejecuciones · firmas · NC</text>
+          <text data-node-label="" data-detail-anchor="" x="545" y="200" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Proveedores y socios</text>
+        <text data-detail="context" x="545" y="216" class="t-muted" font-size="9" text-anchor="middle">lista del motor</text>
         </g>
 
-        <g id="node-cal" data-node-id="cal" data-node-label="4 · Calificación" tabindex="0" role="button" aria-label="Enfocar 4 · Calificación, base normativa · MC0–MC9 · copiloto, Trazas y buzón entre módulos · enlaces ?ir=" aria-pressed="false" data-node-kind="backend" data-node-sublabel="base normativa · MC0–MC9 · copiloto" data-node-context="Trazas y buzón entre módulos · enlaces ?ir=">
-          <title>4 · Calificación · base normativa · MC0–MC9 · copiloto · Trazas y buzón entre módulos · enlaces ?ir=</title>
-          <rect x="470" y="300" width="220" height="80" rx="8" class="c-mask"/>
-          <rect x="470" y="300" width="220" height="80" rx="8" class="c-backend" data-animate="node" style="--step:7" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(476 306) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="580" y="338" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">4 · Calificación</text>
-        <text data-detail="context" x="580" y="354" class="t-muted" font-size="9" text-anchor="middle">base normativa · MC0–MC9 · copiloto</text>
-        </g>
-
-        <g id="node-plan" data-node-id="plan" data-node-label="3 · Planificación" tabindex="0" role="button" aria-label="Enfocar 3 · Planificación, PBS · Gantt · recursos, Trazas y buzón entre módulos · enlaces ?ir=" aria-pressed="false" data-node-kind="backend" data-node-sublabel="PBS · Gantt · recursos" data-node-context="Trazas y buzón entre módulos · enlaces ?ir=">
-          <title>3 · Planificación · PBS · Gantt · recursos · Trazas y buzón entre módulos · enlaces ?ir=</title>
-          <rect x="470" y="430" width="220" height="80" rx="8" class="c-mask"/>
-          <rect x="470" y="430" width="220" height="80" rx="8" class="c-backend" data-animate="node" style="--step:8" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(476 436) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="580" y="468" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">3 · Planificación</text>
-        <text data-detail="context" x="580" y="484" class="t-muted" font-size="9" text-anchor="middle">PBS · Gantt · recursos</text>
-        </g>
-
-        <g id="node-roadmap" data-node-id="roadmap" data-node-label="5 · Roadmap" tabindex="0" role="button" aria-label="Enfocar 5 · Roadmap, familias · decisiones · capacidades, Trazas y buzón entre módulos · enlaces ?ir=" aria-pressed="false" data-node-kind="backend" data-node-sublabel="familias · decisiones · capacidades" data-node-context="Trazas y buzón entre módulos · enlaces ?ir=">
-          <title>5 · Roadmap · familias · decisiones · capacidades · Trazas y buzón entre módulos · enlaces ?ir=</title>
-          <rect x="470" y="560" width="220" height="80" rx="8" class="c-mask"/>
-          <rect x="470" y="560" width="220" height="80" rx="8" class="c-backend" data-animate="node" style="--step:9" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(476 566) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="580" y="598" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">5 · Roadmap</text>
-        <text data-detail="context" x="580" y="614" class="t-muted" font-size="9" text-anchor="middle">familias · decisiones · capacidades</text>
-        </g>
-
-        <g id="node-redactor" data-node-id="redactor" data-node-label="Redactor de requisitos" tabindex="0" role="button" aria-label="Enfocar Redactor de requisitos, Excel / CSV, Componente de arquitectura" aria-pressed="false" data-node-kind="external" data-node-sublabel="Excel / CSV" data-node-context="Componente de arquitectura">
-          <title>Redactor de requisitos · Excel / CSV · Componente de arquitectura</title>
-          <rect x="820" y="40" width="190" height="80" rx="8" class="c-mask"/>
-          <rect x="820" y="40" width="190" height="80" rx="8" class="c-external" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(826 46) scale(0.6875)">
-            <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
-            <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="915" y="78" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Redactor de requisitos</text>
-        <text data-detail="context" x="915" y="94" class="t-muted" font-size="9" text-anchor="middle">Excel / CSV</text>
-        </g>
-
-        <g id="node-informes" data-node-id="informes" data-node-label="Informes y paquete" tabindex="0" role="button" aria-label="Enfocar Informes y paquete, PDF · Word · Excel · ZIP, Componente de arquitectura" aria-pressed="false" data-node-kind="external" data-node-sublabel="PDF · Word · Excel · ZIP" data-node-context="Componente de arquitectura">
-          <title>Informes y paquete · PDF · Word · Excel · ZIP · Componente de arquitectura</title>
-          <rect x="820" y="170" width="190" height="80" rx="8" class="c-mask"/>
-          <rect x="820" y="170" width="190" height="80" rx="8" class="c-external" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(826 176) scale(0.6875)">
-            <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
-            <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="915" y="208" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Informes y paquete</text>
-        <text data-detail="context" x="915" y="224" class="t-muted" font-size="9" text-anchor="middle">PDF · Word · Excel · ZIP</text>
-        </g>
-
-        <g id="node-ia" data-node-id="ia" data-node-label="IA local" tabindex="0" role="button" aria-label="Enfocar IA local, Ollama · modelo abierto, Componente de arquitectura" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="Ollama · modelo abierto" data-node-context="Componente de arquitectura">
+        <g id="node-ia" data-node-id="ia" data-node-label="IA local" tabindex="0" role="button" aria-label="Enfocar IA local, Ollama · modelo abierto, Componente de arquitectura" aria-pressed="false" data-node-kind="external" data-node-sublabel="Ollama · modelo abierto" data-node-context="Componente de arquitectura">
           <title>IA local · Ollama · modelo abierto · Componente de arquitectura</title>
-          <rect x="820" y="300" width="190" height="80" rx="8" class="c-mask"/>
-          <rect x="820" y="300" width="190" height="80" rx="8" class="c-cloud" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(826 306) scale(0.6875)">
-            <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
+          <rect x="930" y="170" width="150" height="60" rx="8" class="c-mask"/>
+          <rect x="930" y="170" width="150" height="60" rx="8" class="c-external" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(936 176) scale(0.6875)">
+            <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
+            <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="915" y="338" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">IA local</text>
-        <text data-detail="context" x="915" y="354" class="t-muted" font-size="9" text-anchor="middle">Ollama · modelo abierto</text>
+          <text data-node-label="" data-detail-anchor="" x="1005" y="198" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">IA local</text>
+        <text data-detail="context" x="1005" y="214" class="t-muted" font-size="9" text-anchor="middle">Ollama · modelo abierto</text>
+        </g>
+
+        <g id="node-roadmap" data-node-id="roadmap" data-node-label="5 · Roadmap" tabindex="0" role="button" aria-label="Enfocar 5 · Roadmap, familias · capacidades · iteraciones, Módulos · trazas y buzón entre módulos · enlaces ?ir=" aria-pressed="false" data-node-kind="backend" data-node-sublabel="familias · capacidades · iteraciones" data-node-context="Módulos · trazas y buzón entre módulos · enlaces ?ir=">
+          <title>5 · Roadmap · familias · capacidades · iteraciones · Módulos · trazas y buzón entre módulos · enlaces ?ir=</title>
+          <rect x="430" y="300" width="220" height="64" rx="8" class="c-mask"/>
+          <rect x="430" y="300" width="220" height="64" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(436 306) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="540" y="330" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">5 · Roadmap</text>
+        <text data-detail="context" x="540" y="346" class="t-muted" font-size="9" text-anchor="middle">familias · capacidades · iteraciones</text>
+        </g>
+
+        <g id="node-req" data-node-id="req" data-node-label="1 · Requisitos" tabindex="0" role="button" aria-label="Enfocar 1 · Requisitos, EARS · baselines · matriz, Módulos · trazas y buzón entre módulos · enlaces ?ir=" aria-pressed="false" data-node-kind="backend" data-node-sublabel="EARS · baselines · matriz" data-node-context="Módulos · trazas y buzón entre módulos · enlaces ?ir=">
+          <title>1 · Requisitos · EARS · baselines · matriz · Módulos · trazas y buzón entre módulos · enlaces ?ir=</title>
+          <rect x="180" y="480" width="150" height="64" rx="8" class="c-mask"/>
+          <rect x="180" y="480" width="150" height="64" rx="8" class="c-backend" data-animate="node" style="--step:8" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(186 486) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="255" y="510" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">1 · Requisitos</text>
+        <text data-detail="context" x="255" y="526" class="t-muted" font-size="9" text-anchor="middle">EARS · baselines · matriz</text>
+        </g>
+
+        <g id="node-vv" data-node-id="vv" data-node-label="2 · V&amp;V" tabindex="0" role="button" aria-label="Enfocar 2 · V&amp;V, actividades · ejecuciones · NC, Módulos · trazas y buzón entre módulos · enlaces ?ir=" aria-pressed="false" data-node-kind="backend" data-node-sublabel="actividades · ejecuciones · NC" data-node-context="Módulos · trazas y buzón entre módulos · enlaces ?ir=">
+          <title>2 · V&amp;V · actividades · ejecuciones · NC · Módulos · trazas y buzón entre módulos · enlaces ?ir=</title>
+          <rect x="430" y="480" width="150" height="64" rx="8" class="c-mask"/>
+          <rect x="430" y="480" width="150" height="64" rx="8" class="c-backend" data-animate="node" style="--step:10" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(436 486) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="505" y="510" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">2 · V&amp;V</text>
+        <text data-detail="context" x="505" y="526" class="t-muted" font-size="7.8" text-anchor="middle">actividades · ejecuciones · NC</text>
+        </g>
+
+        <g id="node-plan" data-node-id="plan" data-node-label="3 · Planificación" tabindex="0" role="button" aria-label="Enfocar 3 · Planificación, PBS · Gantt · subcontratos, Módulos · trazas y buzón entre módulos · enlaces ?ir=" aria-pressed="false" data-node-kind="backend" data-node-sublabel="PBS · Gantt · subcontratos" data-node-context="Módulos · trazas y buzón entre módulos · enlaces ?ir=">
+          <title>3 · Planificación · PBS · Gantt · subcontratos · Módulos · trazas y buzón entre módulos · enlaces ?ir=</title>
+          <rect x="680" y="480" width="150" height="64" rx="8" class="c-mask"/>
+          <rect x="680" y="480" width="150" height="64" rx="8" class="c-backend" data-animate="node" style="--step:9" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(686 486) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="755" y="510" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">3 · Planificación</text>
+        <text data-detail="context" x="755" y="526" class="t-muted" font-size="9" text-anchor="middle">PBS · Gantt · subcontratos</text>
+        </g>
+
+        <g id="node-cal" data-node-id="cal" data-node-label="4 · Calificación" tabindex="0" role="button" aria-label="Enfocar 4 · Calificación, base normativa · MC0–MC9, Módulos · trazas y buzón entre módulos · enlaces ?ir=" aria-pressed="false" data-node-kind="backend" data-node-sublabel="base normativa · MC0–MC9" data-node-context="Módulos · trazas y buzón entre módulos · enlaces ?ir=">
+          <title>4 · Calificación · base normativa · MC0–MC9 · Módulos · trazas y buzón entre módulos · enlaces ?ir=</title>
+          <rect x="930" y="480" width="150" height="64" rx="8" class="c-mask"/>
+          <rect x="930" y="480" width="150" height="64" rx="8" class="c-backend" data-animate="node" style="--step:11" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(936 486) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="1005" y="510" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">4 · Calificación</text>
+        <text data-detail="context" x="1005" y="526" class="t-muted" font-size="9" text-anchor="middle">base normativa · MC0–MC9</text>
+        </g>
+
+        <g id="node-costes" data-node-id="costes" data-node-label="7 · Costes" tabindex="0" role="button" aria-label="Enfocar 7 · Costes, presupuesto · reales · comprometido, Módulos · trazas y buzón entre módulos · enlaces ?ir=" aria-pressed="false" data-node-kind="backend" data-node-sublabel="presupuesto · reales · comprometido" data-node-context="Módulos · trazas y buzón entre módulos · enlaces ?ir=">
+          <title>7 · Costes · presupuesto · reales · comprometido · Módulos · trazas y buzón entre módulos · enlaces ?ir=</title>
+          <rect x="680" y="630" width="170" height="64" rx="8" class="c-mask"/>
+          <rect x="680" y="630" width="170" height="64" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(686 636) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="765" y="660" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">7 · Costes</text>
+        <text data-detail="context" x="765" y="676" class="t-muted" font-size="7.7" text-anchor="middle">presupuesto · reales · comprometido</text>
+        </g>
+
+        <g id="node-doors" data-node-id="doors" data-node-label="DOORS y redactor" tabindex="0" role="button" aria-label="Enfocar DOORS y redactor, CSV · Excel, Componente de arquitectura" aria-pressed="false" data-node-kind="external" data-node-sublabel="CSV · Excel" data-node-context="Componente de arquitectura">
+          <title>DOORS y redactor · CSV · Excel · Componente de arquitectura</title>
+          <rect x="180" y="800" width="150" height="60" rx="8" class="c-mask"/>
+          <rect x="180" y="800" width="150" height="60" rx="8" class="c-external" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(186 806) scale(0.6875)">
+            <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
+            <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="255" y="828" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">DOORS y redactor</text>
+        <text data-detail="context" x="255" y="844" class="t-muted" font-size="9" text-anchor="middle">CSV · Excel</text>
         </g>
 
         <g id="node-project" data-node-id="project" data-node-label="Microsoft Project" tabindex="0" role="button" aria-label="Enfocar Microsoft Project, XML · PDF del Gantt, Componente de arquitectura" aria-pressed="false" data-node-kind="external" data-node-sublabel="XML · PDF del Gantt" data-node-context="Componente de arquitectura">
           <title>Microsoft Project · XML · PDF del Gantt · Componente de arquitectura</title>
-          <rect x="820" y="430" width="190" height="80" rx="8" class="c-mask"/>
-          <rect x="820" y="430" width="190" height="80" rx="8" class="c-external" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(826 436) scale(0.6875)">
+          <rect x="430" y="800" width="150" height="60" rx="8" class="c-mask"/>
+          <rect x="430" y="800" width="150" height="60" rx="8" class="c-external" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(436 806) scale(0.6875)">
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="915" y="468" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Microsoft Project</text>
-        <text data-detail="context" x="915" y="484" class="t-muted" font-size="9" text-anchor="middle">XML · PDF del Gantt</text>
+          <text data-node-label="" data-detail-anchor="" x="505" y="828" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Microsoft Project</text>
+        <text data-detail="context" x="505" y="844" class="t-muted" font-size="9" text-anchor="middle">XML · PDF del Gantt</text>
+        </g>
+
+        <g id="node-informes" data-node-id="informes" data-node-label="Informes y paquete" tabindex="0" role="button" aria-label="Enfocar Informes y paquete, PDF · Word · Excel · CSV, Componente de arquitectura" aria-pressed="false" data-node-kind="external" data-node-sublabel="PDF · Word · Excel · CSV" data-node-context="Componente de arquitectura">
+          <title>Informes y paquete · PDF · Word · Excel · CSV · Componente de arquitectura</title>
+          <rect x="680" y="800" width="170" height="60" rx="8" class="c-mask"/>
+          <rect x="680" y="800" width="170" height="60" rx="8" class="c-external" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(686 806) scale(0.6875)">
+            <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
+            <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="765" y="828" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Informes y paquete</text>
+        <text data-detail="context" x="765" y="844" class="t-muted" font-size="9" text-anchor="middle">PDF · Word · Excel · CSV</text>
         </g>
 
         <!-- Connection labels -->
         <g data-detail="context" data-edge-from="personas" data-edge-to="inicio" data-edge-label="entra" data-edge-key="0" data-edge-id="entra">
-          <rect x="173" y="270" width="34" height="14" rx="3" class="c-mask"/>
-          <text x="190" y="280" class="t-edge-emphasis" font-size="8" text-anchor="middle">entra</text>
+          <rect x="178" y="43.95" width="34" height="14" rx="3" class="c-mask"/>
+          <text x="195" y="53.95" class="t-edge-emphasis" font-size="8" text-anchor="middle">entra</text>
         </g>
         <g data-detail="context" data-edge-from="inicio" data-edge-to="usuarios" data-edge-label="gestiona" data-edge-key="1" data-edge-id="gestiona">
-          <rect x="165.8" y="411" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="190" y="421" class="t-edge-security" font-size="8" text-anchor="middle">gestiona</text>
+          <rect x="405.8" y="45" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="430" y="55" class="t-edge-default" font-size="8" text-anchor="middle">gestiona</text>
         </g>
-        <g data-detail="context" data-edge-from="csvus" data-edge-to="usuarios" data-edge-label="CSV ida y vuelta" data-edge-key="2" data-edge-id="csv-us">
-          <rect x="41.6" y="555" width="86.8" height="14" rx="3" class="c-mask"/>
-          <text x="85" y="565" class="t-edge-default" font-size="8" text-anchor="middle">CSV ida y vuelta</text>
+        <g data-detail="context" data-edge-from="usuarios" data-edge-to="hoja" data-edge-label="CSV ida y vuelta" data-edge-key="2" data-edge-id="csv-usuarios">
+          <rect x="631.6" y="52" width="86.8" height="14" rx="3" class="c-mask"/>
+          <text x="675" y="62" class="t-edge-default" font-size="8" text-anchor="middle">CSV ida y vuelta</text>
         </g>
-        <g data-detail="context" data-edge-from="inicio" data-edge-to="carpeta" data-edge-label="todo se guarda" data-edge-key="3" data-edge-id="guarda">
-          <rect x="226.79999999999998" y="678" width="77.2" height="14" rx="3" class="c-mask"/>
-          <text x="265.4" y="688" class="t-edge-default" font-size="8" text-anchor="middle">todo se guarda</text>
+        <g data-detail="context" data-edge-from="inicio" data-edge-to="carpeta" data-edge-label="abre · importa" data-edge-key="3" data-edge-id="abre-carpeta">
+          <rect x="135.4" y="109" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="174" y="119" class="t-edge-dashed" font-size="8" text-anchor="middle">abre · importa</text>
         </g>
-
-
-
-
-
-        <g data-detail="context" data-edge-from="req" data-edge-to="vv" data-edge-label="petición de verificación" data-edge-key="9" data-edge-id="peticion">
-          <rect x="448.79999999999995" y="138" width="125.19999999999999" height="14" rx="3" class="c-mask"/>
-          <text x="511.4" y="148" class="t-edge-emphasis" font-size="8" text-anchor="middle">petición de verificación</text>
+        <g data-detail="context" data-edge-from="inicio" data-edge-to="conexiones" data-edge-label="abre" data-edge-key="4" data-edge-id="abre-conexiones">
+          <rect x="269" y="130" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="284" y="140" class="t-edge-default" font-size="8" text-anchor="middle">abre</text>
         </g>
-        <g data-detail="context" data-edge-from="vv" data-edge-to="cal" data-edge-label="evidencia emitida" data-edge-key="10" data-edge-id="evidencia">
-          <rect x="482.40000000000003" y="268" width="91.6" height="14" rx="3" class="c-mask"/>
-          <text x="528.2" y="278" class="t-edge-emphasis" font-size="8" text-anchor="middle">evidencia emitida</text>
+        <g data-detail="context" data-edge-from="conexiones" data-edge-to="carpeta" data-edge-label="lee trazas" data-edge-key="5" data-edge-id="lee-trazas">
+          <rect x="132" y="237" width="58" height="14" rx="3" class="c-mask"/>
+          <text x="161" y="247" class="t-edge-default" font-size="8" text-anchor="middle">lee trazas</text>
         </g>
-        <g data-detail="context" data-edge-from="plan" data-edge-to="cal" data-edge-label="añadir desde la PBS" data-edge-key="11" data-edge-id="desde-pbs">
-          <rect x="529.4" y="410" width="101.2" height="14" rx="3" class="c-mask"/>
-          <text x="580" y="420" class="t-edge-default" font-size="8" text-anchor="middle">añadir desde la PBS</text>
+        <g data-detail="context" data-edge-from="inicio" data-edge-to="proveedores" data-edge-label="edita" data-edge-key="6" data-edge-id="lista-proveedores">
+          <rect x="413" y="120.5" width="34" height="14" rx="3" class="c-mask"/>
+          <text x="430" y="130.5" class="t-edge-default" font-size="8" text-anchor="middle">edita</text>
         </g>
-        <g data-detail="context" data-edge-from="roadmap" data-edge-to="plan" data-edge-label="nodos trazados con la PBS" data-edge-key="12" data-edge-id="traza-road">
-          <rect x="515" y="540" width="130" height="14" rx="3" class="c-mask"/>
-          <text x="580" y="550" class="t-edge-dashed" font-size="8" text-anchor="middle">nodos trazados con la PBS</text>
+        <g data-detail="context" data-edge-from="proveedores" data-edge-to="req" data-edge-label="propietario" data-edge-key="7" data-edge-id="propietario">
+          <rect x="365.1" y="238" width="62.8" height="14" rx="3" class="c-mask"/>
+          <text x="396.5" y="248" class="t-edge-default" font-size="8" text-anchor="middle">propietario</text>
         </g>
-        <g data-detail="context" data-edge-from="redactor" data-edge-to="req" data-edge-label="CSV ida y vuelta" data-edge-key="13" data-edge-id="x-redactor">
-          <rect x="711.6" y="60" width="86.8" height="14" rx="3" class="c-mask"/>
-          <text x="755" y="70" class="t-edge-default" font-size="8" text-anchor="middle">CSV ida y vuelta</text>
+        <g data-detail="context" data-edge-from="proveedores" data-edge-to="plan" data-edge-label="subcontratos" data-edge-key="8" data-edge-id="subcontratos">
+          <rect x="657.2" y="182" width="67.6" height="14" rx="3" class="c-mask"/>
+          <text x="691" y="192" class="t-edge-default" font-size="8" text-anchor="middle">subcontratos</text>
         </g>
-        <g data-detail="context" data-edge-from="vv" data-edge-to="informes" data-edge-label="exporta" data-edge-key="14" data-edge-id="x-informes">
-          <rect x="733.2" y="190" width="43.6" height="14" rx="3" class="c-mask"/>
-          <text x="755" y="200" class="t-edge-default" font-size="8" text-anchor="middle">exporta</text>
+        <g data-detail="context" data-edge-from="req" data-edge-to="vv" data-edge-label="verificación" data-edge-key="9" data-edge-id="verificacion">
+          <rect x="346.2" y="506" width="67.6" height="14" rx="3" class="c-mask"/>
+          <text x="380" y="516" class="t-edge-default" font-size="8" text-anchor="middle">verificación</text>
         </g>
-        <g data-detail="context" data-edge-from="cal" data-edge-to="ia" data-edge-label="consulta al copiloto" data-edge-key="15" data-edge-id="x-ia">
-          <rect x="702" y="320" width="106" height="14" rx="3" class="c-mask"/>
-          <text x="755" y="330" class="t-edge-dashed" font-size="8" text-anchor="middle">consulta al copiloto</text>
+        <g data-detail="context" data-edge-from="vv" data-edge-to="req" data-edge-label="evidencia" data-edge-key="10" data-edge-id="evidencia">
+          <rect x="360.4" y="548" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="387" y="558" class="t-edge-default" font-size="8" text-anchor="middle">evidencia</text>
         </g>
-        <g data-detail="context" data-edge-from="project" data-edge-to="plan" data-edge-label="XML ida y vuelta" data-edge-key="16" data-edge-id="x-project">
-          <rect x="711.6" y="450" width="86.8" height="14" rx="3" class="c-mask"/>
-          <text x="755" y="460" class="t-edge-emphasis" font-size="8" text-anchor="middle">XML ida y vuelta</text>
+        <g data-detail="context" data-edge-from="cal" data-edge-to="plan" data-edge-label="nodos PBS" data-edge-key="11" data-edge-id="nodos-pbs">
+          <rect x="853.4" y="492" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="880" y="502" class="t-edge-default" font-size="8" text-anchor="middle">nodos PBS</text>
+        </g>
+        <g data-detail="context" data-edge-from="req" data-edge-to="roadmap" data-edge-label="capacidades" data-edge-key="12" data-edge-id="capacidades">
+          <rect x="340.6" y="328" width="62.8" height="14" rx="3" class="c-mask"/>
+          <text x="372" y="338" class="t-edge-default" font-size="8" text-anchor="middle">capacidades</text>
+        </g>
+        <g data-detail="context" data-edge-from="vv" data-edge-to="roadmap" data-edge-label="ensayos" data-edge-key="13" data-edge-id="ensayos">
+          <rect x="483.2" y="460" width="43.6" height="14" rx="3" class="c-mask"/>
+          <text x="505" y="470" class="t-edge-default" font-size="8" text-anchor="middle">ensayos</text>
+        </g>
+        <g data-detail="context" data-edge-from="plan" data-edge-to="roadmap" data-edge-label="nodos · hitos" data-edge-key="14" data-edge-id="nodos-hitos">
+          <rect x="617.5999999999999" y="407" width="72.4" height="14" rx="3" class="c-mask"/>
+          <text x="653.8" y="417" class="t-edge-default" font-size="8" text-anchor="middle">nodos · hitos</text>
+        </g>
+        <g data-detail="context" data-edge-from="cal" data-edge-to="roadmap" data-edge-label="hitos" data-edge-key="15" data-edge-id="hitos-calificados">
+          <rect x="807" y="312" width="34" height="14" rx="3" class="c-mask"/>
+          <text x="824" y="322" class="t-edge-default" font-size="8" text-anchor="middle">hitos</text>
+        </g>
+        <g data-detail="context" data-edge-from="ia" data-edge-to="cal" data-edge-label="copiloto" data-edge-key="16" data-edge-id="copiloto">
+          <rect x="1018" y="348" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="1042.2" y="358" class="t-edge-default" font-size="8" text-anchor="middle">copiloto</text>
+        </g>
+        <g data-detail="context" data-edge-from="plan" data-edge-to="costes" data-edge-label="EDT · PO" data-edge-key="17" data-edge-id="edt">
+          <rect x="707.5999999999999" y="580" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="731.8" y="590" class="t-edge-default" font-size="8" text-anchor="middle">EDT · PO</text>
+        </g>
+        <g data-detail="context" data-edge-from="plan" data-edge-to="project" data-edge-label="XML ida y vuelta" data-edge-key="18" data-edge-id="xml">
+          <rect x="583.1" y="548" width="86.8" height="14" rx="3" class="c-mask"/>
+          <text x="626.5" y="558" class="t-edge-default" font-size="8" text-anchor="middle">XML ida y vuelta</text>
+        </g>
+        <g data-detail="context" data-edge-from="costes" data-edge-to="informes" data-edge-label="informe Dirección" data-edge-key="19" data-edge-id="direccion">
+          <rect x="667.4000000000001" y="740" width="91.6" height="14" rx="3" class="c-mask"/>
+          <text x="713.2" y="750" class="t-edge-default" font-size="8" text-anchor="middle">informe Dirección</text>
+        </g>
+        <g data-detail="context" data-edge-from="doors" data-edge-to="req" data-edge-label="CSV" data-edge-key="20" data-edge-id="csv-doors">
+          <rect x="240" y="780" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="255" y="790" class="t-edge-default" font-size="8" text-anchor="middle">CSV</text>
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="Trazas y buzón entre módulos · enlaces ?ir=">
-          <rect data-graph-role="structural-frame-label-mask" x="444" y="20" width="242.2" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="448" y="33" class="t-cloud" font-size="9" font-weight="600">Trazas y buzón entre módulos · enlaces ?ir=</text>
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="security-group" data-composition-frame-label="Motor · usuarios, proveedores y trazas">
+          <rect data-graph-role="structural-frame-label-mask" x="194" y="20" width="215.2" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="198" y="33" class="t-security" font-size="9" font-weight="600">Motor · usuarios, proveedores y trazas</text>
+        </g>
+
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="1" data-composition-frame-kind="region" data-composition-frame-label="Módulos · trazas y buzón entre módulos · enlaces ?ir=">
+          <rect data-graph-role="structural-frame-label-mask" x="263" y="280" width="296.2" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="267" y="293" class="t-cloud" font-size="9" font-weight="600">Módulos · trazas y buzón entre módulos · enlaces ?ir=</text>
         </g>
 
         <!-- Legend -->
         <g data-legend="" data-legend-bridge="">
-          <text x="40" y="842" class="t-primary" font-size="12" font-weight="650">Leyenda</text>
-          <g data-legend-semantic-kind="frontend" data-legend-kind="frontend" data-legend-label="Frontend" data-legend-x="40" data-legend-baseline="862" data-legend-width="93">
-            <rect x="40" y="853" width="16" height="10" rx="2.5" class="c-frontend" stroke-width="1"/>
-            <text x="62" y="862" class="t-muted" font-size="10" font-weight="500">Frontend</text>
+          <text x="40" y="892" class="t-primary" font-size="12" font-weight="650">Leyenda</text>
+          <g data-legend-semantic-kind="frontend" data-legend-kind="frontend" data-legend-label="Frontend" data-legend-x="40" data-legend-baseline="912" data-legend-width="93">
+            <rect x="40" y="903" width="16" height="10" rx="2.5" class="c-frontend" stroke-width="1"/>
+            <text x="62" y="912" class="t-muted" font-size="10" font-weight="500">Frontend</text>
           </g>
-          <g data-legend-semantic-kind="backend" data-legend-kind="backend" data-legend-label="Backend" data-legend-x="155" data-legend-baseline="862" data-legend-width="87">
-            <rect x="155" y="853" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
-            <text x="177" y="862" class="t-muted" font-size="10" font-weight="500">Backend</text>
+          <g data-legend-semantic-kind="backend" data-legend-kind="backend" data-legend-label="Backend" data-legend-x="155" data-legend-baseline="912" data-legend-width="87">
+            <rect x="155" y="903" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
+            <text x="177" y="912" class="t-muted" font-size="10" font-weight="500">Backend</text>
           </g>
-          <g data-legend-semantic-kind="database" data-legend-kind="database" data-legend-label="Base de datos" data-legend-x="264" data-legend-baseline="862" data-legend-width="124">
-            <rect x="264" y="853" width="16" height="10" rx="2.5" class="c-database" stroke-width="1"/>
-            <text x="286" y="862" class="t-muted" font-size="10" font-weight="500">Base de datos</text>
+          <g data-legend-semantic-kind="database" data-legend-kind="database" data-legend-label="Base de datos" data-legend-x="264" data-legend-baseline="912" data-legend-width="124">
+            <rect x="264" y="903" width="16" height="10" rx="2.5" class="c-database" stroke-width="1"/>
+            <text x="286" y="912" class="t-muted" font-size="10" font-weight="500">Base de datos</text>
           </g>
-          <g data-legend-semantic-kind="cloud" data-legend-kind="cloud" data-legend-label="Nube" data-legend-x="410" data-legend-baseline="862" data-legend-width="68">
-            <rect x="410" y="853" width="16" height="10" rx="2.5" class="c-cloud" stroke-width="1"/>
-            <text x="432" y="862" class="t-muted" font-size="10" font-weight="500">Nube</text>
+          <g data-legend-semantic-kind="security" data-legend-kind="security" data-legend-label="Seguridad" data-legend-x="410" data-legend-baseline="912" data-legend-width="99">
+            <rect x="410" y="903" width="16" height="10" rx="2.5" class="c-security" stroke-width="1"/>
+            <text x="432" y="912" class="t-muted" font-size="10" font-weight="500">Seguridad</text>
           </g>
-          <g data-legend-semantic-kind="security" data-legend-kind="security" data-legend-label="Seguridad" data-legend-x="500" data-legend-baseline="862" data-legend-width="99">
-            <rect x="500" y="853" width="16" height="10" rx="2.5" class="c-security" stroke-width="1"/>
-            <text x="522" y="862" class="t-muted" font-size="10" font-weight="500">Seguridad</text>
-          </g>
-          <g data-legend-semantic-kind="external" data-legend-kind="external" data-legend-label="Externo" data-legend-x="621" data-legend-baseline="862" data-legend-width="87">
-            <rect x="621" y="853" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
-            <text x="643" y="862" class="t-muted" font-size="10" font-weight="500">Externo</text>
+          <g data-legend-semantic-kind="external" data-legend-kind="external" data-legend-label="Externo" data-legend-x="531" data-legend-baseline="912" data-legend-width="87">
+            <rect x="531" y="903" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
+            <text x="553" y="912" class="t-muted" font-size="10" font-weight="500">Externo</text>
           </g>
         </g>
       </svg>
@@ -5756,51 +5843,37 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div class="cards">
       <div class="card">
         <div class="card-header">
-          <div class="card-dot rose"></div>
-          <h3>Acceso</h3>
+          <div class="card-dot cyan"></div>
+          <h3>Motor</h3>
         </div>
         <ul>
-          <li>Sin rol ni solo lectura, un módulo no aparece</li>
-          <li>Roles: Administrador, Responsable, Técnico, Revisor</li>
-          <li>Usuarios en bloque por CSV, con vista previa</li>
+          <li>La pantalla inicial abre el proyecto y solo los módulos con acceso</li>
+          <li>Usuarios, roles y proveedores y socios son comunes a todos los módulos</li>
+          <li>Conexiones enseña el impacto de un cambio y lo que queda sin conectar</li>
         </ul>
       </div>
 
       <div class="card">
         <div class="card-header">
           <div class="card-dot emerald"></div>
-          <h3>Flujo típico</h3>
+          <h3>Módulos</h3>
         </div>
         <ul>
-          <li>Requisito → petición a V&amp;V → actividad y ejecución</li>
-          <li>Ejecución que cumple → evidencia en Calificación</li>
-          <li>Nodo de la PBS → elemento de Calificación</li>
-          <li>V&amp;V pide cambios a Requisitos por el buzón</li>
+          <li>Cada módulo guarda su parte en la carpeta del proyecto</li>
+          <li>Se enlazan por trazas y se avisan por el buzón; ?ir= abre el objeto enlazado</li>
+          <li>Roadmap crea nodos, ensayos, capacidades e hitos desde los demás y toma de ellos los datos reales</li>
         </ul>
       </div>
 
       <div class="card">
         <div class="card-header">
           <div class="card-dot amber"></div>
-          <h3>Información que entra y sale</h3>
+          <h3>Entradas y salidas</h3>
         </div>
         <ul>
-          <li>Project: exporta e importa XML con vista previa; PDF del Gantt</li>
-          <li>Redactor: requisitos y configuración por CSV</li>
-          <li>V&amp;V: informes PDF, Word, Excel y paquete ZIP verificable</li>
-          <li>Copiloto: solo con un modelo local, nada sale del equipo</li>
-        </ul>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <div class="card-dot cyan"></div>
-          <h3>Trazas</h3>
-        </div>
-        <ul>
-          <li>Requisito ↔ nodo ↔ requisito normativo ↔ actividad ↔ roadmap</li>
-          <li>Enlace directo ?ir= a cualquier objeto</li>
-          <li>«Por revisar» si el otro extremo cambia</li>
+          <li>Requisitos importa CSV de DOORS y del redactor</li>
+          <li>Planificación va y vuelve con Microsoft Project</li>
+          <li>Costes saca el informe para la Dirección en CSV y PDF</li>
         </ul>
       </div>
     </div>
