@@ -129,7 +129,7 @@ async function iniciar() {
     },
     async guardarFotos(fotos) { const d = await guardarSinPisar(d => { d.origenes = fotos; }); X.rev = d.revision; window.ROADMAP.fotos = fotos; },
     /* Tras Aplicar: fotos de lo creado ([{ tabla, id, ref, campos }]), fuera las de filas que ya no existen (vivos: Set «tabla/id»)
-       y trazas road:<id> ↔ origen (no los hitos de Planificación, que no son trazables). */
+       y trazas road:<id> ↔ origen. */
     async aplicarOrigenes(nuevos, vivos) {
       const fotos = Object.fromEntries(Object.entries(window.ROADMAP.fotos || {}).filter(([k]) => vivos.has(k))), fecha = new Date().toISOString();
       for (const n of nuevos) fotos[n.tabla + '/' + n.id] = { ref: n.ref, campos: n.campos, fecha };
@@ -137,7 +137,7 @@ async function iniciar() {
       const enlaces = await leerEnlaces(X.io, X.P).catch(() => []), autor = { por: window.ROADMAP.nombre(), cuenta: X.ident.cuenta, perfil: ID };
       const hay = (a, b) => enlaces.some(e => e.activo !== false && ((e.de === a && e.a === b) || (e.de === b && e.a === a)));
       for (const n of nuevos) {
-        if (String(n.ref).startsWith('plan-hito:') || hay('road:' + n.id, n.ref)) continue;
+        if (hay('road:' + n.id, n.ref)) continue;
         await crearTraza(X.io, X.P, { de: 'road:' + n.id, a: n.ref, ...autor, versiones: ORI.versionesTraza('road:' + n.id, n), motivo: 'Creado en Roadmap desde ' + ORI.moduloDeRef(n.ref) });
       }
       X.enlaces = null; X.firmaEnlaces = null; sondeo?.pronto('reales');

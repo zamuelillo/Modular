@@ -27,7 +27,7 @@ test('candidatos de ensayos y capacidades', () => {
 
 test('candidatos de hitos: Planificación como bloque; Calificación: sistema → calificacion-sistema, equipo → calificacion-componente', () => {
   const hs = O.candidatos('incrementos', fuentes);
-  assert.deepEqual(hs.map(h => [h.ref, h.campos.tipo]), [['plan-hito:H-CDR', 'bloque'], ['cal:p1/el/n1', 'calificacion-sistema'], ['cal:p1/el/n2', 'calificacion-componente']]);
+  assert.deepEqual(hs.map(h => [h.ref, h.campos.tipo]), [['plan:hito/H-CDR', 'bloque'], ['cal:p1/el/n1', 'calificacion-sistema'], ['cal:p1/el/n2', 'calificacion-componente']]);
   assert.deepEqual(hs[0].campos, { nombre: 'CDR', fecha: '2027-01-15', tipo: 'bloque' });
   assert.equal(hs[1].idBase, 'Dron completo'); assert.equal('fecha' in hs[1].campos, false);
 });

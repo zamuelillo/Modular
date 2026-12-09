@@ -50,6 +50,14 @@ test('Planificación: con resumen sin padre, lo toma de la PBS', async () => {
   assert.equal(o.find(x => x.ref === 'plan:TAC-AIR').titulo, 'Célula del resumen', 'lee el resumen');
   assert.deepEqual(o.find(x => x.ref === 'plan:TAC-AIR').cuelgaDe, ['plan:TAC']);
 });
+test('Planificación: sus hitos se pueden enlazar (plan:hito/<id>) y cuelgan de su nodo', async () => {
+  const io = await proyecto();
+  await io.escribir(PLAN.rutaResumen(P), JSON.stringify({ formato: 'vertice-pbs-resumen', v: 1, nodos: [{ id: 'TAC', nombre: 'Dron táctico' }], hitos: [{ id: 'H9', nodo: 'TAC', nombre: 'CDR', fecha: '2027-01-15' }] }));
+  const h = (await MOD.llamar('objetosTrazables', io, P)).planificacion.find(x => x.ref === 'plan:hito/H9');
+  assert.ok(h, 'el hito es enlazable');
+  assert.equal(h.tipo, 'hito'); assert.equal(h.titulo, 'CDR'); assert.match(h.sub, /2027-01-15/);
+  assert.deepEqual(h.cuelgaDe, ['plan:TAC']);
+});
 test('Calificación: elemento → padre o programa; requisito normativo → elemento', async () => {
   const io = await proyecto(), o = (await MOD.llamar('objetosTrazables', io, P)).calificacion, de = r => o.find(x => x.ref === r)?.cuelgaDe;
   assert.deepEqual(de('cal:q1/el/s'), ['cal:q1']);

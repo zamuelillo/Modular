@@ -4,7 +4,7 @@
 
 | Tema | Cambio |
 | --- | --- |
-| Roadmap: crear desde otros módulos | En **Datos**, las tablas de nodos, ensayos, capacidades e hitos tienen **Añadir desde…**: nodos desde la PBS (con su TRL y fecha de fin), ensayos desde V&V, capacidades desde Requisitos e hitos desde Planificación o Calificación. Entran en el borrador, se completan y al aplicar quedan enlazados por traza con su origen (los hitos de Planificación, sin traza). Si el origen cambia, la tabla avisa con **Actualizar** o **Mantener**. Planificación publica el TRL de cada nodo |
+| Roadmap: crear desde otros módulos | En **Datos**, las tablas de nodos, ensayos, capacidades e hitos tienen **Añadir desde…**: nodos desde la PBS (con su TRL y fecha de fin), ensayos desde V&V, capacidades desde Requisitos e hitos desde Planificación o Calificación. Entran en el borrador, se completan y al aplicar quedan enlazados por traza con su origen. Si el origen cambia, la tabla avisa con **Actualizar** o **Mantener**. Planificación publica el TRL de cada nodo y deja enlazar sus hitos (`plan:hito/<id>`, que en Conexiones abre el nodo del hito) |
 | Imprimir / PDF en el escritorio | Corregido: en la app de escritorio de macOS no hacía nada **Imprimir / PDF** (informe para la Dirección de Costes, matriz de Requisitos, manuales y la alternativa al PDF del plan de Planificación), porque su vista web ignora la impresión de la página. Ahora abre el diálogo de impresión del sistema, desde el que se guarda como PDF. En el navegador no cambia nada |
 
 ## 2.0.29 · 9 de diciembre de 2026

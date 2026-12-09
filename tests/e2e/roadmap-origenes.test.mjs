@@ -109,3 +109,27 @@ test('Roadmap: un ensayo creado desde V&V sin infraestructura no se puede aplica
   assert.match(await page.locator('.errs').innerText(), /error/);
   assert.deepEqual(erroresReales(page), []);
 });
+
+test('Roadmap: un hito de Planificación se trae enlazado (plan:hito/<id>) y su enlace abre el nodo del hito', { timeout: 240000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 8000);   // Planificación publica sus hitos en el resumen
+  const h = await page.evaluate(async () => { const PL = await import('/modulos/planificacion/js/publico.js'), PR = await import('/motor/proyecto.js');
+    const io = await PR.abrirIo(PR.identidadDemo()); return PL.hitos(await PL.leerResumen(io, PR.CARPETA_DEMO)).find(x => x.nodo); });
+  assert.ok(h, 'la demo tiene hitos');
+  await page.ir('modulos/roadmap/index.html#datos', 6000);
+  await page.click('[data-act="dtab"][data-t="incrementos"]'); await page.waitForTimeout(400);
+  const n = await page.locator('table.edit tbody tr').count();
+  await abrirPanel(page);
+  await page.locator(`.rm-desde input[data-ref="plan:hito/${h.id}"]`).check();
+  await page.click('.rm-desde [data-desde-add]'); await page.waitForTimeout(500);
+  const id = await page.inputValue(`#c-incrementos-${n}-id`);
+  assert.equal(await page.inputValue(`#c-incrementos-${n}-fecha`), h.fecha);
+  await page.selectOption(`#c-incrementos-${n}-familia`, { index: 1 }); await page.dispatchEvent(`#c-incrementos-${n}-familia`, 'change');
+  await page.click('[data-act="apply"]'); await page.waitForTimeout(3000);
+  assert.equal(await page.locator('.errs').count(), 0, 'se aplica sin errores');
+  const s = await estado(page);
+  assert.ok(s.trazas.some(([de, a]) => de === 'road:' + id && a === 'plan:hito/' + h.id), 'traza road ↔ plan:hito: ' + JSON.stringify(s.trazas.filter(t => t.join().includes('hito'))));
+  await page.ir('modulos/planificacion/index.html?ir=' + encodeURIComponent('plan:hito/' + h.id), 8000);
+  assert.equal(await page.locator('#vx-trazas').getAttribute('data-ref'), 'plan:' + h.nodo, 'abre el nodo del hito');
+  assert.deepEqual(erroresReales(page), []);
+});

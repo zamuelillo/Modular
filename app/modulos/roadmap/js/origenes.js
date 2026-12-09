@@ -17,7 +17,7 @@ export const TABLAS = {
 /* Campos copiados que, si cambian en el origen, provocan el aviso. */
 export const VIGILADOS = { nodos: ['nombre', 'codigo', 'trl', 'fechaLista'], ensayos: ['nombre'], capacidades: ['nombre', 'corto'], incrementos: ['nombre', 'fecha'] };
 /* Módulo de origen de una ref (para los textos). */
-export const moduloDeRef = ref => ({ plan: 'Planificación', 'plan-hito': 'Planificación', vv: 'V&V', req: 'Requisitos', cal: 'Calificación' })[String(ref).split(':')[0]] || 'otro módulo';
+export const moduloDeRef = ref => ({ plan: 'Planificación', vv: 'V&V', req: 'Requisitos', cal: 'Calificación' })[String(ref).split(':')[0]] || 'otro módulo';
 
 const TIPO_VV = { ensayo: 'Ensayo', analisis: 'Análisis', inspeccion: 'Inspección', demostracion: 'Demostración' };
 const TIPO_CAL = { sistema: 'Sistema', subsistema: 'Subsistema', equipo: 'Equipo' };
@@ -36,7 +36,7 @@ export function candidatos(tabla, fuentes = {}) {
     .map(r => ({ ref: 'req:' + r.id, idBase: r.id, titulo: r.titulo || r.id, sub: sub(r.id, r.nivel, r.estado), campos: { nombre: r.titulo || r.id, corto: r.id },
       ...(r.rev != null ? { version: 'rev ' + r.rev } : {}) }));
   if (tabla === 'incrementos') return [
-    ...(f.planHitos || []).map(h => ({ ref: 'plan-hito:' + h.id, idBase: h.id, titulo: h.nombre || h.id, sub: sub('Hito de Planificación', h.fecha), campos: { nombre: h.nombre || h.id, fecha: h.fecha || '', tipo: 'bloque' } })),
+    ...(f.planHitos || []).map(h => ({ ref: 'plan:hito/' + h.id, idBase: h.id, titulo: h.nombre || h.id, sub: sub('Hito de Planificación', h.fecha), campos: { nombre: h.nombre || h.id, fecha: h.fecha || '', tipo: 'bloque' } })),
     ...(f.cal?.elementos || []).map(e => ({ ref: e.ref, idBase: e.nombre || String(e.ref).split('/').pop(), titulo: e.nombre || e.ref, sub: sub('Calificación', TIPO_CAL[e.tipo] || e.tipo, e.programa),
       campos: { nombre: e.nombre || e.ref, tipo: e.tipo === 'sistema' ? 'calificacion-sistema' : 'calificacion-componente' } }))];
   return [];

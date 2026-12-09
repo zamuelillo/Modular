@@ -5255,8 +5255,12 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             VX.TRZ.montarTrazas(el, { io: VX.io, P: VX.P, ref: 'plan:' + nodeId, con: ['requisitos', 'vv', 'calificacion:elemento'], puedeEditar: vxCanWrite(), perfil: VX_MOD,
                 autor: { nombre: (vxMe() && vxMe().nombre) || VX.ident.cuenta, cuenta: VX.ident.cuenta }, titulo: 'Trazas de este elemento: requisitos, actividades de V&V y elementos de Calificación' });
         }
-        /* ?ir=plan:<nodo> */
-        function vxIr() { const x = VX.MOD && VX.MOD.refPedida(VX_MOD); if (!x) return; if (globalNodes[x.objeto]) goNode(x.objeto); else toast('El elemento enlazado ya no está en la PBS'); }
+        /* ?ir=plan:<nodo> · ?ir=plan:hito/<id> */
+        function vxIr() { const x = VX.MOD && VX.MOD.refPedida(VX_MOD); if (!x) return;
+            // plan:hito/<id> (hitos enlazados desde Roadmap): se abre el nodo del que cuelga el hito
+            if (String(x.objeto).startsWith('hito/')) { const h = String(x.objeto).slice(5), n = Object.values(globalNodes || {}).find(n => (n.milestones || []).some(m => m.id === h));
+                if (n) goNode(n.id); else toast('El hito enlazado ya no está en la planificación'); return; }
+            if (globalNodes[x.objeto]) goNode(x.objeto); else toast('El elemento enlazado ya no está en la PBS'); }
         /* Resumen público (pbs/resumen.json): avance calculado, estado y fechas de cada nodo. Lo escribe quien puede editar. */
         let vxResT = null, vxResUlt = '';
         function vxResumenLuego() { if (!VX.on) return; clearTimeout(vxResT); vxResT = setTimeout(vxResumen, 1500); }
