@@ -14,7 +14,7 @@ import {
 } from './vv.js';
 exponer(__este);
 /* ---------- PDF, paquete de verificación y descargas ---------- */
-export const CDN_JSPDF="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", CDN_AT="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js";
+export const CDN_JSPDF="https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js", CDN_AT="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/5.0.9/jspdf.plugin.autotable.min.js";
 export function loadScript1(src){return new Promise((res,rej)=>{const s=document.createElement("script"); s.src=src; s.onload=()=>res(); s.onerror=()=>{s.remove(); rej(new Error("No se pudo cargar una librería de exportación ("+src.split("/").pop()+")."));}; document.head.appendChild(s);});}
 /* Solo la copia local (carpeta vendor/ de la app, window.VERTICE_VENDOR): nada se descarga de internet (política de seguridad). */
 export async function loadScript(src){return loadScript1((window.VERTICE_VENDOR||"../../vendor/")+src.split("/").pop());}

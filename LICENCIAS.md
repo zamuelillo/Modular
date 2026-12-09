@@ -4,9 +4,9 @@ Vértice usa estas librerías y fuentes. Las librerías se incluyen sin modifica
 
 | Componente | Versión | Licencia | Uso |
 | --- | --- | --- | --- |
-| jsPDF | 2.5.1 | MIT | Informes PDF |
-| jsPDF-AutoTable | 3.5.28 | MIT | Tablas en los PDF |
-| SheetJS Community Edition (xlsx) | 0.18.5 | Apache 2.0 | Excel |
+| jsPDF | 4.2.1 | MIT | Informes PDF |
+| jsPDF-AutoTable | 5.0.9 | MIT | Tablas en los PDF |
+| SheetJS Community Edition (xlsx) | 0.20.3 | Apache 2.0 | Excel |
 | JSZip | 3.10.1 | MIT (o GPLv3, a elegir) | Word (.docx) y ZIP |
 | IBM Plex Sans, Sans Condensed y Mono | — | SIL Open Font License 1.1 | Tipografía; se cargan desde Google Fonts, no se incluyen |
 

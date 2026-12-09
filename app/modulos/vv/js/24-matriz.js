@@ -50,7 +50,7 @@ export function csvEsc(v){if(v==null)return""; let s=String(v); if(typeof v!=="n
 export function toCSV(head,rows){return "﻿"+[head,...rows].map(r=>r.map(csvEsc).join(";")).join("\r\n");}
 export const fileStamp=()=>new Date().toISOString().slice(0,10);
 export function exportMatrixCSV(){const {head,rows}=matrixRows(); saveFile(`Matriz-${(S.proyecto.nombre||"proyecto").replace(/[^A-Za-z0-9]+/g,"_")}-${fileStamp()}.csv`,toCSV(head,rows));}
-export const CDN_XLSX="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+export const CDN_XLSX="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
 export async function ensureXlsx(){if(!window.XLSX) await loadScript(CDN_XLSX); if(!window.XLSX) throw new Error("No se pudo cargar el generador de Excel."); return window.XLSX;}
 export async function exportMatrixXLSX(){
   try{const X=await ensureXlsx(); const {head,rows}=matrixRows(); const {lv,rows:ss,cells}=mxData(); const wb=X.utils.book_new();
