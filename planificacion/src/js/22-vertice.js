@@ -104,8 +104,50 @@
             },
         };
         function vxVaciarConflictos() { if (VX.alm) VX.alm.conflictos.slice().forEach(c => VX.alm.resolver(c.id)); vxPaint(); }
+        // ---------- Deshacer / rehacer (motor/deshacer.js) ----------
+        // Un paso por guardado local de la PBS del proyecto: los elementos que cambió (filas del CSV, actividades y líneas
+        // base por id, como en la fusión; el resto de claves enteras). Lo que llega publicado por otros (vxApply) no es un
+        // paso, pero sí la foto con la que se compara: si otro cambió después ese elemento, no se deshace y se avisa.
+        const vxSep = '\u0002';
+        function vxFoto(d) {
+            const m = new Map();
+            Object.entries(vxShared(d)).forEach(([k, v]) => { const R = VX_REGLAS[k]; if (R) R.aMapa(v).forEach((x, id) => m.set(k + vxSep + id, x)); else m.set(k, v); });
+            return m;
+        }
+        function vxNombre(c) { const [k, id] = c.split(vxSep); return id === undefined ? k : VX_REGLAS[k].nombre(id); }
+        function vxAnotarPaso() {
+            if (!VX.pila) return;
+            const d = vxLinked() ? cur() : null;
+            if (!d) { VX.foto = null; return; }
+            const ahora = vxFoto(d), antes = VX.foto && VX.foto.id === d.id ? VX.foto.m : null;
+            VX.foto = { id: d.id, m: ahora };
+            if (!antes) { VX.pila.vaciar(); return; }
+            if (VX.applying) return;
+            const cambios = VX.DH.diferencias(antes, ahora);
+            if (cambios.length) VX.pila.registrar({ etiqueta: 'cambio en ' + VX.DH.etiquetaDe(cambios, vxNombre), cambios });
+        }
+        function vxAplicarDeshacer(cambios, sentido) {
+            const d = vxLinked() ? cur() : null;
+            if (!d || !vxCanEditHere()) throw new Error('no puedes editar esta PBS');
+            if (VX.DH.comprobar(vxFoto(d), cambios, sentido).length) throw new VX.DH.ErrorCambiado();
+            const sh = vxShared(d), mapas = {};
+            cambios.forEach(c => {
+                const [k, id] = c.clave.split(vxSep), v = VX.DH.destino(c, sentido);
+                if (id === undefined) { if (v === undefined) delete d[k]; else d[k] = JSON.parse(JSON.stringify(v)); return; }
+                const m = mapas[k] = mapas[k] || VX_REGLAS[k].aMapa(sh[k]);
+                if (v === undefined) m.delete(id); else m.set(id, JSON.parse(JSON.stringify(v)));
+            });
+            Object.entries(mapas).forEach(([k, m]) => { d[k] = VX_REGLAS[k].deMapa(m, m, m); });
+            const keep = { currentRoot, selectedId, planMode, hireMode, subMode, repMode, editMode };
+            loadDash(d.id);
+            if (keep.currentRoot && globalNodes[keep.currentRoot]) { currentRoot = keep.currentRoot; selectedId = keep.selectedId && globalNodes[keep.selectedId] ? keep.selectedId : null; }
+            planMode = keep.planMode; hireMode = keep.hireMode; subMode = keep.subMode; repMode = keep.repMode; editMode = keep.editMode;
+            try { applyView(); if (currentRoot && selectedId) renderDashboard(selectedId, true); else if (planMode || hireMode || subMode || repMode) refreshPlanView(); } catch (e) { }
+            dbSave();
+        }
         // Tras cada guardado local (dbSave): publica a los pocos segundos si es la PBS del proyecto
         function vxChanged() {
+            vxAnotarPaso();
             if (!VX.on || VX.applying || !VX.io || !vxLinked()) return;
             if (!vxCanPublish()) { VX.estado = 'solo-lectura'; vxPaint(); return; }
             clearTimeout(VX.timer); VX.timer = setTimeout(() => { VX.timer = null; vxPublish(); }, 1500);
@@ -404,7 +446,8 @@
                     let tut = null;
                     VX.acc = CAB.crearAcciones({ perfil: VERTICE_INICIO,
                         buscar: () => BUS.abrirBuscador({ placeholder: 'Buscar productos, sistemas y componentes…', buscar: vxBuscar, irA: [{ titulo: 'Pantalla inicial', sub: 'Proyecto, usuarios y módulos', href: VERTICE_INICIO }] }),
-                        tutorial: () => (tut = tut || TUT.crearTutorial({ modulo: 'Planificación', intro: 'Visitas guiadas por el módulo Planificación: te señalan cada parte y no cambian nada.', itinerarios: VX_TUT, clave: 'plan-tutorial' })).abrirLista() });
+                        tutorial: () => (tut = tut || TUT.crearTutorial({ modulo: 'Planificación', intro: 'Visitas guiadas por el módulo Planificación: te señalan cada parte y no cambian nada.', itinerarios: VX_TUT, clave: 'plan-tutorial' })).abrirLista(),
+                        deshacer: (VX.DH = await import('../../motor/deshacer.js'), VX.pila = VX.DH.crearDeshacer({ avisar: m => toast(m), aplicar: vxAplicarDeshacer })) });
                     const hueco = document.getElementById('vx-acc'); if (hueco) hueco.replaceWith(VX.acc.el);
                     CAB.atajoBuscar(() => document.getElementById('vx-buscar').click());
                     VX.io = await VX.PR.abrirIo(VX.PR.ESCRITORIO ? null : VX.PR.identidadDemo());
@@ -432,7 +475,7 @@
                     const off = await vxReadOfficial(), d = vxDash();
                     if (off) { if (!d) vxCreateLocal(off); else { if (d !== cur()) loadDash(d.id); vxTeam(d); await vxSync(); } }
                     else { VX.estado = 'sin-pbs'; if (d) delete d.vertice; }
-                    await vxProveedores(); vxPaint();
+                    await vxProveedores(); vxPaint(); if (!VX.foto) vxAnotarPaso();
                     // Trazas con Requisitos (panel en la ficha del nodo), resumen público y apertura directa (?ir=plan:<nodo>)
                     VX.ENL = ENL; VX.MOD = await import('../../motor/modulos.js'); VX.TRZ = await import('../../motor/interfaz/trazas.js');
                     await vxDemoTrazas(); vxIr(); vxResumenLuego();

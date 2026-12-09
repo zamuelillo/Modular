@@ -83,6 +83,11 @@ En cada hito, **Datos** indica si se ha evaluado con datos **Reales**, **Previst
 
 El escenario se guarda en la carpeta del proyecto (`roadmap/roadmap.json`), con bloqueo y revisión, a los pocos segundos de cada cambio. Editan el Técnico, el Responsable y el Administrador de Roadmap. El Revisor y quien tiene solo lectura pueden simular, pero no se guarda nada y la página lo avisa. Si otra persona guarda, la página se recarga con su versión; si guarda justo mientras tú cambias algo, tu cambio no la pisa: se avisa, se recarga y tendrás que repetirlo. Un escenario guardado antes de las ventanas se convierte y se guarda al abrirlo. Las decisiones de iteración, lo revisado y los movimientos de ventana se guardan aparte del escenario: **Reiniciar simulación** no los borra.
 
+
+## Deshacer y rehacer
+
+Cada guardado del escenario (familias, nodos, decisiones, capacidades, hitos, datos generales…) se puede deshacer (↶) y rehacer (↷), hasta 3 pasos. Las decisiones de iteración y las fotos de lo creado desde otros módulos no entran. Si otra persona ha cambiado después lo mismo, no se deshace y se avisa. Ver «Deshacer y rehacer» en el manual de usuario.
+
 ## Relación con los demás módulos
 
 Los objetos de Roadmap tienen referencia propia (`road:<id>`) y aparecen en el buscador común. Un enlace `?ir=road:<id>` abre la vista donde se ve el objeto (Cartera, Sinergias, Capacidades, Decisiones o Iteraciones). Lo que da datos reales (hitos, ensayos, nodos y capacidades) se enlaza desde **Datos reales…** en cada hito de la vista Iteraciones. Los nodos enlazados con la PBS, los ensayos enlazados con V&V los hitos enlazados con Calificación y las capacidades enlazadas con Requisitos toman sus datos reales (ver *Datos reales*).

@@ -103,6 +103,11 @@ En Ajustes: **Exportar todo (JSON)** y **Exportar a Excel (CSV)**. La base de to
 | --- | --- | --- | --- |
 | Catálogo, reglas, estados, métodos y roles de Calificación | Aprueba la base y congela sus baselines | Propone y edita la base de cada elemento, métodos, justificaciones y evidencias | Revisa la base y sus justificaciones; no edita |
 
+
+## Deshacer y rehacer
+
+Los cambios de un programa se pueden deshacer (↶) y rehacer (↷), hasta 3 pasos (los cambios seguidos se agrupan en uno). Crear un programa, borrarlo o cambiar sus baselines vacía la lista de pasos. Si otra persona ha cambiado después lo mismo, no se deshace y se avisa. Ver «Deshacer y rehacer» en el manual de usuario.
+
 ## Relación con los demás módulos
 
 | Con | Qué se intercambia | Cómo |

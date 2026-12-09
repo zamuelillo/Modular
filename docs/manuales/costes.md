@@ -122,6 +122,11 @@ Una línea sin importe (tasa sin elegir, sin vigencia algún día de la activida
   - **Desactivar el cifrado** deja el fichero otra vez en claro.
 - **Resumen para Dirección**: Costes publica `costes/resumen.json` con totales (BAC total y de los nodos raíz y su primer nivel; nunca tasas ni líneas) para un cuadro de mando de Dirección. Con el fichero cifrado se publica solo «reservado», salvo que el Administrador marque **Publicar el resumen para Dirección aunque el fichero esté cifrado**.
 
+
+## Deshacer y rehacer
+
+Los cambios de presupuesto, tasas, línea base, subcontratos e incurridos se pueden deshacer (↶) y rehacer (↷), hasta 3 pasos. Los cierres, la frase de paso y el cifrado no se deshacen y vacían la lista de pasos. Si otra persona ha cambiado después lo mismo, no se deshace y se avisa. Ver «Deshacer y rehacer» en el manual de usuario.
+
 ## Relación con los demás módulos
 
 - **Planificación**: Costes lee su resumen público (nodos, actividades, fechas, número EDT y subcontratos con su PO y estado, sin importes). Planificación no sabe nada de Costes.

@@ -48,3 +48,12 @@ Un error al editar (borrar una fila, mover una tarea, cambiar un valor) hoy solo
 - El nombre de quien cambió el dato se da cuando el módulo lo sabe (Requisitos, Calificación); si no, el aviso es genérico.
 - Planificación fuera de Vértice (página independiente) no tiene cabecera común: no lleva deshacer.
 - Los pasos de Roadmap son los de los cambios ya aplicados al escenario; el borrador de Datos sigue teniendo su «Descartar borrador».
+
+## Cambios al implementar
+
+- Sin permiso de edición los botones salen **desactivados** (no ocultos), igual en todos los módulos.
+- Requisitos: crear un elemento **no es un paso** (ni pendiente ni publicado); solo se registran cambios de elementos que ya existían. La comprobación de «cambiado después» no tiene en cuenta `estado` ni `pendienteRevision`, que el flujo recalcula. Publicar un documento también vacía la pila.
+- Calificación: cambiar de programa **no** vacía la pila (cada paso lleva la ruta de su fichero); crear un fichero nuevo o cambiar baselines sí. Los guardados seguidos en 300 ms se agrupan en un paso.
+- Planificación: las líneas base compartidas son elementos más (se deshacen) en vez de vaciar la pila; la foto inicial se toma al terminar de arrancar.
+- Roadmap: la comprobación de «otra persona» la da también la revisión del almacén: si otro guarda, la página se recarga con su versión y los pasos se pierden.
+- V&V: un paso por envío a la carpeta (los cambios de 250 ms se agrupan); el orden de las listas no cuenta como cambio y lo borrado se repone en su posición.

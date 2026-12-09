@@ -141,6 +141,11 @@ En la ficha, un requisito de DOORS muestra «Gestionado por DOORS» con su módu
 | --- | --- | --- | --- |
 | Sistemas, configuración, copias, migración y roles de Requisitos | Aprueba formalmente, reabre aprobados y cierra baselines | Crea, edita y propone requisitos y planes VV; responde a las solicitudes de V&V | Revisa, acepta o rechaza; valida derivaciones y confirma el estado VV |
 
+
+## Deshacer y rehacer
+
+Los cambios de requisitos, planes, sistemas y relaciones que ya existían se pueden deshacer (↶) y rehacer (↷), hasta 3 pasos. Crear un requisito no es un paso; decidir (aprobar, rechazar…) o publicar un documento vacía la lista de pasos, porque queda registrado. Si otra persona ha cambiado después lo mismo, no se deshace y se avisa. Ver «Deshacer y rehacer» en el manual de usuario.
+
 ## Relación con los demás módulos
 
 Requisitos es el punto de partida: lo que aquí se aprueba es lo que los demás verifican, implementan o respaldan.

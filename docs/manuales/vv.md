@@ -117,6 +117,11 @@ V&V se vincula solo con el módulo Requisitos del mismo proyecto: un proyecto de
 | --- | --- | --- | --- |
 | Configuración (niveles, parámetros, plantillas), funciones de ensayo y roles de V&V | Aprueba y decide: cierres, concesiones y conformidad | Actividades, campañas, ejecuciones y NC; atiende las peticiones de verificación | Revisión independiente de ejecuciones y NC |
 
+
+## Deshacer y rehacer
+
+Cada cambio guardado de actividades, requisitos, ejecuciones, firmantes, no conformidades o datos del proyecto se puede deshacer (↶) y rehacer (↷), hasta 3 pasos. Lo que toca firmas (firmar o anular) no se deshace y vacía la lista de pasos. Si otra persona ha cambiado después lo mismo, no se deshace y se avisa. Ver «Deshacer y rehacer» en el manual de usuario.
+
 ## Relación con los demás módulos
 
 | Con | Qué se intercambia | Cómo |

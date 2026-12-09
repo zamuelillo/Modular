@@ -21,6 +21,7 @@ import { crearSondeo } from '../../../motor/sondeo.js';
 import { montarTrazas } from '../../../motor/interfaz/trazas.js';
 import { crearTraza } from '../../../motor/enlaces.js';
 import * as ORI from './origenes.js';
+import { crearDeshacer, elementos, diferencias, comprobar, reponer, ErrorCambiado, etiquetaDe } from '../../../motor/deshacer.js';
 
 const ID = 'roadmap', NOMBRE = 'Roadmap', INICIO = '../../inicio.html?elegir';
 let sondeo = null;
@@ -59,7 +60,14 @@ async function iniciar() {
   if (!PR.ESCRITORIO) await PR.asegurarDemo(X.io, X.P);
   X.R = await PR.leerRegistro(X.io, X.P).catch(() => null);
   if (!PR.exigirAcceso(X.R, X.ident.cuenta, ID)) return;
-  const cab = montarCabecera($('#cab'), { modulo: NOMBRE, perfil: INICIO,
+  /* Deshacer / rehacer (motor/deshacer.js): un paso por guardado del escenario, con los elementos que cambió
+     (filas de cada tabla por id y cada campo de meta). Si otra persona guarda, la página se recarga con su versión. */
+  X.pila = crearDeshacer({ avisar: m => window.toast?.(m), aplicar: async (cambios, sentido) => {
+    const S = window.SINERMAP?.S; if (!S || !puedeEditar()) throw new Error('Roadmap está en solo lectura');
+    if (comprobar(elementos(S.data), cambios, sentido).length) throw new ErrorCambiado();
+    reponer(S.data, cambios, sentido); X.ultimo = JSON.parse(JSON.stringify(S.data)); S.commit();
+  } });
+  const cab = montarCabecera($('#cab'), { modulo: NOMBRE, perfil: INICIO, deshacer: X.pila,
     buscar: () => abrirBuscador({ placeholder: 'Buscar familias, nodos, decisiones…', buscar, irA: IR_A }),
     tutorial: () => (tutorial ||= crearTutorial({ modulo: NOMBRE, intro: 'Visitas guiadas por Roadmap.', itinerarios: ITINERARIOS, clave: 'tutorial-' + ID })).abrirLista() });
   X.mensajes = await MEN.leerMensajes(X.io, X.P).catch(() => []);
@@ -110,7 +118,7 @@ async function iniciar() {
     },
     nombre: () => PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario),
     /* El escenario guardado en la carpeta del proyecto, en el formato de registro de SinerMap (null: aún no hay). */
-    async leer() { const d = await leer(X.io, X.P); X.rev = d?.revision || 0; window.ROADMAP.fotos = d?.origenes || {}; irPedido(d?.escenario); return d?.escenario ? { v: 1, data: d.escenario, log: d.registro || [], guardado: d.guardado || null, it: ITER.normalizarIteracion(d.iteracion) } : null; },
+    async leer() { const d = await leer(X.io, X.P); X.rev = d?.revision || 0; X.ultimo = d?.escenario ? JSON.parse(JSON.stringify(d.escenario)) : null; window.ROADMAP.fotos = d?.origenes || {}; irPedido(d?.escenario); return d?.escenario ? { v: 1, data: d.escenario, log: d.registro || [], guardado: d.guardado || null, it: ITER.normalizarIteracion(d.iteracion) } : null; },
     /* Decisiones de iteración, lo revisado y los movimientos de ventana: fuera del escenario (no los borra «Reiniciar simulación»). */
     /* Crear desde otros módulos (Datos › «Añadir desde…»): fotos de lo copiado (roadmap.json → origenes, fuera del escenario). */
     fotos: {},
@@ -147,6 +155,10 @@ async function iniciar() {
     async guardar(rec) {
       const d = await guardarSinPisar(d => { d.escenario = rec.data; d.registro = (rec.log || []).slice(0, 60); d.guardado = rec.guardado; d.por = PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario); });
       X.rev = d.revision;
+      const ahora = JSON.parse(JSON.stringify(rec.data));
+      if (X.ultimo) { const cambios = diferencias(elementos(X.ultimo), elementos(ahora));
+        X.pila.registrar({ etiqueta: 'cambio en ' + etiquetaDe(cambios, c => c.replace(/[#/]/, ' ')), cambios }); }
+      X.ultimo = ahora;
     },
   };
   /* Datos reales de los otros módulos, enlazados por traza: fechas de la PBS, resultados de V&V, requisitos de Calificación y

@@ -106,6 +106,11 @@ Planificación tiene además su propio **Manual** integrado, con el formato comp
 | --- | --- | --- | --- |
 | Calendario, parámetros y roles de Planificación | Aprueba la planificación; edita toda la PBS | Edita la PBS: productos, tareas, hitos, recursos, contrataciones y subcontratación | Revisa la planificación; no edita |
 
+
+## Deshacer y rehacer
+
+Los cambios de la PBS del proyecto (filas del CSV, actividades de cada nodo, líneas base y demás datos compartidos) se pueden deshacer (↶) y rehacer (↷), hasta 3 pasos; lo deshecho se publica como cualquier otro cambio. Lo que es solo de este equipo (planes guardados, línea base que se compara) no entra. Si otra persona ha cambiado después lo mismo, no se deshace y se avisa. Ver «Deshacer y rehacer» en el manual de usuario.
+
 ## Relación con los demás módulos
 
 | Con | Qué se intercambia | Cómo |

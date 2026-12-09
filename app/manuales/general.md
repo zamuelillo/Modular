@@ -191,7 +191,7 @@ Además del proyecto de ejemplo (UAV-X1), la demostración trae un proyecto comp
 
 ## 5. Interfaz común de los módulos
 
-Los cuatro módulos comparten la misma cabecera, el mismo buscador, el mismo buzón y el mismo tutorial. Lo que se aprende en uno sirve en los demás.
+Todos los módulos comparten la misma cabecera, el mismo buscador, el mismo buzón y el mismo tutorial. Lo que se aprende en uno sirve en los demás.
 
 ### La cabecera
 
@@ -199,10 +199,21 @@ De izquierda a derecha:
 
 1. **Vértice y el nombre del módulo.**
 2. **Zona del módulo**: el proyecto activo, el estado de sincronización (al pulsarlo se abre el detalle) y tu usuario con tus roles en ese módulo.
-3. **✉ Buzón** de mensajes entre módulos, con el número de novedades.
-4. **Tutorial**.
-5. **Buscar** (Ctrl K).
-6. **Cambiar perfil**, que vuelve a la pantalla inicial. Si hay cambios sin guardar, avisa antes de salir.
+3. **↶ Deshacer** y **↷ Rehacer** (ver abajo).
+4. **✉ Buzón** de mensajes entre módulos, con el número de novedades.
+5. **Tutorial**.
+6. **Buscar** (Ctrl K).
+7. **Cambiar perfil**, que vuelve a la pantalla inicial. Si hay cambios sin guardar, avisa antes de salir.
+
+### Deshacer y rehacer
+
+Todos los módulos tienen **↶ Deshacer** y **↷ Rehacer** en la cabecera, también con **Ctrl Z** y **Ctrl Y** (o **Ctrl Mayús Z**; ⌘ en Mac) cuando no se está escribiendo en un campo.
+
+- Se pueden deshacer los **3 últimos cambios guardados** en esta sesión. Al pasar el ratón por el botón se ve cuál se deshará («Deshacer: cambio en …»).
+- Deshacer escribe por el camino normal del módulo: queda guardado y lo ven los demás como cualquier otro cambio. Rehacer vuelve a aplicarlo.
+- Se deshace **elemento a elemento** (un requisito, una actividad, una partida, una fila de la PBS…). Si **otra persona ha cambiado después ese mismo elemento**, no se deshace nada y se avisa: «No se puede deshacer: esos datos han cambiado después».
+- Los actos que quedan registrados (decidir o publicar requisitos, firmar en V\&V, baselines de Calificación, cierres o frase de Costes…) **no se deshacen** y vacían la lista de pasos.
+- Los pasos solo se guardan en memoria: al salir del módulo o recargar se pierden. Sin permiso de edición los botones salen desactivados.
 
 ### Buscador (Ctrl K)
 

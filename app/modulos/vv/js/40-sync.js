@@ -1,4 +1,5 @@
 import { exponer } from './global.js';
+import { iguales, destino, ErrorCambiado } from '../../../motor/deshacer.js';
 import * as __este from './40-sync.js';
 import {
   DEF_NIVELES, DEF_PARAMS, // 00-config.js
@@ -12,7 +13,7 @@ import {
   allEvents, auditFromChanges, // 34-auditoria.js
   PERS, // 38-persistencia.js
   DESK, connectFolder, // 41-escritorio.js
-  VINCULO, // enlace-motor.js
+  VINCULO, PILA, // enlace-motor.js
   TUT, // 29-tutorial.js
 } from './vv.js';
 exponer(__este);
@@ -56,8 +57,41 @@ export function syncProject(P){
   Object.entries(docs).forEach(([p,b])=>{const j=stable(b); const pj=prevJ(p); if(pj!==j){evs.push({p,old:pj,neu:j}); cola.poner(p,b,j);}});
   Object.keys(SYNC.sent).forEach(p=>{if(p.startsWith(base+"/")&&COLLS.includes(p.slice(base.length+1).split("/")[0])&&!(p in docs)&&!(cola.pendiente(p)&&cola.pendiente(p).borrar)){evs.push({p,old:prevJ(p),neu:null}); cola.borrar(p);}});
   auditFromChanges(P,base,evs);
+  anotarPaso(base,evs);
   COLLS.forEach(k=>(P[k]||[]).forEach((x,i)=>{(SYNC.ord[k]=SYNC.ord[k]||{})[x.id]=i;}));
   drain();
+}
+/* ---------- Deshacer / rehacer ----------
+   Cada guardado (lo que syncProject manda a la carpeta) es un paso con los documentos que cambió, sin su «orden».
+   Lo que toca firmas no se deshace: vacía los pasos. */
+const sinOrden=j=>{if(j==null) return undefined; const o=JSON.parse(j); const orden=o.orden; delete o.orden; return {o,orden};};
+const firmasDe=o=>o?JSON.stringify([o.firmas,o.firmasAnuladas]):"";
+const SINGULAR={requisitos:"requisito",ensayos:"actividad",ejecuciones:"ejecución",firmantes:"firmante",ncs:"no conformidad"};
+function anotarPaso(base,evs){
+  if(!PILA||PILA.aplicando) return;
+  const cambios=[]; let firmas=false;
+  for(const ev of evs){const a=sinOrden(ev.old), d=sinOrden(ev.neu);
+    if(firmasDe(a?.o)!==firmasDe(d?.o)) firmas=true;
+    if(!iguales(a?.o,d?.o)) cambios.push({clave:ev.p,antes:a?.o,despues:d?.o,orden:a?.orden??d?.orden});}
+  if(firmas){PILA.vaciar(); return;}
+  if(!cambios.length) return;
+  const nombre=c=>{if(c.clave===base) return "datos del proyecto"; const k=c.clave.slice(base.length+1).split("/")[0], x=c.despues||c.antes; return (SINGULAR[k]||k)+" "+(x?.id??"");};
+  PILA.registrar({etiqueta:"cambio en "+nombre(cambios[0])+(cambios.length>1?` y ${cambios.length-1} más`:""),cambios});
+}
+export function vvAplicarDeshacer(cambios,sentido){
+  const P=S, base=projBase(P);
+  if(SYNC.timer){clearTimeout(SYNC.timer); SYNC.timer=null; syncProject(P);}
+  const actual=projDocs(P); Object.values(actual).forEach(o=>delete o.orden);
+  if(cambios.some(c=>!iguales(actual[c.clave],sentido==="rehacer"?c.antes:c.despues))) throw new ErrorCambiado();
+  for(const c of cambios){const v=destino(c,sentido), val=v===undefined?undefined:JSON.parse(JSON.stringify(v));
+    if(c.clave===base){META_KEYS.forEach(k=>{if(val&&k in val) P[k]=val[k];}); continue;}
+    const [k,idE]=c.clave.slice(base.length+1).split("/"); if(!P[k]) P[k]=[];
+    const i=P[k].findIndex(x=>encId(x.id)===idE);
+    if(val===undefined){if(i>=0) P[k].splice(i,1);}
+    else if(i>=0) P[k][i]=val; else P[k].splice(Math.min(c.orden??P[k].length,P[k].length),0,val);}
+  markDirty();
+  if(SYNC.mode==="db") syncProject(P); else persist();
+  renderAll();
 }
 /* La cola de escritura es la del motor colección (2.0.16): si la carpeta falla, lo pendiente se conserva y se reintenta en
    la siguiente lectura del sondeo común (antes se descartaba tras un reintento). */
@@ -69,6 +103,7 @@ export function emptyProject(){return {id:"__loading",proyecto:{nombre:"Cargando
 export function replaceS(n){Object.keys(S).forEach(k=>delete S[k]); Object.assign(S,n); markDirty();}
 export function migrateP(P,opts){return migrateProject(P,opts);}
 export function listenProject(P){
+  PILA?.vaciar();
   SYNC.unsub.forEach(u=>{try{u();}catch(e){}}); SYNC.unsub=[]; SYNC.pid=P.id; SYNC.loaded={}; [...SYNC.down].forEach(k=>{if(k!=='proyectos') SYNC.down.delete(k);}); SYNC.loading=true; setSt();
   const base=projBase(P); Object.keys(SYNC.sent).forEach(p=>{if(p.startsWith(base+"/")) delete SYNC.sent[p];});
   const timer=setTimeout(()=>{if(SYNC.pid===P.id&&SYNC.loading){SYNC.loading=false; SYNC.err="No se pudo confirmar la carga: los datos pueden estar desactualizados"; setSt(); scheduleRender();}},10000);

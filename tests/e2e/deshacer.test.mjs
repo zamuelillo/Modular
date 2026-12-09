@@ -104,3 +104,80 @@ test('Requisitos: deshacer y rehacer la edición de un requisito; una decisión 
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+// ---------------------------------------------------------------- V&V
+const vv = (page, cuerpo, a) => page.evaluate(`(async () => { const V = await import('/modulos/vv/js/vv.js'); const a = ${JSON.stringify(a ?? null)}; ${cuerpo} })()`);
+async function abrirVV(page) {
+  await page.modulo(2, 8000);
+  await page.waitForFunction(() => window.S && S.vinculo && S.ensayos?.length && S.requisitos?.length, null, { timeout: 30000 });
+  await page.waitForTimeout(1500);
+}
+const nombreEnsayo = page => vv(page, `return V.S.ensayos[0].nombre`);
+
+test('V&V: deshacer y rehacer el cambio de una actividad; si otra persona la cambia después, se avisa', { timeout: 180000 }, async () => {
+  const page = await pagina(E);
+  await abrirVV(page);
+  const antes = await nombreEnsayo(page);
+  await vv(page, `V.S.ensayos[0].nombre = 'Nombre cambiado'; V.persist();`);
+  await esperar(page, () => !document.querySelector('#vx-deshacer').disabled);
+  assert.match(await page.getAttribute('#vx-deshacer', 'title'), /Deshacer: .+/);
+  await page.click('#vx-deshacer');
+  await esperar(page, n => window.S.ensayos[0].nombre === n, antes);
+  assert.equal(await page.isDisabled('#vx-rehacer'), false);
+  await page.click('#vx-rehacer');
+  await esperar(page, () => window.S.ensayos[0].nombre === 'Nombre cambiado');
+  // Lo cambia otra persona (llega por la carpeta y se aplica sobre S): el paso ya no se deshace
+  await vv(page, `V.S.ensayos[0].nombre = 'De otra persona';`);
+  await page.click('#vx-deshacer');
+  await esperar(page, () => /No se puede deshacer: esos datos han cambiado después/.test(document.querySelector('#toast')?.textContent || ''));
+  assert.equal(await nombreEnsayo(page), 'De otra persona');
+  assert.equal(await page.isDisabled('#vx-deshacer'), true);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
+
+// ---------------------------------------------------------------- Roadmap
+const docRoadmap = page => page.evaluate(async () => { const P = await import('/modulos/roadmap/js/publico.js'), PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()); return P.leer(io, PR.CARPETA_DEMO); });
+const nombreFamilia = async page => (await docRoadmap(page))?.escenario?.familias?.[0]?.nombre;
+
+test('Roadmap: deshacer y rehacer un cambio del escenario guardado', { timeout: 180000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(5, 6000);
+  await page.waitForFunction(() => window.SINERMAP?.S?.data?.familias?.length, null, { timeout: 20000 });
+  const antes = await page.evaluate(() => window.SINERMAP.S.data.familias[0].nombre);
+  await page.evaluate(() => { const S = window.SINERMAP.S; S.data.familias[0].nombre = 'Familia cambiada'; S.commit(); });
+  await esperar(page, () => !document.querySelector('#vx-deshacer').disabled);
+  assert.equal(await nombreFamilia(page), 'Familia cambiada');
+  await page.click('#vx-deshacer');
+  await esperar(page, n => window.SINERMAP.S.data.familias[0].nombre === n, antes);
+  await page.waitForTimeout(1500);
+  assert.equal(await nombreFamilia(page), antes, 'se guarda lo deshecho');
+  await page.click('#vx-rehacer');
+  await esperar(page, () => window.SINERMAP.S.data.familias[0].nombre === 'Familia cambiada');
+  await page.waitForTimeout(1500);
+  assert.equal(await nombreFamilia(page), 'Familia cambiada');
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
+
+// ---------------------------------------------------------------- Planificación
+test('Planificación: deshacer y rehacer un cambio de la PBS (desactivar un producto)', { timeout: 180000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 6000);
+  await page.waitForSelector('#vx-deshacer', { timeout: 20000 });
+  const activo = () => page.evaluate(() => !/;no\s*$/m.test(document.getElementById('csv-input').value));
+  assert.equal(await activo(), true);
+  await page.click('#mode-btn'); await page.waitForTimeout(400);
+  await page.locator('#home-container > * >> text=PROD-TAC').first().locator('xpath=ancestor::div[contains(@class,"rounded-lg")][1]').locator('input[type=checkbox]').uncheck();
+  await page.waitForTimeout(400);
+  assert.equal(await activo(), false);
+  await esperar(page, () => !document.querySelector('#vx-deshacer').disabled);
+  assert.match(await page.getAttribute('#vx-deshacer', 'title'), /Deshacer: .*PROD-TAC/);
+  await page.click('#vx-deshacer');
+  await esperar(page, () => !/;no\s*$/m.test(document.getElementById('csv-input').value));
+  assert.equal(await page.evaluate(() => !globalNodes['PROD-TAC'].inactive), true);
+  await page.click('#vx-rehacer');
+  await esperar(page, () => /;no\s*$/m.test(document.getElementById('csv-input').value));
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
