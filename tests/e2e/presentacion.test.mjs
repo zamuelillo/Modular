@@ -107,3 +107,19 @@ test('Inicio y Conexiones avisan cuando V&V publicó después de lo que recogió
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Inicio: los botones del proyecto van en tres bloques (abrir, copia completa, este proyecto)', { timeout: 120000 }, async () => {
+  const page = await pagina(E);
+  await cargar(page);
+  const g = await page.evaluate(() => [...document.querySelectorAll('#proy .acc .grp')].map(d => ({ t: d.querySelector('.lbl')?.textContent.trim(), b: [...d.querySelectorAll('button')].map(b => b.id) })));
+  assert.deepEqual(g.map(x => x.t), ['Abrir', 'Copia completa (.vertice)', 'Este proyecto']);
+  assert.deepEqual(g[0].b, ['p-abrir', 'p-rec', 'p-nuevo'].filter(id => g[0].b.includes(id)));
+  assert.ok(g[0].b.includes('p-abrir') && g[0].b.includes('p-nuevo'));
+  assert.deepEqual(g[1].b, ['p-imp', 'p-exp']);
+  assert.deepEqual(g[2].b, ['p-conex', 'p-diag']);
+  assert.ok(await page.locator('#p-abrir.p').count(), 'Abrir proyecto destaca');
+  assert.equal((await page.textContent('#p-imp')).trim(), 'Importar…');
+  assert.equal((await page.textContent('#p-exp')).trim(), 'Exportar…');
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

@@ -103,7 +103,7 @@ Los instaladores de esta versión no están firmados, así que el sistema avisa 
 
 1. Abre Vértice. Aparece la **pantalla inicial**.
 2. En «Proyecto», pulsa **Nuevo proyecto…**. Elige la carpeta del proyecto dentro de la biblioteca sincronizada e indica el código y el nombre. Vértice crea la parte de cada módulo y el registro de usuarios, contigo como superusuario.
-3. Si te han enviado un proyecto completo, pulsa **Importar proyecto completo…** y elige el fichero `.vertice`.
+3. Si te han enviado un proyecto completo, pulsa **Importar…** (bloque «Copia completa») y elige el fichero `.vertice`.
 4. Abre **Ajustes › Usuarios y roles** y da de alta a los demás con su cuenta `DOMINIO\usuario` y sus roles en cada módulo.
 5. Elige un módulo con su botón o con su tecla (1 a 4).
 
@@ -119,16 +119,17 @@ La pantalla inicial es la puerta de Vértice: en ella se elige el proyecto, se e
 
 ### Bloque «Proyecto»
 
-Arriba aparece el proyecto activo (código, nombre y carpeta) y sus acciones:
+Arriba aparece el proyecto activo (código, nombre y carpeta). Debajo, sus acciones en tres bloques: **Abrir** (abrir, recientes y nuevo), **Copia completa (.vertice)** (importar y exportar el proyecto entero) y **Este proyecto** (Conexiones y diagnóstico, solo con un proyecto abierto). En una ventana estrecha los bloques se apilan.
 
-| Botón | Qué hace | Quién puede |
-| --- | --- | --- |
-| **Abrir proyecto…** | Elige otra carpeta de proyecto. Si la carpeta no tiene proyecto, ofrece crearlo o importarlo | Cualquiera con acceso a la carpeta |
-| **Nuevo proyecto…** | Crea un proyecto completo en una carpeta: la parte de cada módulo y el registro de usuarios, con quien lo crea como superusuario | Cualquiera |
-| **Importar proyecto completo…** | Trae un fichero `.vertice` (sección 12). Comprueba hashes e integridad antes de escribir nada | Cualquiera, en carpeta vacía; el superusuario, sobre un proyecto existente |
-| **Exportar proyecto completo** | Genera un único fichero `.vertice` con todos los módulos, usuarios, mensajes y trazas | Superusuario y Administrador de Requisitos (el botón explica quién si está desactivado) |
-| **Diagnóstico de sincronización** | De cuándo es lo publicado por cada módulo, peticiones y solicitudes sin atender (con los días que llevan), conflictos de datos de los últimos 30 días y copias en conflicto de OneDrive. **Copiar** deja el texto listo para soporte | Cualquiera con el proyecto abierto |
-| **Recientes ▾** | Despliega los últimos 10 proyectos abiertos en este equipo: nombre y código, debajo el final de la ruta (la completa al pasar el ratón) y ✕ para quitarlo de la lista. Las carpetas que ya no tienen proyecto se ven atenuadas | — |
+| Bloque | Botón | Qué hace | Quién puede |
+| --- | --- | --- | --- |
+| Abrir | **Abrir proyecto…** | Elige otra carpeta de proyecto. Si la carpeta no tiene proyecto, ofrece crearlo o importarlo | Cualquiera con acceso a la carpeta |
+| Abrir | **Recientes ▾** | Despliega los últimos 10 proyectos abiertos en este equipo: nombre y código, debajo el final de la ruta (la completa al pasar el ratón) y ✕ para quitarlo de la lista. Las carpetas que ya no tienen proyecto se ven atenuadas | — |
+| Abrir | **Nuevo proyecto…** | Crea un proyecto completo en una carpeta: la parte de cada módulo y el registro de usuarios, con quien lo crea como superusuario | Cualquiera |
+| Copia completa | **Importar…** | Trae un fichero `.vertice` (sección 12). Comprueba hashes e integridad antes de escribir nada | Cualquiera, en carpeta vacía; el superusuario, sobre un proyecto existente |
+| Copia completa | **Exportar…** | Genera un único fichero `.vertice` con todos los módulos, usuarios, mensajes y trazas | Superusuario y Administrador de Requisitos (el botón explica quién si está desactivado) |
+| Este proyecto | **Conexiones** | Impacto de un cambio y elementos sin conectar, a través de las trazas | Cualquiera con el proyecto abierto |
+| Este proyecto | **Diagnóstico de sincronización** | De cuándo es lo publicado por cada módulo, peticiones y solicitudes sin atender (con los días que llevan), conflictos de datos de los últimos 30 días y copias en conflicto de OneDrive. **Copiar** deja el texto listo para soporte | Cualquiera con el proyecto abierto |
 
 ### Elegir módulo
 
@@ -184,7 +185,7 @@ Además del proyecto de ejemplo (UAV-X1), la demostración trae un proyecto comp
 
 - Pulsa **Proyecto de presentación (ATALAYA-200)**. La primera vez se importa en la carpeta `demo/ATALAYA-200`; las siguientes solo se activa, y lo que hayas cambiado en él se conserva.
 - Para volver a UAV-X1, elígelo en **Recientes**.
-- **Descargar el .vertice** baja el fichero del proyecto. En la aplicación de escritorio se carga con **Importar proyecto completo…** en una carpeta vacía (sección 12).
+- **Descargar el .vertice** baja el fichero del proyecto. En la aplicación de escritorio se carga con **Importar…** (bloque «Copia completa») en una carpeta vacía (sección 12).
 - En **Conexiones**, «Sin conectar» solo muestra una capacidad futura del Roadmap (detección nocturna), que aún no tiene requisitos: es lo que Vértice avisa a propósito.
 - Costes compara con el día de hoy, así que el proyecto se ve como está previsto el día en que se generó (CDR pasado y ensayos en curso). Con el paso de los días, los indicadores de plazo se desplazan.
 
@@ -785,7 +786,7 @@ Un paquete `.vertice` es un único fichero con el proyecto entero: los cuatro m�
 
 ### Exportar
 
-1. En la pantalla inicial, pulsa **Exportar proyecto completo**. Pueden hacerlo el superusuario y el Administrador de Requisitos.
+1. En la pantalla inicial, pulsa **Exportar…** en el bloque «Copia completa». Pueden hacerlo el superusuario y el Administrador de Requisitos.
 2. Opcional: marca **Incluir el historial** (revisiones anteriores de los documentos y del registro de usuarios). Ocupa más.
 3. Pulsa **Exportar** y elige dónde guardarlo.
 
@@ -793,7 +794,7 @@ El paquete lleva un hash por fichero, la versión de Vértice que lo creó, qui�
 
 ### Importar
 
-1. En la pantalla inicial, pulsa **Importar proyecto completo…** y elige el fichero.
+1. En la pantalla inicial, pulsa **Importar…** en el bloque «Copia completa» y elige el fichero.
 2. Vértice lo comprueba antes de escribir nada: formato, hashes e integridad de cada parte. Si todo es correcto, muestra el proyecto, quién lo exportó y cuándo, y cuántas personas, mensajes, trazas y ficheros trae.
 3. Elige la **carpeta de destino**.
    - Si está vacía, se importa ahí.
