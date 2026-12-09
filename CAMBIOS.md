@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.30 · 9 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Roadmap: crear desde otros módulos | En **Datos**, las tablas de nodos, ensayos, capacidades e hitos tienen **Añadir desde…**: nodos desde la PBS (con su TRL y fecha de fin), ensayos desde V&V, capacidades desde Requisitos e hitos desde Planificación o Calificación. Entran en el borrador, se completan y al aplicar quedan enlazados por traza con su origen. Si el origen cambia, la tabla avisa con **Actualizar** o **Mantener**. Planificación publica el TRL de cada nodo y deja enlazar sus hitos (`plan:hito/<id>`, que en Conexiones abre el nodo del hito). «Actualizar» se guarda al aplicar (si se descarta el borrador, el aviso vuelve); lo que ya no está en Roadmap no avisa; los avisos no repintan la tabla mientras se escribe en ella |
