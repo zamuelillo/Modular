@@ -7,6 +7,9 @@ window.verticeMontar = async function (st) {
     import('../../../motor/interfaz/cabecera.js'), import('../../../motor/interfaz/buscador.js'), import('../../../motor/interfaz/tutorial.js'),
     import('../../../motor/buzon.js'), import('../../../motor/mensajes.js'), import('../../../motor/enlaces.js'),
     import('../../../motor/sondeo.js'), import('../../../motor/interfaz/estado.js')]);
+  /* Deshacer: un paso por guardado (los ficheros que cambió); lo aplica app.js (calAplicarDeshacer). */
+  const DH = window.calDH = await import('../../../motor/deshacer.js');
+  const pila = window.calDeshacer = DH.crearDeshacer({ avisar: m => toast(m, 'warn'), aplicar: (c, s) => window.calAplicarDeshacer(c, s) });
   const D = { error: '', esperando: false };   // estado de la lectura de datos (sondeo común)
   const INICIO = '../../inicio.html?elegir';
   const buscar = q => {
@@ -24,7 +27,7 @@ window.verticeMontar = async function (st) {
     { t: 'Programa', x: 'Cada programa es una base de calificación (p. ej. una configuración del sistema). Elígelo o crea uno aquí.', sel: '#selProg, [data-act="nuevoProg"]' },
     { t: 'Vistas', x: 'Resumen, producto y base, matriz, baselines, catálogo de normas, reglas de propuesta y ajustes.', sel: '#tabs' },
     { t: 'Buscar', x: 'Pulsa «Buscar» o Ctrl K para ir a un programa, un elemento o un requisito normativo.', sel: '#vx-buscar' }] }];
-  const cab = CAB.montarCabecera(document.getElementById('cab'), { modulo: 'Calificación', perfil: INICIO,
+  const cab = CAB.montarCabecera(document.getElementById('cab'), { modulo: 'Calificación', perfil: INICIO, deshacer: pila,
     buscar: () => BUS.abrirBuscador({ placeholder: 'Buscar programas, elementos y requisitos normativos…', buscar, irA: [{ titulo: 'Pantalla inicial', sub: 'Proyecto, usuarios y módulos', href: INICIO }] }),
     tutorial: () => (tut = tut || TUT.crearTutorial({ modulo: 'Calificación', intro: 'Visitas guiadas por el módulo Calificación: te señalan cada parte y no cambian nada.', itinerarios: ITIN, clave: 'cal-tutorial' })).abrirLista() });
   /* Zona central, igual que en Requisitos y V&V: proyecto · estado de la carpeta · usuario y roles · Proyecto… */

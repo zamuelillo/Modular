@@ -19,6 +19,7 @@ import { crearBuzon } from '../../../motor/buzon.js';
 import { leerProveedores } from '../../../motor/proveedores.js';
 import { resultados, ITINERARIOS } from './guia.js';
 import { montarCabecera } from '../../../motor/interfaz/cabecera.js';
+import { crearDeshacer, iguales, destino, ErrorCambiado } from '../../../motor/deshacer.js';
 import { abrirBuscador } from '../../../motor/interfaz/buscador.js';
 import { crearTutorial } from '../../../motor/interfaz/tutorial.js';
 import { vistaDiagrama } from './v-diagrama.js';
@@ -102,6 +103,7 @@ export async function abrirCarpeta(carpeta, { silencioso } = {}) {
   if (!ESCRITORIO) await PR.fijarProyecto(C.io, carpeta);
   /* El sincronizador de Requisitos a través del contrato común de almacén (modo operaciones); su lectura va en el sondeo de la página. */
   C.alm = abrirAlmacen({ io: C.io, P: carpeta, modulo: 'requisitos', ident: C.ident, motor: 'documento', modo: 'operaciones', sincronizador: s, sondeoExterno: true, rutaResumen: rutaResumen(carpeta) });
+  conDeshacer(s); PILA.vaciar();
   C.sync = s; C.cfgApp.carpeta = carpeta; C.cfgApp.recientes = [carpeta, ...(C.cfgApp.recientes || []).filter(x => x !== carpeta)].slice(0, 6); await guardarCfgApp();
   let t; const sched = () => { clearTimeout(t); t = setTimeout(renderSiNoEscribe, 60); };
   s.addEventListener('cambio', sched);
@@ -190,6 +192,36 @@ async function antesDeSalir() {
 }
 async function cambiarPerfil() { if (await antesDeSalir()) location.href = INICIO; }
 let CAB = null;
+/* Deshacer (motor/deshacer.js): un paso por cada guardado de un elemento existente (requisito, plan de V&V, sistema…).
+   Se compara sin los campos que pone el flujo (versión, revisión, fecha, autor, estado), y deshacer es otro guardado con el
+   contenido de antes, que sigue el flujo normal (si estaba aceptado, vuelve a En progreso). Crear no es un paso (lo creado se
+   elimina con su flujo). Las decisiones y las publicaciones completas (importar, migrar, restaurar) vacían la pila. */
+const SIST = ['ver', 'rev', 'modificado', 'modificadoPor', 'estado', 'pendienteRevision'];
+const limpio = x => x == null ? undefined : Object.fromEntries(Object.entries(x).filter(([k]) => !SIST.includes(k)));
+const NOMBRE_COL = { requisitos: '', planesVV: 'plan de V&V de ', sistemas: 'sistema ', relaciones: 'relación ' };
+const PILA = crearDeshacer({ avisar: m => toast(m, 'err'), aplicar: async (cambios, sentido) => {
+  const s = C.sync, partes = c => { const i = c.clave.indexOf('/'); return [c.clave.slice(0, i), c.clave.slice(i + 1)]; };
+  for (const c of cambios) {
+    const [col, uid] = partes(c), cur = s.vista?.[col]?.[uid];
+    if (!iguales(limpio(cur), sentido === 'rehacer' ? c.antes : c.despues)) throw new ErrorCambiado(cur?.modificadoPor && cur.modificadoPor !== C.ident.cuenta ? PR.nombreDe(C.registro, cur.modificadoPor) : '');
+  }
+  for (const c of cambios) { const [col, uid] = partes(c), cur = s.vista[col][uid]; await s.guardar(col, { ...Object.fromEntries(SIST.filter(k => k in cur).map(k => [k, cur[k]])), ...M.clone(destino(c, sentido)) }); }
+  render();
+} });
+function conDeshacer(s) {
+  const guardar = s.guardar.bind(s), decidir = s.decidir.bind(s), publicarDocumento = s.publicarDocumento.bind(s);
+  s.guardar = async (col, datos) => {
+    const antes = limpio(s.vista?.[col]?.[datos.uid]), r = await guardar(col, datos);
+    if (!PILA.aplicando && antes && NOMBRE_COL[col] != null) {
+      const despues = limpio(s.vista?.[col]?.[datos.uid]), x = s.vista?.[col]?.[datos.uid] || datos;
+      if (!iguales(antes, despues)) PILA.registrar({ etiqueta: `cambio en ${NOMBRE_COL[col]}${col === 'planesVV' ? (s.vista?.requisitos?.[x.requisito]?.id || '') : x.id || x.codigo || ''}`, cambios: [{ clave: col + '/' + datos.uid, antes, despues }] });
+    }
+    return r;
+  };
+  s.decidir = (...a) => { PILA.vaciar(); return decidir(...a); };
+  s.publicarDocumento = (...a) => { PILA.vaciar(); return publicarDocumento(...a); };
+}
+
 const TABS = [['requisitos', 'Requisitos'], ['diagrama', 'Diagrama'], ['matriz', 'Matriz'], ['baselines', 'Baselines'], ['conflictos', 'Conflictos'], ['registro', 'Registro'], ['copias', 'Copias'], ['usuarios', 'Usuarios y roles'], ['config', 'Configuración'], ['migracion', 'Migración'], ['doors', 'Importar CSV'], ['prueba', 'Prueba técnica']];
 /* Las cinco vistas de trabajo van en pestañas; el resto, dentro de «Ajustes» (con su propio menú). */
 const PRINCIPALES = ['requisitos', 'diagrama', 'matriz', 'baselines', 'conflictos'], AJUSTES = TABS.filter(([k]) => !PRINCIPALES.includes(k));
@@ -244,7 +276,7 @@ export function render() {
   if (misma) { for (const [sel, top] of paneles) { const e = document.querySelector(sel); if (e) e.scrollTop = top; } if (Math.abs(scrollY - y) > 1) scrollTo(0, y); }
 }
 function pintar() {
-  CAB ||= montarCabecera($('#cab'), { modulo: 'Requisitos', tutorial: abrirTutorialComun, buscar: buscarRequisitos, perfil: INICIO, antesDeSalir });
+  CAB ||= montarCabecera($('#cab'), { modulo: 'Requisitos', tutorial: abrirTutorialComun, buscar: buscarRequisitos, perfil: INICIO, antesDeSalir, deshacer: PILA });
   CAB.ponerCentro(C.io ? cabecera() : '');
   CAB.ponerBuzon(C.buzon && C.proyecto ? C.buzon.boton : null);
   const main = $('#main'), sinAlmacen = C.tab !== 'prueba' ? pantallaInicio() : null;

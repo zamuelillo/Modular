@@ -38,15 +38,46 @@ async function loadAll() {
   S.reglas = await Store.read('reglas.json');
   if (!S.reglas) S.reglas = await sembrar('reglas.json', seedReglas());
   S.programas = (await Store.list('programas')).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  fotoGuardado();
   if (!prog()) { S.progId = S.programas[0]?.id ?? null; S.nodoId = null; }
   await tomarBloqueo();
   render();
   if (window.verticeResumen) window.verticeResumen();
 }
 
+/* Deshacer (motor/deshacer.js, pila en vertice.js): cada elemento es un fichero. GUARDADO tiene cada fichero tal como está
+   en la carpeta (lo último leído o escrito); un guardado registra { ruta, antes, después }. Los guardados seguidos de una
+   misma acción (varios programas a la vez) van en un solo paso. Crear un programa o congelar una baseline son actos de
+   registro: no se deshacen y vacían la pila. */
+const GUARDADO = {};
+function fotoGuardado() {
+  GUARDADO['catalogo.json'] = clone(S.catalogo); GUARDADO['config.json'] = clone(S.config); GUARDADO['reglas.json'] = clone(S.reglas);
+  for (const k of Object.keys(GUARDADO)) if (k.startsWith('programas/')) delete GUARDADO[k];
+  for (const p of S.programas) GUARDADO[`programas/${p.id}.json`] = clone(p);
+}
+const NOMBRE_FICHERO = { 'catalogo.json': 'catálogo de normas', 'config.json': 'ajustes', 'reglas.json': 'reglas de propuesta' };
+let pasoPend = [], pasoT = null;
+function anotarPaso(path, antes, despues) {
+  const D = window.calDeshacer; if (!D || D.aplicando || window.calDH.iguales(antes, despues)) return;
+  if (antes === undefined || JSON.stringify(antes?.baselines || []) !== JSON.stringify(despues?.baselines || [])) { pasoPend = []; clearTimeout(pasoT); D.vaciar(); return; }
+  const ya = pasoPend.find(c => c.clave === path); if (ya) ya.despues = despues; else pasoPend.push({ clave: path, antes, despues });
+  clearTimeout(pasoT); pasoT = setTimeout(() => {
+    const c = pasoPend; pasoPend = [];
+    const n = c[0].clave.startsWith('programas/') ? `programa «${c[0].despues?.nombre || ''}»` : NOMBRE_FICHERO[c[0].clave] || c[0].clave;
+    D.registrar({ etiqueta: `cambio en ${n}${c.length > 1 ? ` y ${c.length - 1} más` : ''}`, cambios: c });
+  }, 300);
+}
+/* Deshacer o rehacer un paso: cada fichero debe seguir como lo dejó el paso; si no, no se escribe nada. */
+window.calAplicarDeshacer = async (cambios, sentido) => {
+  if (soloLecturaRol() || S.readonly) throw new Error('solo lectura');
+  const DH = window.calDH;
+  for (const c of cambios) { const actual = await Store.read(c.clave); if (!DH.iguales(actual ?? undefined, sentido === 'rehacer' ? c.antes : c.despues)) throw new DH.ErrorCambiado(actual?.modificadoPor || ''); }
+  for (const c of cambios) { const v = DH.destino(c, sentido); await Store.write(c.clave, v); GUARDADO[c.clave] = clone(v); }
+  await loadAll();
+};
 async function persist(path, obj) {
   if (soloLecturaRol()) { toast('Solo lectura: en Calificación editan el Técnico y el Responsable (los roles los asigna su administrador en la pantalla inicial).', 'warn'); await loadAll(); return false; }
-  try { await Store.write(path, obj); if (window.verticeResumen) window.verticeResumen(); return true; }
+  try { const antes = GUARDADO[path]; await Store.write(path, obj); const despues = clone(obj); GUARDADO[path] = despues; anotarPaso(path, antes, despues); if (window.verticeResumen) window.verticeResumen(); return true; }
   catch (e) {
     if (e.conflict) {
       await modal({ title: 'Otro usuario ha cambiado los datos', body: '<p>Alguien ha guardado cambios en este fichero mientras trabajabas. Se recargará la última versión; tu último cambio no se ha guardado.</p>', ok: 'Recargar', cancel: null });
@@ -817,6 +848,7 @@ const ACCIONES = {
     if (!await confirmar('Eliminar programa', `Se borrará «${esc(p.nombre)}» con su base y baselines, y se retirarán sus trazas con los demás módulos. No se puede deshacer.`)) return;
     await soltarBloqueo();
     try { await Store.remove(`programas/${p.id}.json`); } catch (e) { return toast('No se pudo borrar: ' + e.message, 'err'); }
+    delete GUARDADO[`programas/${p.id}.json`]; window.calDeshacer?.vaciar();
     const n = window.verticeRetirarTrazas ? await window.verticeRetirarTrazas([`cal:${p.id}/`], `Programa «${p.nombre}» eliminado`) : 0;
     if (n) toast(`Se han retirado ${n} traza${n > 1 ? 's' : ''} del programa`);
     S.programas = S.programas.filter(x => x.id !== p.id); S.progId = S.programas[0]?.id ?? null; await tomarBloqueo(); S.view = 'resumen'; render();

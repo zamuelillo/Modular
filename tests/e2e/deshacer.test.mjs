@@ -57,3 +57,50 @@ test('Costes: si otra persona cambia lo mismo después, no se deshace y se avisa
   assert.equal(await page.isDisabled('#vx-deshacer'), true, 'el paso se descarta');
   await page.cerrar();
 });
+
+// ---------------------------------------------------------------- Calificación
+test('Calificación: deshacer y rehacer mover un elemento; con cambio posterior de otro, no', { timeout: 150000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(4, 7000);
+  await page.evaluate(() => { S.view = 'producto'; render(); }); await page.waitForTimeout(400);
+  const { id, destino, origen } = await page.evaluate(() => { const p = prog(), n = p.nodos.find(x => x.tipo === 'subsistema' && hijos(p, x.id).length === 0) || p.nodos.find(x => x.tipo === 'equipo');
+    const d = p.nodos.find(x => x.tipo === 'rama' && x.id !== n.parentId && !descendientes(p, n.id).includes(x.id)); return { id: n.id, destino: d.id, origen: n.parentId }; });
+  const enDisco = () => page.evaluate(async i => JSON.parse((await Store.io.leer(Store.dir + '/programas/' + prog().id + '.json')).texto).nodos.find(n => n.id === i).parentId, id);
+  await page.locator(`.tree-row[data-nodo="${id}"]`).dragTo(page.locator(`.tree-row[data-nodo="${destino}"]`)); await page.waitForTimeout(800);
+  assert.equal(await enDisco(), destino);
+  await page.waitForSelector('#vx-deshacer:not([disabled])');
+  await page.click('#vx-deshacer'); await page.waitForTimeout(1200);
+  assert.equal(await page.evaluate(i => nodo(prog(), i).parentId, id), origen); assert.equal(await enDisco(), origen);
+  await page.click('#vx-rehacer'); await page.waitForTimeout(1200);
+  assert.equal(await enDisco(), destino);
+  // Otra persona cambia el programa: no se deshace
+  await page.evaluate(async () => { const r = Store.dir + '/programas/' + prog().id + '.json', p = JSON.parse((await Store.io.leer(r)).texto); p.nombre += ' (otro)'; p.modificadoPor = 'Otra persona'; await Store.io.escribir(r, JSON.stringify(p)); });
+  await page.click('#vx-deshacer'); await page.waitForTimeout(1200);
+  assert.match(await page.evaluate(() => document.body.innerText), /No se puede deshacer: esos datos han cambiado después \(Otra persona\)/);
+  assert.equal(await enDisco(), destino);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
+
+// ---------------------------------------------------------------- Requisitos
+test('Requisitos: deshacer y rehacer la edición de un requisito; una decisión vacía la pila', { timeout: 150000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(1, 5000);
+  const leer = uid => page.evaluate(async u => { const PR = await import('/motor/proyecto.js'), RQ = await import('/modulos/requisitos/js/publico.js'), io = await PR.abrirIo(PR.identidadDemo());
+    return (await RQ.leerOficial(io, PR.CARPETA_DEMO)).requisitos[u].titulo; }, uid);
+  const r = await page.evaluate(async () => { const PR = await import('/motor/proyecto.js'), RQ = await import('/modulos/requisitos/js/publico.js'), io = await PR.abrirIo(PR.identidadDemo());
+    const d = await RQ.leerOficial(io, PR.CARPETA_DEMO), x = Object.values(d.requisitos).find(r => !r.doors && r.estado === 'En progreso' && document.querySelector(`#arbol .node[data-sel="${r.uid}"]`)); return x && x.uid; });
+  assert.ok(r, 'hay un requisito En progreso en el árbol');
+  await page.click(`#arbol .node[data-sel="${r}"]`); await page.waitForTimeout(500);
+  const titulo = await page.inputValue('[data-c=titulo]');
+  await page.fill('[data-c=titulo]', titulo + ' (cambiado)'); await page.click('#guardar'); await page.waitForTimeout(3000);
+  assert.equal(await leer(r), titulo + ' (cambiado)');
+  await page.click('#vx-deshacer'); await page.waitForTimeout(3000);
+  assert.equal(await leer(r), titulo);
+  await page.click('#vx-rehacer'); await page.waitForTimeout(3000);
+  assert.equal(await leer(r), titulo + ' (cambiado)');
+  await page.waitForSelector('[data-dec]:not([disabled])'); await page.click('[data-dec]:not([disabled])'); await page.click('#ok'); await page.waitForTimeout(800);
+  assert.equal(await page.isDisabled('#vx-deshacer'), true, 'una decisión vacía la pila');
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
