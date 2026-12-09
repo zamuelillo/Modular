@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.29 · 9 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Seguridad: paquetes | Al importar un paquete `.vertice` se rechaza entero si alguna ruta sale de la carpeta del proyecto (`..`, rutas absolutas, unidades, barras invertidas o caracteres de control): no se escribe nada. |
