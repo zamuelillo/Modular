@@ -1,0 +1,14 @@
+ID;Parent_ID;Type;Name;TRL;Budget;Status;Progress;Tasks;Milestones;Family;Owner;Team;Start;Due;RDI;Spent;Weight;Description;Predecessors;Active
+PROD-A;;Product;Producto A;4;;On Track;0;;Revisión de diseño (PDR):2027-03-31|Entrega:2027-09-30;Familia 1;Responsable A;Persona 1|Persona 2;;;;;;Producto de ejemplo: borra estas filas y pon las tuyas;;
+SIS-A1;PROD-A;System;Sistema A1;4;;On Track;0;;;;Responsable A;Persona 1;;;;;;;;
+SUB-A11;SIS-A1;Subsystem;Subsistema A1.1;3;;On Track;0;;;;Persona 1;;;;;;;;;
+SUB-A12;SIS-A1;Subsystem;Subsistema A1.2;3;;On Track;0;;;;Persona 2;;;;;;;;;
+SUB-A11-T1;SUB-A11;Task;Requisitos del subsistema;;;;0;;;;Persona 1;;2027-01-11;2027-01-29;;;;;;
+SUB-A11-T2;SUB-A11;Task;Diseño preliminar;;;;0;;;;Persona 1;;2027-02-01;2027-02-26;;;;;SUB-A11-T1;
+SUB-A11-T3;SUB-A11;Task;Análisis térmico (empieza a la vez que el diseño);;;;0;;;;Persona 2;;2027-02-01;2027-02-19;;;;;SUB-A11-T2:0:II;
+SUB-A11-T4;SUB-A11;Task;Documentación (acaba a la vez que el diseño);;;;0;;;;Persona 1;;2027-02-15;2027-02-26;;;;;SUB-A11-T2:0:FF;
+SUB-A12-T1;SUB-A12;Task;Compra de material (5 días después del diseño A1.1);;;;0;;;;Persona 2;;2027-03-08;2027-03-26;;;;;SUB-A11-T2:5;
+SUB-A12-T2;SUB-A12;Task;Fabricación (empieza 3 días después de iniciar la compra);;;;0;;;;Persona 2;;2027-03-11;2027-04-23;;;;;SUB-A12-T1:3:II;
+SUB-A12-T3;SUB-A12;Task;Pruebas (fin-inicio con solape de 2 días);;;;0;;;;Persona 1;;2027-04-21;2027-05-14;;;;;SUB-A12-T2:-2:FI;
+SUB-A12-T4;SUB-A12;Task;Soporte de banco (no acaba antes de que empiecen las pruebas);;;;0;;;;Persona 2;;2027-04-01;2027-04-21;;;;;SUB-A12-T3:0:IF;
+SIS-A1-T1;SIS-A1;Task;Integración del sistema (tras pruebas y documentación);;;;0;;;;Persona 1|Persona 2;;2027-05-17;2027-06-11;;;;;SUB-A12-T3|SUB-A11-T4:10;
