@@ -762,6 +762,7 @@
             if (ok && f) f();
         }
         function clearPlan(scopeId) {
+            if (!puedeBloque(scopeId || null)) return negarBloque();
             const nodes = scopeId ? allNodes(globalNodes[scopeId]) : treeRoots.flatMap(allNodes);
             uiConfirm(`¿Vaciar la planificación de ${scopeId ? '«' + globalNodes[scopeId].name + '» y sus subniveles' : 'todo el dashboard'}? Se eliminarán sus actividades e hitos de planificación.`, () => {
                 nodes.forEach(n => { nodePlans()[n.id] = []; });

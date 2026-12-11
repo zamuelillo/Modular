@@ -5,12 +5,14 @@
         }
 
         function loadSample() {
+            if (!puedeBloque(null)) return negarBloque();
             team = DEMO_TEAM.map(m => ({ ...m })); teamSave();
             cur().families = DEMO_FAMILIES.slice(); dbSave();
             document.getElementById('csv-input').value = SAMPLE_CSV;
         }
 
         function clearMemory() {
+            if (!puedeBloque(null)) return negarBloque();
             uiConfirm('¿Vaciar los datos de este dashboard?', () => {
                 cur().csv = ''; dbSave();
                 document.getElementById('csv-input').value = '';
@@ -222,7 +224,7 @@
         function analyzeCsv(raw, opts = {}) {
             const errors = [], warns = [], E = (line, msg) => errors.push({ line, msg }), W = (line, msg) => warns.push({ line, msg }), S = opts.lenient ? W : E; // S: error que en modo tolerante (datos ya guardados) es aviso
             const sep = detectSep(raw), rows = csvRows(raw, sep), nodes = {}, roots = [], taskRows = [], used = new Map(), preds = {}, rounded = [];
-            const res = { nodes, roots, errors, warns, preds, sep, hasPred: false, rows: [] };
+            const res = { nodes, roots, errors, warns, preds, sep, hasPred: false, rows: [], externas: {} };
             if (!rows.length) { E(1, 'El CSV está vacío.'); return res; }
             const head = rows[0].cells.map(headKey), col = {};
             head.forEach((k, i) => { if (k && col[k] === undefined) col[k] = i; });
@@ -231,6 +233,7 @@
             const unknown = rows[0].cells.filter((h, i) => h && !head[i]);
             if (unknown.length) W(rows[0].ln, 'Columnas que no se usan: ' + unknown.join(', ') + '.');
             res.hasPred = col.pred !== undefined;
+            res.cols = new Set(Object.keys(col));
             const teamBy = new Map((opts.team || []).map(m => [nameKey(m.name), m.name]));
             const person = (v, ln) => {
                 const s = clean(v); if (!s || !teamBy.size) return s;
@@ -286,11 +289,12 @@
             const wSet = {}, taskIds = new Set(taskRows.map(r => r.t.id));
             taskRows.forEach(r => {
                 const n = nodes[r.pid];
+                if (!n && opts.externos && opts.externos.has(r.pid)) { (res.externas[r.pid] = res.externas[r.pid] || []).push(r.t); return; }   // importación con alcance: tarea de un nodo que ya existe
                 if (!n) { E(r.ln, taskIds.has(r.pid) ? `«${r.t.id}» cuelga de una tarea («${r.pid}»); debe colgar de un nodo.` : `La tarea «${r.t.text}» apunta a un nodo inexistente «${r.pid}».`); return; }
                 n.tasks.push(r.t); if (r.wSet) wSet[n.id] = r.ln;
             });
             all.forEach(n => {
-                if (n.parentId && !nodes[n.parentId]) S(n.ln, taskIds.has(n.parentId) ? `«${n.id}» cuelga de una tarea («${n.parentId}»); debe colgar de un nodo.` : `El nodo «${n.name}» apunta a un padre inexistente «${n.parentId}».`);
+                if (n.parentId && !nodes[n.parentId] && !(opts.externos && opts.externos.has(n.parentId))) S(n.ln, taskIds.has(n.parentId) ? `«${n.id}» cuelga de una tarea («${n.parentId}»); debe colgar de un nodo.` : `El nodo «${n.name}» apunta a un padre inexistente «${n.parentId}».`);
                 const hasT = n.tasks.length > 0;
                 if (hasT && numIn(n.pRaw, false) > 0) W(n.ln, `Progress de «${n.id}» (${n.pRaw}) se recalcula a partir de sus tareas.`);
                 if (wSet[n.id] && n.tasks.length > 1 && n.tasks.every(t => t.s && t.e)) W(wSet[n.id], `Las tareas de «${n.id}» tienen fechas: su peso se calcula por duración y se ignora la columna Weight.`);
@@ -318,6 +322,7 @@
         function importCsv(force) {
             const box = document.getElementById('csv-input'), raw = box.value.trim(), el = document.getElementById('csv-err');
             if (!raw) return false;
+            if (!puedeBloque(null)) return negarBloque();
             const L = analyzeCsv(raw, { team });
             if (L.errors.length) { if (el) el.innerHTML = lintHTML(L) + lintWarnHTML(L); toast('El CSV tiene ' + L.errors.length + ' error(es): no se ha cargado.'); return false; }
             if (L.warns.length && !force) {

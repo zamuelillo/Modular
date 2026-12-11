@@ -30,6 +30,28 @@
         const vxOwner = id => { const me = vxMe(), p = id && globalNodes[id]; return !!(me && p && nameKey(p.owner) === nameKey(me.nombre)); };
         const vxOwnsAny = () => { const me = vxMe(); return !!me && Object.values(globalNodes || {}).some(n => n.type === 'Product' && nameKey(n.owner) === nameKey(me.nombre)); };
         const vxCanPublish = () => vxCanWrite() || vxOwnsAny();
+        // ---------- Cambios en bloque (2.0.31): importar, sustituir, restaurar, vaciar, cargar ejemplo ----------
+        // Toda la PBS: Administrador de Planificación (el superusuario tiene todos los roles). Una rama: su responsable
+        // (Owner del nodo o de un antecesor). Fuera de Vértice o sin registro de usuarios, sin roles: todo permitido.
+        function bloqueRol() {
+            if (!VX.on || !VX.R || !vxLinked()) return null;
+            const me = vxMe();
+            return { todo: VX.roles.includes('admin'), nombre: me ? me.nombre : '' };
+        }
+        function puedeBloque(scopeId) {
+            const r = bloqueRol(); if (!r || r.todo) return true;
+            if (!scopeId || !r.nombre) return false;
+            for (let n = globalNodes[scopeId]; n; n = globalNodes[n.parentId]) if (n.owner && nameKey(n.owner) === nameKey(r.nombre)) return true;
+            return false;
+        }
+        function alcancesBloque() {
+            const r = bloqueRol();
+            if (!r || r.todo) return [{ id: null, nombre: 'Toda la PBS' }];
+            const out = [], walk = n => { if (r.nombre && n.owner && nameKey(n.owner) === nameKey(r.nombre)) { out.push({ id: n.id, nombre: n.name }); return; } n.children.forEach(walk); };
+            treeRoots.forEach(walk);
+            return out;
+        }
+        function negarBloque() { toast('Los cambios en bloque necesitan ser Administrador de Planificación o responsable del nodo.'); return false; }
         function vxCanEditHere() {
             if (!VX.on || !vxLinked()) return true;
             return vxCanWrite() || vxOwner(currentRoot);

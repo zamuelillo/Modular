@@ -99,6 +99,7 @@
         };
         // Valida e instala una copia completa (se guarda antes una copia de seguridad de lo actual)
         function applyImport(o) {
+            if (!puedeBloque(null)) return negarBloque();
             const db = o && o.db && o.db.list ? o.db : (o && o.list ? o : null);
             if (!db || !Array.isArray(db.list) || !db.list.length || !db.list.every(d => d && d.id && typeof d.title === 'string')) { toast('El archivo no es una copia válida de PBS Portfolio.'); return false; }
             Store.backup(JSON.stringify(DB));
@@ -116,6 +117,7 @@
             renderData();
         }
         function importBackup(inp) {
+            if (!puedeBloque(null)) { if (typeof inp === 'object' && inp) inp.value = ''; return negarBloque(); }
             const f = inp.files && inp.files[0];
             if (!f) return;
             const r = new FileReader();
@@ -129,6 +131,7 @@
             inp.value = '';
         }
         function pasteImport() {
+            if (!puedeBloque(null)) { return negarBloque(); }
             let o = null;
             try { o = JSON.parse((document.getElementById('imp-text').value || '').trim()); } catch (e) { }
             if (!o) { toast('El texto no es una copia válida (debe empezar por { y ser JSON completo).'); return; }
@@ -160,6 +163,7 @@
         async function unlinkFile() { Store.file = null; Store.fileState = 'none'; if (Store.idb) await idbDel('kv', 'fileHandle').catch(() => { }); renderData(); }
         async function backupNow() { await Store.backup(JSON.stringify(DB)); toast('Copia automática creada.'); renderData(); }
         async function restoreBackup(at) {
+            if (!puedeBloque(null)) { return negarBloque(); }
             try {
                 const b = await idbGet('backups', +at);
                 if (!b) return;

@@ -248,6 +248,7 @@
         }
         function runGen() {
             const g = id => document.getElementById(id), nodeId = g('gn-node').value, csv = g('gn-src').value === 'csv', replace = g('gn-mode').value === 'replace';
+            if ((csv || replace) && !puedeBloque(nodeId)) return negarBloque();
             const items = (csv ? parsePlanCsv(g('gn-csv').value, nodeId) : planFromNode(nodeId, g('gn-sub').checked)).filter(i => csv || !i.tk);
             if (!csv && replace) { // rehacer desde la PBS: fuera lo añadido a mano; las actividades de tareas se rehacen desde sus tareas
                 (g('gn-sub').checked ? allNodes(globalNodes[nodeId]) : [globalNodes[nodeId]]).forEach(n => { nodePlans()[n.id] = []; delete (cur().seeded || {})[n.id + '-A']; });
