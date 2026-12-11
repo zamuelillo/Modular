@@ -5283,7 +5283,8 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             await vxPublish();
             if (VX.estado === 'ok') toast('La PBS ya está en la carpeta del proyecto.');
         }
-        // Equipo = personas activas del registro; el perfil profesional (rol) es propio de la PBS
+        // Equipo = personas activas del registro; el perfil profesional se escribe en «Usuarios y roles» (planPerfil).
+        // d.perfiles queda como respaldo de los perfiles escritos antes en la PBS.
         function vxTeam(d) {
             if (!VX.R || !d) return false;
             const prev = new Map((d.team || []).map(m => [nameKey(m.name), m.role || ''])), perf = d.perfiles = d.perfiles || {}, noms = d.nombres = d.nombres || {};
@@ -5294,7 +5295,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                 noms[u.clave] = u.nombre;
                 if (perf[u.clave] === undefined) perf[u.clave] = prev.get(nameKey(u.nombre)) || '';
             });
-            const t = us.map(u => ({ name: u.nombre, role: perf[u.clave] || '' }));
+            const t = us.map(u => ({ name: u.nombre, role: String(u.planPerfil || '').trim() || perf[u.clave] || '' }));
             const changed = vxJ(t) !== vxJ(d.team) || ren;
             d.team = t; if (d === cur()) team = d.team;
             if (ren) persist();

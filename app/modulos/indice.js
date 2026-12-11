@@ -332,7 +332,12 @@ export const MODULOS = [
   },
   "registro": {
    "clave": "plan",
-   "siempre": false
+   "siempre": false,
+   "texto": {
+    "clave": "planPerfil",
+    "etiqueta": "Perfil profesional",
+    "ayuda": "Lo usa Contrataciones para proponer y agrupar perfiles (p. ej. «Ingeniero de sistemas»). Texto libre."
+   }
   },
   "atienden": {},
   "demo": {

@@ -102,3 +102,21 @@ test('Usuarios: un indicador por módulo, detalle plegado, filtro por acceso y m
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Perfil profesional: se escribe en «Usuarios y roles» y Planificación lo usa en su equipo', { timeout: 180000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 6000);                                 // crea la PBS del proyecto
+  await page.ir('inicio.html?elegir', 2500);
+  await page.click('button.ajb[data-ajuste=usuarios]'); await page.waitForTimeout(400);
+  await page.locator('tr.fila-u', { hasText: 'Luis Gómez' }).locator('[data-ed]').click(); await page.waitForTimeout(300);
+  const campo = page.locator('.modal [data-mt=planificacion]');
+  assert.equal(await campo.count(), 1);
+  await campo.evaluate(i => i.closest('details').open = true);
+  await campo.fill('Ingeniero de sistemas');
+  await page.click('.modal #e-ok'); await page.waitForTimeout(800);
+  await page.modulo(3, 6000);
+  const rol = await page.evaluate(() => (cur().team || []).find(m => m.name === 'Luis Gómez')?.role);
+  assert.equal(rol, 'Ingeniero de sistemas');
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

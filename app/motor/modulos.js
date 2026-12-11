@@ -39,6 +39,8 @@ export const ORDEN_ROLES = ['admin', 'resp', 'tec', 'rev'];
 export const claveRegistro = id => (modulo(id) || LISTA.find(m => m.registro?.clave === id))?.registro?.clave || id;
 export const porClave = c => LISTA.find(m => (m.registro?.clave || m.id) === c || m.registro?.claveFunciones === c) || modulo(c);
 export const claveFunciones = id => porClave(id)?.registro?.claveFunciones || null;
+/* Campo de texto propio del módulo en cada persona (Planificación: perfil profesional): { clave, etiqueta, ayuda } o null. */
+export const campoTexto = id => porClave(id)?.registro?.texto || null;
 /* Id con que el módulo guarda cada rol estándar (manifiesto: roles { estándar: guardado }). */
 export const idRol = (id, estandar) => porClave(id)?.roles?.[estandar] || null;
 export const estandarDe = (id, guardado) => Object.entries(porClave(id)?.roles || {}).find(([, g]) => g === guardado)?.[0] || null;

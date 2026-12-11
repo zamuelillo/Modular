@@ -95,7 +95,7 @@ El resumen público que lee Costes incluye, por cada actividad, si está en la *
 
 ## Equipo y permisos dentro de Vértice
 
-- El **equipo** de la PBS son las personas del registro de usuarios del proyecto. Las altas, bajas y nombres se gestionan en Usuarios y roles; un cambio de nombre se aplica a todas sus tareas. En la PBS solo se edita el perfil profesional de cada persona.
+- El **equipo** de la PBS son las personas del registro de usuarios del proyecto. Las altas, bajas y nombres se gestionan en Usuarios y roles; un cambio de nombre se aplica a todas sus tareas. El perfil profesional de cada persona (el que usa Contrataciones) también se escribe en Usuarios y roles, en el bloque de Planificación de su ficha.
 - Editan la PBS el **Técnico** y el **Responsable**. El responsable de un producto (dato del nodo) edita ese producto aunque no tenga rol. El **Revisor** y quien no tiene rol la ven en solo lectura.
 - **Cambios en bloque** (importar, sustituir, restaurar o importar copias, vaciar, cargar el ejemplo, generar en modo sustituir, vaciar la planificación): toda la PBS, el **Administrador** de Planificación (y el superusuario); un nodo y su rama, su **responsable** (Owner del nodo o de un nodo superior, como el responsable de un producto). El Técnico edita con normalidad, pero no hace cambios en bloque. En Configuración, el Equipo solo muestra las personas (se gestionan en Usuarios y roles) y no hay pestaña de Proveedores (la lista es del proyecto).
 - Cada cambio se publica solo a los pocos segundos. Si dos personas cambian elementos distintos, se combinan; si cambian el mismo, se mantiene la versión que se publicó antes y la otra queda en **Conflictos** (se ven al pulsar el estado de la carpeta).

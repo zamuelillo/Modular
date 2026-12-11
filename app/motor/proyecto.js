@@ -236,6 +236,8 @@ export async function importarPaquete(io, P, ident, paq, { reemplazar = false } 
    u[claveFunciones] = funciones. Se admite el id del módulo o su clave. */
 const clave = id => MOD.claveRegistro(id);
 const claveF = id => MOD.claveFunciones(id);
+const claveT = id => MOD.campoTexto(id)?.clave || null;
+const clavesTexto = () => MOD.modulos().map(m => claveT(m.id)).filter(Boolean);
 const validos = (R, id) => new Set(MOD.catalogo(R, id).map(r => r.id));
 const bajo = s => String(s || '').trim().toLowerCase();
 export const usuarioDe = (R, cuenta) => (R && cuenta ? Object.values(R.usuarios).find(u => u.cuenta && bajo(u.cuenta) === bajo(cuenta)) : null) || null;
@@ -303,11 +305,11 @@ export function registroVacio(proyecto = {}) {
   for (const x of extrasRegistro()) { if (x.adoptado) R[x.adoptado] = false; if (x.catalogo) R[x.catalogo] = []; }
   return R;
 }
-const usuarioVacio = o => { const u = { clave: '', cuenta: null, nombre: '', acceso: true, activo: true, super: false, lectura: [], ...o }; u.lectura = u.lectura || []; for (const k of claves()) u[k] = u[k] || []; return u; };
+const usuarioVacio = o => { const u = { clave: '', cuenta: null, nombre: '', acceso: true, activo: true, super: false, lectura: [], ...o }; u.lectura = u.lectura || []; for (const k of claves()) u[k] = u[k] || []; for (const k of clavesTexto()) u[k] = u[k] || ''; return u; };
 export function normalizar(d) {
   d.usuarios = d.usuarios || {}; d.registro = d.registro || [];
   for (const x of extrasRegistro()) if (x.catalogo) d[x.catalogo] = d[x.catalogo] || [];
-  for (const u of Object.values(d.usuarios)) { for (const k of claves()) u[k] = u[k] || []; u.lectura = u.lectura || []; u.acceso = u.acceso !== false; u.activo = u.activo !== false; u.super = !!u.super; }
+  for (const u of Object.values(d.usuarios)) { for (const k of claves()) u[k] = u[k] || []; for (const k of clavesTexto()) u[k] = u[k] || ''; u.lectura = u.lectura || []; u.acceso = u.acceso !== false; u.activo = u.activo !== false; u.super = !!u.super; }
   return d;
 }
 /* El registro con su integridad comprobada (R.integridad = { ok, problemas, roto }) y los permisos que valen: los
@@ -450,15 +452,16 @@ export function guardarUsuario(R, actor, datos) {
   if (!cur && cambia('super') && !sup) throw new Error('Solo un superusuario nombra superusuarios');
   const lecCambia = m => datos.lectura !== undefined && (datos.lectura || []).includes(m.id) !== (n.lectura || []).includes(m.id);
   for (const m of mods) if (lecCambia(m) && !g[clave(m.id)]) throw new Error(`La solo lectura de ${m.nombre} la concede ${quienGestiona(m.id)} o un superusuario`);
-  for (const m of mods) { const k = clave(m.id), kf = claveF(m.id); if ((cambia(k) || (kf && cambia(kf))) && !g[k]) throw new Error(`Los roles${kf ? ' y funciones' : ''} de ${m.nombre} los asigna ${quienGestiona(m.id)} o un superusuario`); }
+  for (const k of clavesTexto()) if (datos[k] !== undefined) datos[k] = String(datos[k] ?? '').trim();
+  for (const m of mods) { const k = clave(m.id), kf = claveF(m.id), kt = claveT(m.id); if (kt && cambia(kt) && !g[k]) throw new Error(`El ${MOD.campoTexto(m.id).etiqueta.toLowerCase()} de ${m.nombre} lo cambia ${quienGestiona(m.id)} o un superusuario`); if ((cambia(k) || (kf && cambia(kf))) && !g[k]) throw new Error(`Los roles${kf ? ' y funciones' : ''} de ${m.nombre} los asigna ${quienGestiona(m.id)} o un superusuario`); }
   const lecAntes = (n.lectura || []).slice();
-  const campos = ['cuenta', 'nombre', 'acceso', 'activo', 'super', ...claves()];
+  const campos = ['cuenta', 'nombre', 'acceso', 'activo', 'super', ...claves(), ...clavesTexto()];
   for (const k of campos) if (datos[k] !== undefined) n[k] = M.clone(datos[k]);
   if (datos.lectura !== undefined) n.lectura = mods.map(m => m.id).filter(id => !MOD.soloRol(id) && (datos.lectura || []).includes(id));
   n.nombre = String(n.nombre || '').trim(); n.cuenta = n.acceso ? String(n.cuenta || '').trim() : (n.cuenta ? String(n.cuenta).trim() : null);
   if (!cur) { n.clave = n.acceso && n.cuenta ? 'c:' + bajo(n.cuenta) : 'p:' + slug(n.nombre); let k = n.clave, i = 2; while (R.usuarios[k]) k = n.clave + '-' + i++; n.clave = k; }
   n.ver = (cur?.ver || 0) + 1; R.usuarios[n.clave] = n;
-  const det = cur ? [general.length ? 'cambia ' + general.join(', ') : '', ...mods.filter(m => !M.igual(cur[clave(m.id)] || [], n[clave(m.id)])).map(m => 'roles de ' + m.nombre), ...mods.filter(m => claveF(m.id) && !M.igual(cur[claveF(m.id)] || [], n[claveF(m.id)])).map(m => 'funciones de ' + m.nombre), ...mods.filter(m => lecAntes.includes(m.id) !== n.lectura.includes(m.id)).map(m => (n.lectura.includes(m.id) ? 'solo lectura en ' : 'sin acceso a ') + m.nombre)].filter(Boolean).join('; ') : 'Alta' + (n.acceso ? '' : ' (sin acceso)');
+  const det = cur ? [general.length ? 'cambia ' + general.join(', ') : '', ...mods.filter(m => !M.igual(cur[clave(m.id)] || [], n[clave(m.id)])).map(m => 'roles de ' + m.nombre), ...mods.filter(m => claveF(m.id) && !M.igual(cur[claveF(m.id)] || [], n[claveF(m.id)])).map(m => 'funciones de ' + m.nombre), ...mods.filter(m => claveT(m.id) && (cur[claveT(m.id)] || '') !== n[claveT(m.id)]).map(m => 'perfil de ' + m.nombre), ...mods.filter(m => lecAntes.includes(m.id) !== n.lectura.includes(m.id)).map(m => (n.lectura.includes(m.id) ? 'solo lectura en ' : 'sin acceso a ') + m.nombre)].filter(Boolean).join('; ') : 'Alta' + (n.acceso ? '' : ' (sin acceso)');
   return [{ tipo: cur ? 'cambio' : 'alta', objetivo: n.clave, detalle: det || 'Sin cambios' }];
 }
 // ---------------------------------------------------------------- usuarios por CSV

@@ -15,7 +15,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const fecha = ts => { try { return new Date(ts).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }); } catch { return ts || ''; } };
 function toast(m, tipo) { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); t.hidden = true; document.body.appendChild(t); } t.textContent = m; t.className = tipo || ''; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 4500); }
 const X = { io: null, ident: null, P: '', R: null, ver: null, semilla: null, resumenes: {}, q: '', bajas: false, fm: '', fe: '', abierto: null };
-const MODS = () => MOD.modulos(), clave = m => m.registro?.clave || m.id, claveF = m => m.registro?.claveFunciones || null;
+const MODS = () => MOD.modulos(), clave = m => m.registro?.clave || m.id, claveF = m => m.registro?.claveFunciones || null, claveT = m => m.registro?.texto?.clave || null;
 const leerJSON = async r => { try { const l = await X.io.leer(r); return l ? JSON.parse(l.texto) : null; } catch { return null; } };
 
 const volver = PAGINA ? new URLSearchParams(location.search).get('volver') : null;
@@ -189,8 +189,9 @@ function editor(u) {
     <div class="checks"><label><input type="checkbox" id="e-a" ${x.acceso ? 'checked' : ''} ${dis(g)}><span>Tiene acceso a la aplicación</span></label>
       <label><input type="checkbox" id="e-s" ${x.super ? 'checked' : ''} ${dis(sup)}><span>Superusuario</span></label>
       ${nuevo ? '' : `<label><input type="checkbox" id="e-v" ${x.activo ? 'checked' : ''} ${dis(sup)}><span>Activo (sin marcar: baja)</span></label>`}</div>
-    ${MODS().map(m => `<details class="mod-ed"${estadoEn(x, m) === 'rol' || (PR.funcionesDe(X.R, x, m.id) || []).length ? ' open' : ''}><summary><span class="mi" data-st="${nuevo ? 'no' : estadoEn(x, m)}">${esc(m.tecla || m.nombre[0])}</span><b>${esc(m.nombre)}</b> <span class="muted small">${nuevo ? '' : esc(resumenEn(x, m))}</span></summary><div class="checks">${MOD.catalogo(X.R, m.id).map(r => `<label title="${esc(r.desc)}"><input type="checkbox" data-m="${esc(m.id)}" data-rol="${esc(r.id)}" ${(x[clave(m)] || []).includes(r.id) ? 'checked' : ''} ${dis(p.g[m.id])}><span>${esc(r.nombre)}</span></label>`).join('')}</div>
+    ${MODS().map(m => `<details class="mod-ed"${estadoEn(x, m) === 'rol' || (claveT(m) && x[claveT(m)]) || (PR.funcionesDe(X.R, x, m.id) || []).length ? ' open' : ''}><summary><span class="mi" data-st="${nuevo ? 'no' : estadoEn(x, m)}">${esc(m.tecla || m.nombre[0])}</span><b>${esc(m.nombre)}</b> <span class="muted small">${nuevo ? '' : esc(resumenEn(x, m))}</span></summary><div class="checks">${MOD.catalogo(X.R, m.id).map(r => `<label title="${esc(r.desc)}"><input type="checkbox" data-m="${esc(m.id)}" data-rol="${esc(r.id)}" ${(x[clave(m)] || []).includes(r.id) ? 'checked' : ''} ${dis(p.g[m.id])}><span>${esc(r.nombre)}</span></label>`).join('')}</div>
       ${m.funciones ? `<div class="small muted" style="margin-top:6px">Funciones en los ensayos (no dan permisos; también para personas sin acceso)</div><div class="checks">${MOD.funciones(X.R, m.id).map(f => `<label><input type="checkbox" data-mf="${esc(m.id)}" data-fun="${esc(f.id)}" ${(x[claveF(m)] || []).includes(f.id) ? 'checked' : ''} ${dis(p.g[m.id])}><span>${esc(f.nombre)}</span></label>`).join('')}</div>` : ''}
+      ${claveT(m) ? `<label class="f" style="margin-top:6px" title="${esc(m.registro.texto.ayuda || '')}">${esc(m.registro.texto.etiqueta)} en ${esc(m.nombre)}<input class="inp" data-mt="${esc(m.id)}" value="${esc(x[claveT(m)] || '')}" placeholder="${esc(m.registro.texto.ayuda || '')}" ${dis(p.g[m.id])}></label>` : ''}
       ${m.acceso === 'rol' ? `<p class="small muted" style="margin:6px 0 0">Solo lo ven el superusuario y quien tiene rol en ${esc(m.nombre)}: no admite solo lectura.</p>` : `<div class="checks" style="margin-top:6px"><label title="Sin rol en ${esc(m.nombre)}: puede consultarlo y comentar en el buzón. Sin esta casilla ni roles, no lo ve."><input type="checkbox" data-lec="${esc(m.id)}" ${(x.lectura || []).includes(m.id) ? 'checked' : ''} ${dis(p.g[m.id])}><span>Solo lectura (sin rol)</span></label></div>`}
       ${p.g[m.id] ? '' : `<span class="muted small">Los asigna ${esc(MOD.textoGestor(m.id))} o un superusuario.</span>`}</details>`).join('')}
     <p class="muted small" style="margin:0">Sin acceso: no entra en la aplicación (no necesita cuenta), no tiene roles y solo puede figurar en las funciones de ${esc(MODS().filter(m => m.registro?.sinAcceso).map(m => m.nombre).join(', ') || 'ningún módulo')}. El superusuario tiene todos los roles de todos los módulos aunque no estén marcados.</p>
@@ -209,6 +210,7 @@ function editor(u) {
     if (MODS().some(m => p.g[m.id])) datos.lectura = MODS().filter(m => p.g[m.id] ? ac.checked && raiz.querySelector(`[data-lec="${m.id}"]`)?.checked : (x.lectura || []).includes(m.id)).map(m => m.id);
     for (const m of MODS()) if (p.g[m.id]) {
       datos[clave(m)] = ac.checked ? [...raiz.querySelectorAll(`[data-m="${m.id}"]:checked`)].map(i => i.dataset.rol) : [];
+      if (claveT(m)) datos[claveT(m)] = raiz.querySelector(`[data-mt="${m.id}"]`)?.value.trim() || '';
       if (claveF(m)) datos[claveF(m)] = ac.checked || m.registro?.sinAcceso ? [...raiz.querySelectorAll(`[data-mf="${m.id}"]:checked`)].map(i => i.dataset.fun) : [];
     }
     ok.disabled = true;

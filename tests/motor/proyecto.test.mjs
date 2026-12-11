@@ -187,3 +187,14 @@ test('roles estándar: un registro anterior los deduce de las funciones de V&V y
   assert.ok(R.rolesEstandar); assert.deepEqual(PR.usuarioDe(R, castillo.cuenta).vvr.sort(), ['admin', 'resp']);
   assert.ok(R.registro.some(e => e.tipo === 'normalizacion'));
 });
+
+test('perfil profesional de Planificación: lo guarda quien gestiona sus roles, se normaliza y no lo cambia otro', async () => {
+  const { io } = await demo();
+  const R0 = await PR.leerRegistro(io, P);
+  const kl = PR.usuarioDe(R0, luis.cuenta).clave;
+  assert.equal(PR.usuarioDe(R0, luis.cuenta).planPerfil, '');
+  const R1 = await cambiar(io, ana, { clave: kl, planPerfil: '  Ingeniero de sistemas ' });
+  assert.equal(R1.usuarios[kl].planPerfil, 'Ingeniero de sistemas');
+  assert.match(R1.registro.at(-1).detalle, /perfil de Planificación/);
+  await assert.rejects(cambiar(io, castillo, { clave: kl, planPerfil: 'Otro' }), /Planificación/);
+});
