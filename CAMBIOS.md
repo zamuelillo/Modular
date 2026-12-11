@@ -5,6 +5,7 @@
 | Tema | Cambio |
 | --- | --- |
 | Planificación: Gantt | Corregido: la línea de hoy y el sombreado de los días no laborables salían unos 30 px a la derecha de su sitio; ahora caen en su día en todas las escalas. Al desplazar el Gantt, las flechas de las dependencias, los hitos y el sombreado ya no se pintan sobre los nombres de las filas. Los días no laborables se ven también en semanas y meses (en meses, como trama fina), y los festivos del calendario laboral en ámbar; en trimestres y «Ajustar» no se sombrean. |
+| Planificación: estructura | En modo edición, cada fila del Gantt tiene ⇤ ⇥ (y Tab / Mayús+Tab sobre su asa ⠿) para sangrar o quitar sangría: una actividad sangrada convierte la de encima en un nodo del nivel siguiente y cuelga de él; un nodo cambia de padre con su rama y ajusta su tipo. Los nodos se ordenan arrastrando su asa ⠿ entre sus hermanos. |
 
 ## 2.0.30 · 9 de diciembre de 2026
 

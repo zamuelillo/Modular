@@ -585,11 +585,26 @@
         // Reordenar actividades arrastrando su asa (⠿) en el Gantt: sobre una actividad se coloca delante o detrás (mitad
         // superior o inferior de la fila); sobre un nodo, al final de sus actividades. Las predecesoras se conservan
         // (valen entre cualquier nodo). Las tareas de la PBS se reordenan con ella.
+        // Ordenar nodos con su asa (⠿): solo entre hermanos (mismo padre), delante o detrás según la mitad de la fila.
+        // Tab / Mayús+Tab sobre un asa (o los botones ⇥ ⇤ de la fila) sangran o quitan la sangría.
+        const botonesSangria = fila => `<span class="ml-auto pl-1 pr-1 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 text-slate-400"><span data-sangrar="menos" onclick="event.stopPropagation();quitarSangria('${esc(fila)}')" class="cursor-pointer hover:text-cyan-300 px-0.5" title="Quitar sangría (sube un nivel) · Mayús+Tab">⇤</span><span data-sangrar="mas" onclick="event.stopPropagation();sangrar('${esc(fila)}')" class="cursor-pointer hover:text-cyan-300 px-0.5" title="Sangrar (${fila[0] === 'a' ? 'la actividad de encima pasa a ser un nodo y esta cuelga de él' : 'cuelga del nodo de encima'}) · Tab">⇥</span></span>`;
+        document.addEventListener('keydown', e => {
+            if (e.key !== 'Tab' || !editMode) return;
+            const h = e.target.closest && e.target.closest('[data-actdrag],[data-nodedrag]'); if (!h) return;
+            const fila = h.closest('[data-fila]').dataset.fila;
+            if (fila[0] === 'a' && planItems().find(x => x.id === fila.slice(2))?.type === 'ms') return;
+            e.preventDefault();
+            if (e.shiftKey ? quitarSangria(fila) : sangrar(fila)) {
+                const sel = fila[0] === 'a' ? `[data-actdrag="${CSS.escape(fila.slice(2))}"]` : `[data-nodedrag="${CSS.escape(fila.slice(2))}"]`;
+                setTimeout(() => document.querySelector(sel)?.focus(), 0);
+            }
+        });
         let actDrag = null;
         const limpiarMarca = () => document.querySelectorAll('[data-fila].drop-antes,[data-fila].drop-despues,[data-fila].drop-dentro').forEach(x => x.classList.remove('drop-antes', 'drop-despues', 'drop-dentro'));
         document.addEventListener('pointerdown', e => {
-            const h = e.target.closest && e.target.closest('[data-actdrag]'); if (!h || e.button || !editMode) return;
-            actDrag = { id: h.dataset.actdrag, y0: e.clientY, fila0: h.closest('[data-fila]'), moved: false, dest: null };
+            const h = e.target.closest && e.target.closest('[data-actdrag],[data-nodedrag]'); if (!h || e.button || !editMode) return;
+            const nodo = h.dataset.nodedrag;
+            actDrag = { id: nodo || h.dataset.actdrag, nodo: !!nodo, y0: e.clientY, fila0: h.closest('[data-fila]'), moved: false, dest: null };
             e.preventDefault(); e.stopPropagation();
         }, true);
         document.addEventListener('pointermove', e => {
@@ -598,7 +613,13 @@
             d.moved = true; window.__pdrag = true; limpiarMarca(); d.fila0.style.opacity = .4;
             const f = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-fila]');
             if (!f || f === d.fila0) { d.dest = null; return; }
-            const r = f.getBoundingClientRect(), nodo = f.dataset.fila[0] === 'n', pos = nodo ? 'dentro' : (e.clientY < r.top + r.height / 2 ? 'antes' : 'despues');
+            const r = f.getBoundingClientRect(), mitad = e.clientY < r.top + r.height / 2 ? 'antes' : 'despues';
+            if (d.nodo) {   // solo sobre un hermano
+                const n = globalNodes[d.id], o = f.dataset.fila[0] === 'n' && globalNodes[f.dataset.fila.slice(2)];
+                if (!o || (o.parentId || null) !== (n.parentId || null)) { d.dest = null; return; }
+                d.dest = { fila: f.dataset.fila, pos: mitad }; f.classList.add('drop-' + mitad); return;
+            }
+            const nodo = f.dataset.fila[0] === 'n', pos = nodo ? 'dentro' : mitad;
             d.dest = { fila: f.dataset.fila, pos }; f.classList.add('drop-' + pos);
         });
         document.addEventListener('pointerup', () => {
@@ -606,7 +627,7 @@
             limpiarMarca(); d.fila0.style.opacity = '';
             if (!d.moved) return;
             setTimeout(() => { window.__pdrag = false; }, 80);
-            if (d.dest) moverActividad(d.id, d.dest.fila, d.dest.pos);
+            if (d.dest) { if (d.nodo) moverNodo(d.id, d.dest.fila.slice(2), d.dest.pos); else moverActividad(d.id, d.dest.fila, d.dest.pos); }
         });
         function moverActividad(id, fila, pos) {
             const it = planItems().find(x => x.id === id); if (!it) return;
@@ -627,6 +648,94 @@
             if (tarea || tk.length) commitTaskEdits(); else dbSave();
             refreshPlanView();
             toast(`«${it.name}» ${n0 !== n1 ? 'movida a ' + n1.name : 'reordenada'}.`);   // sus dependencias se conservan (valen entre cualquier nodo)
+            return true;
+        }
+        // ---------- Estructura desde el Gantt (2.0.31): sangrar / quitar sangría y ordenar nodos ----------
+        // Quien solo es responsable de un producto no puede sacar nada de su producto.
+        function estructuraPermitida(destId) {
+            if (!(VX.on && vxLinked()) || vxCanWrite()) return true;
+            const p = prodOf(globalNodes[destId]);
+            if (p && vxOwner(p.id)) return true;
+            toast('Solo puedes cambiar la estructura dentro de tu producto.'); return false;
+        }
+        // El orden de globalNodes es el de las filas del CSV: se rehace recorriendo el árbol
+        function guardarEstructura(msg) {
+            const orden = treeRoots.flatMap(allNodes);
+            Object.keys(globalNodes).forEach(k => { delete globalNodes[k]; });
+            orden.forEach(n => { globalNodes[n.id] = n; });
+            persist(); processData(false); refreshPlanView();
+            if (msg) toast(msg);
+            return true;
+        }
+        const tipoBajo = par => par ? (NEXT_TYPE[String(par.type).toLowerCase()] || par.type) : null;
+        function retipar(n, tipo) { n.type = tipo; n.children.forEach(c => retipar(c, NEXT_TYPE[tipo.toLowerCase()] || tipo)); }
+        function moverRama(n, par, idx) {
+            const de = n.parentId ? globalNodes[n.parentId].children : treeRoots;
+            de.splice(de.indexOf(n), 1);
+            const a = par ? par.children : treeRoots;
+            a.splice(Math.min(idx, a.length), 0, n);
+            n.parentId = par ? par.id : null;
+        }
+        // ⇥ Actividad: la de encima pasa a ser un nodo del nivel siguiente (mismo nombre) y esta cuelga de él.
+        // ⇥ Nodo: su hermano de encima pasa a ser su padre.
+        function sangrar(fila) {
+            if (fila[0] === 'a') {
+                const it = planItems().find(x => x.id === fila.slice(2)); if (!it || it.type === 'ms') return false;
+                const N = globalNodes[it.nodeId], lista = nodeItems(N.id).filter(x => x.type !== 'ms'), k = lista.indexOf(it);
+                if (k < 1 || !estructuraPermitida(N.id)) return false;
+                const P = lista[k - 1], tP = P.tk ? taskOf(P) : null, t = tP && tP.t;
+                const tipo = tipoBajo(N), id = uniqueId(tipo, P.name);
+                const nuevo = {
+                    id, parentId: N.id, type: tipo, name: P.name, trl: N.trl || '1', budget: '', status: 'On Track', progress: String((t && t.pr) || P.pr || 0),
+                    tasks: [], milestones: [], children: [], inheritedRisk: false, family: '', owner: (t && t.o) || N.owner || '', team: [],
+                    start: (t && t.s) || P.start || '', due: (t && t.e) || P.end || '', rdi: false, spent: '', weight: null, desc: ''
+                };
+                if (nuevo.owner) nuevo.team = [nuevo.owner];
+                // P deja de ser actividad: fuera su tarea y las dependencias que la usaban
+                let deps = 0;
+                planItems().forEach(i => { const n0 = (i.pred || []).length; i.pred = (i.pred || []).filter(p => p.id !== P.id); deps += n0 - i.pred.length; });
+                if (t) { N.tasks.splice(N.tasks.indexOf(t), 1); normW(N.tasks); }
+                const l0 = nodeItems(N.id); l0.splice(l0.indexOf(P), 1);
+                // A pasa al nodo nuevo (con su tarea)
+                const tA = it.tk ? taskOf(it) : null;
+                l0.splice(l0.indexOf(it), 1);
+                if (tA) { N.tasks.splice(N.tasks.indexOf(tA.t), 1); normW(N.tasks); nuevo.tasks.push(tA.t); normW(nuevo.tasks); }
+                globalNodes[id] = nuevo; N.children.unshift(nuevo);
+                nodePlans()[id] = [it]; it.nodeId = id;
+                const sd = cur().seeded = cur().seeded || {}; sd[id + '-A'] = 1;
+                return guardarEstructura(`«${P.name}» pasa a ser un nodo y «${it.name}» cuelga de él.` + (deps ? ` Se han quitado ${deps} dependencia(s) de «${P.name}».` : ''));
+            }
+            const n = globalNodes[fila.slice(2)]; if (!n) return false;
+            const her = n.parentId ? globalNodes[n.parentId].children : treeRoots, k = her.indexOf(n);
+            if (k < 1) return false;
+            const par = her[k - 1];
+            if (!estructuraPermitida(par.id)) return false;
+            moverRama(n, par, par.children.length); retipar(n, tipoBajo(par));
+            return guardarEstructura(`«${n.name}» pasa a colgar de «${par.name}».`);
+        }
+        // ⇤ Actividad: pasa al nodo padre. ⇤ Nodo: sube un nivel y queda justo detrás de su antiguo padre.
+        function quitarSangria(fila) {
+            if (fila[0] === 'a') {
+                const it = planItems().find(x => x.id === fila.slice(2)); if (!it || it.type === 'ms') return false;
+                const par = globalNodes[globalNodes[it.nodeId].parentId];
+                if (!par || !estructuraPermitida(par.id)) return false;
+                return !!moverActividad(it.id, 'n:' + par.id, 'dentro');
+            }
+            const n = globalNodes[fila.slice(2)], viejo = n && globalNodes[n.parentId]; if (!viejo) return false;
+            const abuelo = globalNodes[viejo.parentId] || null;
+            if (!estructuraPermitida(abuelo ? abuelo.id : null)) return false;
+            const a = abuelo ? abuelo.children : treeRoots;
+            moverRama(n, abuelo, a.indexOf(viejo) + 1); retipar(n, abuelo ? tipoBajo(abuelo) : viejo.type);
+            return guardarEstructura(`«${n.name}» sube un nivel.`);
+        }
+        // Ordenar nodos entre hermanos (mismo padre)
+        function moverNodo(id, refId, pos) {
+            const n = globalNodes[id], r = globalNodes[refId];
+            if (!n || !r || n === r || (n.parentId || null) !== (r.parentId || null)) return false;
+            if (!estructuraPermitida(n.parentId || n.id)) return false;
+            const her = n.parentId ? globalNodes[n.parentId].children : treeRoots;
+            her.splice(her.indexOf(n), 1); her.splice(her.indexOf(r) + (pos === 'despues' ? 1 : 0), 0, n);
+            return guardarEstructura(`«${n.name}» reordenado.`);
         }
         function desanclarHito(id) { const it = planItems().find(x => x.id === id); if (!ancla(it)) return; const r = schedule(gplan()).res[id]; it.pred = []; it.start = fromDay(r.s); guardarHito(it); toast(`Hito «${it.name}» desanclado: queda con fecha fija.`); }
         function setPlanStart(v) { cur().planStart = toDay(v) !== null ? v : ''; dbSave(); refreshPlanView(); }
