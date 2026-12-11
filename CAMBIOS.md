@@ -5,6 +5,7 @@
 | Tema | Cambio |
 | --- | --- |
 | Usuarios y roles: perfil profesional | En la ficha de cada persona, el bloque de Planificación tiene «Perfil profesional» (texto libre, p. ej. «Ingeniero de sistemas»), que usa Contrataciones. Lo cambia quien gestiona los roles de Planificación o un superusuario, y queda en el registro. Planificación lo toma de ahí; los perfiles escritos antes en la PBS se siguen usando mientras no se escriba uno en Usuarios y roles. |
+| Planificación: Configuración en Vértice | Una sola pantalla en lugar de seis pestañas. Arriba, el estado de la PBS del proyecto (revisión publicada, si está en la carpeta, productos, nodos, tareas, actividades, hitos y última importación) con «Importar…» y «Exportar ▾» (CSV de la PBS, CSV de la planificación, PDF, Project y copia .json). Debajo, «Productos del proyecto» (responsable, familia, nodos, casilla «Activo», abrir con un clic y «+ Añadir producto»; la PBS sigue admitiendo varios productos), las familias de producto editables y el equipo con enlace a Usuarios y roles. Plegados: Historial (copias automáticas e importaciones), Avanzado (el CSV de la PBS) y Acciones en bloque (cargar el ejemplo y vaciar, solo con permiso de cambios en bloque). Desaparecen las pestañas Equipo, Cabecera y Dashboards y el aviso «propia de cada dashboard»; la versión es la de Vértice. La ayuda de columnas pasa al paso 1 del asistente de importación. Fuera de Vértice, nada cambia. |
 
 ## 2.0.31 · 11 de diciembre de 2026
 

@@ -60,7 +60,7 @@ test('vértice: en el escritorio, las exportaciones usan el diálogo «Guardar c
   await page.goto(base + 'modulos/planificacion/index.html'); await listo(page);
   assert.equal(await page.evaluate(() => saveFile('prueba.csv', 'a;b\n1;2')), true);
   assert.deepEqual(await page.evaluate(() => window.__escritos), [{ cmd: 'write_text', path: '/Users/ana/Documentos/prueba.csv', text: 'a;b\n1;2' }]);
-  await page.evaluate(() => { openConfig(); showTab('data'); });
+  await page.evaluate(() => { openConfig(); showTab('data'); document.querySelector('[data-vx-sec=historial]').open = true; });
   await page.waitForTimeout(300);
   const t = await page.locator('#data-body').innerText();
   assert.match(t, /en este equipo/i);

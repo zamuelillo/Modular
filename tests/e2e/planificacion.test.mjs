@@ -280,8 +280,8 @@ test('Planificación: cambios en bloque según el rol — el superusuario import
   await page.waitForFunction(() => vxLinked() && VX.estado === 'ok', null, { timeout: 20000 });
   assert.deepEqual(await page.evaluate(() => [bloqueRol().todo, puedeBloque(null), alcancesBloque()[0].id]), [true, true, null], 'superusuario: toda la PBS');
   await page.evaluate(() => { openConfig('base'); });
-  assert.equal(await page.isVisible('#base-vaciar'), true);
-  assert.equal(await page.isVisible('#tab-prov'), false, 'en Vértice no hay pestaña Proveedores');
+  assert.equal(await page.isVisible('[data-vx-sec=bloque] > summary'), true, 'acciones en bloque, a la vista del superusuario');
+  assert.equal(await page.isVisible('#tab-prov'), false, 'en Vértice no hay pestañas');
   await page.evaluate(() => toggleModal(false));
   const r = await page.evaluate(() => {
     const roles = VX.roles; VX.roles = ['tec'];
@@ -291,6 +291,47 @@ test('Planificación: cambios en bloque según el rol — el superusuario import
     VX.roles = roles; return x;
   });
   assert.deepEqual(r, { todo: false, alc: 0, escribe: true, abierto: false, vaciar: false, importar: true });
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
+
+test('Planificación: Configuración en Vértice es una sola pantalla — resumen, importar/exportar, familias, equipo, productos y plegables', { timeout: 120000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 6000);
+  await page.waitForFunction(() => vxLinked() && VX.estado === 'ok', null, { timeout: 20000 });
+  await page.evaluate(() => openConfig('team'));
+  assert.equal(await page.isVisible('#vx-config'), true);
+  for (const t of ['#tab-base', '#tab-team', '#tab-dash', '#cfg-sub']) assert.equal(await page.isVisible(t), false, t + ' oculto en Vértice');
+  assert.match(await page.textContent('#app-ver'), /^Vértice \d+\.\d+\.\d+$/);
+  const res = await page.textContent('[data-vx-config=resumen]');
+  assert.match(res, /\d+ productos?/); assert.match(res, /\d+ nodos?/); assert.match(res, /\d+ tareas?/);
+  assert.equal(await page.isVisible('#vx-config [data-importar]'), true);
+  assert.equal(await page.isVisible('#vx-config [data-exportar] > summary'), true);
+  assert.equal(await page.locator('#vx-config #fr-fams').count(), 1, 'familias editables en la misma pantalla');
+  assert.match(await page.textContent('[data-vx-config=equipo]'), /\d+ persona/);
+  assert.equal(await page.locator('[data-vx-config=equipo] button', { hasText: 'Usuarios y roles' }).count(), 1);
+  // Productos del proyecto: uno por fila, con su responsable y su casilla «activo»
+  const prods = await page.evaluate(() => Object.values(globalNodes).filter(n => /^product$/i.test(n.type)).map(n => ({ id: n.id, owner: n.owner || '' })));
+  assert.ok(prods.length >= 2, 'el ejemplo del proyecto tiene varios productos');
+  assert.equal(await page.locator('[data-vx-prod]').count(), prods.length);
+  assert.ok((await page.textContent(`[data-vx-prod="${prods[0].id}"]`)).includes(prods[0].owner));
+  await page.locator(`[data-vx-prod="${prods[1].id}"] input[type=checkbox]`).uncheck();
+  assert.equal(await page.evaluate(id => globalNodes[id].inactive, prods[1].id), true);
+  await page.locator(`[data-vx-prod="${prods[1].id}"] input[type=checkbox]`).check();
+  assert.equal(await page.evaluate(id => !!globalNodes[id].inactive, prods[1].id), false);
+  assert.equal(await page.locator('#vx-config [data-vx-alta]').count(), 1, '+ Añadir producto');
+  // Plegables: el CSV y el historial viven aquí, cerrados
+  assert.equal(await page.locator('[data-vx-sec=csv] #csv-input').count(), 1);
+  assert.equal(await page.locator('[data-vx-sec=historial] #data-body').count(), 1);
+  assert.equal(await page.isVisible('#csv-input'), false, 'plegado');
+  // Abrir un producto lleva a él y cierra Configuración
+  await page.locator(`[data-vx-prod="${prods[0].id}"] [data-vx-abrir]`).click();
+  assert.equal(await page.isVisible('#data-modal'), false);
+  assert.equal(await page.evaluate(() => currentRoot), prods[0].id);
+  // Un Técnico no ve las acciones en bloque
+  await page.evaluate(() => { window.__r = VX.roles; VX.roles = ['tec']; openConfig(); });
+  assert.equal(await page.locator('[data-vx-sec=bloque]').isHidden(), true);
+  await page.evaluate(() => { VX.roles = window.__r; toggleModal(false); });
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });

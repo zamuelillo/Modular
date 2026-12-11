@@ -137,8 +137,7 @@ test('proyecto: el responsable de un producto (dato del nodo) edita ese producto
 test('proyecto: el equipo es el registro de usuarios; un cambio de nombre en el registro llega a las tareas', { skip }, async () => {
   const ctx = await equipo(), page = await conPbs(ctx);
   await page.evaluate(() => { openConfig(); showTab('team'); });
-  assert.match(await page.textContent('#vx-team-note'), /Usuarios y roles/);
-  assert.equal(await page.evaluate(() => document.querySelector('#team-body input[aria-label="Nombre"]').readOnly), true);
+  assert.match(await page.textContent('[data-vx-config=equipo]'), /Usuarios y roles/, 'en Vértice no hay pestaña Equipo: un enlace a Usuarios y roles');
   await page.evaluate(() => renameMember(0, 'Otro nombre'));
   assert.ok(!(await page.evaluate(() => team.map(m => m.name))).includes('Otro nombre'), 'los nombres no se cambian aquí');
   await page.evaluate(async () => {

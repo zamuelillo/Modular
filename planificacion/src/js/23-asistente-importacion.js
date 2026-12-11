@@ -217,6 +217,8 @@
                     <textarea id="asi-texto" class="w-full h-32 bg-slate-950 border border-slate-700 p-3 text-slate-300 text-xs rounded font-mono" spellcheck="false" placeholder="…o pega aquí el CSV"></textarea>
                     <div class="flex flex-wrap gap-3 items-center"><button onclick="asiCargar(document.getElementById('asi-texto').value,'')" class="${B} border border-slate-600 text-slate-200 hover:bg-slate-700">USAR EL TEXTO PEGADO</button>
                     <button onclick="asiGenerar()" class="${B} border border-slate-600 text-slate-200 hover:bg-slate-700">GENERAR DESDE LAS TAREAS DE LA PBS</button></div>
+                    <details data-asi-columnas class="text-slate-400"><summary class="cursor-pointer select-none">Columnas que se reconocen</summary>
+                        <p class="mt-1">Por nombre, en cualquier orden, en inglés o español. <b>PBS</b>: <span class="text-cyan-400 font-mono">ID;Parent_ID;Type;Name</span> y, opcionales, <span class="text-cyan-400 font-mono">TRL;Status;Progress;Milestones;Family;Owner;Team;Start;Due;Weight;Description;Predecessors;Active</span>; las tareas, <span class="font-mono">Type = Task</span> con su nodo en Parent_ID. <b>Planificación</b>: las columnas de la plantilla. <b>Project</b>: el XML que guarda Microsoft Project (Archivo › Guardar como › XML).</p></details>
                     <div class="text-slate-400">Plantillas: <button class="underline text-cyan-400" onclick="saveFile('plantilla-pbs.csv', ASI_PLANTILLAS.pbs)">PBS (CSV)</button> · <button class="underline text-cyan-400" onclick="saveFile('plantilla-planificacion.csv', ASI_PLANTILLAS.plan)">planificación (CSV)</button></div>`;
                 pie.innerHTML = cancelar;
                 return;
