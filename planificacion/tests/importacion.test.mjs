@@ -1,7 +1,7 @@
 // P1 · Importador robusto y modelo único de tarea (casos de la revisión 2026-11-26)
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { openApp, loadCsv, fx, closeBrowser } from './helpers.mjs';
+import { openApp, loadCsv, fx, closeBrowser, importarUI } from './helpers.mjs';
 after(closeBrowser);
 const H = 'ID;Parent_ID;Type;Name;TRL;Budget;Status;Progress;Tasks;Milestones;Family;Owner;Team;Start;Due;RDI;Spent;Weight;Description';
 const TEAM = [{ name: 'Ana García', role: 'Sistemas' }, { name: 'Luis', role: 'Pruebas' }];
@@ -45,20 +45,18 @@ test('importación: formato de Excel en español (fechas dd/mm/aaaa y serie, mil
   await close();
 });
 
-test('importación: «IMPORTAR DATOS» revisa como el asistente (errores con su línea; avisos a confirmar); padre inexistente es un error', async () => {
+test('importación: el asistente revisa (errores con su línea; los avisos se ven antes de aplicar); padre inexistente es un error', async () => {
   const { page, close } = await app();
-  await ev(page, () => toggleModal(true));
-  await page.fill('#csv-input', [H, 'P1;;Product;P;;;;;;;;;;;;;;;', 'S1;P9;System;Huérfano;;;;;;;;;;;;;;;', 'S2;P1;System;Mala;;;;;;;;;;2027-13-45;;;;;'].join('\n'));
-  await page.click('button[onclick="importCsv()"]');
-  const t = await page.textContent('#csv-err');
-  assert.match(t, /2 error/); assert.match(t, /Línea 3.*padre inexistente «P9»/); assert.match(t, /Línea 4.*no es una fecha/);
+  assert.equal(await importarUI(page, [H, 'P1;;Product;P;;;;;;;;;;;;;;;', 'S1;P9;System;Huérfano;;;;;;;;;;;;;;;', 'S2;P1;System;Mala;;;;;;;;;;2027-13-45;;;;;'].join('\n')), false);
+  const t = await page.textContent('#asi-body [data-asi-errores]');
+  assert.equal((t.match(/✖/g) || []).length, 2); assert.match(t, /Línea 3.*padre inexistente «P9»/); assert.match(t, /Línea 4.*no es una fecha/);
   assert.equal(await ev(page, () => !!globalNodes.S1), false, 'no se carga nada');
+  await ev(page, () => closeImport());
   const antes = await ev(page, () => Object.keys(globalNodes).length);
-  await page.fill('#csv-input', [H, 'P1;;Product;P;;;;;;;;Pepe;;;;;;;'].join('\n'));
-  await page.click('button[onclick="importCsv()"]');
-  assert.match(await page.textContent('#csv-err'), /«Pepe» no está en el equipo/);
-  assert.equal(await ev(page, () => Object.keys(globalNodes).length), antes, 'con avisos, no se carga hasta confirmar');
-  await page.click('button[onclick="importCsv(true)"]');
+  await importarUI(page, [H, 'P1;;Product;P;;;;;;;;Pepe;;;;;;;'].join('\n'), false);
+  assert.match(await page.textContent('#asi-body [data-asi-avisos]'), /«Pepe» no está en el equipo/);
+  assert.equal(await ev(page, () => Object.keys(globalNodes).length), antes, 'en la revisión todavía no se carga');
+  await page.click('#asi-ok');
   assert.deepEqual(await ev(page, () => Object.keys(globalNodes)), ['P1']);
   // datos ya guardados con un padre que no existe (versiones anteriores): se cargan, como raíz
   assert.equal(await ev(page, h => { document.getElementById('csv-input').value = h + '\nP1;;Product;P;;;;;;;;;;;;;;;\nS1;P9;System;Huérfano;;;;;;;;;;;;;;;'; return processData(false); }, H), true);

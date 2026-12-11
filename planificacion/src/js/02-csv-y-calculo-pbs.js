@@ -6,9 +6,12 @@
 
         function loadSample() {
             if (!puedeBloque(null)) return negarBloque();
-            team = DEMO_TEAM.map(m => ({ ...m })); teamSave();
-            cur().families = DEMO_FAMILIES.slice(); dbSave();
-            document.getElementById('csv-input').value = SAMPLE_CSV;
+            uiConfirm('¿Cargar el ejemplo? Sustituye toda la PBS de este dashboard por la del ejemplo (con su equipo y familias).', () => {
+                team = DEMO_TEAM.map(m => ({ ...m })); teamSave();
+                cur().families = DEMO_FAMILIES.slice(); dbSave();
+                document.getElementById('csv-input').value = SAMPLE_CSV;
+                processData(true);
+            });
         }
 
         function clearMemory() {

@@ -210,8 +210,9 @@
         function showTab(t) {
             ['base', 'team', 'prov', 'data', 'frame', 'dash'].forEach(k => {
                 document.getElementById('panel-' + k).classList.toggle('hidden', k !== t);
-                document.getElementById('tab-' + k).className = TAB + (k === t ? ' bg-cyan-600 text-white border-cyan-400' : ' bg-slate-800 text-slate-300 border-slate-600');
+                document.getElementById('tab-' + k).className = TAB + (k === 'prov' ? ' vx-hide' : '') + (k === t ? ' bg-cyan-600 text-white border-cyan-400' : ' bg-slate-800 text-slate-300 border-slate-600');   // en Vértice, los proveedores son del proyecto (motor): sin pestaña
             });
+            if (t === 'base') { const b = puedeBloque(null); ['base-ejemplo', 'base-vaciar'].forEach(id => document.getElementById(id)?.classList.toggle('hidden', !b)); document.getElementById('base-bloque')?.classList.toggle('hidden', b); }
             if (t === 'team') renderTeam();
             if (t === 'prov') renderProv();
             if (t === 'data') renderData();

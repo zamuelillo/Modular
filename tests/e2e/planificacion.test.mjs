@@ -46,12 +46,12 @@ test('Planificación: la planificación se exporta en PDF (Gantt) y para Microso
   const page = await pagina(E);
   await page.modulo(3, 6000);
   await page.evaluate(() => openPlan()); await page.waitForTimeout(800);
-  const bajar = async texto => { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click(`button:has-text("${texto}")`)]);
+  const bajar = async texto => { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('details[data-exportar] > summary').then(() => page.click(`details[data-exportar] button:has-text("${texto}")`))]);
     const fs = await import('node:fs'); return { nombre: dl.suggestedFilename(), bytes: fs.readFileSync(await dl.path()) }; };
   // Una dependencia fin-inicio con 2 días de desfase entre dos actividades
   await page.evaluate(() => { const its = planItems().filter(i => i.type !== 'ms'); its[1].pred = [{ id: its[0].id, lag: 2 }]; });
   // Project: XML bien formado, con la jerarquía de la PBS, actividades, dependencias, recursos y calendario
-  const x = await bajar('EXPORTAR A PROJECT');
+  const x = await bajar('Microsoft Project (XML)');
   assert.match(x.nombre, /^planificacion-.*\.xml$/);
   const r = await page.evaluate(t => { const d = new DOMParser().parseFromString(t, 'application/xml'), q = s => d.getElementsByTagName(s);
     const tareas = [...q('Task')], acts = planExportRows(null).rows;
@@ -63,7 +63,7 @@ test('Planificación: la planificación se exporta en PDF (Gantt) y para Microso
   assert.equal(r.tareas, r.filas); assert.ok(r.resumen > 0 && r.niveles >= 3, JSON.stringify(r));
   assert.equal(r.preds, r.predsDatos, 'una dependencia por cada predecesora'); assert.ok(r.preds >= 1); assert.ok(x.bytes.toString('utf8').includes('<LinkLag>9600</LinkLag>'), 'desfase de 2 días en décimas de minuto'); assert.ok(r.recursos > 0 && r.asignaciones > 0 && r.dias === 7 && r.fechas, JSON.stringify(r));
   // PDF: un fichero PDF real (jsPDF), con una página o más
-  const p = await bajar('EXPORTAR PDF');
+  const p = await bajar('PDF del Gantt');
   assert.match(p.nombre, /^planificacion-.*\.pdf$/); assert.equal(p.bytes.subarray(0, 5).toString(), '%PDF-');
   assert.ok((p.bytes.toString('latin1').match(/\/Type \/Page\b/g) || []).length >= 1);
   assert.deepEqual(erroresReales(page), []);
@@ -172,17 +172,20 @@ test('Planificación: importar de Project (XML) — vista previa, ida y vuelta p
         + '<Task><UID>9004</UID><Name>Otra</Name><OutlineLevel>3</OutlineLevel><Start>2027-02-01T08:00:00</Start><Duration>PT8H0M0S</Duration><PredecessorLink><PredecessorUID>9002</PredecessorUID><Type>2</Type></PredecessorLink></Task></Tasks>');
     return { xml, a: { id: a.id, dur: a.dur } };
   });
-  await page.locator('input[type=file][accept=".xml"]').setInputFiles({ name: 'plan.xml', mimeType: 'text/xml', buffer: Buffer.from(xml) });
-  await page.waitForSelector('#imp-modal:not(.hidden)');
-  const n = async t => +(await page.locator(`#imp-body [data-imp="${t}"]`).textContent());
-  assert.equal(await n('Actividades nuevas'), 3); assert.equal(await n('Nodos nuevos en la PBS'), 1); assert.equal(await n('Días nuevos del calendario laboral'), 1);
-  const avisos = await page.locator('#imp-avisos').textContent();
+  await page.click('[data-importar-plan]');
+  await page.locator('#asi-modal [data-asi-file]').setInputFiles({ name: 'plan.xml', mimeType: 'text/xml', buffer: Buffer.from(xml) });
+  await page.waitForSelector('#asi-body input[name=asi-pm]');
+  const sig = () => page.click('#asi-pie button:has-text("SIGUIENTE")'), atras = () => page.click('#asi-pie button:has-text("ATRÁS")');
+  await sig();
+  const n = async t => +(await page.locator(`#asi-body [data-asi="${t}"]`).textContent());
+  assert.equal(await n('nuevos'), 3); assert.equal(await n('nodos'), 1); assert.equal(await n('dias'), 1);
+  const avisos = await page.locator('#asi-body [data-asi-avisos]').textContent();
   assert.doesNotMatch(avisos, /convertida|no se admite/, 'los cuatro tipos se importan sin convertir (2.0.18)'); assert.match(avisos, /40 % redondeado a 50 %/);
   // Todas al nodo elegido: no se crean nodos
-  await page.locator('#imp-body input[type=radio]').nth(1).check(); await page.waitForTimeout(200);
-  assert.equal(await n('Nodos nuevos en la PBS'), 0);
-  await page.locator('#imp-body input[type=radio]').nth(0).check(); await page.waitForTimeout(200);
-  await page.click('#imp-ok'); await page.waitForTimeout(600);
+  await atras(); await page.locator('#asi-body input[name=asi-pm]').nth(1).check(); await sig();
+  assert.equal(await n('nodos'), 0);
+  await atras(); await page.locator('#asi-body input[name=asi-pm]').nth(0).check(); await sig();
+  await page.click('#asi-ok'); await page.waitForTimeout(600);
   const r = await page.evaluate(id => {
     const it = planItems().find(x => x.id === id), t = planItems().find(x => x.name === 'Trabajo nuevo'), h = planItems().find(x => x.name === 'Hito nuevo'), o = planItems().find(x => x.name === 'Otra');
     return { dur: it.dur, pr: it.pr, nodo: globalNodes[t.nodeId]?.name, tipo: globalNodes[t.nodeId]?.type, start: t.start, dur2: t.dur, hPred: h.pred.map(p => [p.id === t.id, p.lag, p.tipo]), oPred: o.pred.map(p => [p.id === t.id, p.lag, p.tipo]), mismo: h.nodeId === t.nodeId, fest: calSets().off.has(toDay('2027-08-16')) };
@@ -193,9 +196,11 @@ test('Planificación: importar de Project (XML) — vista previa, ida y vuelta p
   assert.deepEqual(r.oPred, [[true, 0, 'IF']], 'comienzo-fin se conserva como IF');
   assert.ok(r.fest, 'festivo importado al calendario laboral');
   // Un fichero que no es de Project se rechaza con un aviso
-  await page.locator('input[type=file][accept=".xml"]').setInputFiles({ name: 'x.xml', mimeType: 'text/xml', buffer: Buffer.from('<a/>') });
+  await page.click('[data-importar-plan]');
+  await page.locator('#asi-modal [data-asi-file]').setInputFiles({ name: 'x.xml', mimeType: 'text/xml', buffer: Buffer.from('<a/>') });
   await page.waitForTimeout(300);
-  assert.equal(await page.locator('#imp-modal').evaluate(e => e.classList.contains('hidden')), true);
+  assert.match(await page.textContent('#asi-err'), /No se reconoce el formato/);
+  await page.evaluate(() => closeImport());
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
@@ -265,6 +270,27 @@ test('Planificación: los proveedores de la PBS pasan a la lista del proyecto (m
   assert.deepEqual(await page.evaluate(() => provs().map(p => p.name).sort()), ['Acme Aero', 'Beta Sistemas']);
   await page.evaluate(() => showTab('prov')); await page.waitForTimeout(300);
   assert.match(await page.textContent('#panel-prov'), /Ajustes › Proveedores y socios/);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
+
+test('Planificación: cambios en bloque según el rol — el superusuario importa toda la PBS; un Técnico edita pero no importa ni vacía', { timeout: 120000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 6000);
+  await page.waitForFunction(() => vxLinked() && VX.estado === 'ok', null, { timeout: 20000 });
+  assert.deepEqual(await page.evaluate(() => [bloqueRol().todo, puedeBloque(null), alcancesBloque()[0].id]), [true, true, null], 'superusuario: toda la PBS');
+  await page.evaluate(() => { openConfig('base'); });
+  assert.equal(await page.isVisible('#base-vaciar'), true);
+  assert.equal(await page.isVisible('#tab-prov'), false, 'en Vértice no hay pestaña Proveedores');
+  await page.evaluate(() => toggleModal(false));
+  const r = await page.evaluate(() => {
+    const roles = VX.roles; VX.roles = ['tec'];
+    const x = { todo: puedeBloque(null), alc: alcancesBloque().length, escribe: vxCanWrite() };
+    openImport(); x.abierto = !!document.getElementById('asi-modal') && !document.getElementById('asi-modal').classList.contains('hidden');
+    editMode = true; x.vaciar = planHTML(null).includes('Vaciar planificación'); x.importar = planHTML(null).includes('data-importar-plan'); editMode = false;
+    VX.roles = roles; return x;
+  });
+  assert.deepEqual(r, { todo: false, alc: 0, escribe: true, abierto: false, vaciar: false, importar: true });
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });

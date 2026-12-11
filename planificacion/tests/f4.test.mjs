@@ -77,24 +77,16 @@ test('importación: lista todos los errores del CSV con su línea', async () => 
   await close();
 });
 
-test('importación guiada: CSV con errores no deja importar; CSV válido crea un dashboard nuevo', async () => {
+test('asistente de inicio: «Importar» lleva al asistente único de importación; un CSV con errores no deja aplicar', async () => {
   const { page, close } = await openApp();
   await page.click('#wiz-btn');
-  await page.click('button:has-text("Importar un CSV guiado")');
-  await page.fill('#wiz-csv', fx('err-duplicado.csv'));
-  await page.click('#wiz-foot button:has-text("Siguiente")');
-  assert.match(await page.textContent('#wiz-body'), /Línea 3/);
-  assert.equal(await page.isDisabled('#wiz-foot button:has-text("Importar")'), true);
-  await page.click('#wiz-foot button:has-text("Anterior")');
-  await page.fill('#wiz-csv', fx('mini.csv'));
-  await page.fill('#wiz-body input[onchange^="wizSet(\'title\'"]', 'Importado de prueba');
-  await page.click('#wiz-foot button:has-text("Siguiente")');
-  assert.match(await page.textContent('#wiz-body'), /Producto Mini/);
-  const n0 = await page.evaluate(() => DB.list.length);
-  await page.click('#wiz-foot button:has-text("Importar")');
-  await page.waitForTimeout(300);
-  const r = await page.evaluate(() => [DB.list.length, cur().title, Object.keys(globalNodes).length, planItems().length, DB.wizard]);
-  assert.deepEqual(r, [n0 + 1, 'Importado de prueba', 5, 5, null]);   // 3 tareas, la actividad de C3 y el hito «Hito final» (2.0.19: los hitos del nodo están en la planificación)
+  await page.click('button:has-text("⇪ Importar")');
+  assert.equal(await page.evaluate(() => !document.getElementById('asi-modal').classList.contains('hidden')), true);
+  await page.fill('#asi-texto', fx('err-duplicado.csv'));
+  await page.click('#asi-body button:has-text("USAR EL TEXTO PEGADO")');
+  await page.click('#asi-pie button:has-text("SIGUIENTE")');
+  assert.match(await page.textContent('#asi-body'), /Línea 3/);
+  assert.equal(await page.isDisabled('#asi-ok'), true);
   assert.deepEqual(page.errors, []);
   await close();
 });

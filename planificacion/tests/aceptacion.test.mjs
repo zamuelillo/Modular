@@ -1,16 +1,13 @@
 // Pruebas de aceptación de la 1.0: caso grande de extremo a extremo y uso en ancho de móvil
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { openApp, loadCsv, fx, closeBrowser } from './helpers.mjs';
+import { openApp, loadCsv, fx, closeBrowser, importarUI } from './helpers.mjs';
 after(closeBrowser);
 
 test('caso grande: cargar, ver inicio y Gantt, validar, exportar e importar sin pérdidas', async () => {
   const { page, close } = await openApp();
   const t0 = Date.now();
-  await page.evaluate(() => toggleModal(true));
-  await page.fill('#csv-input', fx('grande.csv'));
-  await page.click('button[onclick="importCsv()"]');
-  if (await page.locator('button[onclick="importCsv(true)"]').count()) await page.click('button[onclick="importCsv(true)"]');
+  await importarUI(page, fx('grande.csv'));
   await page.waitForFunction(() => Object.keys(globalNodes).length === 111);
   await page.evaluate(() => goHome());
   assert.match(await page.textContent('body'), /Producto grande/);

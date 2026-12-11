@@ -229,39 +229,6 @@
                 persist(); refreshPlanView();
             });
         }
-        function openGen(nodeId) {
-            const nodes = treeRoots.flatMap(allNodes);
-            if (!nodes.length) return;
-            document.getElementById('gn-node').innerHTML = nodes.map(x => `<option value="${esc(x.id)}" ${x.id === nodeId ? 'selected' : ''}>${esc(x.type)} · ${esc(x.name)}</option>`).join('');
-            document.getElementById('gn-src').value = 'tasks';
-            document.getElementById('gn-mode').value = 'add';
-            document.getElementById('gn-csv').value = '';
-            document.getElementById('gn-err').textContent = '';
-            genSrcChange();
-            document.getElementById('gen-modal').classList.remove('hidden');
-        }
-        function closeGen() { document.getElementById('gen-modal').classList.add('hidden'); }
-        function genSrcChange() {
-            const v = document.getElementById('gn-src').value;
-            document.getElementById('gn-tasks').classList.toggle('hidden', v !== 'tasks');
-            document.getElementById('gn-csvbox').classList.toggle('hidden', v !== 'csv');
-        }
-        function runGen() {
-            const g = id => document.getElementById(id), nodeId = g('gn-node').value, csv = g('gn-src').value === 'csv', replace = g('gn-mode').value === 'replace';
-            if ((csv || replace) && !puedeBloque(nodeId)) return negarBloque();
-            const items = (csv ? parsePlanCsv(g('gn-csv').value, nodeId) : planFromNode(nodeId, g('gn-sub').checked)).filter(i => csv || !i.tk);
-            if (!csv && replace) { // rehacer desde la PBS: fuera lo añadido a mano; las actividades de tareas se rehacen desde sus tareas
-                (g('gn-sub').checked ? allNodes(globalNodes[nodeId]) : [globalNodes[nodeId]]).forEach(n => { nodePlans()[n.id] = []; delete (cur().seeded || {})[n.id + '-A']; });
-                syncTaskPlan(false); persist(); closeGen(); refreshPlanView(); return;
-            }
-            if (!items.length) { g('gn-err').textContent = csv ? 'El CSV no contiene actividades.' : 'El nodo no tiene tareas ni subniveles de los que generar actividades.'; return; }
-            if (replace) new Set(items.map(i => i.nodeId)).forEach(id => { nodePlans()[id] = []; });
-            const used = new Set(planItems().map(i => i.id)), map = {};
-            items.forEach(i => { const o = i.id; while (used.has(i.id)) i.id += '_'; used.add(i.id); map[o] = i.id; });
-            items.forEach(i => { i.pred = (i.pred || []).map(p => Object.assign({}, p, { id: map[p.id] || p.id })).filter(p => used.has(p.id) && p.id !== i.id); nodeItems(i.nodeId).push(i); });
-            dbSave(); closeGen(); refreshPlanView();
-        }
-
         // ---------- Exportar la planificación: PDF (Gantt) y Microsoft Project (XML) ----------
         // Filas en orden de la PBS: cada nodo es una fila resumen (con las fechas de sus actividades y subniveles) y debajo
         // sus actividades. Solo lo visible (productos activos) y, si se pide, solo un nodo y sus subniveles.
@@ -528,38 +495,3 @@
             const cyc = schedule(gplan()).cyc;
             toast(`Importado de Project: ${an.actualizar} actualizada(s), ${an.crear} nueva(s)${an.nodosNuevos.length ? `, ${an.nodosNuevos.length} nodo(s) nuevo(s)` : ''}${an.fest.length ? `, ${an.fest.length} día(s) de calendario` : ''}.${cyc ? ' Atención: hay dependencias circulares.' : ''}`);
         }
-        let impCtx = null;
-        function importPlanProject(inp, scopeId) {
-            const f = inp.files && inp.files[0]; if (!f) return; inp.value = '';
-            const r = new FileReader();
-            r.onload = () => { try { abrirImportProject(decodeText(r.result), scopeId); } catch (e) { toast('No se puede importar: ' + e.message); } };
-            r.readAsArrayBuffer(f);
-        }
-        function abrirImportProject(texto, scopeId) {
-            const px = leerMspdi(texto);
-            if (!px.tareas.length) throw new Error('el fichero no tiene tareas.');
-            const ida = px.tareas.some(t => /^(Actividad|PBS)\s/.test(t.notas));
-            impCtx = { px, op: { modo: ida ? 'nodos' : (scopeId ? 'nodo' : 'nodos'), nodo: scopeId || (treeRoots[0] && treeRoots[0].id) || '' } };
-            pintarImportProject();
-            document.getElementById('imp-modal').classList.remove('hidden');
-        }
-        function setImportProject(k, v) { impCtx.op[k] = v; pintarImportProject(); }
-        function pintarImportProject() {
-            const { px, op } = impCtx, an = impCtx.an = analizarProject(px, op);
-            const nodos = treeRoots.flatMap(allNodes), lab = 'flex items-center gap-2 text-xs text-slate-300';
-            const fila = (n, t) => `<div class="flex justify-between"><span>${t}</span><span class="font-mono text-cyan-300" data-imp="${t}">${n}</span></div>`;
-            document.getElementById('imp-body').innerHTML = `
-                <div class="text-xs text-slate-400">${esc(px.titulo || 'Proyecto')} · ${px.tareas.length} tarea(s) en el fichero</div>
-                <fieldset class="flex flex-col gap-2 border border-slate-700 rounded p-3"><legend class="text-[11px] text-slate-500 px-1">Las tareas nuevas van</legend>
-                    <label class="${lab}"><input type="radio" name="imp-modo" ${op.modo === 'nodos' ? 'checked' : ''} onchange="setImportProject('modo','nodos')" class="accent-cyan-500"> a los nodos de sus tareas de resumen (se crean los que falten en la PBS)</label>
-                    <label class="${lab}"><input type="radio" name="imp-modo" ${op.modo === 'nodo' ? 'checked' : ''} onchange="setImportProject('modo','nodo')" class="accent-cyan-500"> todas al nodo
-                        <select onchange="setImportProject('nodo',this.value)" aria-label="Nodo de destino" class="${INP} text-xs">${nodos.map(n => `<option value="${esc(n.id)}" ${n.id === op.nodo ? 'selected' : ''}>${esc(n.name)}</option>`).join('')}</select></label>
-                    <div class="text-[11px] text-slate-500">${op.modo === 'nodos' ? 'Sin tarea de resumen van al nodo elegido.' : 'Las que ya existían (exportadas desde aquí) se quedan en su nodo.'}</div>
-                </fieldset>
-                <div class="flex flex-col gap-1 text-xs text-slate-300">${fila(an.actualizar, 'Actividades que se actualizan')}${fila(an.crear, 'Actividades nuevas')}${fila(an.nodosNuevos.length, 'Nodos nuevos en la PBS')}${fila(an.fest.length, 'Días nuevos del calendario laboral')}</div>
-                ${an.nodosNuevos.length ? `<div class="text-[11px] text-slate-400">Nodos: ${an.nodosNuevos.map(n => esc(n.name) + ` <span class="text-slate-500">(${n.type})</span>`).join(', ')}</div>` : ''}
-                ${an.avisos.length ? `<div class="text-[11px] text-amber-300 flex flex-col gap-0.5 max-h-40 overflow-y-auto" id="imp-avisos">${an.avisos.map(a => `<div>⚠ ${esc(a)}</div>`).join('')}</div>` : ''}`;
-            document.getElementById('imp-ok').disabled = !an.ops.length && !an.fest.length;
-        }
-        function closeImportProject() { document.getElementById('imp-modal').classList.add('hidden'); impCtx = null; }
-        function applyImportProject() { const an = impCtx && impCtx.an; closeImportProject(); if (an) aplicarProject(an); }

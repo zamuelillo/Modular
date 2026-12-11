@@ -89,6 +89,7 @@
         // ---------- aplicar
         function wizApply() {
             const w = W(), create = w.mode === 'create', csv = create ? wizCsv() : w.csv;
+            if (w.target !== 'new' && !puedeBloque(null)) return negarBloque();   // sustituir la PBS actual es un cambio en bloque
             const L = lintCsv(csv); if (L.errors.length) { toast('Hay errores: revisa la vista previa.'); return; }
             const go = () => {
                 let d;
@@ -162,7 +163,7 @@
                 steps.innerHTML = '';
                 body.innerHTML = `<div class="max-w-2xl mx-auto space-y-4"><p class="text-sm text-slate-300">Elige cómo quieres introducir los datos. Puedes cerrar el asistente en cualquier momento: el borrador se guarda y lo retomas después.</p>
                     <button onclick="openWizard('create')" class="w-full text-left bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg p-4"><div class="font-bold text-cyan-400">✚ Crear desde cero</div><div class="text-xs text-slate-400 mt-1">Paso a paso: dashboard, equipo y organización, árbol PBS, tareas, hitos y revisión con validación de datos.</div></button>
-                    <button onclick="openWizard('import')" class="w-full text-left bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg p-4"><div class="font-bold text-cyan-400">⇪ Importar un CSV guiado</div><div class="text-xs text-slate-400 mt-1">Pega o abre un CSV, revisa todos los errores con su número de línea y la vista previa del árbol antes de importarlo.</div></button></div>`;
+                    <button onclick="closeWizard();openImport()" class="w-full text-left bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg p-4"><div class="font-bold text-cyan-400">⇪ Importar</div><div class="text-xs text-slate-400 mt-1">CSV de la PBS, CSV de planificación o XML de Microsoft Project: eliges el alcance y revisas lo nuevo, lo que cambia y lo que se borra antes de aplicarlo.</div></button></div>`;
                 foot.innerHTML = `<span class="flex-1"></span><button onclick="closeWizard()" class="${WB} border-slate-600 text-slate-300">Cerrar</button>`;
                 return;
             }

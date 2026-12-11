@@ -98,6 +98,12 @@
             renderHome(); if (!document.getElementById('panel-data').classList.contains('hidden')) renderData();
         };
         // Valida e instala una copia completa (se guarda antes una copia de seguridad de lo actual)
+        // Revisión antes de sustituir los datos por una copia: nodos y tareas de la PBS ahora → en la copia
+        function resumenCopia(o) {
+            const db = o && o.db && o.db.list ? o.db : (o && o.list ? o : null), d = db && Array.isArray(db.list) ? (db.list.find(x => x && x.id === DB.current) || db.list[0]) : null;
+            const cuenta = csv => { const ls = String(csv || '').split('\n').slice(1).filter(l => l.trim()), t = ls.filter(l => /^[^;]*;[^;]*;\s*(task|tarea)\s*;/i.test(l)).length; return `${ls.length - t} nodo(s) y ${t} tarea(s)`; };
+            return d ? ` PBS: ${cuenta(document.getElementById('csv-input').value)} ahora → ${cuenta(d.csv)} en la copia.` : '';
+        }
         function applyImport(o) {
             if (!puedeBloque(null)) return negarBloque();
             const db = o && o.db && o.db.list ? o.db : (o && o.list ? o : null);
@@ -125,7 +131,7 @@
                 let o = null;
                 try { o = JSON.parse(String(r.result)); } catch (e) { }
                 if (!o) { toast('El archivo no es JSON válido.'); return; }
-                uiConfirm('Se reemplazarán TODOS los datos actuales por los del archivo (antes se guarda una copia automática). ¿Continuar?', () => applyImport(o));
+                uiConfirm('Se reemplazarán TODOS los datos actuales por los del archivo (antes se guarda una copia automática).' + resumenCopia(o) + ' ¿Continuar?', () => applyImport(o));
             };
             r.readAsText(f);
             inp.value = '';
@@ -135,7 +141,7 @@
             let o = null;
             try { o = JSON.parse((document.getElementById('imp-text').value || '').trim()); } catch (e) { }
             if (!o) { toast('El texto no es una copia válida (debe empezar por { y ser JSON completo).'); return; }
-            uiConfirm('Se reemplazarán TODOS los datos actuales por los del texto (antes se guarda una copia automática). ¿Continuar?', () => applyImport(o));
+            uiConfirm('Se reemplazarán TODOS los datos actuales por los del texto (antes se guarda una copia automática).' + resumenCopia(o) + ' ¿Continuar?', () => applyImport(o));
         }
         async function linkFile() {
             if (!window.showSaveFilePicker) { toast('Este navegador no permite vincular archivos (usa Chrome o Edge). Puedes exportar copias a mano.'); return; }
@@ -167,7 +173,8 @@
             try {
                 const b = await idbGet('backups', +at);
                 if (!b) return;
-                uiConfirm(`¿Restaurar la copia del ${new Date(b.at).toLocaleString('es-ES')}? Antes se guardará una copia de lo actual.`, () => applyImport({ db: JSON.parse(b.data) }));
+                const db = JSON.parse(b.data);
+                uiConfirm(`¿Restaurar la copia del ${new Date(b.at).toLocaleString('es-ES')}?${resumenCopia({ db })} Antes se guardará una copia de lo actual.`, () => applyImport({ db }));
             } catch (e) { toast('No se pudo leer la copia.'); }
         }
         async function renderData() {
@@ -178,7 +185,7 @@
             try { backups = Store.idb ? (await idbAll('backups')).sort((a, b) => b.at - a.at) : []; } catch (e) { }
             const row = (l, v, c = 'text-white') => `<div class="flex justify-between gap-3 text-xs border-t border-slate-800 py-1"><span class="text-slate-500">${l}</span><span class="${c} text-right">${v}</span></div>`;
             const fs = { none: ['Sin vincular', 'text-amber-400'], ok: ['Vinculado · guardado automático', 'text-green-400'], 'needs-permission': ['Vinculado · requiere reconectar', 'text-amber-400'], error: ['Error: ' + Store.fileErr, 'text-red-400'] }[Store.fileState];
-            const bt = (c) => `px-3 py-2 rounded border ${c} hover:bg-slate-700 text-xs font-bold`;
+            const bt = (c) => `px-3 py-2 rounded border ${c} hover:bg-slate-700 text-xs font-bold`, bloque = puedeBloque(null);   // importar y restaurar copias: cambio en bloque de toda la PBS
             el.innerHTML = `
                 <div class="bg-slate-900 border border-slate-700 rounded p-3">
                     ${row('Almacenamiento', Store.engine, Store.engine === 'IndexedDB' ? 'text-green-400' : 'text-amber-400')}
@@ -196,17 +203,18 @@
                 </div>`}
                 <div class="flex flex-wrap gap-2 border-t border-slate-700 pt-3">
                     <button onclick="exportBackup()" class="${bt('border-slate-600 text-slate-200')}">EXPORTAR COPIA (.json)</button>
-                    <label class="${bt('border-slate-600 text-slate-200')} cursor-pointer">IMPORTAR COPIA<input type="file" accept=".json,.txt" class="hidden" onchange="importBackup(this)"></label>
+                    ${bloque ? `<label class="${bt('border-slate-600 text-slate-200')} cursor-pointer">IMPORTAR COPIA<input type="file" accept=".json,.txt" class="hidden" onchange="importBackup(this)"></label>` : ''}
                     <button onclick="showText('Copia de seguridad (cópiala en un archivo .pbs.json)', Store.exportText(), 'pbs-portfolio-' + today() + '.pbs.json')" class="${bt('border-slate-600 text-slate-200')}">VER COMO TEXTO</button>
                     <button onclick="backupNow()" class="${bt('border-slate-600 text-slate-200')}">CREAR COPIA AUTOMÁTICA AHORA</button>
                 </div>
-                <div class="border-t border-slate-700 pt-3 flex flex-col gap-2">
+                ${bloque ? `<div class="border-t border-slate-700 pt-3 flex flex-col gap-2">
                     <div class="text-xs text-slate-400">Pasar datos de otro navegador o del visor: en el origen pulsa «Ver como texto», copia todo y pégalo aquí.</div>
                     <textarea id="imp-text" class="w-full h-24 bg-slate-950 border border-slate-700 p-3 text-slate-300 text-xs rounded focus:outline-none focus:border-cyan-500 resize-none font-mono" spellcheck="false" placeholder='{"app":"pbs-dashboard",...}'></textarea>
                     <div><button onclick="pasteImport()" class="${bt('border-cyan-600 text-cyan-300')}">IMPORTAR TEXTO PEGADO</button></div>
-                </div>
+                </div>` : ''}
                 <div class="border-t border-slate-700 pt-3"><div class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Copias automáticas (${backups.length}/${BACKUP_KEEP})</div>
-                    <div class="space-y-1">${backups.map(b => `<div class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded p-2 text-xs"><span class="flex-1 text-slate-200">${dt(b.at)}</span><span class="text-slate-500">${Math.round(b.size / 1024)} KB</span><button onclick="restoreBackup(${b.at})" class="px-2 py-0.5 rounded border border-cyan-600 text-cyan-300 hover:bg-slate-700 text-[10px] font-bold">RESTAURAR</button></div>`).join('') || '<div class="text-xs italic text-slate-500">Todavía no hay copias. Se crean solas cada 30 min de uso (se guardan las últimas ' + BACKUP_KEEP + ').</div>'}</div></div>`;
+                    <div class="space-y-1">${backups.map(b => `<div class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded p-2 text-xs"><span class="flex-1 text-slate-200">${dt(b.at)}</span><span class="text-slate-500">${Math.round(b.size / 1024)} KB</span>${bloque ? `<button onclick="restoreBackup(${b.at})" class="px-2 py-0.5 rounded border border-cyan-600 text-cyan-300 hover:bg-slate-700 text-[10px] font-bold">RESTAURAR</button>` : ''}</div>`).join('') || '<div class="text-xs italic text-slate-500">Todavía no hay copias. Se crean solas cada 30 min de uso (se guardan las últimas ' + BACKUP_KEEP + ').</div>'}</div></div>
+                <div class="border-t border-slate-700 pt-3"><div class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Registro de importaciones</div>${registroImportHTML()}</div>`;
         }
         // Aviso en el dashboard cuando los datos solo viven en el navegador
         function dataBanner() {

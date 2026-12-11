@@ -22,3 +22,15 @@ export async function openApp(opts = {}) {
 }
 // Carga un CSV como lo haría la carga de datos (devuelve true/false)
 export const loadCsv = (page, csv, manual = true) => page.evaluate(([c, m]) => { document.getElementById('csv-input').value = c; return processData(m); }, [csv, manual]);
+// Importa un CSV pegado por el asistente de importación (Configuración › IMPORTAR… › pegar › Siguiente › Revisión).
+// aplicar = false se queda en la revisión. Devuelve si se ha aplicado.
+export async function importarUI(page, csv, aplicar = true) {
+  await page.evaluate(() => { toggleModal(true); showTab('base'); });
+  await page.click('[data-importar]');
+  await page.fill('#asi-texto', csv);
+  await page.click('#asi-body button:has-text("USAR EL TEXTO PEGADO")');
+  await page.click('#asi-pie button:has-text("SIGUIENTE")');
+  if (!aplicar || await page.locator('#asi-ok').isDisabled()) return false;
+  await page.click('#asi-ok');
+  return true;
+}

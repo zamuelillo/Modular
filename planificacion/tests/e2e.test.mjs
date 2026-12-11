@@ -1,7 +1,7 @@
 // Tests de extremo a extremo: la app como la usa una persona (clics, teclado, recargas)
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { openApp, loadCsv, fx, closeBrowser } from './helpers.mjs';
+import { openApp, loadCsv, fx, closeBrowser, importarUI } from './helpers.mjs';
 
 after(closeBrowser);
 const noErrors = page => assert.deepEqual(page.errors, [], 'errores de JavaScript');
@@ -15,10 +15,7 @@ test('arranque limpio con los datos de ejemplo', async () => {
 
 test('cargar un CSV desde la ventana de datos y verlo en el Gantt', async () => {
   const { page, close } = await openApp();
-  await page.evaluate(() => toggleModal(true));
-  await page.fill('#csv-input', fx('mini.csv'));
-  await page.click('button[onclick="importCsv()"]');
-  if (await page.locator('button[onclick="importCsv(true)"]').count()) await page.click('button[onclick="importCsv(true)"]');
+  await importarUI(page, fx('mini.csv'));
   await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => Object.keys(globalNodes).length), 5);
   await page.click('button[onclick="openPlan()"]');
@@ -31,12 +28,8 @@ test('cargar un CSV desde la ventana de datos y verlo en el Gantt', async () => 
 
 test('un CSV no válido muestra el error y conserva los datos anteriores', async () => {
   const { page, close } = await openApp();
-  await page.evaluate(() => toggleModal(true));
-  await page.fill('#csv-input', fx('err-duplicado.csv'));
-  await page.click('button[onclick="importCsv()"]');
-  if (await page.locator('button[onclick="importCsv(true)"]').count()) await page.click('button[onclick="importCsv(true)"]');
-  await page.waitForTimeout(200);
-  assert.match(await page.textContent('#csv-err'), /ID «.+» repetido/);
+  assert.equal(await importarUI(page, fx('err-duplicado.csv')), false, 'con errores no se puede aplicar');
+  assert.match(await page.textContent('#asi-body [data-asi-errores]'), /ID «.+» repetido/);
   assert.equal(await page.evaluate(() => Object.keys(globalNodes).length), 34);
   await close();
 });

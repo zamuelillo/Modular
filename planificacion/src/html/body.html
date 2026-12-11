@@ -52,46 +52,43 @@
             </div>
             <div class="text-[10px] text-slate-500 -mt-2">La configuración (cabecera, equipo y datos) es propia de cada dashboard.</div>
             <div class="flex flex-wrap gap-2">
-                <button id="tab-base" onclick="showTab('base')" class="px-4 py-2 rounded text-xs font-bold border bg-cyan-600 text-white border-cyan-400">IMPORTAR DATOS</button>
+                <button id="tab-base" onclick="showTab('base')" class="px-4 py-2 rounded text-xs font-bold border bg-cyan-600 text-white border-cyan-400">DATOS DE LA PBS</button>
                 <button id="tab-team" onclick="showTab('team')" class="px-4 py-2 rounded text-xs font-bold border bg-slate-800 text-slate-300 border-slate-600">EQUIPO</button>
                 <button id="tab-frame" onclick="showTab('frame')" class="px-4 py-2 rounded text-xs font-bold border bg-slate-800 text-slate-300 border-slate-600">CABECERA</button>
-                <button id="tab-prov" onclick="showTab('prov')" class="px-4 py-2 rounded text-xs font-bold border bg-slate-800 text-slate-300 border-slate-600">PROVEEDORES</button>
+                <button id="tab-prov" onclick="showTab('prov')" class="vx-hide px-4 py-2 rounded text-xs font-bold border bg-slate-800 text-slate-300 border-slate-600">PROVEEDORES</button>
                 <button id="tab-data" onclick="showTab('data')" class="px-4 py-2 rounded text-xs font-bold border bg-slate-800 text-slate-300 border-slate-600">DATOS</button>
                 <button id="tab-dash" onclick="showTab('dash')" class="px-4 py-2 rounded text-xs font-bold border bg-slate-800 text-slate-300 border-slate-600">DASHBOARDS</button>
             </div>
 
             <div id="panel-base" class="flex flex-col gap-4">
                 <div class="text-xs text-slate-400 space-y-1">
-                    <p>Primera línea: cabecera. Las columnas se reconocen <b>por su nombre</b>, en cualquier orden y en inglés o español: <span class="text-cyan-400">ID;Parent_ID;Type;Name</span> y, opcionales, <span class="text-cyan-400">TRL;Status;Progress;Milestones;Family;Owner;Team;Start;Due;Weight;Description;Predecessors</span> (o <span class="text-cyan-400">Nombre, Padre, Tipo, Responsable, Inicio, Fin, Avance, Peso, Descripción, Predecesoras…</span>). <span class="text-cyan-400">Weight</span> en una fila de nodo es su peso en el avance del padre (vacío: 1). Las columnas económicas de versiones anteriores (<span class="text-cyan-400">Budget</span>, <span class="text-cyan-400">Spent</span>, <span class="text-cyan-400">RDI</span>) no se usan, pero se conservan. <b>Separador: punto y coma (;)</b> (también coma o tabulador); los textos con «;» van entre comillas, como en Excel.</p>
-                    <p><b>Tareas:</b> una fila por tarea con <span class="text-cyan-400">Type = Task</span> y el ID del nodo en <span class="text-cyan-400">Parent_ID</span>; su ID es estable. Fechas <span class="text-cyan-400">AAAA-MM-DD</span> o <span class="text-cyan-400">DD/MM/AAAA</span>; números como <span class="text-cyan-400">12.500</span> o <span class="text-cyan-400">0,3</span>; el avance se redondea a 0/25/50/75/100. <span class="text-cyan-400">Predecessors</span>: tareas de las que depende, separadas por <span class="text-cyan-400">|</span> (con desfase: <span class="text-cyan-400">T1:2</span>). Team separa personas con <span class="text-cyan-400">|</span>; hito: <span class="text-cyan-400">Título:AAAA-MM-DD</span>.</p>
-                    <p>«Importar datos» revisa el CSV antes de cargarlo: los errores (con su línea) impiden cargar; los avisos se confirman.</p>
-                    <p>Los cambios hechos en el panel se guardan solos aquí. Progress se recalcula a partir de las tareas y los subniveles.</p>
+                    <p>Este es el CSV de la PBS tal como está ahora (nodos y tareas). Para traer datos usa <b>IMPORTAR…</b>: reconoce el CSV de la PBS, el CSV de planificación y el XML de Microsoft Project, te deja elegir el alcance (toda la PBS o un nodo y su rama) y enseña lo nuevo, lo que cambia y lo que se borra antes de aplicarlo.</p>
+                    <p>Columnas por nombre, en cualquier orden, en inglés o español: <span class="text-cyan-400">ID;Parent_ID;Type;Name</span> y, opcionales, <span class="text-cyan-400">TRL;Status;Progress;Milestones;Family;Owner;Team;Start;Due;Weight;Description;Predecessors;Active</span>. Tareas: <span class="text-cyan-400">Type = Task</span> con su nodo en Parent_ID.</p>
+                    <p id="base-bloque" class="hidden text-amber-300">Los cambios en bloque de toda la PBS (cargar ejemplo, vaciar) son del Administrador de Planificación; el responsable de un nodo importa en su rama.</p>
                 </div>
-                <textarea id="csv-input" class="w-full h-72 bg-slate-950 border border-slate-700 p-4 text-slate-300 text-xs rounded focus:outline-none focus:border-cyan-500 resize-none font-mono" spellcheck="false" placeholder="Pega aquí los datos CSV (separados por ;)..."></textarea>
+                <textarea id="csv-input" readonly class="w-full h-72 bg-slate-950 border border-slate-700 p-4 text-slate-300 text-xs rounded focus:outline-none focus:border-cyan-500 resize-none font-mono" spellcheck="false" placeholder="Sin datos: usa IMPORTAR… o «Cargar ejemplo»."></textarea>
                 <div id="csv-err" class="text-xs text-red-400 mt-1 min-h-[1rem] max-h-56 overflow-y-auto"></div>
                 <div class="flex flex-wrap justify-between items-center gap-3">
                     <div class="flex flex-wrap items-center gap-4">
-                        <label class="text-cyan-400 hover:text-cyan-300 text-xs underline cursor-pointer">Abrir archivo CSV<input type="file" accept=".csv,.txt" class="hidden" onchange="readFileInto(this,'csv-input')"></label>
-                        <button onclick="loadSample()" class="text-cyan-400 hover:text-cyan-300 text-xs underline">Cargar ejemplo</button>
-                        <button onclick="toggleModal(false);openWizard('import')" class="text-cyan-400 hover:text-cyan-300 text-xs underline">Importación guiada</button>
                         <button onclick="saveFile('pbs-' + today() + '.csv', document.getElementById('csv-input').value)" class="text-cyan-400 hover:text-cyan-300 text-xs underline">Descargar CSV</button>
-                        <button onclick="clearMemory()" class="text-red-400 hover:text-red-300 text-xs underline">Vaciar datos</button>
+                        <button id="base-ejemplo" onclick="loadSample()" class="text-cyan-400 hover:text-cyan-300 text-xs underline">Cargar ejemplo</button>
+                        <button id="base-vaciar" onclick="clearMemory()" class="text-red-400 hover:text-red-300 text-xs underline">Vaciar datos</button>
                     </div>
                     <div class="flex gap-3">
-                        <button onclick="toggleModal(false)" class="px-6 py-2 rounded text-slate-300 hover:bg-slate-700 transition-colors text-xs font-bold">CANCELAR</button>
-                        <button onclick="importCsv()" class="bg-cyan-600 hover:bg-cyan-500 px-6 py-2 rounded text-white text-xs font-bold transition-colors shadow-lg shadow-cyan-900/50">[+] IMPORTAR DATOS</button>
+                        <button onclick="toggleModal(false)" class="px-6 py-2 rounded text-slate-300 hover:bg-slate-700 transition-colors text-xs font-bold">CERRAR</button>
+                        <button onclick="toggleModal(false);openImport()" data-importar class="bg-cyan-600 hover:bg-cyan-500 px-6 py-2 rounded text-white text-xs font-bold transition-colors shadow-lg shadow-cyan-900/50">IMPORTAR…</button>
                     </div>
                 </div>
             </div>
 
             <div id="panel-team" class="hidden flex flex-col gap-3">
                 <div id="team-body" class="space-y-2"></div>
-                <div class="flex flex-wrap gap-2 border-t border-slate-700 pt-3">
+                <div class="vx-hide flex flex-wrap gap-2 border-t border-slate-700 pt-3">
                     <input id="tm-name" placeholder="Nombre" onkeydown="if(event.key==='Enter')addMember()" class="flex-1 min-w-[120px] bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-cyan-500">
                     <input id="tm-role" placeholder="Rol" onkeydown="if(event.key==='Enter')addMember()" class="flex-1 min-w-[120px] bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-cyan-500">
                     <button onclick="addMember()" class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold px-3 rounded">AÑADIR</button>
                 </div>
-                <div class="border-t border-slate-700 pt-3 flex flex-col gap-2">
+                <div class="vx-hide border-t border-slate-700 pt-3 flex flex-col gap-2">
                     <div class="text-xs text-slate-400">Importar equipo desde CSV (<span class="text-cyan-400">Name;Role</span>, separado por «;», una persona por línea):</div>
                     <textarea id="team-csv" class="w-full h-32 bg-slate-950 border border-slate-700 p-3 text-slate-300 text-xs rounded focus:outline-none focus:border-cyan-500 resize-none font-mono" spellcheck="false" placeholder="Name,Role&#10;Ana Pérez,Ing. de Sistemas"></textarea>
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -228,34 +225,6 @@
     <div id="ms-bubble" class="hidden fixed z-[60] w-64 bg-slate-100 text-slate-900 border-2 border-slate-900 rounded-2xl p-3 shadow-xl"></div>
 
     <!-- GENERAR / IMPORTAR PLANIFICACIÓN DE UN NODO -->
-    <div id="gen-modal" class="hidden fixed inset-0 bg-slate-950/90 flex items-center justify-center z-50 backdrop-blur-sm p-3">
-        <div class="bg-slate-800 border border-slate-600 rounded-lg shadow-2xl w-full max-w-xl p-5 flex flex-col gap-3 max-h-full overflow-y-auto">
-            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
-                <h3 class="text-base font-bold text-cyan-400">Generar / importar planificación</h3>
-                <button onclick="closeGen()" class="text-slate-400 hover:text-white font-bold text-xl">✕</button>
-            </div>
-            <label class="text-xs text-slate-400 flex flex-col gap-1">Nodo<select id="gn-node" class="w-full bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-2 text-sm focus:outline-none focus:border-cyan-500"></select></label>
-            <div class="grid grid-cols-2 gap-2">
-                <label class="text-xs text-slate-400 flex flex-col gap-1">Origen<select id="gn-src" onchange="genSrcChange()" class="w-full bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-2 text-sm focus:outline-none focus:border-cyan-500"><option value="tasks">Tareas de la PBS</option><option value="csv">CSV</option></select></label>
-                <label class="text-xs text-slate-400 flex flex-col gap-1">Si ya hay planificación<select id="gn-mode" class="w-full bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-2 text-sm focus:outline-none focus:border-cyan-500"><option value="add">Añadir</option><option value="replace">Reemplazar la de los nodos afectados</option></select></label>
-            </div>
-            <div id="gn-tasks" class="flex flex-col gap-2">
-                <label class="text-xs text-slate-400 flex items-center gap-2"><input id="gn-sub" type="checkbox" class="accent-cyan-500"> Incluir también los subniveles (cada nodo recibe sus propias actividades)</label>
-                <div class="text-[10px] text-slate-500">Cada tarea del nodo pasa a ser una actividad con las fechas del nodo (en días hábiles), su peso, su avance y su responsable; un nodo sin tareas es una sola actividad. Las dependencias las defines tú después.</div>
-            </div>
-            <div id="gn-csvbox" class="hidden flex flex-col gap-2">
-                <div class="text-[10px] text-slate-400">Columnas: <span class="text-cyan-400">ID;Name;Type;Start;Duration;Predecessors;Resources;Progress;Weight;Node</span> (separador «;»). Type = Task o Milestone; Duration en días hábiles; Predecessors = <span class="text-cyan-400">A1|A2:3</span> (retardo de 3 días hábiles); Resources = <span class="text-cyan-400">Ana:60|Luis</span>; Node opcional (por defecto, el nodo elegido).</div>
-                <textarea id="gn-csv" class="w-full h-36 bg-slate-950 border border-slate-700 p-3 text-slate-300 text-xs rounded font-mono resize-none focus:outline-none focus:border-cyan-500" spellcheck="false" placeholder="ID,Name,Type,Start,Duration,Predecessors,Resources,Progress,Weight&#10;A1,Diseño,Task,2027-01-11,15,,Ana Pérez:60,50,3&#10;A2,Fabricación,Task,,20,A1,Luis Gil,0,1&#10;H1,Revisión CDR,Milestone,,0,A2,,0,1"></textarea>
-                <label class="text-cyan-400 hover:text-cyan-300 text-xs underline cursor-pointer self-start">Abrir archivo CSV<input type="file" accept=".csv,.txt" class="hidden" onchange="readFileInto(this,'gn-csv')"></label>
-            </div>
-            <div id="gn-err" class="text-xs text-red-400"></div>
-            <div class="flex justify-end gap-2 border-t border-slate-700 pt-3">
-                <button onclick="closeGen()" class="px-4 py-2 rounded text-slate-300 hover:bg-slate-700 text-xs font-bold">CANCELAR</button>
-                <button onclick="runGen()" class="bg-cyan-600 hover:bg-cyan-500 px-4 py-2 rounded text-white text-xs font-bold">GENERAR</button>
-            </div>
-        </div>
-    </div>
-
     <!-- ACTIVIDAD / HITO -->
     <div id="act-modal" class="hidden fixed inset-0 bg-slate-950/90 flex items-center justify-center z-50 backdrop-blur-sm p-3">
         <div class="bg-slate-800 border border-slate-600 rounded-lg shadow-2xl w-full max-w-lg p-5 flex flex-col gap-3 max-h-full overflow-y-auto">
@@ -285,19 +254,6 @@
     </div>
 
     <!-- CALENDARIO LABORAL -->
-    <div id="imp-modal" class="hidden fixed inset-0 bg-slate-950/90 flex items-center justify-center z-50 backdrop-blur-sm p-3">
-        <div class="bg-slate-800 border border-slate-600 rounded-lg shadow-2xl w-full max-w-xl p-5 flex flex-col gap-3 max-h-full overflow-y-auto" role="dialog" aria-labelledby="imp-title">
-            <div class="flex justify-between items-center border-b border-slate-700 pb-3">
-                <h3 id="imp-title" class="text-base font-bold text-cyan-400">Importar de Microsoft Project <button type="button" onclick="openManual('planificacion')" title="Ayuda" class="ml-1 inline-flex items-center justify-center w-5 h-5 rounded-full border border-slate-600 text-slate-400 hover:text-cyan-300 text-[11px] align-middle">?</button></h3>
-                <button onclick="closeImportProject()" class="text-slate-400 hover:text-white font-bold text-xl" aria-label="Cerrar">✕</button>
-            </div>
-            <div id="imp-body" class="flex flex-col gap-3"></div>
-            <div class="flex justify-end gap-2">
-                <button onclick="closeImportProject()" class="px-4 py-2 rounded text-slate-300 hover:bg-slate-700 text-xs font-bold">CANCELAR</button>
-                <button id="imp-ok" onclick="applyImportProject()" class="bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 px-4 py-2 rounded text-white text-xs font-bold">APLICAR</button>
-            </div>
-        </div>
-    </div>
     <div id="cal-modal" class="hidden fixed inset-0 bg-slate-950/90 flex items-center justify-center z-50 backdrop-blur-sm p-3">
         <div class="bg-slate-800 border border-slate-600 rounded-lg shadow-2xl w-full max-w-xl p-5 flex flex-col gap-3 max-h-full overflow-y-auto">
             <div class="flex justify-between items-center border-b border-slate-700 pb-3">

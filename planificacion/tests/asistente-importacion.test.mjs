@@ -93,3 +93,15 @@ test('XML de Project con alcance de nodo: lo de otras ramas y el calendario no s
   assert.ok(r.ops.every(n => n === 'C1'), 'solo actividades de C1');
   assert.equal(await ev(() => Object.keys(globalNodes).length), nodos);
 });
+
+test('Gantt de un nodo: «Exportar ▾» con CSV, PDF y Project para todos; «Importar…» abre el asistente con el nodo', async () => {
+  await fresh();
+  await ev(() => { editMode = false; ganttOf = null; showNodePlan('C1'); }); await page.waitForTimeout(200);
+  const ops = await page.locator('details[data-exportar] button').allTextContents();
+  assert.deepEqual(ops.map(t => t.trim()), ['CSV de la planificación', 'PDF del Gantt', 'Microsoft Project (XML)']);
+  assert.equal(await page.locator('[data-importar-plan]').count(), 0, 'sin modo edición no se importa');
+  await ev(() => { editMode = true; showNodePlan('C1'); }); await page.waitForTimeout(200);
+  await ev(() => document.querySelector('[data-importar-plan]').click());
+  assert.equal(await ev(() => !document.getElementById('asi-modal').classList.contains('hidden') && asi.alcance), 'C1');
+  await ev(() => { closeImport(); editMode = false; });
+});
