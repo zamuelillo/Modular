@@ -5621,7 +5621,8 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                 const n = globalNodes[pid]; r.nodes[pid] = Object.assign({}, n, { tasks: ts, children: [], team: n.team.slice(), milestones: n.milestones.slice() }); normW(ts);
             });
             r.externas = {};
-            // columnas que no trae el fichero: se conserva lo que hay
+            // columnas que no trae el fichero: en una rama se conserva lo que hay (toda la PBS se carga tal cual, como siempre)
+            if (!S) { const ok = new Set(Object.keys(r.nodes)); return { ok, fuera: 0, rama }; }
             const cols = r.cols || new Set(), tareaDe = new Map(Object.values(globalNodes).flatMap(n => n.tasks.map(t => [t.id, t])));
             Object.values(r.nodes).forEach(n => {
                 const o = globalNodes[n.id];
@@ -5629,7 +5630,6 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                 n.tasks.forEach(t => { const x = tareaDe.get(t.id); if (x) Object.entries(ASI_TAREA).forEach(([c, ks]) => { if (!cols.has(c)) ks.forEach(k => { t[k] = x[k]; }); }); });
             });
             const fileNodes = Object.values(r.nodes);
-            if (!S) { fileNodes.forEach(n => ok.add(n.id)); return { ok, fuera: 0, rama }; }
             let cambio = true;
             while (cambio) {
                 cambio = false;
