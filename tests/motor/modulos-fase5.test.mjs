@@ -19,7 +19,7 @@ async function proyecto() {
 }
 
 test('cuatro módulos con roles estándar: el registro de la demo asigna los de Planificación y Calificación', async () => {
-  assert.deepEqual(MOD.ids(), ['requisitos', 'vv', 'planificacion', 'calificacion', 'roadmap', 'costes']);
+  assert.deepEqual(MOD.ids(), ['requisitos', 'vv', 'planificacion', 'calificacion', 'roadmap', 'costes', 'cuadro']);
   const io = await proyecto(), R = await PR.leerRegistro(io, P);
   assert.deepEqual(PR.rolesEn(R, eva.cuenta, 'planificacion'), ['admin', 'resp']); assert.deepEqual(PR.rolesEn(R, luis.cuenta, 'planificacion'), ['tec']);
   assert.deepEqual(PR.rolesEn(R, castillo.cuenta, 'planificacion'), ['rev']); assert.deepEqual(PR.rolesEn(R, ferrer.cuenta, 'calificacion'), ['rev']);
@@ -62,4 +62,12 @@ test('nodos() devuelve el TRL de la PBS', () => {
   const ns = PLAN.nodos(pbs);
   assert.equal(ns[0].trl, 5); assert.equal(ns[1].trl, null); assert.equal(ns[2].trl, null);
   assert.equal(ns[0].fin, '2027-03-31');
+});
+
+test('Cuadro de mando: el rol estándar Revisor se llama Dirección, con su ayuda', () => {
+  const c = MOD.catalogo(null, 'cuadro');
+  assert.deepEqual(c.map(r => [r.id, r.nombre]), [['admin', 'Administrador'], ['rev', 'Dirección']]);
+  assert.match(c[1].desc, /indicadores/);
+  assert.deepEqual(MOD.rolesFijos('cuadro'), { admin: 'Administrador', rev: 'Dirección' });
+  assert.equal(MOD.catalogo(null, 'vv').find(r => r.estandar === 'rev').nombre, 'Revisor', 'los demás no cambian');
 });

@@ -45,3 +45,13 @@ test('resumen: apunta la versión del resumen de Planificación que usó (fuente
   assert.deepEqual(resumenCostes(e, t, { cifrado: true }, { fuentePlan: 'X' }).fuentes, { planificacion: 'X' });
   assert.deepEqual(resumenCostes(e, t, {}).fuentes, { planificacion: null });
 });
+
+test('resumen: con los indicadores calculados publica solo sus totales (para el Cuadro de mando)', () => {
+  const e = construirEdt(RES), t = bac(e, PART, TAR);
+  const ind = { corte: '2027-01-06', bac: 770, pv: 462, ev: 385, ac: 500, cpi: 0.77, spi: 0.833, eac: 1000, vac: -230, es: { spit: 0.8, finPrevisto: '2027-01-11' },
+    comprometido: 0, atadoSobreEac: false, lineaBase: { id: 'LB1', nombre: 'Línea base 1' }, porNodo: new Map([['P1', { cpi: 0.77 }]]), curva: [{ fecha: '2027-01-04', pv: 154 }] };
+  const r = resumenCostes(e, t, {}, { indicadores: ind });
+  assert.deepEqual(r.indicadores, { corte: '2027-01-06', pv: 462, ev: 385, ac: 500, cpi: 0.77, spi: 0.833, eac: 1000, vac: -230, spit: 0.8, finPrevisto: '2027-01-11',
+    comprometido: 0, atadoSobreEac: false, lineaBase: 'Línea base 1' });
+  assert.equal(resumenCostes(e, t, { cifrado: true }, { indicadores: ind }).indicadores, null, 'reservado: sin indicadores');
+});

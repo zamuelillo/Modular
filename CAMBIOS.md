@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Cuadro de mando (nuevo) | Módulo 8, traído de la línea 3.0: una página para Dirección con los indicadores y alertas de Requisitos, V&V, Planificación, Calificación, Roadmap y Costes, cada alerta con enlace a su objeto, filtro por módulo, actualización cada 30 s e «Imprimir / PDF». Solo lee lo que publica cada módulo. Roles: Administrador y **Dirección** (el Revisor de este módulo, con nombre propio), y «solo lectura». Manual propio y sección en el manual general |
+| Cuadro de mando: Costes | El bloque de Costes muestra presupuesto (BAC), CPI, rendimiento de plazo (SPI(t) o SPI y fin previsto) y EAC con su margen; alertas de CPI o SPI bajo 1, gasto más compromiso por encima del EAC, presupuesto incompleto o huérfano y resumen calculado con una planificación anterior. Con Costes cifrado sale «Reservado»; sin rol en Costes se ven las cifras sin enlace al módulo |
+| Costes: resumen para Dirección | El resumen público (`costes/resumen.json`) incluye ahora los indicadores del proyecto a la fecha de corte (PV, EV, AC, CPI, SPI, SPI(t), fin previsto, EAC, VAC, comprometido y línea base), solo totales |
+| Motor: nombre propio de un rol | Un módulo puede dar nombre propio a un rol estándar (`nombresRoles` en el manifiesto; el Cuadro de mando llama «Dirección» a su Revisor) |
+
 ## 2.0.33 · 12 de diciembre de 2026
 
 | Tema | Cambio |

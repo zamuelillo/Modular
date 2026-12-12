@@ -4,7 +4,7 @@ Versión 2.0 · actualizado el 12 de diciembre de 2026 · [versión editable en 
 
 ## 1. Introducción
 
-Vértice 2.0 es una plataforma de ingeniería para prototipos de sistemas aéreos no tripulados. Se compone de un **motor común** y **seis módulos** que trabajan sobre la misma carpeta de proyecto.
+Vértice 2.0 es una plataforma de ingeniería para prototipos de sistemas aéreos no tripulados. Se compone de un **motor común** y **siete módulos** que trabajan sobre la misma carpeta de proyecto.
 
 | Tecla | Módulo | Para qué sirve |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ Vértice 2.0 es una plataforma de ingeniería para prototipos de sistemas aéreo
 | 4 | **Calificación** | Construir la base de calificación: normas aplicables a cada elemento, métodos de cumplimiento, matriz y baselines, con un copiloto de IA local |
 | 5 | **Roadmap** | La estrategia de la cartera: familias de producto, nodos tecnológicos compartidos, decisiones con punto de no retorno, capacidades e IOC |
 | 7 | **Costes** | Tasas, presupuesto por actividad ligado a la EDT de Planificación, costes reales, subcontratos comprometidos y cuadro de control (solo su Administrador y su Responsable) |
+| 8 | **Cuadro de mando** | Para Dirección: indicadores y alertas de todos los módulos del proyecto en una página, con enlace a cada objeto; solo lectura e imprimible |
 
 Roadmap está adaptado de SinerMap y no lleva costes (sección 9 bis); Costes es el único módulo sin solo lectura (sección 9 ter).
 
@@ -137,7 +138,7 @@ Arriba aparece el proyecto activo (código, nombre y carpeta). Debajo, sus accio
 
 Debajo aparece un módulo por línea, solo los que puedes ver: icono, tecla, nombre, descripción, tus roles en ese módulo y los mensajes pendientes. Si no tienes acceso a un módulo, no aparece; si llegas a él por un enlace, vuelves aquí con el aviso «No tienes acceso a…».
 
-- Se entra con un clic o pulsando la tecla del módulo: **1** Requisitos, **2** V&V, **3** Planificación, **4** Calificación, **5** Roadmap, **7** Costes (la 6 está reservada).
+- Se entra con un clic o pulsando la tecla del módulo: **1** Requisitos, **2** V&V, **3** Planificación, **4** Calificación, **5** Roadmap, **7** Costes, **8** Cuadro de mando (la 6 está reservada).
 - Con **Entrar siempre con este perfil en este equipo** activado, Vértice abre directamente ese módulo la próxima vez. Para volver a elegir, usa **Cambiar perfil** en la cabecera.
 
 ### Ajustes del proyecto
@@ -161,7 +162,7 @@ Cada persona ocupa una línea: nombre y cuenta, la insignia de superusuario si l
 - **Historial de cambios**: quién dio de alta, cambió o retiró cada rol y cuándo. Cada cambio va encadenado por hash al anterior y la cadena se comprueba cada vez que un módulo lee el registro.
 
 * **Solo lectura (sin rol)**: casilla por módulo. Sin rol ni esta casilla, la persona no ve el módulo. La concede el administrador de ese módulo.
-* **Exportar CSV** y **Cargar CSV…**: la lista de personas con sus roles en un fichero con las columnas `cuenta;nombre;superusuario;requisitos;vv;planificacion;calificacion;roadmap;costes;funciones_vv` (Costes no admite `lectura`). En cada módulo, los roles (Administrador, Responsable, Técnico, Revisor) y/o `lectura`, separados por `|`; vacío es sin acceso. **Revisar** muestra qué hará cada línea (alta, cambio, sin cambios o error) y **Aplicar** solo se activa sin errores. El modo **Sustituir**, solo para el superusuario, da de baja a quien no está en el fichero.
+* **Exportar CSV** y **Cargar CSV…**: la lista de personas con sus roles en un fichero con las columnas `cuenta;nombre;superusuario;requisitos;vv;planificacion;calificacion;roadmap;costes;cuadro;funciones_vv` (Costes no admite `lectura`). En cada módulo, los roles (Administrador, Responsable, Técnico, Revisor) y/o `lectura`, separados por `|`; vacío es sin acceso. **Revisar** muestra qué hará cada línea (alta, cambio, sin cambios o error) y **Aplicar** solo se activa sin errores. El modo **Sustituir**, solo para el superusuario, da de baja a quien no está en el fichero.
 
 Los cambios de usuarios y roles se guardan en el registro del proyecto y los aplican los cuatro módulos sin más pasos.
 
@@ -692,7 +693,7 @@ Costes lleva el dinero sin duplicar la planificación: un catálogo de tasas (CS
 - **Acceso**: solo el Administrador y el Responsable de Costes y el superusuario. No hay solo lectura.
 - **Presupuesto huérfano**: si una actividad desaparece de Planificación, su presupuesto se conserva aparte para reasignarlo o borrarlo.
 - **Cifrado opcional** del fichero de costes con una frase de paso, en Ajustes (si se olvida la frase, los datos no se recuperan).
-- **Resumen para Dirección** (`costes/resumen.json`): solo totales; con el fichero cifrado, «reservado» salvo que el Administrador lo permita.
+- **Resumen para Dirección** (`costes/resumen.json`): solo totales e indicadores del proyecto, que lee el Cuadro de mando; con el fichero cifrado, «reservado» salvo que el Administrador lo permita.
 - **Resumen** (vista inicial): cuadro de control de costes a una fecha de corte con la nomenclatura del PMBOK: BAC, valor planificado (PV), valor ganado (EV, por actividad), coste real (AC), SV, SPI, CV, CPI, TCPI, EAC, ETC y VAC, avance técnico (Planificación), planificado (PV / BAC) y económico (AC / BAC), porcentaje completado (EV / BAC), curva S, earned schedule (SPI(t), SV(t), TSPI(t), fin previsto, también de la ruta crítica de Planificación, y factor P de adherencia al plan) también por nodo de la EDT, EAC alternativos (según presupuesto y con coste y plazo), tabla por meses (VP y CR del mes y acumulados), reparto por producto y categoría, y cierres mensuales. Las horas del presupuesto se reparten en los días hábiles de la actividad con la tasa de cada día; los importes, según su perfil (uniforme, al inicio, al final o en una fecha).
 - **Línea base de coste** (en Presupuesto, la fijan el Administrador o el Responsable): se fija sobre una línea base de Planificación (mismo nombre, sus fechas y tramos) y congela el presupuesto (líneas, tasas y calendario); el cuadro mide contra ella y avisa de lo incoherente (presupuesto cambiado, alcance nuevo, actividades quitadas). Los días hábiles son los del calendario de Planificación.
 - **Incurridos**: costes reales a mano o desde un CSV (`Fecha;Actividad;Tipo;Categoría;Concepto;Tasa;Horas;Importe;Referencia;Pedido`, el pedido opcional); las horas se valoran con la tasa vigente el día del coste y volver a cargar una referencia la sustituye.
@@ -702,11 +703,23 @@ Costes lleva el dinero sin duplicar la planificación: un catálogo de tasas (CS
 
 Detalle en el [manual de Costes](manuales/costes.md).
 
+## 9 quater. Cuadro de mando
+
+Una página para Dirección con lo principal de cada módulo del proyecto. Solo lee lo que cada módulo publica: no cambia nada ni guarda datos propios.
+
+- **Acceso**: rol **Dirección** (el Revisor de este módulo) o **Administrador**, o «solo lectura».
+- **Indicadores**: un bloque por módulo con cuatro cifras y un color (verde: bien; azul: información; ámbar: atención; rojo: problema): Requisitos, V&V, Planificación, Calificación, Roadmap y Costes (de su resumen para Dirección: presupuesto, CPI, plazo y EAC). Un módulo sin datos en el proyecto no aparece.
+- **Alertas**: lista única de lo más grave a lo menos; cada una abre el objeto en su módulo. Se filtra por módulo.
+- **Actualizar e imprimir**: se actualiza solo cada 30 segundos y con **Actualizar**; **Imprimir / PDF** lo saca para una reunión.
+- **Costes**: con el fichero cifrado sale «Reservado» salvo que su Administrador lo permita; quien no tiene rol en Costes ve sus cifras sin enlace al módulo.
+
+Detalle en el [manual del Cuadro de mando](manuales/cuadro.md).
+
 ## 10. Relaciones entre módulos
 
 Los módulos no se leen los datos unos a otros: se relacionan mediante **trazas**, **mensajes** y **resúmenes públicos**, que guarda el motor. Así un requisito, el nodo de la PBS que lo implementa, la actividad que lo verifica y el requisito normativo que respalda quedan unidos y se navega de uno a otro.
 
-Cada módulo tiene además su propio manual, con su uso y su relación con los demás: [Requisitos](manuales/requisitos.md), [V&V](manuales/vv.md), [Planificación](manuales/planificacion.md), [Calificación](manuales/calificacion.md), [Roadmap](manuales/roadmap.md) y [Costes](manuales/costes.md).
+Cada módulo tiene además su propio manual, con su uso y su relación con los demás: [Requisitos](manuales/requisitos.md), [V&V](manuales/vv.md), [Planificación](manuales/planificacion.md), [Calificación](manuales/calificacion.md), [Roadmap](manuales/roadmap.md), [Costes](manuales/costes.md) y [Cuadro de mando](manuales/cuadro.md).
 
 Diagrama de cómo se relacionan los módulos desde el punto de vista del uso: [arquitectura-uso.html](arquitectura-uso.html) (ábrelo en el navegador).
 
@@ -857,6 +870,8 @@ Cada módulo tiene los mismos cuatro roles, que se asignan en la pantalla inicia
 | V&V | Configuración (niveles, parámetros, plantillas), funciones de ensayo y roles de V&V | Aprueba y decide: cierres, concesiones y conformidad | Actividades, campañas, ejecuciones y NC; atiende las peticiones de verificación | Revisión independiente de ejecuciones y NC |
 | Planificación | Calendario, parámetros y roles de Planificación | Aprueba la planificación; edita toda la PBS | Edita la PBS: productos, tareas, hitos, recursos, contrataciones y subcontratación | Revisa la planificación; no edita |
 | Calificación | Catálogo, reglas, estados, métodos y roles de Calificación | Aprueba la base y congela sus baselines | Propone y edita la base de cada elemento, métodos, justificaciones y evidencias | Revisa la base y sus justificaciones; no edita |
+
+**Cuadro de mando**: solo dos roles, el Administrador (configura el cuadro y asigna sus roles) y **Dirección** (consulta los indicadores y las alertas); nadie edita.
 
 **Roadmap**: el Administrador configura el escenario y asigna sus roles; el Responsable aprueba el escenario y las decisiones de ruta; el Técnico carga y edita familias, nodos, dependencias, decisiones, capacidades e incrementos; el Revisor revisa sin editar.
 

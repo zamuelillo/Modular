@@ -579,6 +579,72 @@ export const MODULOS = [
     ]
    }
   }
+ },
+ {
+  "formato": "vertice-modulo",
+  "version": 3,
+  "id": "cuadro",
+  "nombre": "Cuadro de mando",
+  "descripcion": "Indicadores y alertas de todos los módulos del proyecto, para dirección (solo lectura).",
+  "icono": "cubo",
+  "entrada": "index.html",
+  "tecla": "8",
+  "datos": "cuadro",
+  "tarjeta": {
+   "puntos": [
+    "Indicadores de Requisitos, V&V, Planificación, Calificación, Roadmap y Costes",
+    "Alertas con enlace directo a cada objeto",
+    "Solo lectura; se imprime en PDF"
+   ]
+  },
+  "roles": {
+   "admin": "admin",
+   "rev": "rev"
+  },
+  "ayudaRoles": {
+   "admin": "Configura el cuadro y asigna sus roles.",
+   "rev": "Dirección: consulta los indicadores y alertas de todos los módulos (solo lectura)."
+  },
+  "registro": {
+   "clave": "cmd",
+   "siempre": false
+  },
+  "exportaPaquete": false,
+  "mensajes": {},
+  "atienden": {},
+  "trazas": {
+   "prefijo": "cmd",
+   "objetos": {
+    "cuadro": "El cuadro de mando del proyecto, cmd:cuadro"
+   }
+  },
+  "resumen": null,
+  "marcadores": [],
+  "paquete": {
+   "incluir": [],
+   "excluir": [],
+   "documentos": []
+  },
+  "navegador": [],
+  "ganchos": "js/motor.js",
+  "publico": "js/publico.js",
+  "demo": {
+   "porCuenta": {
+    "DEMO\\ana": [
+     "admin"
+    ],
+    "DEMO\\eva": [
+     "rev"
+    ],
+    "DEMO\\mcastillo": [
+     "rev"
+    ]
+   }
+  },
+  "nombresRoles": {
+   "rev": "Dirección"
+  },
+  "soloLectura": true
  }
 ];
 export default MODULOS;

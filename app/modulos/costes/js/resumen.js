@@ -3,16 +3,19 @@
    cifras), salvo que el Administrador active en Ajustes «Publicar el resumen para Dirección aunque esté cifrado».
      { formato: 'vertice-costes-resumen', version: 1, moneda, cierre, estado: 'ok' | 'sin-actividades' | 'sin-resumen' | 'reservado',
        bac, incompleto, huerfano, nodos: [{ id, edt, nombre, tipo, bac, incompleto }], indicadores }
-   nodos: las raíces de la EDT y su primer nivel. indicadores: null en la fase 1; la fase 2 lo rellena con
-   { corte, pv, ev, ac, cpi, spi, eac, vac } y la 3 con el earned schedule, sin cambiar el resto.
+   nodos: las raíces de la EDT y su primer nivel. indicadores: los totales del proyecto a la fecha de corte
+   { corte, pv, ev, ac, cpi, spi, eac, vac, spit, finPrevisto, comprometido, atadoSobreEac, lineaBase } o null.
    Sin dependencias del DOM. */
 export const FORMATO_RESUMEN = 'vertice-costes-resumen';
 
-export function resumenCostes(edt, totales, ajustes = {}, { fuentePlan = null } = {}) {
+/* Solo los totales del proyecto de indicadores() (indicadores.js): nada por actividad, línea ni tarifa. */
+const totalesInd = i => !i ? null : { corte: i.corte, pv: i.pv, ev: i.ev, ac: i.ac ?? null, cpi: i.cpi ?? null, spi: i.spi ?? null, eac: i.eac ?? null, vac: i.vac ?? null,
+  spit: i.es?.spit ?? null, finPrevisto: i.es?.finPrevisto ?? null, comprometido: i.comprometido || 0, atadoSobreEac: !!i.atadoSobreEac, lineaBase: i.lineaBase?.nombre || null };
+export function resumenCostes(edt, totales, ajustes = {}, { fuentePlan = null, indicadores = null } = {}) {
   // fuentes: la versión del resumen de Planificación sobre la que se calculó (el motor avisa si Planificación publica otra después)
   const base = { formato: FORMATO_RESUMEN, version: 1, moneda: ajustes.moneda || 'EUR', cierre: ajustes.cierre || 'mensual', fuentes: { planificacion: fuentePlan || null } };
   if (ajustes.cifrado && !ajustes.resumenDireccion) return { ...base, estado: 'reservado', indicadores: null };
   const nodo = n => { const t = totales.porNodo.get(n.id) || { bac: 0, incompleto: false }; return { id: n.id, edt: n.edt, nombre: n.nombre, tipo: n.tipo, bac: t.bac, incompleto: t.incompleto }; };
   return { ...base, estado: edt.estado, bac: totales.total, incompleto: totales.incompleto, huerfano: totales.huerfano,
-    nodos: edt.raices.flatMap(n => [nodo(n), ...n.hijos.map(nodo)]), indicadores: null };
+    nodos: edt.raices.flatMap(n => [nodo(n), ...n.hijos.map(nodo)]), indicadores: totalesInd(indicadores) };
 }

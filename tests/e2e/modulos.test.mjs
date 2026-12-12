@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { arrancar, pagina, erroresReales } from './entorno.mjs';
 
 let E; before(async () => { E = await arrancar(); }); after(async () => { await E?.cerrar(); });
-const MODULOS = [[1, 'requisitos', 'Requisitos'], [2, 'vv', 'V&V'], [3, 'planificacion', 'Planificación'], [4, 'calificacion', 'Calificación'], [5, 'roadmap', 'Roadmap'], [7, 'costes', 'Costes']];
+const MODULOS = [[1, 'requisitos', 'Requisitos'], [2, 'vv', 'V&V'], [3, 'planificacion', 'Planificación'], [4, 'calificacion', 'Calificación'], [5, 'roadmap', 'Roadmap'], [7, 'costes', 'Costes'], [8, 'cuadro', 'Cuadro de mando']];
 
-test('pantalla inicial: los seis módulos con su tecla, y cada uno con la cabecera común sobre el proyecto activo', { timeout: 240000 }, async () => {
+test('pantalla inicial: los siete módulos con su tecla, y cada uno con la cabecera común sobre el proyecto activo', { timeout: 240000 }, async () => {
   const page = await pagina(E);
   await page.ir('inicio.html?elegir', 2500);
   const tarjetas = await page.$$eval('.perfil h2', e => e.map(x => x.textContent.trim()));

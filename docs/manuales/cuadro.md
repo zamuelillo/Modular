@@ -1,0 +1,47 @@
+# Manual del Cuadro de mando
+
+Vértice 2.0 · manual del módulo Cuadro de mando · [manual general](../manual-usuario.md) · [cómo se conectan los módulos](../arquitectura-uso.html)
+
+## Antes de empezar
+
+- **Acceso**: el módulo aparece si tienes el rol **Dirección** o **Administrador**, o «solo lectura». Los asigna el superusuario en la pantalla inicial › **Usuarios y roles**.
+- **Solo lectura**: el cuadro no cambia nada en los módulos ni guarda datos propios; lee lo que cada módulo publica en la carpeta del proyecto.
+
+## Para qué sirve
+
+Reúne en una página lo principal de cada módulo del proyecto y las alertas que necesitan atención, para seguimiento de dirección o para una reunión.
+
+## Indicadores
+
+Un bloque por módulo con cuatro cifras clave y un color (verde: bien; azul: información; ámbar: atención; rojo: problema):
+
+| Módulo | Indicadores |
+| --- | --- |
+| Requisitos | Requisitos y propuestos, aprobados o aceptados, en revisión y pendientes de revisar tras un cambio, SWaP actual por encima de lo asignado |
+| V&V | Requisitos verificados, actividades, ejecuciones que hay que re-verificar, fallos y no conformidades abiertas |
+| Planificación | Avance, nodos en riesgo o retrasados, fin en los próximos 30 días, vencidos |
+| Calificación | Base cerrada, pendientes, requisitos normativos sin método de cumplimiento, programas y su última baseline |
+| Roadmap | Familias, nodos tecnológicos, decisiones con punto de no retorno en 90 días, puntos de no retorno vencidos sin ruta |
+| Costes | Presupuesto (BAC), rendimiento de coste (CPI), rendimiento de plazo (SPI(t) o SPI, con el fin previsto) y estimación al final (EAC) con su margen o desviación |
+
+Un módulo que todavía no tiene datos en el proyecto no aparece. **Abrir …** lleva al módulo.
+
+**Costes** se ve a partir de su resumen para Dirección, que se publica al abrir Costes: solo totales, nunca tasas ni líneas. Si el fichero de Costes está cifrado, el bloque dice «Reservado» y no enseña cifras, salvo que su Administrador active en Ajustes «Publicar el resumen para Dirección». Quien no tiene rol en Costes ve las cifras, pero no el enlace al módulo («Sin acceso al módulo»). Las alertas de Costes avisan de CPI o SPI por debajo de 1, de lo gastado y comprometido por encima del EAC, de un presupuesto incompleto o huérfano y de un resumen calculado con una planificación anterior.
+
+## Alertas
+
+Lista única ordenada de lo más grave a lo menos (rojo, ámbar). Cada alerta abre el objeto en su módulo con un enlace directo. Se filtra por módulo.
+
+## Actualizar e imprimir
+
+El cuadro se actualiza solo cada 30 segundos y con **Actualizar**. **Imprimir / PDF** saca el cuadro sin la cabecera, para una reunión.
+
+## Roles en Cuadro de mando
+
+| Administrador | Dirección |
+| --- | --- |
+| Configura el cuadro y asigna sus roles | Consulta los indicadores y las alertas de todos los módulos (solo lectura) |
+
+## Relación con los demás módulos
+
+El Cuadro de mando solo **lee**: los resúmenes que publican V&V, Planificación y Calificación, el documento oficial de Requisitos, el escenario de Roadmap y el resumen para Dirección de Costes. No escribe en ningún módulo. Sus enlaces usan las referencias comunes (`req:`, `vv:`, `plan:`, `cal:`, `road:`) para abrir cada objeto en su módulo.

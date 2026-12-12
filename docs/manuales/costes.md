@@ -120,7 +120,7 @@ Una línea sin importe (tasa sin elegir, sin vigencia algún día de la activida
   - La frase se pide al abrir el módulo y **no se guarda en ningún sitio**. **Si se olvida, los datos no se pueden recuperar.**
   - Al activar el cifrado o cambiar la frase se borran las copias anteriores del historial del fichero (estaban en claro o con la frase anterior).
   - **Desactivar el cifrado** deja el fichero otra vez en claro.
-- **Resumen para Dirección**: Costes publica `costes/resumen.json` con totales (BAC total y de los nodos raíz y su primer nivel; nunca tasas ni líneas) para un cuadro de mando de Dirección. Con el fichero cifrado se publica solo «reservado», salvo que el Administrador marque **Publicar el resumen para Dirección aunque el fichero esté cifrado**.
+- **Resumen para Dirección**: Costes publica `costes/resumen.json` con totales (BAC total y de los nodos raíz y su primer nivel; nunca tasas ni líneas) y los indicadores a la fecha de corte (PV, EV, AC, CPI, SPI, SPI(t) y fin previsto, EAC, VAC, comprometido y línea base) para el [Cuadro de mando](cuadro.md). Con el fichero cifrado se publica solo «reservado», salvo que el Administrador marque **Publicar el resumen para Dirección aunque el fichero esté cifrado**.
 
 
 ## Deshacer y rehacer

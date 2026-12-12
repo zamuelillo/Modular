@@ -43,6 +43,7 @@ const cr = corte => costesReales(X.edt, X.doc.reales, X.doc.tarifas, corte);
 const lbActiva = () => X.doc.lineasBase.find(l => l.id === X.doc.lineaBase) || null;
 const coh = () => { const lb = lbActiva(); return lb ? coherencia(lb, X.edt, X.totales, X.resPlan, X.doc.partidas) : null; };
 const comp = () => compromisosA(subcontratos(X.resPlan), X.doc.compromisos, X.doc.reales, X.doc.tarifas, X.corte);
+const indSeguro = () => { try { return ind(); } catch (e) { console.warn('Indicadores de Costes:', e); return null; } };
 const ind = () => indicadores(X.edt, X.totales, X.resPlan, X.corte, cr(X.corte), lbActiva(), comp());
 const subDe = id => subcontratos(X.resPlan).find(s => s.id === id);
 
@@ -90,7 +91,7 @@ async function cargar(errorFrase) {
   X.resPlan = await resumenPlan(X.io, X.P); X.edt = construirEdt(X.resPlan); X.corte ||= hoy();
   X.totales = bac(X.edt, X.doc.partidas, X.doc.tarifas, X.resPlan?.calendario);
   pintar(); irPedido();
-  if (puede()) publicarResumen(X.io, rutaResumen(X.P), resumenCostes(X.edt, X.totales, X.doc.ajustes, { fuentePlan: X.resPlan?.generado })).catch(err => console.warn('Resumen de Costes:', err));
+  if (puede()) publicarResumen(X.io, rutaResumen(X.P), resumenCostes(X.edt, X.totales, X.doc.ajustes, { fuentePlan: X.resPlan?.generado, indicadores: indSeguro() })).catch(err => console.warn('Resumen de Costes:', err));
 }
 function pintar() {
   if (!X.doc) return;

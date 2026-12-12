@@ -10,7 +10,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 DOCS, SALIDA = RAIZ / 'docs', RAIZ / 'app/manuales'
 POLITICA = ' '.join((RAIZ / 'app/motor/politica-seguridad.txt').read_text(encoding='utf-8').split())
 MANUALES = [('general', DOCS / 'manual-usuario.md', 'Manual general')] + [
-    (m, DOCS / 'manuales' / f'{m}.md', n) for m, n in [('requisitos', 'Requisitos'), ('vv', 'V&V'), ('planificacion', 'Planificación'), ('calificacion', 'Calificación'), ('roadmap', 'Roadmap'), ('costes', 'Costes')]]
+    (m, DOCS / 'manuales' / f'{m}.md', n) for m, n in [('requisitos', 'Requisitos'), ('vv', 'V&V'), ('planificacion', 'Planificación'), ('calificacion', 'Calificación'), ('roadmap', 'Roadmap'), ('costes', 'Costes'), ('cuadro', 'Cuadro de mando')]]
 
 def enlace(url):
     url = url.replace('../manual-usuario.md', 'general.html').replace('manual-usuario.md', 'general.html').replace('../arquitectura-uso.html', 'arquitectura-uso.html').replace('manuales/', '')

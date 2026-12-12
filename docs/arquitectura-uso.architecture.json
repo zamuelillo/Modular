@@ -247,6 +247,20 @@
         170,
         60
       ]
+    },
+    {
+      "id": "cuadro",
+      "type": "frontend",
+      "label": "8 · Cuadro de mando",
+      "sublabel": "Dirección · indicadores y alertas",
+      "pos": [
+        930,
+        630
+      ],
+      "size": [
+        170,
+        64
+      ]
     }
   ],
   "boundaries": [
@@ -269,7 +283,8 @@
         "vv",
         "plan",
         "cal",
-        "costes"
+        "costes",
+        "cuadro"
       ]
     }
   ],
@@ -401,6 +416,18 @@
       "from": "doors",
       "to": "req",
       "label": "CSV"
+    },
+    {
+      "id": "lee-resumenes",
+      "from": "cal",
+      "to": "cuadro",
+      "label": "resúmenes de todos"
+    },
+    {
+      "id": "resumen-dir",
+      "from": "costes",
+      "to": "cuadro",
+      "label": "resumen Dirección"
     }
   ],
   "cards": [
@@ -419,7 +446,8 @@
       "items": [
         "Cada módulo guarda su parte en la carpeta del proyecto",
         "Se enlazan por trazas y se avisan por el buzón; ?ir= abre el objeto enlazado",
-        "Roadmap crea nodos, ensayos, capacidades e hitos desde los demás y toma de ellos los datos reales"
+        "Roadmap crea nodos, ensayos, capacidades e hitos desde los demás y toma de ellos los datos reales",
+        "El Cuadro de mando reúne para Dirección los indicadores y alertas de todos, solo leyendo lo que publican"
       ]
     },
     {
