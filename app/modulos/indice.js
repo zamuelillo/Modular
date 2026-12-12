@@ -602,8 +602,8 @@ export const MODULOS = [
    "rev": "rev"
   },
   "ayudaRoles": {
-   "admin": "Configura el cuadro y asigna sus roles.",
-   "rev": "Dirección: consulta los indicadores y alertas de todos los módulos (solo lectura)."
+   "admin": "Configura el cuadro (umbrales) y asigna sus roles; ve también Costes.",
+   "rev": "Dirección: consulta los indicadores y alertas de todos los módulos, Costes incluido (solo lectura)."
   },
   "registro": {
    "clave": "cmd",

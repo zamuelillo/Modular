@@ -709,9 +709,10 @@ Una página para Dirección con lo principal de cada módulo del proyecto. Solo 
 
 - **Acceso**: rol **Dirección** (el Revisor de este módulo) o **Administrador**, o «solo lectura».
 - **Indicadores**: un bloque por módulo con cuatro cifras y un color (verde: bien; azul: información; ámbar: atención; rojo: problema): Requisitos, V&V, Planificación, Calificación, Roadmap y Costes (de su resumen para Dirección: presupuesto, CPI, plazo y EAC). Un módulo sin datos en el proyecto no aparece. Cada bloque dice de cuándo son sus datos («datos del dd/mm hh:mm»); con **más de 3 días** sale en ámbar, con su alerta.
-- **Alertas**: lista única de lo más grave a lo menos; cada una abre el objeto en su módulo. Se filtra por módulo.
+- **Alertas**: agrupadas por módulo y tipo, de lo más grave a lo menos, como mucho 5 por grupo (con «… y N más»); cada una abre el objeto en su módulo. Se filtra por módulo.
+- **Umbrales**: el Administrador del cuadro cambia los días de «datos antiguos», «fin próximo» y «punto de no retorno próximo» y las alertas por grupo (se guardan en el proyecto).
 - **Actualizar e imprimir**: se actualiza solo cada 30 segundos y con **Actualizar**; **Imprimir / PDF** lo saca para una reunión.
-- **Costes**: con el fichero cifrado sale «Reservado» salvo que su Administrador lo permita; quien no tiene rol en Costes ve sus cifras sin enlace al módulo.
+- **Costes**: solo para Dirección y el Administrador del cuadro (no en «solo lectura»). Con el fichero cifrado sale «Reservado» salvo que su Administrador lo permita; quien no tiene rol en Costes ve sus cifras sin enlace al módulo.
 
 Detalle en el [manual del Cuadro de mando](manuales/cuadro.md).
 

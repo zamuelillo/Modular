@@ -5162,7 +5162,8 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             const T = { Portfolio: 'Portfolio', Product: 'Producto', System: 'Sistema', Subsystem: 'Subsistema', Component: 'Componente' }, ns = Object.values(globalNodes || {});
             if (!ns.length) return;
             let ra = { edtNodos: {}, actividades: [] }; try { ra = resumenActividades(); } catch (e) { console.warn('Actividades del resumen:', e); }
-            const nodos = ns.map(n => { const p = pctOf(agg(n)); return { id: n.id, padre: n.parentId || null, tipo: T[n.type] || n.type, nombre: n.name, responsable: n.owner || '', estado: n.status || '',
+            let estadoES = s => s || ''; try { ({ estadoES } = await import('./js/publico.js')); } catch (e) { console.warn('Estados del resumen:', e); }
+            const nodos = ns.map(n => { const p = pctOf(agg(n)); return { id: n.id, padre: n.parentId || null, tipo: T[n.type] || n.type, nombre: n.name, responsable: n.owner || '', estado: estadoES(n.status),
                 avance: p ?? (parseInt(n.progress) || 0), inicio: n.start || '', fin: n.due || '', edt: ra.edtNodos[n.id] || '' }; }).sort((a, b) => String(a.id).localeCompare(String(b.id), 'es', { numeric: true }));
             const prods = nodos.filter(n => n.tipo === 'Producto');
             const r = { formato: 'vertice-pbs-resumen', nodos, productos: prods.length, enRiesgo: nodos.filter(n => /risk|riesgo/i.test(n.estado)).length,

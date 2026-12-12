@@ -11,14 +11,19 @@ test('Cuadro de mando: un bloque por módulo con datos, alertas ordenadas con en
   await page.modulo(8, 5000);
   assert.deepEqual(await page.locator('.cm-bloque h3').allInnerTexts(), ['Requisitos', 'V&V', 'Planificación', 'Calificación', 'Roadmap', 'Costes']);
   assert.equal(await page.locator('.cm-bloque').first().locator('.cm-kpi').count(), 4);
-  // Alertas: primero las rojas; cada una enlaza con ?ir= a su módulo
-  const al = await page.locator('.cm-alertas li').evaluateAll(ls => ls.map(l => [l.dataset.n, l.querySelector('a').getAttribute('href')]));
-  assert.ok(al.length > 5, 'alertas: ' + al.length);
+  // Alertas agrupadas por módulo y tipo: primero los grupos rojos; como mucho 5 por grupo; cada una enlaza con ?ir= a su módulo
+  const gr = await page.locator('.cm-alertas > li.cm-grupo').evaluateAll(ls => ls.map(l => [l.dataset.n, l.querySelectorAll('.cm-al').length]));
+  assert.ok(gr.length > 2, 'grupos: ' + gr.length);
   const orden = { rojo: 3, ambar: 2, azul: 1, verde: 0 };
-  assert.ok(al.every((a, i) => !i || orden[al[i - 1][0]] >= orden[a[0]]), 'ordenadas por gravedad');
-  assert.ok(al.every(([, h]) => /^\.\.\/[a-z]+\/index\.html(\?ir=.+)?$/.test(h)), 'enlaces a los módulos');
+  assert.ok(gr.every((g, i) => !i || orden[gr[i - 1][0]] >= orden[g[0]]), 'ordenados por gravedad');
+  assert.ok(gr.every(([, n]) => n >= 1 && n <= 5), 'como mucho 5 por grupo');
+  const al = await page.locator('.cm-al a').evaluateAll(as => as.map(a => a.getAttribute('href')));
+  assert.ok(al.every(h => /^\.\.\/[a-z]+\/index\.html(\?ir=.+)?$/.test(h)), 'enlaces a los módulos');
+  assert.ok(!/\d{4}-\d\d-\d\d/.test(await page.locator('.cm-alertas').innerText()), 'fechas en dd/mm/aaaa');
+  assert.ok(!/At Risk|Delayed|On Track/.test(await page.locator('.cm-alertas').innerText()), 'estados de Planificación en español');
+  assert.ok(!/\b1 productos\b|\b1 pendientes\b|\b1 fallos\b/.test(await page.locator('.cm-rejilla').innerText()), 'plurales');
   await page.selectOption('#cm-fil', 'Planificación'); await page.waitForTimeout(200);
-  assert.ok(await page.locator('.cm-alertas li').evaluateAll(ls => ls.every(l => /Planificación/.test(l.textContent))));
+  assert.ok(await page.locator('.cm-gcab b').evaluateAll(bs => bs.every(b => /^Planificación · /.test(b.textContent))));
   // El rol estándar «Revisor» se llama aquí «Dirección»
   assert.equal(await page.evaluate(async () => { const M = await import('/motor/modulos.js'); return M.catalogo(null, 'cuadro').map(r => r.nombre).join(','); }), 'Administrador,Dirección');
   // Costes: su resumen agregado (presupuesto, CPI, plazo, EAC) y enlace al módulo para quien tiene acceso
@@ -27,11 +32,15 @@ test('Cuadro de mando: un bloque por módulo con datos, alertas ordenadas con en
   assert.match(await cos.locator('.cm-kpi .v').first().innerText(), /€/);
   assert.equal(await cos.locator('a[href="../costes/index.html"]').count(), 1);
   assert.deepEqual(erroresReales(page), []);
-  // Marta (solo lectura, sin rol en Costes) ve las cifras pero no el enlace a Costes
+  // Marta (solo lectura en el cuadro) no ve el bloque de Costes ni los umbrales
   await page.ir('modulos/cuadro/index.html?usuario=DEMO%5Cmarta', 5000);
-  assert.equal(await page.locator('.cm-bloque h3', { hasText: 'Costes' }).count(), 1);
+  assert.equal(await page.locator('.cm-bloque h3', { hasText: 'Costes' }).count(), 0);
   assert.equal(await page.locator('a[href^="../costes/"]').count(), 0);
-  assert.match(await page.locator('.cm-bloque', { has: page.locator('h3', { hasText: 'Costes' }) }).innerText(), /Sin acceso al módulo/);
+  assert.equal(await page.locator('#cm-umb').count(), 0);
+  // Eva (Dirección) sí ve Costes
+  await page.ir('modulos/cuadro/index.html?usuario=DEMO%5Ceva', 5000);
+  assert.equal(await page.locator('.cm-bloque h3', { hasText: 'Costes' }).count(), 1);
+  assert.equal(await page.locator('#cm-umb').count(), 0, 'los umbrales solo los cambia el Administrador');
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
@@ -51,11 +60,36 @@ test('Cuadro de mando: cada bloque dice de cuándo son sus datos y avisa en ámb
   await page.reload(); await page.waitForSelector('.cm-bloque');
   assert.equal(await fecha('V&V').getAttribute('data-antiguo'), '');
   assert.equal(await fecha('Planificación').getAttribute('data-antiguo'), null);
-  const al = page.locator('.cm-alertas li', { hasText: 'Datos de hace 5 días' });
+  const al = page.locator('.cm-al', { hasText: 'Datos de hace 5 días' });
   assert.equal(await al.count(), 1);
   assert.equal(await al.getAttribute('data-n'), 'ambar');
-  assert.match(await al.innerText(), /V&V/);
+  assert.equal(await page.locator('.cm-grupo', { has: al }).locator('.cm-gcab b').innerText(), 'V&V · Datos antiguos');
   assert.equal(await al.locator('a').getAttribute('href'), '../vv/index.html');
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
+
+test('Cuadro de mando: el Administrador cambia los umbrales y se guardan en el proyecto', { timeout: 180000 }, async () => {
+  const page = await pagina(E);
+  for (const k of [3, 5]) await page.modulo(k, 5000);
+  await page.modulo(8, 5000);
+  const pbs = page.locator('.cm-bloque', { has: page.locator('h3', { hasText: 'Planificación' }) });
+  assert.deepEqual((await pbs.locator('.cm-kpi .lbl').allInnerTexts())[2], 'Fin en 30 días');
+  await page.click('#cm-umb summary');
+  await page.fill('[data-umb="diasFin"]', '60'); await page.fill('[data-umb="porGrupo"]', '1');
+  await page.click('#cm-umb-ok'); await page.waitForTimeout(800);
+  assert.deepEqual((await pbs.locator('.cm-kpi .lbl').allInnerTexts())[2], 'Fin en 60 días');
+  const gr = await page.locator('.cm-grupo').evaluateAll(ls => ls.map(l => l.querySelectorAll('.cm-al').length));
+  assert.ok(gr.every(n => n === 1), 'una por grupo');
+  assert.ok(await page.locator('.cm-resto a', { hasText: /… y \d+ más en / }).count() > 0, 'dice cuántas quedan y enlaza con el módulo');
+  // Un valor fuera de rango no se guarda
+  await page.fill('[data-umb="diasDatos"]', '0'); await page.click('#cm-umb-ok'); await page.waitForTimeout(400);
+  assert.match(await page.locator('#toast').innerText(), /entre 1 y 60/);
+  // Persisten al recargar (cuadro/cuadro.json)
+  await page.reload(); await page.waitForSelector('.cm-bloque');
+  assert.deepEqual((await pbs.locator('.cm-kpi .lbl').allInnerTexts())[2], 'Fin en 60 días');
+  await page.click('#cm-umb summary'); await page.click('#cm-umb-def'); await page.waitForTimeout(800);
+  assert.deepEqual((await pbs.locator('.cm-kpi .lbl').allInnerTexts())[2], 'Fin en 30 días');
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });

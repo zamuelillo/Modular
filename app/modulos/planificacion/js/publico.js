@@ -25,6 +25,9 @@ function celdas(linea) {
   }
   out.push(cur); return out;
 }
+/* Estado de un nodo en español (en la PBS se guarda en inglés: On Track, Delayed, At Risk). */
+export const ESTADOS = { 'On Track': 'En plazo', 'Delayed': 'Retrasado', 'At Risk': 'En riesgo' };
+export const estadoES = s => ESTADOS[String(s || '').trim()] || String(s || '');
 /* Nodos de la PBS (sin las tareas): [{ id, padre, tipo, nombre, responsable, estado, inicio, fin, trl }] (trl 1–9 o null). */
 export function nodos(pbs) {
   const csv = pbs?.dash?.csv || ''; const ls = csv.split(/\r?\n/).filter(x => x.trim()); if (ls.length < 2) return [];
@@ -32,7 +35,7 @@ export function nodos(pbs) {
   const [ci, cp, ct, cn, co, cs, cst, cd, ctrl] = ['id', 'parent_id', 'type', 'name', 'owner', 'status', 'start', 'due', 'trl'].map(col);
   const trl = v => { const n = parseInt(v, 10); return n >= 1 && n <= 9 ? n : null; };
   // Las tareas también van en el CSV (tipo Task): no son elementos de la PBS
-  return ls.slice(1).map(celdas).filter(c => c[ci] && !/^(task|milestone)$/i.test(String(c[ct] || '').trim())).map(c => ({ id: c[ci], padre: c[cp] || null, tipo: TIPOS[c[ct]] || c[ct] || '', nombre: c[cn] || '', responsable: c[co] || '', estado: c[cs] || '', inicio: c[cst] || '', fin: c[cd] || '', trl: ctrl < 0 ? null : trl(c[ctrl]) }));
+  return ls.slice(1).map(celdas).filter(c => c[ci] && !/^(task|milestone)$/i.test(String(c[ct] || '').trim())).map(c => ({ id: c[ci], padre: c[cp] || null, tipo: TIPOS[c[ct]] || c[ct] || '', nombre: c[cn] || '', responsable: c[co] || '', estado: estadoES(c[cs]), inicio: c[cst] || '', fin: c[cd] || '', trl: ctrl < 0 ? null : trl(c[ctrl]) }));
 }
 
 // ---------------------------------------------------------------- resumen público y trazas
@@ -41,8 +44,10 @@ export const rutaResumen = P => carpetaDatos(P, 'planificacion') + '/resumen.jso
 /* El resumen publicado por Planificación (avance calculado, estado y fechas de cada nodo; null si aún no hay). */
 export async function leerResumen(io, P) {
   const l = await io.leer(rutaResumen(P)); if (!l) return null;
-  try { const d = JSON.parse(l.texto); return d && d.formato === FORMATO_RESUMEN ? d : null; } catch { return null; }
+  try { const d = JSON.parse(l.texto); return d && d.formato === FORMATO_RESUMEN ? normalizarResumen(d) : null; } catch { return null; }
 }
+/* Un resumen publicado antes de la 2.0.37 trae los estados en inglés: se leen en español. */
+export function normalizarResumen(d) { for (const n of d?.nodos || []) n.estado = estadoES(n.estado); return d; }
 /* Actividades del resumen (2.0.21), sin hitos: [{ id, nodo, nombre, edt, inicio, fin, dias, avance }]. Un resumen
    anterior no las trae: tieneActividades() lo distingue de una PBS sin actividades. */
 export const tieneActividades = r => !!r && Array.isArray(r.actividades);

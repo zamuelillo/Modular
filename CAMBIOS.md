@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Cuadro de mando: Costes | El bloque de Costes solo lo ven Dirección y el Administrador del cuadro (y el superusuario); quien entra en «solo lectura» ya no lo ve |
+| Cuadro de mando: alertas | Agrupadas por módulo y tipo, de lo más grave a lo menos, con como mucho 5 por grupo y «… y N más en …» con enlace al módulo. Fechas en dd/mm/aaaa y plurales correctos («1 producto») |
+| Cuadro de mando: umbrales | El Administrador cambia en «Umbrales del cuadro» los días de datos antiguos (3), fin próximo (30) y punto de no retorno próximo (90) y las alertas por grupo (5); se guardan en `cuadro/cuadro.json` |
+| Planificación: estados en español | El resumen publicado y la API pública dan el estado de cada nodo en español («En plazo», «Retrasado», «En riesgo»); un resumen anterior en inglés se lee en español |
+
 ## 2.0.36 · 12 de diciembre de 2026
 
 | Tema | Cambio |

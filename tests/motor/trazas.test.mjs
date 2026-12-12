@@ -35,7 +35,7 @@ test('objetos trazables: cada módulo dice qué se puede enlazar (con su tipo, e
   const eps = o.requisitos.find(x => x.ref === 'req:EPS-L1-001');
   assert.equal(eps.tipo, 'requisito'); assert.match(eps.version, /^rev \d+$/); assert.ok(eps.titulo && eps.estado);
   assert.deepEqual(o.planificacion.map(x => [x.ref, x.tipo]), [['plan:TAC', 'nodo'], ['plan:TAC-AIR', 'nodo']], 'las tareas de la PBS no son elementos');
-  assert.match(o.planificacion[1].sub, /Sistema · Luis · At Risk/);
+  assert.match(o.planificacion[1].sub, /Sistema · Luis · En riesgo/);
   assert.deepEqual(o.calificacion, [
     { ref: 'cal:q1', tipo: 'programa', etiqueta: 'UAS', titulo: 'Programa', sub: '1 requisitos · 0 cerrados' },
     { ref: 'cal:q1/el/s', tipo: 'elemento', etiqueta: 'UAS', titulo: 'Sistema', sub: 'UAS · UAS', cuelgaDe: ['cal:q1'] },
