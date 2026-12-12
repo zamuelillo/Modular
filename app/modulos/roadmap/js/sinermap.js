@@ -145,7 +145,13 @@ const SCHEMA={
 };
 SCHEMA.nodos.cols.push(col('evolucionaDe','ref',0,'nodos','evolución de otro nodo'),col('fechaLista','date',0,null,'estimación; vacío = por TRL'));
 /* Tipos de hito, de ventana y de ensayo: los mismos que js/iteraciones.js (SinerMap es un script clásico y no importa). */
-const TIPOS_HITO=['demostrador','IOC','bloque','mejora','FOC','calificacion-componente','calificacion-sistema'],ESTADOS_VENTANA=['prevista','confirmada','cancelada'],TIPOS_ENSAYO=['desarrollo','calificacion','sistema'];
+/* Tipos de hito por categoría (igual que js/iteraciones.js › HITOS). */
+const CAT_HITO=[['entrega','Entrega de producto'],['calificacion','Calificación'],['proyecto','Proyecto']];
+const HITOS={demostrador:['Demostrador','entrega'],IOC:['IOC','entrega'],bloque:['Bloque','entrega'],mejora:['Mejora','entrega'],FOC:['FOC','entrega'],
+  'calificacion-componente':['Componente calificado','calificacion'],'calificacion-sistema':['Calificación del sistema','calificacion'],
+  revision:['Revisión del proyecto','proyecto'],'hito-plan':['Hito de planificación','proyecto']};
+const catHito=t=>(HITOS[t]||[0,'entrega'])[1],nomHito=t=>(HITOS[t]||[t])[0];
+const TIPOS_HITO=Object.keys(HITOS),ESTADOS_VENTANA=['prevista','confirmada','cancelada'],TIPOS_ENSAYO=['desarrollo','calificacion','sistema'];
 SCHEMA.ventanas={t:'Ventanas',pk:['infra','id'],cols:[col('infra','ref',1,'infraestructuras'),col('id','text',1),col('inicioPlan','date',1),col('finPlan','date',1),col('inicio','date',1,null,'actual'),col('fin','date',1,null,'actual'),col('estado','enum',1,ESTADOS_VENTANA),col('paralelos','int',0,null,'ensayos a la vez')]};
 SCHEMA.ensayos={t:'Ensayos previstos',pk:['id'],cols:[col('id','text',1),col('nombre','text',1),col('infra','ref',1,'infraestructuras'),col('nodo','ref',0,'nodos'),col('duracionSemanas','int',1),col('tipo','enum',1,TIPOS_ENSAYO)]};
 SCHEMA.incrementos={t:'Hitos (incrementos)',pk:['id'],cols:[col('id','text',1),col('familia','ref',1,'familias'),col('nombre','text',1),col('tipo','enum',1,TIPOS_HITO),col('fecha','date',1,null,'fecha objetivo'),col('capacidades','list',0,'capacidades','que entran en servicio'),col('nodos','list',0,'nodos','que integra'),col('nodo','ref',0,'nodos','componente que se califica'),col('requiere','list',0,'incrementos','hitos que tienen que cumplirse antes'),col('ensayos','list',0,'ensayos','ensayos necesarios'),col('descripcion','text')]};
@@ -480,7 +486,7 @@ const FAMST={'VIABLE':'ok','EN RIESGO':'warn','BLOQUEADA':'crit'};
 
 /* ---------- interfaz ---------- */
 const VIEWS=['cartera','sinergias','calendario','decisiones','capacidades','roadmap','iteraciones','grafos','datos'];
-const ui={view:'cartera',fam:null,gmode:'traza',gfam:'*',gonly:false,gfocus:null,sfocus:null,dtab:'familias',draft:null,dirty:false,errs:[],exp:'json',confirm:null,flash:null,impName:'',modal:null,htab:'inicio',open:new Set(),kpi:null,rfam:'*',rinc:null,rbase:true,rder:true,debug:false,dsev:'*',hlRow:null};
+const ui={rcat:{entrega:true,calificacion:true,proyecto:true},view:'cartera',fam:null,gmode:'traza',gfam:'*',gonly:false,gfocus:null,sfocus:null,dtab:'familias',draft:null,dirty:false,errs:[],exp:'json',confirm:null,flash:null,impName:'',modal:null,htab:'inicio',open:new Set(),kpi:null,rfam:'*',rinc:null,rbase:true,rder:true,debug:false,dsev:'*',hlRow:null};
 try{ui.debug=localStorage.getItem('sinermap.debug')==='1';}catch(e){}
 let S;
 const $=id=>document.getElementById(id);
@@ -817,9 +823,13 @@ function vDecisiones(){
 
 /* Vista · Roadmap */
 const INCST={PLANIFICADO:['Planificado','info'],ENTREGADO:['Entregado','ok'],RETRASADO:['Retrasado','warn'],'EN RIESGO':['En riesgo','warn'],BLOQUEADO:['Bloqueado','crit']};
-function incMarker(tipo,x,y,tone,ghost){const c=TV[tone],st=ghost?`style="fill:var(--panel);stroke:var(--mute)" stroke-dasharray="2 2"`:`style="fill:${tipo==='demostrador'?'var(--panel)':c};stroke:${c}"`;
+function incMarker(tipo,x,y,tone,ghost){const c=TV[tone],hueco=tipo==='demostrador'||tipo==='calificacion-componente'||tipo==='hito-plan',st=ghost?`style="fill:var(--panel);stroke:var(--mute)" stroke-dasharray="2 2"`:`style="fill:${hueco?'var(--panel)':c};stroke:${c}"`;
+  if(catHito(tipo)==='calificacion'){const r=tipo==='calificacion-sistema'?7:6,ck=ghost?'var(--mute)':tipo==='calificacion-sistema'?'var(--panel)':c;
+    return`<rect x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" rx="1.5" ${st} stroke-width="2"/><path d="M${x-r/2} ${y}l${r/3} ${r/2.5} ${r*.6}-${r}" fill="none" style="stroke:${ck}" stroke-width="1.8"/>`;}
+  if(tipo==='revision')return`<path d="M${x-4} ${y+8}V${y-8}h10l-3 4 3 4h-10" ${st} stroke-width="2" stroke-linejoin="round"/>`;
+  if(tipo==='hito-plan')return`<path d="M${x-3} ${y+7}V${y-7}l9 4-9 4" ${st} stroke-width="2" stroke-linejoin="round"/>`;
   if(tipo==='IOC'||tipo==='FOC'){const r=tipo==='FOC'?9:8;return`<path d="M${x} ${y-r}l${r} ${r}-${r} ${r}-${r}-${r}z" ${st} stroke-width="2"/>`;}
-  return`<circle cx="${x}" cy="${y}" r="${tipo==='demostrador'?5.5:6.5}" ${st} stroke-width="2"/>`;}
+  return`<circle cx="${x}" cy="${y}" r="${tipo==='demostrador'?5.5:tipo==='mejora'?4.5:6.5}" ${st} stroke-width="2"/>`;}
 function vRoadmap(){
   const m=S.m,MPT=+S.data.meta.mesesPorTRL||18,fsel=ui.rfam,F=m.fams.filter(x=>fsel==='*'||x.f.id===fsel);
   const chips=`<div class="tchips"><button class="${fsel==='*'?'on':''}" data-act="rfam" data-f="*">Todas</button>${m.fams.map(x=>`<button class="${fsel===x.f.id?'on':''}" data-act="rfam" data-f="${esc(x.f.id)}"><span class="${FAMST[x.estado]}">●</span> ${esc(x.f.alias)}</button>`).join('')}</div>`;
@@ -832,7 +842,8 @@ function vRoadmap(){
     x.decs.forEach(o2=>o.push({d:o2.dec.pnr,k:'pnr',tone:DECST[o2.estado][1],t:`PNR ${o2.dec.id} ${o2.dec.nombre} (${D.fmt(o2.dec.pnr)}) · ${DECST[o2.estado][0]}`}));
     [...m.I.values()].filter(i=>(i.iocFamilias||[]).includes(x.f.id)).forEach(i=>o.push({d:i.fin,k:'inf',tone:i.retrasoMeses>0?'warn':'mute',t:`Fin ${i.id} ${i.nombre} (${D.fmt(i.fin)})`}));
     // revisiones del proyecto (hitos de los nodos raíz de Planificación, en Vértice)
-    (((window.ROADMAP||{}).reales||{}).revisiones||[]).forEach(h=>o.push({d:h.fecha,k:'rev',tone:'info',n:h.nombre,t:`Revisión ${h.nombre} (${D.fmt(h.fecha)}) · Planificación`}));return o;};
+    // (sugerencias en gris: dejan de verse en la familia donde se añaden como hito, con «Añadir desde Planificación»)
+    if(ui.rcat.proyecto){const ya=revAnadidas(x.f.id);(((window.ROADMAP||{}).reales||{}).revisiones||[]).filter(h=>!ya.has(String(h.id))).forEach(h=>o.push({d:h.fecha,k:'rev',tone:'mute',n:h.nombre,h:h.id,f:x.f.id,t:`Revisión ${h.nombre} (${D.fmt(h.fecha)}) · Planificación · pulsa para añadirla a ${x.f.alias}`}));}return o;};
   const dates=[m.hoy,...F.flatMap(x=>[x.f.iocBase,x.ioc,...incOf(x.f.id).flatMap(z=>[z.fecha,z.proj]),...der(x).map(z=>z.d)])].sort();
   const a=D.add(dates[0].slice(0,5)+'01-01',0),b=D.add(dates[dates.length-1].slice(0,8)+'01',8);
   const L=178,W=1000,R=16,span=D.diff(a,b),X=d=>L+D.diff(a,d)/span*(W-L-R),LH=92,T=30,H=T+F.length*LH+8;
@@ -856,27 +867,27 @@ function vRoadmap(){
       g.push(`<g><path d="M${X(x.ioc)} ${mid-7}l7 7-7 7-7-7z" style="fill:${TV[t]};stroke:${TV[t]}"/><text x="${X(x.ioc)}" y="${mid-12}" font-size="9.5" text-anchor="middle" style="fill:var(--fg)">IOC</text><title>IOC ${D.fmt(x.ioc)}${x.iocD?` (${fmtSign(x.iocD)} m)`:''}</title></g>`);}
     // derivados
     der(x).forEach(z=>{const xx=X(z.d),yy=y0+LH-12,c=TV[z.tone];
-      const shp=z.k==='rev'?`<path d="M${xx} ${yy+6}V${yy-7}h8l-2.5 3 2.5 3h-8" style="fill:var(--panel);stroke:${c}" stroke-width="1.5"/><text x="${xx+10}" y="${yy-1}" font-size="9.5" style="fill:var(--fg)">${esc(trunc(z.n,10))}</text>`:z.k==='trl'?`<path d="M${xx} ${yy-5}l5 9h-10z" style="fill:${c}"/>`:z.k==='pnr'?`<path d="M${xx} ${yy-5}l5 5-5 5-5-5z" style="fill:var(--panel);stroke:${c}" stroke-width="1.5"/>`:`<rect x="${xx-4}" y="${yy-4}" width="8" height="8" style="fill:var(--panel);stroke:${c}" stroke-width="1.5"/>`;
+      if(z.k==='rev'){g.push(`<g data-act="revadd" data-f="${esc(z.f)}" data-h="${esc(z.h)}" data-n="${esc(z.n)}" tabindex="0" role="button" aria-label="Añadir la revisión ${esc(z.n)}" style="cursor:pointer"><path d="M${xx} ${yy+6}V${yy-7}h8l-2.5 3 2.5 3h-8" style="fill:var(--panel);stroke:${c}" stroke-width="1.5" stroke-dasharray="2 1.5"/><text x="${xx+10}" y="${yy-1}" font-size="9.5" style="fill:var(--mute)">${esc(trunc(z.n,10))}</text><title>${esc(z.t)}</title></g>`);return;}
+      const shp=z.k==='rev'?'':z.k==='trl'?`<path d="M${xx} ${yy-5}l5 9h-10z" style="fill:${c}"/>`:z.k==='pnr'?`<path d="M${xx} ${yy-5}l5 5-5 5-5-5z" style="fill:var(--panel);stroke:${c}" stroke-width="1.5"/>`:`<rect x="${xx-4}" y="${yy-4}" width="8" height="8" style="fill:var(--panel);stroke:${c}" stroke-width="1.5"/>`;
       g.push(`<g>${shp}<title>${esc(z.t)}</title></g>`);});
     // hitos
-    list.forEach((z,i)=>{const[,tn]=INCST[z.estado],xp=X(z.proj),sel=ui.rinc===z.id,up=i%2===0;
+    list.forEach((z,i)=>{if(!ui.rcat[catHito(z.tipo)])return;const[,tn]=INCST[z.estado],xp=X(z.proj),sel=ui.rinc===z.id,up=i%2===0;
       if(ui.rbase&&z.shift){const xb=X(z.fecha);g.push(`<line x1="${xb}" x2="${xp}" y1="${mid}" y2="${mid}" style="stroke:${TV.warn}" stroke-width="1.5" stroke-dasharray="3 2" marker-end="url(#mk-warn)"/>${incMarker(z.tipo,xb,mid,'mute',true)}`);}
       const ly=up?mid-18:mid+27,nm=trunc(z.nombre,22);
-      g.push(`<g data-act="rinc" data-id="${esc(z.id)}" tabindex="0" role="button" aria-label="${esc(z.nombre)} · ${D.fmt(z.proj)}" style="cursor:pointer">
+      g.push(`<g data-act="rinc" data-id="${esc(z.id)}" data-tipo="${esc(z.tipo)}" tabindex="0" role="button" aria-label="${esc(z.nombre)} · ${esc(nomHito(z.tipo))} · ${D.fmt(z.proj)}" style="cursor:pointer">
         ${sel?`<circle cx="${xp}" cy="${mid}" r="13" style="fill:none;stroke:var(--fg)" stroke-width="1.5"/>`:''}${incMarker(z.tipo,xp,mid,tn,false)}
         <text x="${xp}" y="${ly}" font-size="10" text-anchor="middle" style="fill:var(--fg);stroke:var(--panel);stroke-width:3;paint-order:stroke">${esc(nm)}</text>
         <text x="${xp}" y="${ly+(up?-11:11)}" font-size="9" text-anchor="middle" style="fill:${TV[tn]};stroke:var(--panel);stroke-width:3;paint-order:stroke">${D.fmt(z.proj).slice(3)}${z.cps.length?` · +${z.cps.length} cap.`:''}${z.shift?` · ${fmtSign(z.shift)} m`:''}</text>
-        <title>${esc(z.nombre)} · ${z.tipo} · ${D.fmt(z.proj)} · ${INCST[z.estado][0]}${z.cps.length?' · '+esc(z.cps.map(c=>c.corto).join(', ')):''}</title></g>`);});
+        <title>${esc(z.nombre)} · ${esc(nomHito(z.tipo))} · ${D.fmt(z.proj)} · ${INCST[z.estado][0]}${z.cps.length?' · '+esc(z.cps.map(c=>c.corto).join(', ')):''}</title></g>`);});
   });
   const hx=X(m.hoy);g.push(`<line x1="${hx}" x2="${hx}" y1="${T-8}" y2="${H}" style="stroke:var(--accent)" stroke-width="1.5"/><text x="${hx+4}" y="${T}" font-size="10" style="fill:var(--accent)">hoy</text>`);
   const svg=`<svg class="gr" viewBox="0 0 ${W} ${H}" width="100%" style="min-width:900px" role="img" aria-label="Roadmap de evolución de producto">${markers()}${g.join('')}</svg>`;
-  const leg=`<div class="legend">
-    <span><svg width="18" height="18" viewBox="-9 -9 18 18">${incMarker('demostrador',0,0,'info')}</svg> demostrador</span>
-    <span><svg width="18" height="18" viewBox="-9 -9 18 18">${incMarker('bloque',0,0,'info')}</svg> bloque o mejora</span>
-    <span><svg width="20" height="20" viewBox="-10 -10 20 20">${incMarker('IOC',0,0,'info')}</svg> IOC / FOC</span>
-    <span><svg width="18" height="18" viewBox="-9 -9 18 18">${incMarker('bloque',0,0,'mute',true)}</svg> fecha del plan</span>
+  const ico=t=>`<svg width="20" height="20" viewBox="-10 -10 20 20" aria-hidden="true">${incMarker(t,0,0,'info')}</svg>`,todos=m.incs.filter(z=>F.some(x=>x.f.id===z.familia));
+  const leg=`<div class="legend" style="flex-direction:column;align-items:flex-start;gap:6px">
+    ${CAT_HITO.map(([k,n])=>`<div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn sm ${ui.rcat[k]?'on':''}" data-act="rcat" data-c="${k}" aria-pressed="${ui.rcat[k]?'true':'false'}" title="${ui.rcat[k]?'Ocultar':'Mostrar'} los hitos de esta categoría">${esc(n)} <span class="mute">${todos.filter(z=>catHito(z.tipo)===k).length}</span></button>${TIPOS_HITO.filter(t=>catHito(t)===k).map(t=>`<span>${ico(t)} ${esc(nomHito(t))}</span>`).join('')}</div>`).join('')}
+    <div class="row" style="gap:10px;flex-wrap:wrap"><span><svg width="18" height="18" viewBox="-9 -9 18 18">${incMarker('bloque',0,0,'mute',true)}</svg> fecha del plan</span>
     ${Object.values(INCST).map(([l,t])=>`<span class="${t}">● ${l}</span>`).join('')}
-    ${ui.rder?'<span>▲ nodo alcanza el TRL requerido · ◇ PNR de decisión · □ fin de infraestructura crítica · ⚑ revisión del proyecto (Planificación)</span>':''}</div>`;
+    ${ui.rder?'<span>Calculados: ▲ nodo alcanza el TRL requerido · ◇ PNR de decisión · □ fin de infraestructura crítica</span>':''}${ui.rder&&ui.rcat.proyecto&&(((window.ROADMAP||{}).reales||{}).revisiones||[]).length?'<span class="mute">⚑ en gris: revisión de la PBS sin añadir a esa familia (púlsala para añadirla)</span>':''}</div></div>`;
   return top+`<section class="panel"><div class="scroll">${svg}</div>${leg}</section>`+roadDetail(F);
 }
 function roadDetail(F){
@@ -886,12 +897,12 @@ function roadDetail(F){
     const capRows=z.cps.map(c=>{const d=Math.abs(c.valor)<200?1:0,[cl,ct]=CAPST[c.estado];return[`<b>${esc(c.corto)}</b> <span class="small mute">${esc(c.nombre)}</span>`,`${fmtNum(c.valor,d)} ${esc(c.unidad||'')}`,`${fmtNum(c.objetivo,d)} / ${fmtNum(c.umbral,d)}`,pill(cl,ct)];});
     const nodeRows=z.ls.map(q=>{const st=!q.l?['No consumido','mutec']:q.l.d.cotsEf?['COTS','cots']:q.l.bloquea?['Fallo','crit']:q.l.riesgo?['En riesgo','warn']:q.l.aviso?['TRL a tiempo','info']:['Sinergia','ok'];
       return[`<b>${esc(q.n.codigo||q.n.id)}</b> ${esc(q.n.nombre)}`,`TRL ${q.n.trlEf}`,`${Math.round(q.n.riesgoEf)}`,pill(st[0],st[1])];});
-    return`<section class="panel"><div class="row between"><div><span class="lbl">${esc(z.fx.f.alias)} · ${esc(z.tipo)}</span><h2 style="text-transform:none;letter-spacing:.02em">${esc(z.nombre)}</h2><span class="small mute">${esc(z.descripcion||'')}</span></div><div class="row">${pill(l,t)}<button class="btn sm" data-act="rinc" data-id="${esc(z.id)}">Ver plan completo</button></div></div>
+    return`<section class="panel"><div class="row between"><div><span class="lbl">${esc(z.fx.f.alias)} · ${esc(nomHito(z.tipo))}</span><h2 style="text-transform:none;letter-spacing:.02em">${esc(z.nombre)}</h2><span class="small mute">${esc(z.descripcion||'')}</span></div><div class="row">${pill(l,t)}<button class="btn sm" data-act="rinc" data-id="${esc(z.id)}">Ver plan completo</button></div></div>
       <dl class="dl3"><div><dt>Fecha del plan</dt><dd>${D.fmt(z.fecha)}</dd></div><div><dt>Fecha proyectada</dt><dd><b>${D.fmt(z.proj)}</b></dd></div><div><dt>Desplazamiento</dt><dd class="${z.shift>0?'crit':z.shift<0?'ok':''}">${fmtSign(z.shift)} m <span class="small mute">${z.fecha>=z.fx.f.iocBase?'arrastre del IOC de la familia':'retraso de sus nodos'}</span></dd></div></dl>
       ${z.mot.length?`<div class="chips">${z.mot.map(([tt,s2])=>`<span class="chip ${tt}">${esc(s2)}</span>`).join('')}</div>`:''}
       <div class="two"><div><span class="lbl">Capacidades que entran en servicio</span>${capRows.length?tbl(['Capacidad','Valor actual','Objetivo / umbral','Estado'],capRows,[1,2]):'<p class="small mute">Ninguna.</p>'}</div>
       <div><span class="lbl">Nodos core que integra</span>${nodeRows.length?tbl(['Nodo','TRL','Riesgo','Estado'],nodeRows,[2]):'<p class="small mute">Ninguno.</p>'}</div></div></section>`;}
-  const rows=list.map(q=>{const[l,t]=INCST[q.estado];return`<tr class="click" data-act="rinc" data-id="${esc(q.id)}"><td class="num">${D.fmt(q.proj)}${q.shift?`<div class="small ${q.shift>0?'crit':'ok'}">${fmtSign(q.shift)} m vs ${D.fmt(q.fecha)}</div>`:''}</td><td><b>${esc(q.fx.f.alias)}</b></td><td>${esc(q.nombre)}<div class="small mute">${esc(q.tipo)}</div></td>
+  const rows=list.map(q=>{const[l,t]=INCST[q.estado];return`<tr class="click" data-act="rinc" data-id="${esc(q.id)}"><td class="num">${D.fmt(q.proj)}${q.shift?`<div class="small ${q.shift>0?'crit':'ok'}">${fmtSign(q.shift)} m vs ${D.fmt(q.fecha)}</div>`:''}</td><td><b>${esc(q.fx.f.alias)}</b></td><td>${esc(q.nombre)}<div class="small mute">${esc(nomHito(q.tipo))}</div></td>
     <td><div class="chips">${q.cps.map(c=>`<span class="chip ${CAPST[c.estado][1]}">${esc(c.corto)}</span>`).join('')||'<span class="small mute">—</span>'}</div></td><td>${pill(l,t)}${q.mot.filter(x2=>x2[0]==='crit'||x2[0]==='warn').length?`<div class="small mute">${esc(q.mot.filter(x2=>x2[0]==='crit'||x2[0]==='warn').map(x2=>x2[1]).join(' · '))}</div>`:''}</td></tr>`;}).join('');
   return`<section class="panel"><div class="row between"><h2>Plan de incrementos</h2><span class="small mute">Ordenado por fecha proyectada · pulsa un hito para ver su detalle</span></div>
     <div class="scroll"><table><thead><tr><th>Fecha proyectada</th><th>Familia</th><th>Incremento</th><th>Capacidades nuevas</th><th>Estado</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
@@ -1139,9 +1150,9 @@ const DOC={
     mayorEsMejor:['SI si más es mejor (alcance); NO si menos es mejor (firma).','SI'],peso:['Peso en la efectividad operativa de la familia.','2']}},
   efectos:{f:'efectos.csv',o:8,desc:'Impacto porcentual de cada ruta sobre cada capacidad. Solo cuentan las rutas activas.',c:{
     decisionId:['Decisión de la ruta.','DEC-PROP'],rutaId:['Ruta que produce el efecto.','B'],capacidadId:['Capacidad afectada.','CAP-RNG'],pct:['Variación en %: −15 reduce un 15 %.','-15']}},
-  incrementos:{f:'incrementos.csv',o:9,desc:'Hitos de evolución de cada producto en el tiempo (demostrador, IOC, bloques, mejoras, FOC): qué capacidades entran en servicio y qué nodos core integra cada uno. Alimenta la pestaña Roadmap.',c:{
+  incrementos:{f:'incrementos.csv',o:9,desc:'Hitos de cada producto en el tiempo, en tres categorías: entrega de producto (demostrador, IOC, bloques, mejoras, FOC), calificación (componente calificado, calificación del sistema) y proyecto (revisión, hito de planificación): qué capacidades entran en servicio y qué nodos core integra cada uno. Alimenta la pestaña Roadmap.',c:{
     id:['Identificador único.','INC-HX-1'],familia:['Familia que evoluciona.','F-HALCONX'],nombre:['Nombre del incremento.','Bloque 1 · penetración'],
-    tipo:['demostrador, IOC, bloque, mejora o FOC. Fija la forma del hito en el gráfico.','IOC'],fecha:['Fecha planificada. Se desplaza con el IOC de la familia si es posterior al iocBase, o con el retraso de sus nodos en fallo si es anterior.','2030-06-30'],
+    tipo:['Entrega: demostrador, IOC, bloque, mejora o FOC · Calificación: calificacion-componente o calificacion-sistema (con su nodo) · Proyecto: revision o hito-plan (no ponen capacidades en servicio). Fija la categoría y la forma del hito en el gráfico.','IOC'],fecha:['Fecha planificada. Se desplaza con el IOC de la familia si es posterior al iocBase, o con el retraso de sus nodos en fallo si es anterior.','2030-06-30'],
     capacidades:['Capacidades de la misma familia que entran en servicio con este incremento, separadas por |.','CAP-SRV|CAP-RNG'],
     nodos:['Nodos core que integra; si uno falla, el incremento queda bloqueado.','N-INS|N-RDL'],
     nodo:['Solo en la calificación de un componente: el nodo que se califica.','N-INS'],requiere:['Hitos que tienen que cumplirse antes, separados por |.','Q-SQ'],
@@ -1236,7 +1247,7 @@ function helpBody(){
       <tr><td><b>Infraestructura</b></td><td class="small">Ventanas de oportunidad: diagrama temporal con las ventanas de infraestructura (planificada y efectiva), PNR e IOC; tarjeta por infraestructura con estado, fechas y margen de cada ruta dependiente.</td><td class="small">Retrasar o adelantar con −1/+1/+3 m, Reset o el deslizador.</td></tr>
       <tr><td><b>Decisiones</b></td><td class="small">Cada decisión como bifurcación: ruta activa, alternativas, bloqueos y motivos, requisitos (infraestructuras, nodos, otras rutas) y efectos.</td><td class="small">Pulsar una ruta viable para activarla.</td></tr>
       <tr><td><b>Capacidades</b></td><td class="small">Por familia: efectividad, IOC, cadena causal de degradación y matriz con valor, nivel frente a umbral y objetivo, semáforo y aporte de cada decisión.</td><td class="small">Elegir la familia.</td></tr>
-      <tr><td><b>Roadmap</b></td><td class="small">Evolución de cada familia en el tiempo: hitos (demostrador, IOC, bloques, mejoras, FOC) con las capacidades que entran en servicio, banda que crece con las capacidades, fecha del plan frente a la proyectada e hitos del motor (TRL, PNR, infraestructuras).</td><td class="small">Filtrar por familia; pulsar un hito para ver sus capacidades y nodos; comparar con el plan.</td></tr>
+      <tr><td><b>Roadmap</b></td><td class="small">Evolución de cada familia en el tiempo: hitos de entrega (demostrador, IOC, bloques, mejoras, FOC), de calificación y de proyecto (revisiones, hitos de planificación), filtrables por categoría en la leyenda, con las capacidades que entran en servicio, banda que crece con las capacidades, fecha del plan frente a la proyectada e hitos del motor (TRL, PNR, infraestructuras).</td><td class="small">Filtrar por familia; pulsar un hito para ver sus capacidades y nodos; comparar con el plan.</td></tr>
       <tr><td><b>Grafos</b></td><td class="small">Trazabilidad de rutas (nodos e infraestructuras → rutas → capacidades) y red de sinergia (nodos ↔ familias).</td><td class="small">Pulsar un elemento para aislar su cadena; filtrar por familia o solo rutas activas.</td></tr>
       <tr><td><b>Datos</b></td><td class="small">Las 9 tablas y los parámetros del escenario.</td><td class="small">Editar, importar, validar, aplicar, exportar JSON o CSV y restaurar la demostración.</td></tr>
     </tbody></table></div>
@@ -1313,7 +1324,7 @@ function helpBody(){
         ['IOC','Initial Operational Capability: fecha de capacidad operativa inicial.'],
         ['Capacidad','Métrica operativa (alcance, carga, firma…) con valor de referencia, objetivo y umbral mínimo.'],
         ['Efectividad operativa','Media ponderada de lo cerca que está cada capacidad de su objetivo (0–100 %).'],
-        ['Incremento','Hito de evolución de un producto (demostrador, IOC, bloque, mejora, FOC) que pone en servicio capacidades nuevas.'],
+        ['Incremento','Hito de un producto. De entrega (demostrador, IOC, bloque, mejora, FOC), pone en servicio capacidades nuevas; de calificación, marca un componente o el sistema calificados; de proyecto, una revisión o un hito de planificación de esa familia.'],
         ['FOC','Full Operational Capability: capacidad operativa plena.'],
         ['Bloque','Versión del producto que añade un paquete de capacidades sobre la anterior.'],
         ['Aviso','Señal que conviene vigilar pero no cambia el estado de la familia.']]
@@ -1357,7 +1368,7 @@ function helpBody(){
       <li><b>Fecha proyectada</b> de un incremento: si su fecha del plan es igual o posterior al IOC base de la familia, se desplaza lo mismo que el IOC proyectado; si es anterior, se desplaza el mayor retraso de sus nodos en fallo.</li>
       <li>Estado: ${pill('Bloqueado','crit')} si integra un nodo en fallo que la familia consume en sinergia; ${pill('En riesgo','warn')} si alguna de sus capacidades está bajo umbral o un nodo está en riesgo; ${pill('Retrasado','warn')} si se desplaza; ${pill('Entregado','ok')} si su fecha proyectada ya pasó; ${pill('Planificado','info')} en otro caso.</li>
       <li>La banda de cada familia empieza en su primer hito y su grosor crece con las capacidades acumuladas en servicio.</li>
-      <li>Hitos del motor: fecha estimada en que cada nodo alcanza el TRL requerido (hoy + niveles que faltan × ${MPT} meses), PNR de sus decisiones, fin de sus infraestructuras críticas y, en Vértice, las revisiones del proyecto (hitos de los nodos raíz de Planificación).</li>
+      <li>Hitos del motor: fecha estimada en que cada nodo alcanza el TRL requerido (hoy + niveles que faltan × ${MPT} meses), PNR de sus decisiones, fin de sus infraestructuras críticas y, en Vértice, las revisiones del proyecto (hitos de los nodos raíz de Planificación) como sugerencia en gris en cada familia: al pulsarla se añade como hito de tipo revisión con «Añadir desde Planificación…».</li>
     </ul>
     <h3 class="sec">Vista ejecutiva</h3>
     <ul class="ul">
@@ -1405,7 +1416,7 @@ function aiPrompt(){
     '- infraestructuras: laboratorios, bancos, túneles, cámaras o campañas de ensayo con fecha y duración.',
     '- decisiones y rutas: alternativas tecnológicas abiertas (desarrollo propio vs COTS, arquitecturas…) con su fecha límite y lo que necesita cada una.',
     '- capacidades y efectos: requisitos operativos (alcance, carga, firma, autonomía…) y cuánto los mejora o empeora cada ruta.',
-    '- incrementos: hitos del roadmap de cada producto (demostrador, IOC, bloques, mejoras, FOC) con su fecha, las capacidades de esa familia que entran en servicio y los nodos que integran. Cada capacidad debería aparecer en algún incremento de su familia.','');
+    '- incrementos: hitos del roadmap de cada producto (entrega: demostrador, IOC, bloques, mejoras, FOC; calificación: calificacion-componente, calificacion-sistema; proyecto: revision, hito-plan) con su fecha, las capacidades de esa familia que entran en servicio y los nodos que integran. Cada capacidad debería aparecer en algún incremento de su familia.','');
   L.push('# INFORMACIÓN DISPONIBLE','[Pega aquí debajo los documentos o datos de tus programas]');
   return L.join('\n');
 }
@@ -1628,6 +1639,9 @@ function downloadJSON(){const txt=JSON.stringify(Persist.pack({data:S.data,log:S
 const DBG_KEY='sinermap.debug',REJ_KEY='sinermap.rechazado';
 const SEVT={error:['Error','crit'],aviso:['Aviso','warn'],info:['Info','info']};
 const rowId=(t,r)=>!r?'':SCHEMA[t].pk.map(k=>r[k]).join(' / ');
+/* Revisiones de la PBS ya añadidas como hito de una familia (por su enlace con Planificación). */
+function revAnadidas(fid){const fo=(window.ROADMAP||{}).fotos||{},ids=new Set((S.data.incrementos||[]).filter(z=>z.familia===fid).map(z=>'incrementos/'+z.id)),o=new Set();
+  for(const[k,v]of Object.entries(fo))if(ids.has(k)&&String(v?.ref||'').startsWith('plan:hito/'))o.add(String(v.ref).slice(10));return o;}
 function coherence(ds){
   const out=[],add=(sev,t,i,msg,fix)=>out.push({sev,t,i,id:i==null?'':rowId(t,ds[t][i]),msg,fix});
   const fv=[];validate(ds,fv);fv.forEach(e=>out.push({sev:'error',t:SCHEMA[e.t]?e.t:null,i:e.i,id:SCHEMA[e.t]&&e.i!=null?rowId(e.t,ds[e.t][e.i]):'',msg:e.m}));
@@ -1667,6 +1681,11 @@ function coherence(ds){
   const seenCap=new Map();
   ds.incrementos.slice().map((x,i)=>[x,i]).sort((a,b)=>a[0].fecha.localeCompare(b[0].fecha)).forEach(([x,i])=>{const f=fam(x.familia);
     if(x.tipo==='IOC'&&f.iocBase&&x.fecha!==f.iocBase)add('aviso','incrementos',i,`Es de tipo IOC pero su fecha (${D.fmt(x.fecha)}) no coincide con el IOC base de ${f.alias} (${D.fmt(f.iocBase)}).`,{label:'Igualar al IOC base',fn:d=>{d.incrementos[i].fecha=f.iocBase;}});
+    const cat=catHito(x.tipo);
+    if(cat==='proyecto'&&(x.capacidades||[]).length)add('aviso','incrementos',i,`Es un hito de proyecto (${nomHito(x.tipo)}): un hito de proyecto no pone capacidades en servicio.`,{label:'Quitar sus capacidades',fn:d=>{d.incrementos[i].capacidades=[];}});
+    if(cat==='calificacion'&&!x.nodo&&!(x.nodos||[]).length)add('aviso','incrementos',i,`Es un hito de calificación (${nomHito(x.tipo)}) sin nodo: indica qué nodo se califica.`);
+    const fo=((window.ROADMAP||{}).fotos||{})['incrementos/'+x.id];
+    if(x.tipo==='bloque'&&fo&&String(fo.ref||'').startsWith('plan:hito/'))add('info','incrementos',i,'Viene de un hito de Planificación pero es de tipo Bloque: ¿pasar a Hito de planificación?',{label:'Pasar a Hito de planificación',fn:d=>{d.incrementos[i].tipo='hito-plan';}});
     (x.nodos||[]).filter(n=>!dep.has(x.familia+'|'+n)).forEach(n=>add('aviso','incrementos',i,`Integra ${n}, pero ${f.alias} no lo consume en Dependencias: su estado no se puede evaluar.`,addDep(x.familia,n)));
     (x.capacidades||[]).forEach(cid=>{if(seenCap.has(cid)){const prev=seenCap.get(cid);add('aviso','incrementos',i,`${cid} ya entra en servicio con ${prev.nombre}.`,{label:`Quitar ${cid} de este incremento`,fn:d=>{const z=d.incrementos[i];z.capacidades=z.capacidades.filter(y=>y!==cid);}});}else seenCap.set(cid,x);
       ds.efectos.filter(e=>e.capacidadId===cid).map(e=>decOf(e.decisionId)).filter((d,k,a)=>d&&a.indexOf(d)===k&&x.fecha<d.pnr).forEach(d=>add('aviso','incrementos',i,`Pone en servicio ${cid} (${D.fmt(x.fecha)}) antes del PNR de ${d.id} (${D.fmt(d.pnr)}), que modifica esa capacidad.`));});});
@@ -1728,12 +1747,15 @@ function setList(t,i,k,keys){const c=SCHEMA[t].cols.find(x=>x.k===k);
   ui.draft[t][i][k]=c.t==='deps'?keys.map(s=>{const[a,b]=s.split('=');return{decision:a,ruta:b};}):keys;
   const w=$(`w-${t}-${i}-${k}`);if(w)w.outerHTML=listPicker(t,c,ui.draft[t][i][k],i);markDirty();const n=$(`c-${t}-${i}-${k}`);if(n)n.focus();}
 const selHTML=(a,opts,v)=>`<select ${a}><option value=""></option>${opts.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}${v&&!opts.includes(v)?`<option selected>${esc(v)}</option>`:''}</select>`;
+/* Tipo de hito: agrupado por categoría y con su nombre (el valor sigue siendo el id). */
+const selTipoHito=(a,v,vacio=true)=>`<select ${a}>${vacio?'<option value=""></option>':''}${CAT_HITO.map(([k,n])=>`<optgroup label="${esc(n)}">${TIPOS_HITO.filter(x=>catHito(x)===k).map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${esc(nomHito(x))}</option>`).join('')}</optgroup>`).join('')}${v&&!HITOS[v]?`<option selected>${esc(v)}</option>`:''}</select>`;
 function cellInput(t,c,v,i){
   const id=`c-${t}-${i}-${c.k}`,a=`id="${id}" data-cell="${t}" data-i="${i}" data-k="${c.k}"`;
   if((c.t==='list'&&c.ref)||c.t==='deps')return listPicker(t,c,v,i);
   if((t==='decisiones'&&c.k==='seleccion')||(t==='efectos'&&c.k==='rutaId')){const row=ui.draft[t][i],did=t==='decisiones'?row.id:row.decisionId;
     return selHTML(a,ui.draft.rutas.filter(r=>r.decisionId===did).map(r=>r.rutaId),v);}
   if(c.t==='bool')return`<input type="checkbox" ${a} ${v===true?'checked':''}>`;
+  if(t==='incrementos'&&c.k==='tipo')return selTipoHito(a,v);
   if(c.t==='ref'||c.t==='enum'){const opts=c.t==='enum'?c.ref:(ui.draft[c.ref]||[]).map(x=>x.id);
     return`<select ${a}><option value=""></option>${opts.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}${v&&!opts.includes(v)?`<option selected>${esc(v)}</option>`:''}</select>`;}
   if(c.t==='date')return`<input type="date" ${a} value="${esc(D.valid(v)?v:'')}">`;
@@ -1763,7 +1785,7 @@ function fotoNueva(a){const f=(window.ROADMAP.fotos||{})[a.clave];if(!f||!a.ahor
   return{...f,campos,fecha:new Date().toISOString()};}
 async function fotoAlDia(a){const fn=fotoNueva(a);if(!fn)return;await window.ROADMAP.guardarFotos({...(window.ROADMAP.fotos||{}),[a.clave]:fn});ui.oriAv=(ui.oriAv||[]).filter(x=>x.clave!==a.clave);}
 /* Panel «Añadir desde…»: lista del origen con casillas; lo marcado entra en el borrador. */
-async function abrirDesde(t){if(!puedeDesde(t))return;document.querySelector('.rm-desde')?.remove();
+async function abrirDesde(t,q0,fam0){if(!puedeDesde(t))return;document.querySelector('.rm-desde')?.remove();
   const ov=document.createElement('div');ov.className='rm-trz rm-desde';
   ov.innerHTML=`<div class="rm-trz-caja" role="dialog" aria-modal="true" aria-label="${esc(window.ORIGENES.TABLAS[t].boton)}"><div class="row between"><h2 style="margin:0">${esc(SCHEMA[t].t)} · ${esc(window.ORIGENES.TABLAS[t].boton.replace(/…$/,''))}</h2><button class="btn sm" data-desde-cerrar>Cerrar</button></div><p class="small mute">Cargando…</p></div>`;
   document.body.append(ov);
@@ -1775,19 +1797,21 @@ async function abrirDesde(t){if(!puedeDesde(t))return;document.querySelector('.r
   if(!ov.isConnected)return;
   const enBorrador=new Map((ui.draft[t]||[]).filter(x=>ui.origenDe.has(x)).map(x=>[ui.origenDe.get(x).ref,x.id]));
   const caja=ov.querySelector('.rm-trz-caja');
+  const hitos=t==='incrementos'; // un hito de Planificación puede añadirse a varias familias; se elige su tipo al añadirlo
   caja.querySelector('p').outerHTML=`<p class="small mute" style="margin:0">Se añaden al borrador con lo que traen de su módulo; completa lo que falte y pulsa <b>Aplicar cambios</b>: entonces quedan enlazados por traza y Roadmap avisa si cambian en su origen.</p>
     ${r.falta.map(f=>`<p class="small warn" style="margin:0">${esc(f)}</p>`).join('')}
     <input type="search" data-desde-buscar placeholder="Buscar…" aria-label="Buscar en la lista">
-    <div class="rm-desde-lista" style="display:grid;gap:4px;max-height:55vh;overflow:auto">${r.lista.length?r.lista.map((c,i)=>{const ya=c.enRoadmap||enBorrador.get(c.ref);
+    <div class="rm-desde-lista" style="display:grid;gap:4px;max-height:55vh;overflow:auto">${r.lista.length?r.lista.map((c,i)=>{const ya=!hitos&&(c.enRoadmap||enBorrador.get(c.ref)),nota=hitos&&(c.enRoadmap||enBorrador.get(c.ref));
       return`<label class="card" data-txt="${esc((c.titulo+' '+c.sub+' '+c.ref).toLowerCase())}" style="padding:6px 10px;display:flex;gap:8px;align-items:baseline">${ya?'<span style="width:16px"></span>':`<input type="checkbox" data-i="${i}" data-ref="${esc(c.ref)}">`}
-        <span><b>${esc(c.titulo)}</b> <span class="small mute">${esc(c.sub)}</span>${ya?` <span class="small mute">· ${c.enRoadmap?`ya en Roadmap (${esc(c.enRoadmap)})`:`ya en el borrador (${esc(enBorrador.get(c.ref))})`}</span>`:''}</span></label>`;}).join(''):'<p class="small mute">No hay nada que añadir.</p>'}</div>
+        <span><b>${esc(c.titulo)}</b> <span class="small mute">${esc(c.sub)}</span>${ya||nota?` <span class="small mute">· ${c.enRoadmap?`ya en Roadmap (${esc(c.enRoadmap)})`:`ya en el borrador (${esc(enBorrador.get(c.ref))})`}</span>`:''}</span>${hitos?`<span style="margin-left:auto">${selTipoHito(`data-tipo-ref="${esc(c.ref)}" aria-label="Tipo de hito de ${esc(c.titulo)}"`,c.campos?.tipo||'hito-plan',false)}</span>`:''}</label>`;}).join(''):'<p class="small mute">No hay nada que añadir.</p>'}</div>
     <div class="row" style="justify-content:flex-end"><button class="btn pri" data-desde-add disabled>Añadir 0 al borrador</button></div>`;
   const add=caja.querySelector('[data-desde-add]'),marcados=()=>[...caja.querySelectorAll('input[type=checkbox]:checked')];
   caja.addEventListener('change',()=>{const n=marcados().length;add.textContent=`Añadir ${n} al borrador`;add.disabled=!n;});
-  caja.querySelector('[data-desde-buscar]').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();caja.querySelectorAll('.rm-desde-lista label').forEach(l=>{l.hidden=!!q&&!l.dataset.txt.includes(q);});});
+  const bus=caja.querySelector('[data-desde-buscar]'),filtra=()=>{const q=bus.value.trim().toLowerCase();caja.querySelectorAll('.rm-desde-lista label').forEach(l=>{l.style.display=q&&!l.dataset.txt.includes(q)?'none':'flex';});};
+  bus.addEventListener('input',filtra);if(q0){bus.value=String(q0).toLowerCase();filtra();}
   add.addEventListener('click',()=>{const sel=marcados().map(x=>r.lista[+x.dataset.i]);if(!sel.length)return;
     const usados=new Set((ui.draft[t]||[]).map(x=>x.id));
-    for(const c of sel){const fila=window.ORIGENES.filaNueva(t,c,usados,filaVacia(t));ui.draft[t].push(fila);ui.origenDe.set(fila,{ref:c.ref,campos:c.campos,version:c.version});}
+    for(const c of sel){const fila=window.ORIGENES.filaNueva(t,c,usados,filaVacia(t));if(hitos){const st=[...caja.querySelectorAll('select[data-tipo-ref]')].find(x=>x.dataset.tipoRef===c.ref);if(st)fila.tipo=st.value;if(fam0)fila.familia=fam0;}ui.draft[t].push(fila);ui.origenDe.set(fila,{ref:c.ref,campos:c.campos,version:c.version});}
     ui.dirty=true;ui.errs=validate(ui.draft);cerrar();render();toast(`${sel.length} añadido(s) al borrador: completa lo que falte y aplica`);});
   caja.querySelector('[data-desde-buscar]').focus();}
 /* Tras Aplicar: fotos y trazas de lo creado desde otros módulos; fuera las fotos de filas que ya no existen. */
@@ -1904,6 +1928,9 @@ document.addEventListener('click',e=>{
     case'rfam':ui.rfam=b.dataset.f;ui.rinc=null;render();break;
     case'rgo':ui.rfam=ui.rfam===b.dataset.f?'*':b.dataset.f;ui.rinc=null;render();break;
     case'rinc':ui.rinc=ui.rinc===b.dataset.id?null:b.dataset.id;render();break;
+    case'rcat':ui.rcat[b.dataset.c]=!ui.rcat[b.dataset.c];render();break;
+    case'revadd':if(!puedeDesde('incrementos')){toast('Añadir hitos desde Planificación es de quien edita el Roadmap.');break;}
+      ui.dtab='incrementos';ui.view='datos';try{history.replaceState(null,'','#datos');}catch(e2){}render();abrirDesde('incrementos',b.dataset.n,b.dataset.f);break;
     case'tgl':{const k=b.dataset.k;ui.open.has(k)?ui.open.delete(k):ui.open.add(k);render();const n=document.querySelector(`[data-act="tgl"][data-k="${CSS.escape(k)}"]`);if(n)n.focus();break;}
     case'tglall':{const ids=b.dataset.p==='n'?S.data.nodos.map(n=>'n:'+n.id):S.data.familias.map(f=>'f:'+f.id);ids.forEach(k=>b.dataset.v==='1'?ui.open.add(k):ui.open.delete(k));render();break;}
     case'lrm':{const t=b.dataset.t,i=+b.dataset.i,k=b.dataset.k;setList(t,i,k,(ui.draft[t][i][k]||[]).map(keyOf).filter(x=>x!==b.dataset.v));break;}

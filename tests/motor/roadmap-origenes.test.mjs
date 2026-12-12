@@ -2,12 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as O from '../../app/modulos/roadmap/js/origenes.js';
+import * as I from '../../app/modulos/roadmap/js/iteraciones.js';
 
 const fuentes = {
   pbs: [{ id: 'ATA-ENE', nombre: 'Energía', tipo: 'Sistema', trl: 5, fin: '2027-03-31' }, { id: 'ATA-NAV', nombre: 'Navegación', tipo: 'Sistema', trl: null, fin: '' }],
   vv: { ensayos: [{ id: 'SYS-01', nombre: 'Vuelo de resistencia', tipo: 'ensayo', st: 'OK' }] },
   req: { requisitos: { a: { id: 'ATA-L0-001', titulo: 'Autonomía 4 h', estado: 'Aprobado', nivel: 'L0' }, b: { id: 'ATA-L0-002', titulo: 'Fuera', estado: 'Eliminado' }, c: { id: 'ATA-L0-003', titulo: 'No', estado: 'Rechazado' } } },
-  planHitos: [{ id: 'H-CDR', nodo: 'ATA', nombre: 'CDR', fecha: '2027-01-15' }],
+  planHitos: [{ id: 'H-CDR', nodo: 'ATA', nombre: 'CDR', fecha: '2027-01-15', raiz: true }],
   cal: { elementos: [{ ref: 'cal:p1/el/n1', nombre: 'Dron completo', tipo: 'sistema', programa: 'P1' }, { ref: 'cal:p1/el/n2', nombre: 'Batería', tipo: 'equipo', programa: 'P1' }] },
 };
 
@@ -25,10 +26,12 @@ test('candidatos de ensayos y capacidades', () => {
   assert.deepEqual(caps[0].campos, { nombre: 'Autonomía 4 h', corto: 'ATA-L0-001' });
 });
 
-test('candidatos de hitos: Planificación como bloque; Calificación: sistema → calificacion-sistema, equipo → calificacion-componente', () => {
-  const hs = O.candidatos('incrementos', fuentes);
-  assert.deepEqual(hs.map(h => [h.ref, h.campos.tipo]), [['plan:hito/H-CDR', 'bloque'], ['cal:p1/el/n1', 'calificacion-sistema'], ['cal:p1/el/n2', 'calificacion-componente']]);
-  assert.deepEqual(hs[0].campos, { nombre: 'CDR', fecha: '2027-01-15', tipo: 'bloque' });
+test('candidatos de hitos: Planificación → revisión (nodo raíz) o hito de planificación; Calificación: sistema → calificacion-sistema, equipo → calificacion-componente', () => {
+  const hs = O.candidatos('incrementos', { ...fuentes, planHitos: [...fuentes.planHitos, { id: 'H-ENT', nodo: 'ATA-ENE', nombre: 'Entrega batería', fecha: '2027-05-01' }] });
+  assert.deepEqual(hs.map(h => [h.ref, h.campos.tipo]), [['plan:hito/H-CDR', 'revision'], ['plan:hito/H-ENT', 'hito-plan'], ['cal:p1/el/n1', 'calificacion-sistema'], ['cal:p1/el/n2', 'calificacion-componente']]);
+  assert.deepEqual(hs[0].campos, { nombre: 'CDR', fecha: '2027-01-15', tipo: 'revision' });
+  assert.match(hs[0].sub, /Revisión del proyecto/); assert.match(hs[1].sub, /Hito de planificación/);
+  hs.splice(1, 1);
   assert.equal(hs[1].idBase, 'Dron completo'); assert.equal('fecha' in hs[1].campos, false);
 });
 
@@ -108,4 +111,19 @@ test('lo que ya no existe en Roadmap (p. ej. tras restaurar la demostración) no
   assert.equal(O.cambios(fotos, actuales).length, 1, 'sin ids, como antes');
   assert.deepEqual(O.cambios(fotos, actuales, { nodos: new Set(['OTRO']) }), []);
   assert.equal(O.cambios(fotos, actuales, { nodos: new Set(['N1']) }).length, 1);
+});
+
+test('cargarOrigen de hitos marca los de los nodos raíz de la PBS (revisiones del proyecto)', async () => {
+  const planRes = { nodos: [{ id: 'ATA', padre: null }, { id: 'ATA-ENE', padre: 'ATA' }], hitos: [{ id: 'H1', nodo: 'ATA', nombre: 'PDR', fecha: '2027-01-01' }, { id: 'H2', nodo: 'ATA-ENE', nombre: 'Entrega', fecha: '2027-02-01' }] };
+  const r = await O.cargarOrigen('incrementos', mods({ planRes }));
+  assert.deepEqual(r.fuentes.planHitos.map(h => [h.id, !!h.raiz]), [['H1', true], ['H2', false]]);
+});
+
+test('catálogo de tipos de hito: nombre legible y categoría (entrega, calificación, proyecto)', () => {
+  assert.deepEqual(I.CATEGORIAS_HITO.map(c => c.id), ['entrega', 'calificacion', 'proyecto']);
+  assert.deepEqual(I.TIPOS_HITO, ['demostrador', 'IOC', 'bloque', 'mejora', 'FOC', 'calificacion-componente', 'calificacion-sistema', 'revision', 'hito-plan']);
+  assert.equal(I.categoriaHito('IOC'), 'entrega'); assert.equal(I.categoriaHito('calificacion-sistema'), 'calificacion');
+  assert.equal(I.categoriaHito('revision'), 'proyecto'); assert.equal(I.categoriaHito('hito-plan'), 'proyecto');
+  assert.equal(I.categoriaHito('raro'), 'entrega', 'un tipo desconocido cuenta como entrega');
+  assert.equal(I.nombreHito('hito-plan'), 'Hito de planificación'); assert.equal(I.nombreHito('calificacion-componente'), 'Componente calificado');
 });

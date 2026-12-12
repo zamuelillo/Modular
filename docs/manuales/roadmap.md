@@ -23,7 +23,8 @@ Roadmap es la estrategia de la cartera: qué familias de producto comparten qué
 | Infraestructura | Medios de ensayo con su fecha de disponibilidad y su duración |
 | Decisión | Una elección con punto de no retorno (PNR) y varias rutas posibles |
 | Capacidad | Un objetivo operativo de la familia que las rutas mejoran o empeoran |
-| Hito | Una entrega del roadmap: demostrador, IOC, bloque, mejora o FOC, o un hito de calificación |
+| Hito | Un hito de una familia, en tres categorías: **entrega de producto** (demostrador, IOC, bloque, mejora, FOC), **calificación** (componente calificado, calificación del sistema) y **proyecto** (revisión del proyecto, hito de planificación) |
+| Hito de proyecto | Una revisión (SRR, PDR, CDR…) o un hito de planificación que se sigue en esa familia. No pone capacidades en servicio |
 | Hito de calificación | *Componente calificado* (un nodo) o *calificación del sistema*: dependen de los ensayos que se hacen en las ventanas |
 | Ventana | Periodo en que una infraestructura está disponible para ensayar, con fecha planificada y fecha actual; se mueve cuando cambia la disponibilidad |
 | Ensayo previsto | Un ensayo que necesita una ventana de una infraestructura: empieza cuando su nodo está listo y ocupa la primera ventana en la que cabe |
@@ -36,10 +37,11 @@ Roadmap es la estrategia de la cartera: qué familias de producto comparten qué
 - **Infraestructura**: el calendario de medios de ensayo y sus cuellos de botella.
 - **Decisiones**: cada PNR, su ruta activa, las alternativas y si están en riesgo o forzadas.
 - **Capacidades**: el efecto de las rutas elegidas en los objetivos operativos.
-- **Roadmap**: los incrementos de cada familia en el tiempo. Con **Hitos del motor** se ven además el TRL estimado de cada nodo, los PNR, el fin de las infraestructuras y, en Vértice, las revisiones del proyecto (SRR, PDR, CDR…): los hitos de los nodos raíz de Planificación, en solo lectura (se cambian en Planificación).
+- **Roadmap**: los hitos de cada familia en el tiempo. Cada categoría tiene su forma: las entregas son círculos (hueco el demostrador, pequeño la mejora) y rombos (IOC, FOC); la calificación, cuadrados con ✓ (hueco el componente, relleno el sistema); el proyecto, banderas (la revisión) y banderines (el hito de planificación). La **leyenda** cuenta los hitos de cada categoría y, al pulsar su botón, la oculta o la vuelve a mostrar. Con **Hitos del motor** se ven además el TRL estimado de cada nodo, los PNR y el fin de las infraestructuras.
+- **Revisiones del proyecto** (en Vértice): las revisiones de la PBS (SRR, PDR, CDR…: los hitos de los nodos raíz de Planificación) aparecen en gris, como sugerencia, en cada familia. No entran en el roadmap hasta que se añaden: al pulsar una se abre **Añadir desde Planificación…** con esa revisión buscada y de tipo *Revisión del proyecto*; el hito nace en esa familia. Ya añadida, deja de sugerirse en esa familia. Una misma revisión se puede añadir a varias familias.
 - **Iteraciones**: si cada hito entra en su fecha, con sus causas, y las decisiones de iteración.
 - **Grafos**: la cadena de impacto de un nodo o de una familia.
-- **Datos**: las tablas del escenario, para editarlas a mano o cargarlas por CSV o JSON.
+- **Datos**: las tablas del escenario, para editarlas a mano o cargarlas por CSV o JSON. El tipo de un hito se elige en un desplegable agrupado por categoría. En **Añadir desde…** de Hitos, cada hito de Planificación trae su tipo propuesto (*Revisión del proyecto* para los de los nodos raíz, *Hito de planificación* para los demás) y se puede cambiar antes de añadirlo. Las comprobaciones avisan si un hito de proyecto pone capacidades en servicio, si uno de calificación no indica su nodo y, como sugerencia, si un hito traído de Planificación quedó como *Bloque*.
 
 Arriba están los indicadores, la **Fecha de situación** (el «hoy» de la simulación: las decisiones con PNR anterior quedan comprometidas), **Reiniciar simulación**, **Instrucciones** y la **Vista ejecutiva**. A la derecha, el **Registro de impacto** con cada acción y todo lo que provoca en cadena.
 

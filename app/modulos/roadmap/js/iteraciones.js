@@ -5,7 +5,19 @@
    Cadena: componente listo ─► ensayo en la primera ventana en la que cabe ─► hito (+ hitos requeridos y bloqueos).
    ===================================================================== */
 
-export const TIPOS_HITO = ['demostrador', 'IOC', 'bloque', 'mejora', 'FOC', 'calificacion-componente', 'calificacion-sistema'];
+/* Tipos de hito por categoría (2.0.33). Entrega: pone capacidades en servicio. Calificación: depende de ensayos y de un
+   nodo. Proyecto: revisiones y hitos que vienen de Planificación (solo fecha; van en la familia que se elija).
+   sinermap.js (script clásico) repite esta tabla en HITOS: si cambia aquí, cambia allí. */
+export const CATEGORIAS_HITO = [{ id: 'entrega', nombre: 'Entrega de producto' }, { id: 'calificacion', nombre: 'Calificación' }, { id: 'proyecto', nombre: 'Proyecto' }];
+export const HITOS = {
+  demostrador: { nombre: 'Demostrador', cat: 'entrega' }, IOC: { nombre: 'IOC', cat: 'entrega' }, bloque: { nombre: 'Bloque', cat: 'entrega' },
+  mejora: { nombre: 'Mejora', cat: 'entrega' }, FOC: { nombre: 'FOC', cat: 'entrega' },
+  'calificacion-componente': { nombre: 'Componente calificado', cat: 'calificacion' }, 'calificacion-sistema': { nombre: 'Calificación del sistema', cat: 'calificacion' },
+  revision: { nombre: 'Revisión del proyecto', cat: 'proyecto' }, 'hito-plan': { nombre: 'Hito de planificación', cat: 'proyecto' },
+};
+export const TIPOS_HITO = Object.keys(HITOS);
+export const categoriaHito = t => HITOS[t]?.cat || 'entrega';
+export const nombreHito = t => HITOS[t]?.nombre || String(t ?? '');
 export const ESTADOS_VENTANA = ['prevista', 'confirmada', 'cancelada'];
 export const TIPOS_ENSAYO = ['desarrollo', 'calificacion', 'sistema'];
 export const ACCIONES = ['pasar', 'mantener', 'sacar', 'replanificar'];

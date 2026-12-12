@@ -146,3 +146,51 @@ test('Roadmap: un hito de Planificación se trae enlazado (plan:hito/<id>) y su 
   assert.equal(await page.locator('#vx-trazas').getAttribute('data-ref'), 'plan:' + h.nodo, 'abre el nodo del hito');
   assert.deepEqual(erroresReales(page), []);
 });
+
+test('Roadmap: hitos por categoría — revisiones de la PBS como sugerencia, «Añadir» con su tipo, leyenda que filtra y comprobaciones', { timeout: 300000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 8000);   // Planificación publica sus hitos (los de los nodos raíz son las revisiones)
+  const rv = await page.evaluate(async () => { const PL = await import('/modulos/planificacion/js/publico.js'), PR = await import('/motor/proyecto.js');
+    const io = await PR.abrirIo(PR.identidadDemo()), r = await PL.leerResumen(io, PR.CARPETA_DEMO), raiz = new Set(r.nodos.filter(n => !n.padre).map(n => n.id));
+    return PL.hitos(r).find(h => raiz.has(h.nodo) && h.fecha); });
+  assert.ok(rv, 'la demo tiene una revisión del proyecto');
+  await page.ir('modulos/roadmap/index.html#roadmap', 6000);
+  const nFam = await page.evaluate(() => S.data.familias.length);
+  const sug = () => page.locator(`[data-act="revadd"][data-h="${rv.id}"]`).count();
+  assert.equal(await sug(), nFam, 'la revisión se sugiere (en gris) en cada familia');
+  // Leyenda: tres categorías con su recuento, y filtran
+  for (const c of ['entrega', 'calificacion', 'proyecto']) assert.equal(await page.locator(`[data-act="rcat"][data-c="${c}"]`).count(), 1, c);
+  const calif = () => page.locator('[data-act="rinc"][data-tipo^="calificacion"]').count();
+  assert.ok(await calif() > 0, 'la demo tiene hitos de calificación');
+  await page.click('[data-act="rcat"][data-c="calificacion"]'); await page.waitForTimeout(300);
+  assert.equal(await calif(), 0, 'al quitar la categoría no se pintan');
+  await page.click('[data-act="rcat"][data-c="calificacion"]'); await page.waitForTimeout(300);
+  // Pulsar la sugerencia abre «Añadir desde…» buscando esa revisión, con el tipo ya puesto
+  await page.locator(`[data-act="revadd"][data-h="${rv.id}"]`).first().click();
+  await page.waitForSelector('.rm-desde [data-desde-add]', { timeout: 10000 });
+  assert.equal(await page.inputValue('.rm-desde [data-desde-buscar]'), rv.nombre.toLowerCase());
+  assert.equal(await page.locator('.rm-desde-lista label:visible').count(), await page.locator('.rm-desde-lista label').evaluateAll(ls => ls.filter(l => l.dataset.txt.includes(l.closest('.rm-trz-caja').querySelector('[data-desde-buscar]').value)).length), 'la búsqueda deja solo lo que coincide');
+  const tipoSel = `.rm-desde select[data-tipo-ref="plan:hito/${rv.id}"]`;
+  assert.equal(await page.inputValue(tipoSel), 'revision');
+  const n = await page.locator('table.edit tbody tr').count();
+  await page.locator(`.rm-desde input[data-ref="plan:hito/${rv.id}"]`).check();
+  await page.click('.rm-desde [data-desde-add]'); await page.waitForTimeout(500);
+  assert.equal(await page.inputValue(`#c-incrementos-${n}-tipo`), 'revision');
+  assert.deepEqual(await page.locator(`#c-incrementos-${n}-tipo optgroup`).evaluateAll(gs => gs.map(g => g.label)), ['Entrega de producto', 'Calificación', 'Proyecto']);
+  assert.equal(await page.locator(`#c-incrementos-${n}-tipo option[value="revision"]`).innerText(), 'Revisión del proyecto');
+  const fam = await page.evaluate(() => S.data.familias[0].id);
+  assert.equal(await page.inputValue(`#c-incrementos-${n}-familia`), fam, 'nace en la familia de la sugerencia pulsada');
+  await page.click('[data-act="apply"]'); await page.waitForTimeout(3000);
+  assert.equal(await page.locator('.errs').count(), 0, 'se aplica sin errores');
+  // Ya añadida a esa familia: deja de sugerirse en ella y se pinta como hito de proyecto
+  await page.evaluate(() => { ui.view = 'roadmap'; render(); }); await page.waitForTimeout(500);
+  assert.equal(await sug(), nFam - 1);
+  assert.ok(await page.locator('[data-act="rinc"][data-tipo="revision"]').count() >= 1);
+  // Comprobaciones: un hito de proyecto no pone capacidades en servicio; uno de calificación necesita su nodo
+  const avisos = await page.evaluate(() => { const ds = JSON.parse(JSON.stringify(S.data)), r = ds.incrementos.find(x => x.tipo === 'revision'), q = ds.incrementos.find(x => x.tipo === 'calificacion-componente');
+    r.capacidades = [ds.capacidades.find(c => c.familia === r.familia).id]; delete q.nodo;
+    return coherence(ds).filter(x => x.t === 'incrementos').map(x => [x.id, x.msg, !!x.fix]); });
+  assert.ok(avisos.some(([, m, f]) => /proyecto no pone capacidades/.test(m) && f), JSON.stringify(avisos));
+  assert.ok(avisos.some(([, m]) => /calificación.*nodo/i.test(m)), JSON.stringify(avisos));
+  assert.deepEqual(erroresReales(page), []);
+});

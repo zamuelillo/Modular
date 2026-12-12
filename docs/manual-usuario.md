@@ -669,7 +669,7 @@ Roadmap es la estrategia de la cartera: qué familias de producto comparten qué
 - **Infraestructura**: el calendario de medios de ensayo y sus cuellos de botella.
 - **Decisiones**: cada PNR, su ruta activa, las alternativas y si están en riesgo o forzadas.
 - **Capacidades**: el efecto de las rutas elegidas en los objetivos operativos.
-- **Roadmap**: los incrementos de cada familia en el tiempo.
+- **Roadmap**: los hitos de cada familia en el tiempo, en tres categorías (entrega de producto, calificación y proyecto), cada una con su forma; la leyenda cuenta y oculta o muestra cada categoría. Las revisiones de la PBS se ven en gris en cada familia hasta que se añaden con un clic (quedan como hito de tipo *Revisión del proyecto* de esa familia).
 - **Grafos**: la cadena de impacto de un nodo o de una familia.
 - **Datos**: las tablas del escenario, para editarlas a mano o cargarlas por CSV o JSON. Los nodos, ensayos, capacidades e hitos se pueden crear también desde los otros módulos con **Añadir desde…**, junto a «Añadir fila»: nodos desde la PBS (nombre, código, TRL y fecha de fin), ensayos desde V&V, capacidades desde Requisitos e hitos desde Planificación (revisiones) o Calificación (elementos). Lo marcado entra en el borrador con lo que trae su módulo; lo que falta (por ejemplo, la infraestructura de un ensayo) se completa allí y la validación avisa si queda vacío. Al **aplicar**, cada elemento queda enlazado por traza con su origen y Roadmap toma de ahí los datos reales. Después se edita en Roadmap con libertad; si cambia en su origen, la tabla lo avisa con **Actualizar** (pasa lo nuevo al borrador) o **Mantener** (deja la fila como está). Si desaparece del origen se avisa y no se borra nada.
 

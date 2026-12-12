@@ -24,7 +24,7 @@ const TIPO_CAL = { sistema: 'Sistema', subsistema: 'Subsistema', equipo: 'Equipo
 const sub = (...xs) => xs.filter(x => x != null && x !== '').join(' · ');
 
 /* Objetos del origen que pueden crear filas de esa tabla: [{ ref, idBase, titulo, sub, campos }].
-   fuentes: { pbs: [{ id, nombre, tipo, trl, fin }], vv: resumen de V&V, req: documento de Requisitos, planHitos: [{ id, nodo, nombre, fecha }], cal: resumen de Calificación } */
+   fuentes: { pbs: [{ id, nombre, tipo, trl, fin }], vv: resumen de V&V, req: documento de Requisitos, planHitos: [{ id, nodo, nombre, fecha, raiz? }] (raiz: hito de un nodo raíz = revisión del proyecto), cal: resumen de Calificación } */
 export function candidatos(tabla, fuentes = {}) {
   const f = fuentes || {};
   if (tabla === 'nodos') return (f.pbs || []).map(n => ({ ref: 'plan:' + n.id, idBase: n.id, titulo: n.nombre || n.id, sub: sub(n.tipo, n.trl ? 'TRL ' + n.trl : '', n.fin ? 'fin ' + n.fin : ''),
@@ -36,7 +36,7 @@ export function candidatos(tabla, fuentes = {}) {
     .map(r => ({ ref: 'req:' + r.id, idBase: r.id, titulo: r.titulo || r.id, sub: sub(r.id, r.nivel, r.estado), campos: { nombre: r.titulo || r.id, corto: r.id },
       ...(r.rev != null ? { version: 'rev ' + r.rev } : {}) }));
   if (tabla === 'incrementos') return [
-    ...(f.planHitos || []).map(h => ({ ref: 'plan:hito/' + h.id, idBase: h.id, titulo: h.nombre || h.id, sub: sub('Hito de Planificación', h.fecha), campos: { nombre: h.nombre || h.id, fecha: h.fecha || '', tipo: 'bloque' } })),
+    ...(f.planHitos || []).map(h => ({ ref: 'plan:hito/' + h.id, idBase: h.id, titulo: h.nombre || h.id, sub: sub(h.raiz ? 'Revisión del proyecto' : 'Hito de planificación', h.fecha), campos: { nombre: h.nombre || h.id, fecha: h.fecha || '', tipo: h.raiz ? 'revision' : 'hito-plan' } })),
     ...(f.cal?.elementos || []).map(e => ({ ref: e.ref, idBase: e.nombre || String(e.ref).split('/').pop(), titulo: e.nombre || e.ref, sub: sub('Calificación', TIPO_CAL[e.tipo] || e.tipo, e.programa),
       campos: { nombre: e.nombre || e.ref, tipo: e.tipo === 'sistema' ? 'calificacion-sistema' : 'calificacion-componente' } }))];
   return [];
@@ -98,7 +98,8 @@ export async function cargarOrigen(tabla, { io, P, PL, VV, RQ, CAL }) {
   } else if (tabla === 'incrementos') {
     const [res, cal] = await Promise.all([leer(() => PL.leerResumen(io, P)), leer(() => CAL.leerResumen(io, P))]);
     if (!res) falta.push(FALTA('Planificación')); if (!cal) falta.push(FALTA('Calificación'));
-    fuentes.planHitos = res ? PL.hitos(res) : []; fuentes.cal = cal;
+    const raices = new Set((res?.nodos || []).filter(n => !n.padre).map(n => String(n.id)));
+    fuentes.planHitos = res ? PL.hitos(res).map(h => raices.has(String(h.nodo)) ? { ...h, raiz: true } : h) : []; fuentes.cal = cal;
   }
   return { fuentes, falta };
 }
