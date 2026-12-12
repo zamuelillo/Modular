@@ -34,6 +34,7 @@ test('Cuadro de mando: un bloque por módulo con datos, alertas ordenadas con en
   // La demo solo presupuesta unas pocas actividades: el plazo dice sobre cuántas se calcula y hay aviso
   const cob = (await cos.locator('.cm-kpi .det').allInnerTexts())[2];
   assert.match(cob, /sobre (\d+) de (\d+) actividades/);
+  await page.selectOption('#cm-fil', ''); await page.waitForTimeout(200);
   assert.equal(await page.locator('.cm-gcab b', { hasText: 'Costes · Cobertura' }).count(), 1);
   assert.deepEqual(erroresReales(page), []);
   // Marta (solo lectura en el cuadro) no ve el bloque de Costes ni los umbrales
