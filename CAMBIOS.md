@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.34 · 12 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Cuadro de mando (nuevo) | Módulo 8, traído de la línea 3.0: una página para Dirección con los indicadores y alertas de Requisitos, V&V, Planificación, Calificación, Roadmap y Costes, cada alerta con enlace a su objeto, filtro por módulo, actualización cada 30 s e «Imprimir / PDF». Solo lee lo que publica cada módulo. Roles: Administrador y **Dirección** (el Revisor de este módulo, con nombre propio), y «solo lectura». Manual propio y sección en el manual general |
