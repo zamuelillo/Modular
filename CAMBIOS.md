@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.33 · 12 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Roadmap: categorías de hito | Los hitos se clasifican en tres categorías: entrega de producto (demostrador, IOC, bloque, mejora, FOC), calificación (componente calificado, calificación del sistema) y proyecto (nuevos tipos *Revisión del proyecto* e *Hito de planificación*). Cada tipo tiene su forma en el Roadmap y la leyenda cuenta los hitos de cada categoría y la oculta o muestra al pulsarla. Las revisiones de la PBS ya no se pintan en todas las familias como hitos: salen en gris como sugerencia y se añaden a una familia con un clic, que abre «Añadir desde Planificación…» con la revisión buscada y el tipo puesto. En «Añadir desde…» cada hito trae su tipo propuesto y se puede cambiar; el tipo en Datos y en el plan de incrementos se muestra con su nombre. Comprobaciones nuevas: un hito de proyecto no pone capacidades, uno de calificación indica su nodo, y uno traído de Planificación como *Bloque* propone pasar a *Hito de planificación*. Corregido: la búsqueda de «Añadir desde…» no ocultaba las filas. |
