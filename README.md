@@ -43,7 +43,7 @@ herramientas/                  Redactor de requisitos, demo, índice de módulos
 tests/motor, tests/requisitos, tests/vv   pruebas automatizadas
 ```
 
-Pruebas: `npm run pruebas` (lógica); `npm ci && npm run e2e` (en navegador, cuatro ficheros a la vez, unos 12 minutos: pantalla inicial, todos los módulos, roles, trazas, buscador, «Añadir desde…», paquete, inyección y los flujos de V&V); `npm run e2e:humo` es el grupo rápido (unos 4 minutos: módulos, roles, inyección, buscador, trazas y Cuadro); Planificación tiene las suyas en `planificacion/` (`./run-tests.sh`). Todas juntas se ejecutan también en Codemagic, en el workflow `pruebas` de `codemagic.yaml` (web de Codemagic › Start new build, o `CM_TOKEN=… CM_APP=… node herramientas/codemagic.mjs pruebas`), sin gastar minutos de GitHub Actions.
+Pruebas: `npm run pruebas` (lógica); `npm ci && npm run e2e` (en navegador, cuatro ficheros a la vez, unos 10 minutos: pantalla inicial, todos los módulos, roles, trazas, buscador, «Añadir desde…», paquete, inyección y los flujos de V&V); `npm run e2e:humo` es el grupo rápido (unos 4 minutos: módulos, roles, inyección, buscador, trazas y Cuadro); Planificación tiene las suyas en `planificacion/` (`./run-tests.sh`). Todas juntas se ejecutan también en Codemagic, en el workflow `pruebas` de `codemagic.yaml` (web de Codemagic › Start new build, o `CM_TOKEN=… CM_APP=… node herramientas/codemagic.mjs pruebas`), sin gastar minutos de GitHub Actions.
 
 ### Seguridad
 
