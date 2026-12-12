@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.32 · 12 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Usuarios y roles: perfil profesional | En la ficha de cada persona, el bloque de Planificación tiene «Perfil profesional» (texto libre, p. ej. «Ingeniero de sistemas»), que usa Contrataciones. Lo cambia quien gestiona los roles de Planificación o un superusuario, y queda en el registro. Planificación lo toma de ahí; los perfiles escritos antes en la PBS se siguen usando mientras no se escriba uno en Usuarios y roles. |
