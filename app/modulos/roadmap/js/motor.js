@@ -4,6 +4,8 @@ import { migrarEscenario } from './iteraciones.js';
 
 /* Proyecto nuevo: el documento vacío (revisión 1). */
 export async function crear(io, P, ident) { if (!await leer(io, P)) await guardar(io, P, ident, () => { }); return null; }
+/* Fecha de los datos (Cuadro, trazas, Conexiones): la última publicación del documento. */
+export async function fechaDatos(io, P) { return (await leer(io, P).catch(() => null))?.actualizado || null; }
 export async function info(io, P) { const d = await leer(io, P); return d ? { hay: true, revision: d.revision } : { hay: false }; }
 /* Demostración en el navegador: el documento vacío si falta. */
 export async function sembrarDemo(io, P, usuarios) { if (await leer(io, P)) return false; await guardar(io, P, usuarios[0], () => { }); return true; }

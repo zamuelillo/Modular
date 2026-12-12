@@ -21,6 +21,8 @@ function semilla(d) {
     usuarios: Object.values(d.usuarios || {}).map(u => ({ cuenta: u.cuenta, nombre: u.nombre || u.cuenta, activo: u.activo !== false, roles: (u.roles || []).filter(r => M.ROLES[r]), alta: u.alta })),
     gestores: Object.values(d.usuarios || {}).filter(u => u.activo !== false && (u.roles || []).includes('admin')).map(u => u.cuenta) };
 }
+/* Fecha de los datos (Cuadro, trazas, Conexiones): la última publicación del documento oficial. */
+export async function fechaDatos(io, P) { return (await leerOficial(io, P).catch(() => null))?.actualizado || null; }
 export async function semillaRegistro(io, P) { return semilla(await leerOficial(io, P)); }
 
 /* Qué hay de Requisitos en la carpeta. */

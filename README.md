@@ -77,7 +77,7 @@ El motor no tiene nada escrito sobre ningún módulo: lo saca de su `modulo.json
 | `registro` | Claves en el registro de usuarios (`u[clave]` roles, `u[claveFunciones]` funciones), si van siempre en la foto firmada, si las funciones admiten personas sin acceso, el catálogo ampliable de funciones y, para registros anteriores, cómo deducir los roles de las funciones |
 | `mensajes`, `atienden` | Tipos de mensaje que envía (y a qué módulo) y roles que atienden los que recibe |
 | `trazas` | Prefijo para nombrar sus objetos en los enlaces (`req:EPS-L1-001`, `vv:ACT-12`, `plan:TAC-AIR`, `cal:<programa>/<id>`); con el gancho `objetosTrazables` el módulo dice qué objetos se pueden enlazar, y `?ir=<referencia>` abre su página en uno |
-| `resumen` | Resumen público de solo lectura que publica |
+| `resumen` | Resumen público de solo lectura que publica. Su «generado» es la fecha de los datos del módulo que enseñan el Cuadro de mando, el panel de trazas y Conexiones (en ámbar con más de 3 días); un módulo sin resumen la da con el gancho `fechaDatos` (Requisitos y Roadmap: el «actualizado» de su documento) |
 | `marcadores`, `paquete`, `navegador` | Qué indica que hay datos, qué va en el paquete `.vertice` (y qué documentos llevan revisión), almacenes del navegador |
 | `ganchos`, `publico` | `js/motor.js` y `js/publico.js` |
 | `demo` | Roles de los usuarios de demostración |

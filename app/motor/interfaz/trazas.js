@@ -11,26 +11,34 @@
 import * as MOD from '../modulos.js';
 import { leerEnlaces, crearTraza, retirarEnlace, revisarTraza, trazaCambiada, trazasDe } from '../enlaces.js';
 import { abrirBuscador } from './buscador.js';
+import { fechasModulos, lineaFechas, textoAntiguo } from '../frescura.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const CACHE = { P: null, enlaces: null, tEnl: 0, objetos: null, tObj: 0, cargando: null };
+const CACHE = { P: null, enlaces: null, tEnl: 0, objetos: null, fechas: null, tObj: 0, cargando: null };
 const VIGENCIA = 8000;
 /* «con»: módulos ('requisitos') o tipos de objeto de un módulo ('calificacion:requisito'). */
 const admite = (con, ref, ob) => { const m = MOD.leerRef(ref)?.modulo; return con.some(c => { const [cm, ct] = c.split(':'); return cm === m && (!ct || !ob || ob.tipo === ct); }); };
 
-/* Enlaces y objetos trazables del proyecto (con caché breve: la ficha se repinta a menudo). También la usa Conexiones. */
+/* Enlaces, objetos trazables y fecha de los datos de cada módulo (con caché breve: la ficha se repinta a menudo). También la usa Conexiones. */
 export async function datosTrazas(io, P, forzar = false) {
-  if (CACHE.P !== P) Object.assign(CACHE, { P, enlaces: null, objetos: null, tEnl: 0, tObj: 0 });
+  if (CACHE.P !== P) Object.assign(CACHE, { P, enlaces: null, objetos: null, fechas: null, tEnl: 0, tObj: 0 });
   const t = Date.now();
   if (forzar || !CACHE.enlaces || t - CACHE.tEnl > VIGENCIA) { CACHE.enlaces = await leerEnlaces(io, P).catch(() => []); CACHE.tEnl = t; }
   if (forzar || !CACHE.objetos || t - CACHE.tObj > VIGENCIA * 2) {
     const r = await MOD.llamar('objetosTrazables', io, P).catch(() => ({}));
     CACHE.objetos = new Map(); for (const lista of Object.values(r)) for (const o of lista || []) CACHE.objetos.set(o.ref, o);
+    CACHE.fechas = await fechasModulos(io, P).catch(() => ({}));
     CACHE.tObj = t;
   }
   return CACHE;
 }
 export function olvidarCache() { CACHE.P = null; }
+
+/* De cuándo son los datos de cada módulo (lo que publica), en ámbar con más de 3 días. También la usa Conexiones. */
+export function fechasHTML(fechas, ids, clase = 'vx-trz-fechas') {
+  const l = lineaFechas(fechas, ids); if (!l.length) return '';
+  return `<p class="${clase}">${l.map(x => `<span data-mod="${esc(x.modulo)}"${x.antiguo ? ` data-antiguo title="${esc(textoAntiguo(x.fecha))}"` : ''}>${esc(x.nombre)}: ${esc(x.texto)}</span>`).join(' · ')}</p>`;
+}
 
 /* Monta el panel en el contenedor (se puede llamar en cada repintado de la ficha).
    o: { io, P, ref, con: ['modulo' | 'modulo:tipo'], puedeEditar, autor: { nombre, cuenta }, perfil, base, titulo, alCambiar,
@@ -51,6 +59,7 @@ export function montarTrazas(el, o) {
         ${o.puedeEditar ? `<button type="button" class="vx-trz-btn" data-trz-quitar="${esc(t.uid)}">Retirar</button>` : ''}</li>`; };
     el.innerHTML = `<div class="vx-trz-cab"><h3>${esc(o.titulo || 'Trazas con otros módulos')}</h3>${o.puedeEditar ? `<button type="button" class="vx-trz-btn" data-trz-anadir>Añadir traza…</button>` : ''}</div>`
       + (lista === null ? '<p class="vx-trz-vacio">Cargando…</p>' : lista.length ? `<ul class="vx-trz-lista">${lista.map(fila).join('')}</ul>` : `<p class="vx-trz-vacio">Sin trazas con ${esc(nombres)}.</p>`)
+      + (C.fechas ? fechasHTML(C.fechas, mods) : '')
       + `<div class="vx-trz-retirar" hidden><input class="vx-trz-motivo" placeholder="Motivo de la retirada (queda registrado)"><button type="button" class="vx-trz-btn" data-trz-ok>Retirar traza</button><button type="button" class="vx-trz-btn" data-trz-no>Cancelar</button></div>`;
     const anadir = el.querySelector('[data-trz-anadir]');
     if (anadir) anadir.onclick = () => abrirBuscador({ placeholder: `Buscar en ${mods.map(MOD.nombre).join(' y ')}…`, vacio: 'Nada que enlazar con esa búsqueda',

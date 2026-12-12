@@ -59,3 +59,25 @@ test('paquete .vertice con los cuatro módulos y sus trazas: se comprueba entero
   assert.ok(r.ok, r.problemas.join('; ')); assert.deepEqual(r.partes, [true, true, true, true, true]);
   await page.cerrar();
 });
+
+/* Deja el resumen de V&V publicado hace 5 días. */
+const envejecerVV = page => page.evaluate(async () => {
+  const PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), f = PR.CARPETA_DEMO + '/vv/resumen.json';
+  const r = JSON.parse((await io.leer(f)).texto); r.generado = new Date(Date.now() - 5 * 864e5).toISOString(); await io.escribir(f, JSON.stringify(r));
+});
+
+test('panel de trazas: de cuándo son los datos de cada módulo enlazado, en ámbar con más de 3 días', { timeout: 240000 }, async () => {
+  const page = await pagina(E);
+  for (const t of [2, 3]) await page.modulo(t);
+  await envejecerVV(page);
+  await page.ir('modulos/planificacion/index.html?ir=plan:TAC-GCS', 7000);
+  const f = page.locator('#vx-trazas .vx-trz-fechas');
+  assert.match(await f.innerText(), /Requisitos: datos del \d\d\/\d\d \d\d:\d\d/);
+  const vv = f.locator('[data-mod="vv"]');
+  assert.match(await vv.innerText(), /^V&V: datos del /);
+  assert.equal(await vv.getAttribute('data-antiguo'), '');
+  assert.equal(await f.locator('[data-mod="requisitos"]').getAttribute('data-antiguo'), null);
+  assert.match(await vv.getAttribute('title'), /hace 5 días/);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

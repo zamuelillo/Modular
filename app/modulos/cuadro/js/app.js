@@ -8,6 +8,7 @@ import { crearTutorial } from '../../../motor/interfaz/tutorial.js';
 import { crearBuzon } from '../../../motor/buzon.js';
 import * as MEN from '../../../motor/mensajes.js';
 import { imprimir } from '../../../motor/escritorio.js';
+import { fechaDe, textoFecha, antiguo, textoAntiguo } from '../../../motor/frescura.js';
 
 const ID = 'cuadro', NOMBRE = 'Cuadro de mando', INICIO = '../../inicio.html?elegir';
 const $ = s => document.querySelector(s);
@@ -108,13 +109,17 @@ function bloqueCostes(r, pbs) {
 }
 
 function pintar() {
-  const D = X.d, bloques = [bloqueReq(D.req), bloqueVV(D.vv), bloquePBS(D.pbs), bloqueCal(D.cal), bloqueRoad(D.road), bloqueCostes(D.cos, D.pbs)].filter(Boolean);
+  const D = X.d, ahora = Date.now();
+  /* Cada bloque lleva la fecha de lo que lee (el resumen publicado o el documento oficial); con más de 3 días, aviso en ámbar. */
+  const conFecha = (b, d) => { if (!b) return null; b.fecha = fechaDe(d); b.antiguo = antiguo(b.fecha, ahora);
+    if (b.antiguo) b.alertas.unshift({ nivel: 'ambar', texto: textoAntiguo(b.fecha, ahora), href: b.href === undefined ? `../${b.mod}/index.html` : b.href }); return b; };
+  const bloques = [conFecha(bloqueReq(D.req), D.req), conFecha(bloqueVV(D.vv), D.vv), conFecha(bloquePBS(D.pbs), D.pbs), conFecha(bloqueCal(D.cal), D.cal), conFecha(bloqueRoad(D.road), D.road), conFecha(bloqueCostes(D.cos, D.pbs), D.cos)].filter(Boolean);
   const alertas = bloques.flatMap(b => b.alertas.map(a => ({ ...a, mod: b.titulo }))).sort((a, b) => NIV[b.nivel] - NIV[a.nivel]);
   const fil = X.filtro || '', vis = alertas.filter(a => !fil || a.mod === fil);
   $('#main').innerHTML = `<div class="card cm-cab"><div class="row"><h2 style="flex:1">Cuadro de mando</h2><span class="muted small">Actualizado ${new Date().toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}</span>
       <button class="btn" id="cm-act" type="button">Actualizar</button><button class="btn" id="cm-pdf" type="button" title="Imprimir o guardar como PDF">Imprimir / PDF</button></div>
       <p class="muted small" style="margin:0">Solo lectura: lo que cada módulo publica en la carpeta del proyecto. Un módulo sin datos en este proyecto no aparece.</p></div>
-    <div class="cm-rejilla">${bloques.map(b => `<section class="card cm-bloque" aria-label="${esc(b.titulo)}"><div class="row"><h3 style="flex:1;margin:0">${esc(b.titulo)}</h3>${b.href === null ? '<span class="muted small">Sin acceso al módulo</span>' : `<a class="small" href="${esc(b.href || `../${b.mod}/index.html`)}">Abrir ${esc(b.titulo)} →</a>`}</div>
+    <div class="cm-rejilla">${bloques.map(b => `<section class="card cm-bloque" aria-label="${esc(b.titulo)}"><div class="row"><h3 style="flex:1;margin:0">${esc(b.titulo)}</h3><span class="cm-fecha small" ${b.antiguo ? 'data-antiguo title="Más de 3 días sin publicar cambios"' : ''}>${esc(textoFecha(b.fecha))}</span>${b.href === null ? '<span class="muted small">Sin acceso al módulo</span>' : `<a class="small" href="${esc(b.href || `../${b.mod}/index.html`)}">Abrir ${esc(b.titulo)} →</a>`}</div>
       <div class="cm-kpis">${b.kpis.map(([l, v, det, n]) => `<div class="cm-kpi" data-n="${n}"><span class="lbl">${esc(l)}</span><span class="v">${esc(v)}</span><span class="det">${esc(det)}</span></div>`).join('')}</div></section>`).join('')}</div>
     <section class="card" aria-label="Alertas"><div class="row"><h3 style="flex:1;margin:0">Alertas · ${alertas.length}</h3>
       <select class="inp" id="cm-fil" aria-label="Filtrar alertas por módulo" style="width:auto"><option value="">Todos los módulos</option>${bloques.map(b => `<option ${fil === b.titulo ? 'selected' : ''}>${esc(b.titulo)}</option>`).join('')}</select></div>

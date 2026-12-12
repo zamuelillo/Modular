@@ -708,7 +708,7 @@ Detalle en el [manual de Costes](manuales/costes.md).
 Una página para Dirección con lo principal de cada módulo del proyecto. Solo lee lo que cada módulo publica: no cambia nada ni guarda datos propios.
 
 - **Acceso**: rol **Dirección** (el Revisor de este módulo) o **Administrador**, o «solo lectura».
-- **Indicadores**: un bloque por módulo con cuatro cifras y un color (verde: bien; azul: información; ámbar: atención; rojo: problema): Requisitos, V&V, Planificación, Calificación, Roadmap y Costes (de su resumen para Dirección: presupuesto, CPI, plazo y EAC). Un módulo sin datos en el proyecto no aparece.
+- **Indicadores**: un bloque por módulo con cuatro cifras y un color (verde: bien; azul: información; ámbar: atención; rojo: problema): Requisitos, V&V, Planificación, Calificación, Roadmap y Costes (de su resumen para Dirección: presupuesto, CPI, plazo y EAC). Un módulo sin datos en el proyecto no aparece. Cada bloque dice de cuándo son sus datos («datos del dd/mm hh:mm»); con **más de 3 días** sale en ámbar, con su alerta.
 - **Alertas**: lista única de lo más grave a lo menos; cada una abre el objeto en su módulo. Se filtra por módulo.
 - **Actualizar e imprimir**: se actualiza solo cada 30 segundos y con **Actualizar**; **Imprimir / PDF** lo saca para una reunión.
 - **Costes**: con el fichero cifrado sale «Reservado» salvo que su Administrador lo permita; quien no tiene rol en Costes ve sus cifras sin enlace al módulo.
@@ -744,6 +744,7 @@ La ficha de un requisito, un nodo, una actividad o un requisito normativo tiene 
 - Cada traza muestra el objeto, su estado en su módulo y un **enlace directo** que lo abre en su módulo.
 - Se filtra por tipo de objeto.
 - **Añadir traza…** abre el buscador común con los objetos que se pueden enlazar. **Retirar** pide un motivo. Solo pueden hacerlo quienes editan en ese módulo.
+- Debajo, **de cuándo son los datos** de cada módulo enlazado («V&V: datos del dd/mm hh:mm»); con más de 3 días, en ámbar.
 - **Por revisar**: si el objeto del otro lado cambió de versión después de enlazarlo (por ejemplo, el requisito se editó), la traza se marca para revisarla. Al revisarla se da por buena con la versión nueva.
 
 ### Enlaces directos
@@ -752,7 +753,7 @@ Cada objeto tiene una referencia que lo identifica en todo el proyecto: `req:EPS
 
 ### Conexiones: impacto de un cambio y elementos sin conectar
 
-En la pantalla inicial, **Conexiones** muestra cómo están cosidos los elementos concretos del proyecto (no los módulos): las trazas entre módulos y, dentro de cada módulo, lo que cuelga de cada elemento. Solo lee; las trazas se siguen creando y retirando en el panel de cada ficha.
+En la pantalla inicial, **Conexiones** muestra cómo están cosidos los elementos concretos del proyecto (no los módulos): las trazas entre módulos y, dentro de cada módulo, lo que cuelga de cada elemento. Arriba dice de cuándo son los datos de cada módulo (en ámbar con más de 3 días). Solo lee; las trazas se siguen creando y retirando en el panel de cada ficha.
 
 **Impacto de un cambio.** Se elige un elemento (o se llega con `conexiones.html?ref=<referencia>`) y aparece todo lo que quedaría afectado si cambia, agrupado por saltos y por módulo. Cada fila dice por dónde llega («← TAC-AIR cuelga de él», «← EPS-L1-001 por traza»), marca las trazas **por revisar** (uno de sus dos extremos cambió de versión desde que se confirmó; la marca dice cuál y se ve desde los dos lados, también desde el elemento que cambió) y enlaza a su ficha. Encima de la lista, el **recorrido**: columnas de izquierda a derecha (el elemento, lo directo, 2 saltos… hasta 6, según la profundidad), con una caja por elemento del color de su módulo; línea continua si llega por traza, discontinua si cuelga de él y naranja si está por revisar. En cada columna caben 11 cajas; lo demás se agrupa por módulo («+3 más en V&V») y está en la lista. Con el filtro de módulo se atenúan las cajas de los demás módulos, sin cortar el camino. **Pulsar una caja** (o llegar a ella con Tab e Intro) centra el recorrido en ese elemento; **← Volver a …** (o Atrás) vuelve al anterior, paso a paso.
 

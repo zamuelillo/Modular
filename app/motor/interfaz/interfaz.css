@@ -77,6 +77,9 @@
 .vx-trz-ref:hover{text-decoration:underline}
 .vx-trz-sub{display:block;color:var(--muted,#566766);font-size:12px}
 .vx-trz-vacio{margin:0;color:var(--muted,#566766);font-size:12.5px}
+/* Fecha de los datos de cada módulo (panel de trazas y Conexiones): ámbar con más de 3 días */
+.vx-trz-fechas,.cx-fechas{margin:6px 0 0;color:var(--muted,#566766);font-size:12px}
+.vx-trz-fechas [data-antiguo],.cx-fechas [data-antiguo]{color:var(--warn,#c27300);font-weight:600}
 .vx-trz-btn{flex:none;border:1px solid var(--line,#d3dcdb);background:var(--surface,#fff);color:var(--ink,#142120);border-radius:7px;padding:3px 9px;font:inherit;font-size:12.5px;cursor:pointer}
 .vx-trz-btn:hover{border-color:var(--accent,#0d6870)}
 .vx-trz-retirar{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}

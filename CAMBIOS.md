@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Fecha de los datos | El Cuadro de mando dice en cada bloque de cuándo son sus datos («datos del dd/mm hh:mm»: la última publicación del módulo). Con más de 3 días la fecha sale en ámbar y hay una alerta «Datos de hace N días» con enlace al módulo. El panel de trazas (de los módulos enlazados) y Conexiones (de todos) enseñan la misma fecha con el mismo aviso |
+| Motor | `motor/frescura.js`: fecha de los datos de cada módulo (el «generado» de su resumen o, con el gancho `fechaDatos`, la de su documento: Requisitos y Roadmap) y umbral de 3 días |
+
 ## 2.0.35 · 12 de diciembre de 2026
 
 | Tema | Cambio |

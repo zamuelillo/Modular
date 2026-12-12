@@ -8,7 +8,7 @@ import * as PR from './proyecto.js';
 import * as MOD from './modulos.js';
 import { volverSeguro } from './util.js';
 import { grafo, impacto, sinConectar, REGLAS, tieneFicha, columnas } from './conexiones.js';
-import { datosTrazas } from './interfaz/trazas.js';
+import { datosTrazas, fechasHTML } from './interfaz/trazas.js';
 import { datosSinRecoger } from './pendientes.js';
 import { abrirBuscador } from './interfaz/buscador.js';
 
@@ -34,6 +34,7 @@ async function cargar() {
   const ocultos = MOD.modulo('costes') && PR.accesoModulo(R, ident.cuenta, 'costes') === 'no' ? ['costes'] : [];
   const d = await datosTrazas(X.io, X.P, true);
   X.G = grafo(d.enlaces || [], d.objetos || new Map(), { ocultos });
+  X.fechas = fechasHTML(d.fechas || {}, MOD.ids().filter(id => !ocultos.includes(id)), 'cx-fechas');
   X.sinRecoger = await datosSinRecoger(X.io, X.P, { ocultos }).catch(() => []);
   const q = new URLSearchParams(location.search), ref = q.get('ref');
   if (ref && MOD.leerRef(ref)) X.origen = ref;
@@ -57,6 +58,7 @@ function irA(ref) {
 function esqueleto() {
   $('#main').innerHTML = `
     <div class="note warn" id="sin-recoger" role="status" ${X.sinRecoger?.length ? '' : 'hidden'}>${(X.sinRecoger || []).map(x => `<p style="margin:0">${esc(x.texto)}</p>`).join('')}</div>
+    <div id="cx-fechas" aria-label="Fecha de los datos de cada módulo">${X.fechas || ''}</div>
     <div class="cx-tabs" role="tablist">
       <button type="button" role="tab" id="tab-impacto" aria-controls="p-impacto">Impacto de un cambio</button>
       <button type="button" role="tab" id="tab-sueltos" aria-controls="p-sueltos">Sin conectar</button>

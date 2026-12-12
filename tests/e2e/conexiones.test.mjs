@@ -113,6 +113,22 @@ test('Conexiones: sin acceso a Costes no aparece ningún cos:', { timeout: 24000
     await page.cerrar();
 });
 
+test('Conexiones: de cuándo son los datos de cada módulo, en ámbar con más de 3 días', { timeout: 240000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(2, 6000);
+  await page.evaluate(async () => {
+    const PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), f = PR.CARPETA_DEMO + '/vv/resumen.json';
+    const r = JSON.parse((await io.leer(f)).texto); r.generado = new Date(Date.now() - 5 * 864e5).toISOString(); await io.escribir(f, JSON.stringify(r));
+  });
+  await page.ir('conexiones.html', 4000);
+  const f = page.locator('#cx-fechas');
+  assert.match(await f.innerText(), /Requisitos: datos del \d\d\/\d\d \d\d:\d\d/);
+  assert.equal(await f.locator('[data-mod="vv"]').getAttribute('data-antiguo'), '');
+  assert.equal(await f.locator('[data-mod="requisitos"]').getAttribute('data-antiguo'), null);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
+
 test('Inicio: el botón Conexiones abre la página', { timeout: 120000 }, async () => {
   const page = await pagina(E);
   await page.ir('inicio.html?elegir', 2000);

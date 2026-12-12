@@ -35,3 +35,27 @@ test('Cuadro de mando: un bloque por módulo con datos, alertas ordenadas con en
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Cuadro de mando: cada bloque dice de cuándo son sus datos y avisa en ámbar con más de 3 días', { timeout: 180000 }, async () => {
+  const page = await pagina(E);
+  for (const k of [2, 3]) await page.modulo(k, 5000);
+  await page.modulo(8, 5000);
+  const fecha = t => page.locator('.cm-bloque', { has: page.locator('h3', { hasText: t }) }).locator('.cm-fecha');
+  assert.match(await fecha('V&V').innerText(), /^datos del \d\d\/\d\d \d\d:\d\d$/);
+  assert.equal(await fecha('V&V').getAttribute('data-antiguo'), null);
+  // El resumen de V&V se publicó hace 5 días (nadie con permiso lo ha abierto desde entonces)
+  await page.evaluate(async () => {
+    const PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), P = await PR.carpetaProyecto(io), f = P + '/vv/resumen.json';
+    const r = JSON.parse((await io.leer(f)).texto); r.generado = new Date(Date.now() - 5 * 864e5).toISOString(); await io.escribir(f, JSON.stringify(r));
+  });
+  await page.reload(); await page.waitForSelector('.cm-bloque');
+  assert.equal(await fecha('V&V').getAttribute('data-antiguo'), '');
+  assert.equal(await fecha('Planificación').getAttribute('data-antiguo'), null);
+  const al = page.locator('.cm-alertas li', { hasText: 'Datos de hace 5 días' });
+  assert.equal(await al.count(), 1);
+  assert.equal(await al.getAttribute('data-n'), 'ambar');
+  assert.match(await al.innerText(), /V&V/);
+  assert.equal(await al.locator('a').getAttribute('href'), '../vv/index.html');
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});

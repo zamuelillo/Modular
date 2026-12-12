@@ -26,6 +26,8 @@ Un bloque por módulo con cuatro cifras clave y un color (verde: bien; azul: inf
 
 Un módulo que todavía no tiene datos en el proyecto no aparece. **Abrir …** lleva al módulo.
 
+**De cuándo son los datos.** Cada bloque dice «datos del dd/mm hh:mm»: la última vez que el módulo publicó cambios (cada módulo publica al abrirlo alguien con permiso de edición; Requisitos y Roadmap, al publicar su documento). Si pasan **más de 3 días**, la fecha sale en ámbar y hay una alerta ámbar «Datos de hace N días» que lleva al módulo: las cifras pueden no estar al día.
+
 **Costes** se ve a partir de su resumen para Dirección, que se publica al abrir Costes: solo totales, nunca tasas ni líneas. Si el fichero de Costes está cifrado, el bloque dice «Reservado» y no enseña cifras, salvo que su Administrador active en Ajustes «Publicar el resumen para Dirección». Quien no tiene rol en Costes ve las cifras, pero no el enlace al módulo («Sin acceso al módulo»). Las alertas de Costes avisan de CPI o SPI por debajo de 1, de lo gastado y comprometido por encima del EAC, de un presupuesto incompleto o huérfano y de un resumen calculado con una planificación anterior.
 
 ## Alertas
