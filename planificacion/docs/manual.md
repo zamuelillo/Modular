@@ -22,7 +22,7 @@ Conceptos básicos:
 4. **Planificar.** Abre **📅 PLANIFICACIÓN** para ver el Gantt (ver [Planificación](#planificacion)).
 5. **Tema.** El botón **☀/☾** cambia entre tema claro y oscuro (ver [Tema](#tema)).
 
-Todo lo que cambias se guarda solo en el navegador. Para tener una copia en disco usa **⚙ CONFIGURACIÓN → DATOS** (ver [Datos, copias y recuperación](#datos)).
+Todo lo que cambias se publica solo en la carpeta del proyecto. Para tener una copia aparte usa **Exportar ▾** en **⚙ CONFIGURACIÓN** (ver [Datos, copias y recuperación](#datos)).
 
 # Pantalla de inicio {#inicio}
 
@@ -179,35 +179,29 @@ Formato antiguo de tareas (columna *Tasks*), aún admitido: `[x] Texto~peso~€~
 
 # Datos, copias y recuperación {#datos}
 
-- Los datos se guardan automáticamente en el navegador, con copias automáticas periódicas (se conservan las 10 últimas, restaurables desde DATOS).
-- **⚙ CONFIGURACIÓN → DATOS**: exportar/importar copia (`.pbs.json`), ver como texto, crear copia automática y **vincular un archivo de proyecto** (`.pbs.json`) que se actualiza solo al editar (Chrome y Edge).
-- **Descargas**: dentro del visor de Claude, cada descarga pide confirmación; abierto en Chrome se descarga directamente.
+- La PBS del proyecto se guarda en la carpeta del proyecto (`pbs/pbs.json`); en el equipo queda una copia para trabajar sin conexión, con copias automáticas periódicas (se conservan las 10 últimas, restaurables desde **Historial** en Configuración).
+- **⚙ CONFIGURACIÓN**: **Importar…** y **Exportar ▾** (copia `.pbs.json` o CSV). Las exportaciones preguntan dónde guardar con el diálogo del sistema.
 - **Recuperación**: si los datos guardados no se pueden cargar, se apartan (nunca se borran), se restaura la última versión válida y aparece un aviso con acceso a los datos apartados y a las copias.
 - **Varios dashboards**: pulsa el título para cambiar, crear o eliminar dashboards. Equipo, familias, proveedores, calendario y planificación son propios de cada uno.
 
 # Dentro de Vértice {#vertice}
 
-La PBS es también el perfil **PBS y planificación** de **Vértice**, junto a Requisitos y V&V. Se instala con Vértice (Windows y Mac), no necesita navegador ni Internet y tiene el mismo aspecto que el resto de Vértice (claro u oscuro según el sistema).
+Planificación es un módulo de **Vértice** y solo existe dentro de él. Se instala con Vértice (Windows y Mac), no necesita navegador ni Internet y tiene el mismo aspecto que el resto de Vértice (claro u oscuro según el sistema).
 
 - En la pantalla inicial de Vértice, elige la tarjeta **PBS y planificación** (o pulsa **3**). Arriba: el proyecto, el dashboard (pulsa para cambiarlo) y el **estado de la carpeta**; **Manual** y **Cambiar perfil** a la derecha. Debajo, las pestañas: PBS, Planificación, Contrataciones, Subcontratación, Validación, Asistente y Configuración, y **✎ Editar**.
 - **La PBS del proyecto está en la carpeta del proyecto** (`pbs/pbs.json`), compartida por todo el equipo. La primera vez, quien tiene rol en la PBS elige qué dashboard usar para el proyecto (o crea uno vacío). Cada cambio se **publica solo** a los pocos segundos; los cambios de los demás llegan solos. En el equipo queda una copia para trabajar sin conexión.
 - Si dos personas cambian a la vez **elementos distintos** (tareas, nodos, actividades), se combinan. Si cambian **el mismo elemento**, se mantiene la versión que se publicó antes y la tuya queda en **Conflictos** (pulsa el estado de la carpeta).
 - **Roles de la PBS** (en *Usuarios y roles* de Vértice): **Dirección de programa** (asigna los roles de la PBS y edita todo), **Planificación** (edita todo) y **Responsable de producto** (edita los productos de los que es responsable). Sin rol, la PBS se ve en **solo lectura**.
-- **Configuración en Vértice**: una sola pantalla, sin pestañas. Arriba, el estado de la PBS del proyecto (revisión publicada, carpeta del proyecto, productos, nodos, tareas, actividades, hitos y última importación) con **Importar…** y **Exportar ▾**; debajo, **Productos del proyecto** (varios productos en la misma PBS: responsable, familia, nodos, casilla **Activo**, abrir con un clic y **+ Añadir producto**), **Familias de producto** y el enlace a *Usuarios y roles* para el equipo. Plegados: **Historial** (copias automáticas e importaciones), **Avanzado** (el CSV de la PBS) y **Acciones en bloque** (cargar el ejemplo, vaciar). Fuera de Vértice, Configuración conserva sus pestañas.
+- **Configuración en Vértice**: una sola pantalla, sin pestañas. Arriba, el estado de la PBS del proyecto (revisión publicada, carpeta del proyecto, productos, nodos, tareas, actividades, hitos y última importación) con **Importar…** y **Exportar ▾**; debajo, **Productos del proyecto** (varios productos en la misma PBS: responsable, familia, nodos, casilla **Activo**, abrir con un clic y **+ Añadir producto**), **Familias de producto** y el enlace a *Usuarios y roles* para el equipo. Plegados: **Historial** (copias automáticas e importaciones), **Avanzado** (el CSV de la PBS) y **Acciones en bloque** (cargar el ejemplo, vaciar).
 - **Cambios en bloque** (importar, sustituir, restaurar o importar copias, vaciar, cargar el ejemplo, generar en modo sustituir, vaciar la planificación): toda la PBS, el **Administrador** de Planificación (y el superusuario); un nodo y su rama, su **responsable** (Owner del nodo o de un nodo superior, como el responsable de un producto). El Técnico edita con normalidad, pero no hace cambios en bloque.
 - **Equipo**: son las personas del registro de usuarios del proyecto. Altas, bajas y nombres se gestionan en *Usuarios y roles*; si cambias un nombre allí, se actualiza en todas sus tareas. El perfil profesional de cada persona (el que usa Contrataciones) se escribe en *Usuarios y roles*, en el bloque de Planificación de su ficha.
 - Los demás dashboards siguen **solo en este equipo** (lo indica junto a su nombre). Las exportaciones preguntan dónde guardar con el diálogo del sistema.
 
-# App de escritorio (Mac) {#escritorio}
-
-La app de Mac independiente (versión 1.1.0) sigue funcionando, pero se sustituye por el perfil PBS de Vértice. Trabaja con archivos de proyecto `.pbs.json` (Nuevo, Abrir, Guardar como, autoguardado y copia `.bak`); sus instrucciones de instalación están en `LEEME-Mac.md`.
-
 # Tema claro / oscuro {#tema}
 
-El botón **☀/☾** cambia el tema. Sin elección guardada se sigue la preferencia del sistema; tu elección se recuerda en ese navegador. Al imprimir se usa siempre el tema claro.
+El botón **☀/☾** cambia el tema. Sin elección guardada se sigue la preferencia del sistema; tu elección se recuerda en este equipo. Al imprimir se usa siempre el tema claro.
 
 # Limitaciones conocidas {#limitaciones}
 
-- Los datos son **por navegador** (o por app): el artefacto, el HTML abierto en Chrome, la app de Mac y el perfil de Vértice no comparten datos (hasta que la PBS use la carpeta del proyecto de Vértice). Para pasarlos usa la copia `.pbs.json` o el CSV.
-- En Windows y en Mac, la PBS se usa como perfil de Vértice (ver *Dentro de Vértice*). La app de Mac independiente no está firmada por Apple: la primera apertura requiere el paso de `LEEME-Mac.md`.
+- Solo la PBS del proyecto va a la carpeta del proyecto; los demás dashboards quedan en este equipo. Para pasarlos usa la copia `.pbs.json` o el CSV.
 - Las tareas sin fechas toman las del nodo; el asistente para completarlas llegará en una próxima versión.

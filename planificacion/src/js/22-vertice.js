@@ -1,5 +1,5 @@
         // ---------- Módulo Planificación de Vértice (motor común + módulos) ----------
-        // El build (tools/build-app.mjs) marca la página con window.PBS_VERTICE. En la web independiente este módulo no hace nada.
+        // Planificación solo existe como módulo de Vértice (ya no hay versión independiente).
         //  · Motor: proyecto activo, identidad, registro de usuarios (roles estándar del módulo «planificacion»), ficha del
         //    proyecto (código y nombre), cabecera común (buscador, tutorial, buzón) y almacén (bloqueo y revisión).
         //  · Aspecto de Vértice: cabecera, pestañas, tipografía IBM Plex y paleta (css/vertice.css, clase vx en <html>).
@@ -10,7 +10,7 @@
         //    equipo = personas del registro.
         const VERTICE_INICIO = '../../inicio.html?elegir', VX_MOD = 'planificacion';
         const VX_FORMATO = 'vertice-pbs', VX_LOCK = 'pbs.json.lock';
-        const VX = { on: !!window.PBS_VERTICE, PR: null, io: null, ident: null, P: '', R: null, roles: [], estado: 'iniciando', err: '', rev: null,
+        const VX = { on: true, PR: null, io: null, ident: null, P: '', R: null, roles: [], estado: 'iniciando', err: '', rev: null,
             busy: false, timer: null, conflictos: [], ultimo: null, applying: false, proyecto: null, acc: null, buzon: null, mensajes: [], enlaces: [] };
         function verticeCambiarPerfil() { location.href = VERTICE_INICIO; }
         function verticeDataHTML() {
@@ -34,7 +34,7 @@
         // Toda la PBS: Administrador de Planificación (el superusuario tiene todos los roles). Una rama: su responsable
         // (Owner del nodo o de un antecesor). Fuera de Vértice o sin registro de usuarios, sin roles: todo permitido.
         function bloqueRol() {
-            if (!VX.on || !VX.R || !vxLinked()) return null;
+            if (!VX.R || !vxLinked()) return null;
             const me = vxMe();
             return { todo: VX.roles.includes('admin'), nombre: me ? me.nombre : '' };
         }
@@ -53,7 +53,7 @@
         }
         function negarBloque() { toast('Los cambios en bloque necesitan ser Administrador de Planificación o responsable del nodo.'); return false; }
         function vxCanEditHere() {
-            if (!VX.on || !vxLinked()) return true;
+            if (!vxLinked()) return true;
             return vxCanWrite() || vxOwner(currentRoot);
         }
         // Lo que se comparte de un dashboard (sin lo propio de este equipo)
@@ -170,7 +170,7 @@
         // Tras cada guardado local (dbSave): publica a los pocos segundos si es la PBS del proyecto
         function vxChanged() {
             vxAnotarPaso();
-            if (!VX.on || VX.applying || !VX.io || !vxLinked()) return;
+            if (VX.applying || !VX.io || !vxLinked()) return;
             if (!vxCanPublish()) { VX.estado = 'solo-lectura'; vxPaint(); return; }
             clearTimeout(VX.timer); VX.timer = setTimeout(() => { VX.timer = null; vxPublish(); }, 1500);
             if (VX.estado !== 'guardando') { VX.estado = 'pendiente'; vxPaint(); }
@@ -268,7 +268,7 @@
         }
         // El equipo se gestiona en «Usuarios y roles» de Vértice
         const VX_TEAM_MSG = 'En Vértice, el equipo es el registro de usuarios del proyecto: altas, bajas, nombres y roles se gestionan en la pantalla inicial (Usuarios y roles).';
-        function vxTeamLocked() { if (VX.on && VX.R && vxLinked()) { toast(VX_TEAM_MSG); return true; } return false; }
+        function vxTeamLocked() { if (VX.R && vxLinked()) { toast(VX_TEAM_MSG); return true; } return false; }
         function vxUsuarios() { location.href = '../../usuarios.html?volver=modulos/planificacion/index.html'; }
 
         // ---------- Aspecto de Vértice ----------
@@ -293,7 +293,7 @@
             const mb = document.getElementById('mode-btn'), bar = mb && mb.parentElement;
             if (bar) { bar.insertBefore(home, bar.firstChild); bar.appendChild(mb); }
             if (old.firstElementChild && old.firstElementChild !== bar) old.firstElementChild.classList.add('vx-hide');
-            ['theme-btn', 'man-btn', 'back-btn', 'tab-dash'].forEach(id => { const e = document.getElementById(id); if (e) e.classList.add('vx-hide'); });
+            ['back-btn', 'tab-dash'].forEach(id => { const e = document.getElementById(id); if (e) e.classList.add('vx-hide'); });
             const t = document.getElementById('app-title'); if (t) t.closest('div.min-w-0') && t.closest('div.min-w-0').classList.add('vx-hide');
         }
         /* Botones con el estilo de Vértice: texto en minúsculas (con siglas) y sin emojis. La PBS original escribe sus botones
@@ -319,7 +319,7 @@
             for (const b of bs) for (const t of b.childNodes) if (t.nodeType === 3) { const v = vxFrase(t.nodeValue); if (v !== t.nodeValue) t.nodeValue = v; }
         }
         function vxCaso() {
-            if (!VX.on || VX.caso) return;
+            if (VX.caso) return;
             vxCasoEn(document.body);
             VX.caso = new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) vxCasoEn(n); });
             VX.caso.observe(document.body, { childList: true, subtree: true });
@@ -328,7 +328,7 @@
         /* Panel de trazas (motor) al final de la ficha del nodo: requisitos que aplican a ese elemento, actividades de V&V que lo
            verifican y elementos de Calificación que le corresponden. */
         function vxTrazas(nodeId) {
-            if (!VX.on || !VX.TRZ || !VX.P || !globalNodes[nodeId]) return;
+            if (!VX.TRZ || !VX.P || !globalNodes[nodeId]) return;
             const box = document.getElementById('dashboard-content'), raiz = box && box.firstElementChild; if (!raiz) return;
             let el = document.getElementById('vx-trazas');
             if (!el) { el = document.createElement('div'); el.id = 'vx-trazas'; el.className = 'vx-trz-pbs'; raiz.appendChild(el); }
@@ -343,7 +343,7 @@
             if (globalNodes[x.objeto]) goNode(x.objeto); else toast('El elemento enlazado ya no está en la PBS'); }
         /* Resumen público (pbs/resumen.json): avance calculado, estado y fechas de cada nodo. Lo escribe quien puede editar. */
         let vxResT = null, vxResUlt = '';
-        function vxResumenLuego() { if (!VX.on) return; clearTimeout(vxResT); vxResT = setTimeout(vxResumen, 1500); }
+        function vxResumenLuego() { clearTimeout(vxResT); vxResT = setTimeout(vxResumen, 1500); }
         async function vxResumen() {
             if (!VX.io || !VX.P || !vxCanWrite() || !vxLinked() || VX.estado === 'error') return;
             const T = { Portfolio: 'Portfolio', Product: 'Producto', System: 'Sistema', Subsystem: 'Subsistema', Component: 'Componente' }, ns = Object.values(globalNodes || {});
@@ -365,7 +365,7 @@
                 { por: (vxMe() && vxMe().nombre) || VX.ident.cuenta, cuenta: VX.ident.cuenta, perfil: VX_MOD });
         }
         function vxTabs() {
-            if (!VX.on) return;
+            
             const act = planMode ? 'openPlan()' : hireMode ? 'openHires()' : subMode ? 'openSub()' : repMode ? '' : 'home';
             document.querySelectorAll('[data-vx-tab]').forEach(b => b.classList.toggle('vx-on', b.dataset.vxTab === act));
             const p = document.getElementById('vx-proj'), d = cur();
@@ -379,7 +379,7 @@
         }
         // Edición según el rol: sin rol, solo lectura; responsable de producto, solo sus productos
         function vxGuard() {
-            if (!VX.on) return;
+            
             const mb = document.getElementById('mode-btn'), ok = vxCanEditHere();
             if (mb) { mb.disabled = !ok; mb.title = ok ? '' : !vxCanWrite() ? 'Solo lectura: no tienes rol en la PBS' : 'Solo editas los productos de los que eres responsable'; mb.classList.toggle('opacity-40', !ok); }
             if (!ok && editMode) { editMode = false; try { if (currentRoot && selectedId) renderDashboard(selectedId, true); } catch (e) { } }
@@ -387,7 +387,7 @@
         /* Estado de la PBS en las fases comunes del motor (motor/interfaz/estado.js) */
         const VX_FASE = { iniciando: ['inicio'], 'sin-proyecto': ['sin-datos', 'Sin proyecto abierto'], 'sin-pbs': ['sin-datos', 'El proyecto aún no tiene PBS'], ok: ['ok'], pendiente: ['pendiente'], guardando: ['guardando'], error: ['sin-conexion'], 'solo-lectura': ['solo-lectura'], local: ['sin-datos', 'Solo en este equipo'] };
         function vxPaint() {
-            if (!VX.on) return;
+            
             const linked = vxLinked();
             let st = VX.P && !linked && VX.estado !== 'sin-pbs' && VX.estado !== 'iniciando' && VX.estado !== 'error' ? 'local' : VX.estado;
             // El almacén puede estar publicando lo pendiente durante una lectura (fusión con lo publicado por otro)
@@ -436,7 +436,7 @@
             document.getElementById('list-modal').classList.remove('hidden');
         }
 
-        if (VX.on) {
+        {   // Planificación solo existe dentro de Vértice
             document.documentElement.classList.add('en-vertice', 'vx');
             vxHeader(); vxCaso();
             // Una sola PBS, la del proyecto: sin gestor ni cambio de dashboards locales

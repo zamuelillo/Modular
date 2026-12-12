@@ -52,6 +52,8 @@ test('validación: producto sin descripción es un aviso; más de 400 caracteres
 test('nuevo producto: la ventana muestra las columnas del CSV y lo que se introduce coincide con el CSV exportado', async () => {
   const { page, close } = await openApp();
   await page.evaluate(() => { goHome(); openNewNode(''); });
+  // dentro de Vértice el equipo es el del registro de usuarios del proyecto
+  const [jefe, otra] = await page.evaluate(() => [...document.querySelectorAll('#nn-owner option')].map(o => o.value).filter(Boolean));
   const labels = await page.evaluate(() => [...document.querySelectorAll('#nn-body .font-mono')].map(e => e.textContent.trim()));
   for (const c of ['ID', 'Type', 'Name', 'Description', 'Parent_ID', 'Family', 'Owner', 'Status', 'Team', 'TRL', 'Start', 'Due', 'Milestones'])
     assert.ok(labels.includes(c), 'falta la columna ' + c + ' en la ventana');
@@ -62,9 +64,9 @@ test('nuevo producto: la ventana muestra las columnas del CSV y lo que se introd
   await page.fill('#nn-desc', 'Misil de corto alcance; segunda iteración');
   await page.selectOption('#nn-parent', '');
   await page.selectOption('#nn-family', { index: 1 });
-  await page.selectOption('#nn-owner', 'Carlos Ruiz');
+  await page.selectOption('#nn-owner', jefe);
   await page.selectOption('#nn-status', 'At Risk');
-  await page.click('#nn-team button[data-n="Marta Vidal"]');
+  await page.click(`#nn-team button[data-n="${otra}"]`);
   await page.selectOption('#nn-trl', '4');
   await page.fill('#nn-start', '2027-01-04'); await page.dispatchEvent('#nn-start', 'change');
   await page.fill('#nn-due', '2027-06-30'); await page.dispatchEvent('#nn-due', 'change');
@@ -75,8 +77,8 @@ test('nuevo producto: la ventana muestra las columnas del CSV y lo que se introd
   await page.waitForTimeout(300);
   const [p] = await csvRows(page, 'PROD-MISIL-BETA;'), [t] = await csvRows(page, 'PROD-MISIL-BETA-T1;');
   assert.deepEqual([p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[9], p[10], p[11], p[12], p[13], p[14], p[15], p[16], p[18]],
-    ['PROD-MISIL-BETA', '', 'Product', 'Misil Beta', '4', '', 'At Risk', 'PDR:2027-06-30', fam, 'Carlos Ruiz', 'Carlos Ruiz|Marta Vidal', '2027-01-04', '2027-06-30', '', '', 'Misil de corto alcance, segunda iteración']);
-  assert.deepEqual([t[1], t[2], t[3], t[5], t[11], t[13], t[14]], ['PROD-MISIL-BETA', 'Task', 'Requisitos', '', 'Carlos Ruiz', '2027-01-04', '2027-06-30']);
+    ['PROD-MISIL-BETA', '', 'Product', 'Misil Beta', '4', '', 'At Risk', 'PDR:2027-06-30', fam, jefe, jefe + '|' + otra, '2027-01-04', '2027-06-30', '', '', 'Misil de corto alcance, segunda iteración']);
+  assert.deepEqual([t[1], t[2], t[3], t[5], t[11], t[13], t[14]], ['PROD-MISIL-BETA', 'Task', 'Requisitos', '', jefe, '2027-01-04', '2027-06-30']);
   // la tarea inicial aparece en el Gantt con esas fechas
   const it = await page.evaluate(() => { const i = planItems().find(x => x.id === 'PROD-MISIL-BETA-T1'); return [i.start, fromDay(schedule(gplan()).res[i.id].e - 1)]; });
   assert.deepEqual(it, ['2027-01-04', '2027-06-30']);

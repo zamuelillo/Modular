@@ -101,8 +101,7 @@
             ['base', 'team', 'prov', 'data', 'frame', 'dash'].forEach(k => document.getElementById('panel-' + k)?.classList.add('hidden'));
             const v = document.getElementById('app-ver'); if (v && VX.version) v.textContent = 'Vértice ' + VX.version;
         }
-        if (VX.on) {
-            const _showTab = showTab;
-            showTab = function (t) { if (!VX.on) return _showTab.apply(this, arguments); renderVxConfig(); };
+        {
+            showTab = function (t) { renderVxConfig(); };
             import('../../motor/version.js').then(m => { VX.version = m.VERSION_VERTICE; const v = document.getElementById('app-ver'); if (v) v.textContent = 'Vértice ' + VX.version; }).catch(() => { });
         }

@@ -1,7 +1,7 @@
-// Construye la PBS con Tailwind 3.4 compilado e incluido (sin CDN, funciona sin red) a partir de dist/pbs-dashboard.html:
-//   dist/pbs-dashboard.offline.html   copia autónoma (pruebas y uso sin conexión)
-//   ../app/modulos/planificacion/index.html   módulo Planificación de Vértice (marca window.PBS_VERTICE)
-// Uso: node tools/build-app.mjs [entrada.html] [--sin-vertice]
+// Construye el módulo Planificación de Vértice (../app/modulos/planificacion/index.html) con Tailwind 3.4 compilado e
+// incluido (sin CDN, funciona sin red) a partir de dist/pbs-dashboard.html, que genera tools/build.mjs.
+// Planificación solo existe dentro de Vértice: no hay versión independiente.
+// Uso: node tools/build-app.mjs [entrada.html]
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
@@ -30,18 +30,8 @@ fs.writeFileSync(path.join(tmp, 'tailwind.config.cjs'), 'module.exports = ' + JS
 execFileSync(process.execPath, [cli, '-c', path.join(tmp, 'tailwind.config.cjs'), '-i', path.join(tmp, 'in.css'), '-o', path.join(tmp, 'out.css'), '--minify'], { stdio: 'pipe' });
 const css = fs.readFileSync(path.join(tmp, 'out.css'), 'utf8');
 fs.rmSync(tmp, { recursive: true, force: true });
-const offline = html.replace(cdn, () => '<style id="tw-compiled">' + css + '</style>');
-fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-fs.writeFileSync(path.join(root, 'dist', 'pbs-dashboard.offline.html'), offline);
-let msg = 'pbs-dashboard.offline.html ' + (offline.length / 1024).toFixed(0) + ' KB (CSS ' + (css.length / 1024).toFixed(0) + ' KB)';
-if (!args.includes('--sin-vertice')) {
-  // Dentro de Vértice: la marca va antes que cualquier otro script de la página
-  // La marca va tras la política de seguridad (que debe preceder a todo script); sin política, tras <head>
-  const csp = /(<meta http-equiv="Content-Security-Policy"[^>]*>)/i;
-  const app = csp.test(offline) ? offline.replace(csp, m => m + '\n<script>window.PBS_VERTICE = true;</script>') : offline.replace(/<head>/i, () => '<head>\n<script>window.PBS_VERTICE = true;</script>');
-  const dst = path.join(root, '..', 'app', 'modulos', 'planificacion', 'index.html');
-  fs.mkdirSync(path.dirname(dst), { recursive: true });
-  fs.writeFileSync(dst, app);
-  msg += ' · app/modulos/planificacion/index.html';
-}
-console.log(msg);
+const app = html.replace(cdn, () => '<style id="tw-compiled">' + css + '</style>');
+const dst = path.join(root, '..', 'app', 'modulos', 'planificacion', 'index.html');
+fs.mkdirSync(path.dirname(dst), { recursive: true });
+fs.writeFileSync(dst, app);
+console.log('app/modulos/planificacion/index.html ' + (app.length / 1024).toFixed(0) + ' KB (CSS ' + (css.length / 1024).toFixed(0) + ' KB)');

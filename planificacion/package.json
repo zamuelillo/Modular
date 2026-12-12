@@ -2,12 +2,11 @@
   "name": "vertice-planificacion",
   "version": "1.4.0",
   "private": true,
-  "description": "Módulo Planificación de Vértice (PBS: árbol de producto, planificación, recursos, contrataciones y subcontratación). También se publica como página web independiente.",
+  "description": "Módulo Planificación de Vértice (PBS: árbol de producto, planificación, recursos, contrataciones y subcontratación).",
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs && node tools/build-app.mjs",
     "test": "./run-tests.sh",
-    "test:baseline": "./run-tests.sh baseline/pbs-v60.html",
     "docs": "node tools/gen-arch.mjs && node tools/gen-test-catalog.mjs && node tools/make-docs.mjs",
     "theme": "python3 tools/gen-theme.py",
     "fixtures": "node tools/make-fixtures.mjs"

@@ -39,7 +39,7 @@ test('vértice: la pantalla inicial ofrece el módulo Planificación y lleva a �
   assert.match(await page.locator('[data-p="planificacion"] h2').innerText(), /Planificación/);
   await page.locator('[data-p="planificacion"]').click();
   await page.waitForURL(/\/modulos\/planificacion\/index\.html$/); await listo(page);
-  assert.equal(await page.evaluate(() => window.PBS_VERTICE), true);
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains('vx')), true);
   assert.equal(await page.evaluate(() => !!document.getElementById('tw-compiled')), true, 'estilos incluidos, sin CDN');
   await page.waitForSelector('#vx-perfil'); await page.locator('#vx-perfil').click();
   await page.waitForURL(/inicio\.html\?elegir$/); await page.waitForSelector('.perfil');
@@ -80,10 +80,3 @@ test('vértice: sin copia exportada en 7 días no sale el aviso «solo están en
   await close();
 });
 
-test('vértice: la web independiente no muestra nada del perfil', { skip }, async () => {
-  const { page, close } = await pagina();
-  await page.goto('file://' + path.join(path.dirname(fileURLToPath(import.meta.url)), '.build', 'app.html')); await listo(page);
-  assert.equal(await page.locator('#vx-perfil').count(), 0);
-  assert.equal(await page.evaluate(() => !!window.PBS_VERTICE), false);
-  await close();
-});

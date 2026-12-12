@@ -1,4 +1,4 @@
-// Tema claro / oscuro: preferencia del sistema, botón, recuerdo y contraste de los textos
+// Tema claro / oscuro: sigue al sistema (como el resto de Vértice) y contraste de los textos
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { openApp, closeBrowser } from './helpers.mjs';
@@ -15,39 +15,32 @@ test('sin elección guardada sigue la preferencia del sistema', async () => {
   }
 });
 
-test('el botón ☀/☾ cambia el tema y la elección se recuerda al recargar', async () => {
+test('el tema sigue al sistema aunque quede una elección antigua guardada (pbs_theme)', async () => {
   const { page, close } = await openApp({ colorScheme: 'dark' });
-  assert.equal(await page.textContent('#theme-btn'), '☀');
-  const dark = await bgLum(page);
-  await page.click('#theme-btn');
-  assert.equal(await theme(page), 'light');
-  assert.equal(await page.textContent('#theme-btn'), '☾');
-  assert.ok(await bgLum(page) > 0.85 && dark < 0.2, 'fondo claro en tema claro y oscuro en oscuro');
+  await page.evaluate(() => localStorage.setItem('pbs_theme', 'light'));
   await page.reload(); await page.waitForFunction(() => typeof treeRoots !== 'undefined' && treeRoots.length);
-  assert.equal(await theme(page), 'light');
+  assert.equal(await theme(page), 'dark');
+  assert.ok(await bgLum(page) < 0.2, 'fondo oscuro');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForFunction(() => document.documentElement.getAttribute('data-theme') === 'light');
+  assert.ok(await bgLum(page) > 0.85, 'fondo claro al cambiar el sistema');
+  assert.equal(await page.locator('#theme-btn').count(), 0, 'sin botón de tema propio');
   assert.deepEqual(page.errors, []);
   await close();
 });
 
-test('una elección guardada manda sobre la preferencia del sistema', async () => {
-  const { page, close } = await openApp({ colorScheme: 'light' });
-  await page.click('#theme-btn'); // pasa a oscuro y lo guarda
-  await page.emulateMedia({ colorScheme: 'light' });
-  await page.reload(); await page.waitForFunction(() => typeof treeRoots !== 'undefined' && treeRoots.length);
-  assert.equal(await theme(page), 'dark');
-  await close();
-});
-
-test('en claro, los botones de color mantienen el texto blanco y los títulos pasan a oscuro', async () => {
+test('en claro, el botón ✎ Editar activo se lee bien y los títulos pasan a oscuro', async () => {
   const { page, close } = await openApp({ colorScheme: 'light' });
   await page.evaluate(() => { goNode('AERO-CTL'); toggleMode(); });
   await page.waitForTimeout(500); // transición de color del botón
   const r = await page.evaluate(() => {
-    const btn = document.querySelector('#mode-btn'), h = [...document.querySelectorAll('.text-white')].find(e => !/bg-/.test(e.className) && e.offsetParent);
+    const rgb = c => c.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number), lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+    const btn = document.querySelector('#mode-btn'), cs = getComputedStyle(btn), a = lum(rgb(cs.color)), b = lum(rgb(cs.backgroundColor));
+    const h = [...document.querySelectorAll('.text-white')].find(e => !/bg-/.test(e.className) && e.offsetParent);
     const L = e => { const m = getComputedStyle(e).color.match(/\d+/g).map(Number); return (m[0] + m[1] + m[2]) / 765; };
-    return { btn: L(btn), title: h ? L(h) : null };
+    return { cr: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), title: h ? L(h) : null };
   });
-  assert.ok(r.btn > 0.9, 'texto del botón activo en blanco');
+  assert.ok(r.cr >= 4.5, 'contraste del botón activo ' + r.cr.toFixed(2));
   assert.ok(r.title !== null && r.title < 0.3, 'títulos oscuros sobre fondo claro');
   await close();
 });

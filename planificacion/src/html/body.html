@@ -12,8 +12,6 @@
             <button onclick="openSub()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded text-violet-300 text-xs font-bold whitespace-nowrap">🤝<span class="hidden md:inline"> SUBCONTRATACIÓN</span></button>
             <button id="val-btn" onclick="openValidation()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded text-green-400 text-xs font-bold whitespace-nowrap" title="Validación de datos (Ctrl+Shift+D)">✓<span class="hidden md:inline"> VALIDAR</span><span id="val-badge" class="hidden"></span></button>
             <button id="wiz-btn" onclick="openWizard()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded text-sky-300 text-xs font-bold whitespace-nowrap" title="Asistente de datos">🧭<span class="hidden md:inline"> ASISTENTE</span></button>
-            <button id="man-btn" onclick="openManual()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded text-slate-200 text-xs font-bold whitespace-nowrap" title="Manual (F1)">📖<span class="hidden md:inline"> MANUAL</span></button>
-            <button id="theme-btn" onclick="toggleTheme()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 px-3 py-2 rounded text-amber-300 text-xs font-bold whitespace-nowrap" title="Cambiar tema" aria-label="Cambiar tema">☀</button>
             <button onclick="openConfig()" class="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded text-white text-xs font-bold transition-colors whitespace-nowrap">⚙<span class="hidden md:inline"> CONFIGURACIÓN</span></button>
         </div>
     </header>
@@ -101,27 +99,7 @@
                 </div>
             </div>
 
-            <div id="panel-prov" class="hidden flex flex-col gap-3">
-                <div class="text-xs text-slate-400">Proveedores con los que trabajamos (se usan en Subcontratación para solicitar ofertas y adjudicar).</div>
-                <div id="prov-body" class="space-y-2"></div>
-                <div class="flex flex-wrap gap-2 border-t border-slate-700 pt-3">
-                    <input id="pv-name" placeholder="Empresa" onkeydown="if(event.key==='Enter')addProv()" class="flex-1 min-w-[120px] bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-cyan-500">
-                    <input id="pv-area" placeholder="Especialidad" onkeydown="if(event.key==='Enter')addProv()" class="flex-1 min-w-[120px] bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-cyan-500">
-                    <input id="pv-contact" placeholder="Contacto" onkeydown="if(event.key==='Enter')addProv()" class="flex-1 min-w-[120px] bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs focus:outline-none focus:border-cyan-500">
-                    <button onclick="addProv()" class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold px-3 rounded">AÑADIR</button>
-                </div>
-                <div class="border-t border-slate-700 pt-3 flex flex-col gap-2">
-                    <div class="text-xs text-slate-400">Importar proveedores desde CSV (<span class="text-cyan-400">Name;Area;Contact</span>, separado por «;», uno por línea):</div>
-                    <textarea id="prov-csv" class="w-full h-32 bg-slate-950 border border-slate-700 p-3 text-slate-300 text-xs rounded focus:outline-none focus:border-cyan-500 resize-none font-mono" spellcheck="false" placeholder="Name,Area,Contact&#10;Aerotech SL,Estructuras CFRP,compras@aerotech.com"></textarea>
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <label class="text-cyan-400 hover:text-cyan-300 text-xs underline cursor-pointer">Abrir archivo CSV<input type="file" accept=".csv,.txt" class="hidden" onchange="readFileInto(this,'prov-csv')"></label>
-                        <div class="flex gap-2">
-                            <button onclick="applyProvCsv('add')" class="px-4 py-2 rounded text-slate-200 border border-slate-600 hover:bg-slate-700 text-xs font-bold">AÑADIR A LA LISTA</button>
-                            <button onclick="applyProvCsv('replace')" class="bg-cyan-600 hover:bg-cyan-500 px-4 py-2 rounded text-white text-xs font-bold">REEMPLAZAR LISTA</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <div id="panel-prov" class="hidden flex flex-col gap-3"><div id="prov-body" class="space-y-2"></div></div>
 
             <div id="panel-data" class="hidden flex flex-col gap-3"><div id="data-body" class="flex flex-col gap-3"></div></div>
 

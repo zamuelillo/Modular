@@ -130,7 +130,6 @@ Si el CSV guardado no se puede leer: se guarda en `rejected` (con el error y la 
 | Productos | Descripción, ventana de alta = CSV, alta desde CSV | Playwright |
 | Manual | Secciones, enlaces, ayuda contextual, búsqueda | Playwright |
 | Aceptación | Caso grande (111 nodos, 400 tareas) de principio a fin; ancho de móvil (375 px) sin desbordamiento | Playwright |
-| Regresión | La batería contra la línea base v60 detecta los cambios | `./run-tests.sh baseline/pbs-v60.html` |
 
 **Entorno**: Node 22, Playwright con Chromium, Tailwind compilado en local (`tools/build-offline.mjs`) para ejecutar sin red. Cada prueba parte de un almacenamiento vacío y **falla ante cualquier error de JavaScript** en la página.
 
@@ -174,7 +173,7 @@ Los identificadores P-nnn corresponden al catálogo del anexo.
 | R27 · Tarea = actividad: ID estables, edición en ficha o Gantt sincronizada, borrado coherente, dependencias en el CSV, migración | P-082 a P-087 |
 | R28 · PBS en la carpeta del proyecto de Vértice: publicación con bloqueo y revisión, fusión por elemento, conflictos | P-088, P-089 |
 | R29 · Roles de la PBS (solo lectura, responsable de producto), equipo = registro de usuarios, aspecto de Vértice | P-088, P-090 a P-093 |
-| R25 · App de escritorio: sin red, archivos de proyecto con autoguardado y .bak, menús, exportaciones nativas, reapertura | P-069 a P-076 |
+| R25 · App de escritorio (retirada en la 2.0.35: Planificación solo vive en Vértice) | — |
 
 *Nota*: la numeración P-nnn se genera en orden de aparición en los archivos de prueba; la tabla se revisa en cada versión al regenerar el catálogo.
 

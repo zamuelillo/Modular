@@ -10,37 +10,11 @@
             });
             return out;
         }
-        const provCsvText = () => 'Name;Area;Contact\n' + provs().map(m => [m.name, m.area, m.contact].map(cellOut).join(';')).join('\n');
         function renderProv() {
-            if (window.PBS_VERTICE) {
-                const pn = document.getElementById('panel-prov');
-                if (pn && !document.getElementById('prov-vx')) pn.innerHTML = `<div id="prov-vx" class="text-sm text-slate-300 bg-slate-900 border border-slate-700 rounded p-3">La lista de proveedores y socios es del proyecto: se gestiona en la pantalla inicial (<b>Ajustes › Proveedores y socios</b>). <a class="text-cyan-400 underline" href="../../inicio.html?elegir&ajuste=proveedores">Abrir la lista del proyecto</a></div><div id="prov-body" class="space-y-2"></div><textarea id="prov-csv" hidden></textarea>`;
-                document.getElementById('prov-body').innerHTML = provs().map(m => `<div class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded p-2 text-xs"><span class="flex-1 min-w-0 truncate text-white font-bold">${esc(m.name)}</span><span class="text-slate-400">${m.tipo === 'socio' ? 'Socio' : 'Proveedor'}</span><span class="text-slate-400 truncate">${esc(m.area)}</span><span class="text-slate-500 truncate hidden md:inline">${esc(m.contact)}</span></div>`).join('') || '<div class="text-slate-500 text-xs italic">El proyecto aún no tiene proveedores.</div>';
-                return;
-            }
-            document.getElementById('prov-csv').value = provCsvText();
-            document.getElementById('prov-body').innerHTML = provs().length ? provs().map((m, i) => `
-                <div class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded p-2 text-xs">
-                    <span class="flex-1 min-w-0 truncate text-white font-bold">${esc(m.name)}</span>
-                    <span class="text-slate-400 truncate">${esc(m.area)}</span><span class="text-slate-500 truncate hidden md:inline">${esc(m.contact)}</span>
-                    <button onclick="delProv(${i})" class="text-slate-500 hover:text-red-400" title="Quitar">✕</button>
-                </div>`).join('') : '<div class="text-slate-500 text-xs italic">Aún no hay proveedores. Carga un CSV o añádelos a mano.</div>';
-        }
-        function addProv() {
-            const g = id => clean(document.getElementById(id).value);
-            const name = g('pv-name');
-            if (!name || provs().some(m => m.name === name)) return;
-            provs().push({ name, area: g('pv-area'), contact: g('pv-contact') });
-            ['pv-name', 'pv-area', 'pv-contact'].forEach(id => { document.getElementById(id).value = ''; });
-            dbSave(); renderProv();
-        }
-        function delProv(i) { provs().splice(i, 1); dbSave(); renderProv(); }
-        function applyProvCsv(mode) {
-            const inc = parseProvCsv(document.getElementById('prov-csv').value);
-            if (!inc.length) return;
-            if (mode === 'add') inc.forEach(m => { const ex = provs().find(x => x.name === m.name); if (ex) Object.assign(ex, { area: m.area || ex.area, contact: m.contact || ex.contact }); else provs().push(m); });
-            else cur().providers = inc;
-            dbSave(); renderProv();
+            // La lista de proveedores es la común del motor de Vértice (pantalla inicial › Proveedores y socios)
+            const pn = document.getElementById('panel-prov');
+            if (pn && !document.getElementById('prov-vx')) pn.innerHTML = `<div id="prov-vx" class="text-sm text-slate-300 bg-slate-900 border border-slate-700 rounded p-3">La lista de proveedores y socios es del proyecto: se gestiona en la pantalla inicial (<b>Ajustes › Proveedores y socios</b>). <a class="text-cyan-400 underline" href="../../inicio.html?elegir&ajuste=proveedores">Abrir la lista del proyecto</a></div><div id="prov-body" class="space-y-2"></div><textarea id="prov-csv" hidden></textarea>`;
+            document.getElementById('prov-body').innerHTML = provs().map(m => `<div class="flex items-center gap-2 bg-slate-900 border border-slate-700 rounded p-2 text-xs"><span class="flex-1 min-w-0 truncate text-white font-bold">${esc(m.name)}</span><span class="text-slate-400">${m.tipo === 'socio' ? 'Socio' : 'Proveedor'}</span><span class="text-slate-400 truncate">${esc(m.area)}</span><span class="text-slate-500 truncate hidden md:inline">${esc(m.contact)}</span></div>`).join('') || '<div class="text-slate-500 text-xs italic">El proyecto aún no tiene proveedores.</div>';
         }
 
         // ---------- Módulo de Subcontratación ----------

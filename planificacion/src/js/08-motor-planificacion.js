@@ -653,7 +653,7 @@
         // ---------- Estructura desde el Gantt (2.0.31): sangrar / quitar sangría y ordenar nodos ----------
         // Quien solo es responsable de un producto no puede sacar nada de su producto.
         function estructuraPermitida(destId) {
-            if (!(VX.on && vxLinked()) || vxCanWrite()) return true;
+            if (!vxLinked() || vxCanWrite()) return true;
             const p = prodOf(globalNodes[destId]);
             if (p && vxOwner(p.id)) return true;
             toast('Solo puedes cambiar la estructura dentro de tu producto.'); return false;

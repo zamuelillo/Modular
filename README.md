@@ -61,7 +61,7 @@ Varios usuarios trabajan a la vez sobre la misma carpeta del proyecto (SharePoin
 | Calificación | Un fichero por objeto (`calificacion/programas/<id>.json`, catálogo, reglas…) | `conBloqueo` por fichero (`<fichero>.lock`): comprobar que nadie lo cambió desde la última lectura y escribir es una sola operación | Se avisa, se recarga la última versión y el último cambio propio no se guarda |
 
 `tests/e2e/concurrencia.test.mjs` comprueba que dos guardados simultáneos en Calificación acaban en un guardado y un conflicto. Las pruebas del almacén en Rust (`motor/almacen`) comprueban el bloqueo entre procesos. Pendiente, cuando compense:
-- **Planificación** podría usar `SincronizadorDocumento` en vez de su copia del mecanismo. Su código es compartido con la PBS independiente (`zamuelillo/PBS`), así que es un cambio en los dos sitios.
+- **Planificación** podría usar `SincronizadorDocumento` en vez de su copia del mecanismo. Desde la 2.0.35 su código solo vive aquí (sin versión independiente), así que es un cambio en un solo sitio.
 - **V&V** podría apoyarse solo en la colección del motor (su opción `pendiente`) y quitar su cola propia.
 
 ### Contrato de un módulo

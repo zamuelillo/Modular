@@ -232,53 +232,44 @@ stateDiagram-v2
 ```mermaid
 flowchart TB
   subgraph Fuentes
-    SRC["src/index.html<br/>src/head · src/css · src/html<br/>src/js/00…21"]
+    SRC["src/index.html<br/>src/head · src/css · src/html<br/>src/js/00…24"]
     MAN["docs/manual.md"]
     GT["tools/gen-theme.py"] --> SRC
   end
   SRC --> BLD["tools/build.mjs"]
   MAN --> BLD
-  BLD --> DIST["dist/pbs-dashboard.html<br/>(HTML único)"]
-  DIST --> OFF["tools/build-offline.mjs<br/>(Tailwind local)"]
-  OFF --> T["tests/*.test.mjs<br/>node:test + Playwright"]
-  DIST --> PUB["Publicación como artefacto<br/>(claude.ai)"]
+  BLD --> DIST["dist/pbs-dashboard.html<br/>(paso intermedio)"]
+  DIST --> APPB["tools/build-app.mjs<br/>(Tailwind 3.4 compilado)"]
+  APPB --> APP["app/modulos/planificacion/index.html<br/>(módulo de Vértice)"]
+  APP --> T["tests/*.test.mjs<br/>node:test + Playwright, app/ servida por HTTP"]
   MAN --> DOC["tools/make-docs.mjs"]
   DOC --> PDF["dist/docs/*.pdf · *.md"]
   SRC --> GA["tools/gen-arch.mjs"] --> INV["Inventario y dependencias"]
-  DIST --> BD["tools/build-desktop.mjs<br/>(Tailwind 3.4 compilado)"]
-  BD --> APP["desktop/app/index.html"]
-  APP --> PK["desktop/scripts/package-mac.mjs<br/>(@electron/packager)"]
-  PK --> MAC["PBS Dashboard.app<br/>arm64 · x64 · firma ad-hoc"]
 ```
 
-- **Ensamblado**: `src/index.html` contiene directivas `<!-- @include ruta -->`, `<!-- @include-dev ruta -->` y `<!-- @manual docs/manual.md -->`. El build las resuelve y produce un HTML autocontenido (≈ 390 KB). Falla si queda una directiva sin resolver.
+- **Ensamblado**: `src/index.html` contiene directivas `<!-- @include ruta -->`, `<!-- @include-dev ruta -->` y `<!-- @manual docs/manual.md -->`. El build las resuelve y produce un HTML intermedio; `tools/build-app.mjs` sustituye el CDN de Tailwind por el CSS compilado y escribe el módulo de Vértice. Falla si queda una directiva sin resolver.
 - **Orden de los módulos**: se concatenan en un único `<script>` en orden numérico; comparten el ámbito global. Las funciones declaradas con `function` se elevan; las `const/let` dependen del orden.
-- **Pruebas**: `./run-tests.sh` construye, compila Tailwind en local (sin red) y ejecuta la batería completa.
-- **Escritorio**: `tools/build-desktop.mjs` sustituye el CDN de Tailwind por el CSS compilado (Tailwind 3.4, mismo tema) y genera `desktop/app/index.html`; `desktop/scripts/package-mac.mjs` crea las apps arm64 y x64 (icono, bundle `es.ingenieria.pbsdashboard`, asar); se firman ad-hoc (sin identidad de Apple) y se comprimen conservando los enlaces simbólicos.
-- **Despliegue**: el HTML construido se publica como artefacto (con la capacidad `downloads` declarada). El mismo archivo funciona abierto directamente en el navegador.
+- **Pruebas**: `./run-tests.sh` construye y ejecuta la batería completa contra el módulo dentro de Vértice (sirve `app/` por HTTP con el usuario de demostración).
+- **Despliegue**: `app/modulos/planificacion/index.html` se sube al repositorio y se distribuye con Vértice. Desde la 2.0.35 no hay página web independiente ni app de escritorio propia.
 
 ## 9. Decisiones de arquitectura
 
 | # | Decisión | Motivo | Consecuencia |
 |---|---|---|---|
-| A1 | HTML único sin servidor | Distribución como artefacto y uso sin instalación | Datos por navegador; sin multiusuario |
+| A1 | HTML único sin servidor | Se carga como módulo dentro de Vértice, sin bundler | La PBS del proyecto se comparte por la carpeta del proyecto |
 | A2 | El CSV del dashboard es la fuente de verdad del árbol | Formato abierto, editable fuera de la app, exportable | Toda edición regenera el CSV (`persist`) |
 | A3 | Carga transaccional y cuarentena | Una carga errónea bloqueaba la app | Nunca se pierden datos; se restaura `lastGood` |
 | A4 | Módulos concatenados (sin bundler) | Mantener el HTML legible y el build trivial | Dependencias implícitas por ámbito global; orden relevante |
 | A5 | Tema por variables CSS bajo la paleta de Tailwind | No reescribir cientos de clases | Paleta generada por script |
 | A6 | Validación como módulo de producción, solo lectura | Detectar datos incorrectos introducidos | Reutilizada por asistente e importaciones |
 | A7 | Manual desde Markdown incrustado en el build | Una sola fuente para app y PDF | El build requiere `marked` |
-| A8 | App de escritorio con Electron que carga el mismo HTML | Un solo código para web y escritorio; sin navegador ni red | ≈ 120 MB por app; el puente `pbsDesktop` es la única diferencia |
-| A9 | Proceso de la página aislado (contextIsolation, sandbox, sin Node) | Seguridad: la página solo ve 11 funciones del puente | Todo acceso a disco pasa por IPC en `main.js` |
-| A10 | Proyecto como archivo `.pbs.json` con autoguardado y `.bak` | Comportamiento de documento de Mac; copias fuera del navegador | Mismo formato que «Exportar copia» de la web |
+| A8 | Planificación solo como módulo de Vértice (2.0.35) | Un único sitio donde se usa y se prueba | Se retiran la web independiente, la app Electron y el archivo vinculado; los datos del proyecto van a la carpeta del proyecto |
 
 ## 10. Riesgos y deuda técnica
 
 - **Deuda resuelta en la 1.0**: las constantes y utilidades compartidas que habían quedado repartidas tras la división inicial (`DB`, `DB_KEY`, `Store`, `SCHEMA`, `mem`, `newId`, `DAY`, `HIRE_PREFIX`, `MIN_ALLOC`, `SUBC`, `esc`, `clean`, `r4`, `eur`, `toast`, `uiConfirm`, `today`, `saveFile`, `showText`, `copyTxt`) están ahora en el módulo **00 Núcleo**. La dependencia 14 → 13 (107 referencias) ha desaparecido; los módulos dependen del núcleo, que no depende de ninguno.
 - **Ámbito global compartido**: los módulos se comunican por nombres globales; un nombre repetido entre módulos rompe en ejecución (lo detectan los tests de humo).
 - **Identidad de tareas por posición** (`NODO-Tn`): renumeración al borrar tareas intermedias.
-- **Dependencia de CDN** en la versión web (Tailwind): sin red y sin caché, pierde estilos (no funcionalidad). La app de escritorio no tiene esta dependencia.
-- **App de Mac sin firma de desarrollador ni notarización**: aviso de Gatekeeper en la primera apertura; sin actualizaciones automáticas.
 
 ## 11. Diseño de cada módulo
 
@@ -286,7 +277,7 @@ Para cada módulo: responsabilidad, estado que gestiona, interfaz principal, dep
 
 ### 11.0 · 00 Núcleo
 - **Responsabilidad**: estado persistente y base de almacenamiento, constantes y utilidades compartidas. Es el primer módulo del script y no depende de ningún otro.
-- **Estado**: `APP_VERSION`, `DB`, `DB_KEY`, `DEMO_FAMILIES`, `Store` (motor, archivo vinculado, estado de guardado), `mem` (copia en memoria), `SCHEMA`, `BACKUP_EVERY`, `BACKUP_KEEP`, `txtName`.
+- **Estado**: `APP_VERSION`, `DB`, `DB_KEY`, `DEMO_FAMILIES`, `Store` (motor y estado de guardado), `mem` (copia en memoria), `SCHEMA`, `BACKUP_EVERY`, `BACKUP_KEEP`, `txtName`.
 - **Interfaz**: `newId`, `DAY`, `HIRE_PREFIX`, `MIN_ALLOC`, `SUBC`; `esc`, `clean`, `r4`, `eur`; `toast`, `uiConfirm`; `today`, `saveFile` (capacidad `downloads` / enlace / texto), `showText`, `copyTxt`.
  Las dependencias se calculan del código (anexo y grafo de la sección 12).
 
@@ -384,36 +375,6 @@ Para cada módulo: responsabilidad, estado que gestiona, interfaz principal, dep
 - **Responsabilidad**: manual dentro de la app y ayuda contextual.
 - **Estado**: `MANUAL` (generado en el build), `manSec`.
 - **Interfaz**: `openManual(id)`, `closeManual`, `manSearch`, `drawManual`, `helpBtn(sección)`; F1 y Escape.
-
-### 11.21 · 21 Escritorio
-- **Responsabilidad**: integración con la app de escritorio; inactivo en la web (`window.pbsDesktop` no existe).
-- **Estado**: `desk {path, name, dirty, timer, loading}` y `DESK` (en 00 Núcleo, porque `dbSave` llama a `deskChanged`).
-- **Interfaz**: `deskChanged` (marca cambios y autoguarda a los 1,2 s si hay archivo), `deskSave`, `deskSaveAs`, `deskOpen(ruta, {force})`, `deskNew`, `deskExportCsv`, `deskDataHTML`, `deskBoot` (abre el archivo pendiente o reabre el último; usa el más reciente entre archivo y datos internos).
-- **Comandos de menú** (`pbs:menu`): new, open, open-path, save, save-as, save-then-close, export-csv, manual, validate, wizard, theme.
-
-### 11.22 · Proceso principal Electron (`desktop/main.js`, `desktop/preload.js`)
-- **main.js**: ventana única (instancia única), menús nativos en español, diálogos de abrir/guardar, escritura segura (temporal + renombrado + `.bak`), recientes (10), título y marca de documento editado, aviso al cerrar, `open-file` del Dock, bloqueo de navegación y ventanas nuevas.
-- **preload.js**: expone `pbsDesktop` {isDesktop, platform, open, save, saveAs, exportFile, recents, pending, setState, closeNow, onMenu} con `contextBridge`.
-- **IPC**: `pbs:open`, `pbs:save`, `pbs:saveAs`, `pbs:export`, `pbs:recents`, `pbs:pending` (invoke); `pbs:state`, `pbs:close-now` (send); `pbs:menu` (main → página).
-
-```mermaid
-sequenceDiagram
-  participant U as Usuario
-  participant P as Página (21 Escritorio)
-  participant B as preload (pbsDesktop)
-  participant M as main.js
-  participant F as Disco
-  U->>P: edita una tarea
-  P->>P: dbSave → deskChanged (dirty)
-  P->>B: setState(dirty)
-  B->>M: pbs:state → título «— editado»
-  Note over P: 1,2 s sin cambios
-  P->>B: save(ruta, texto)
-  B->>M: pbs:save
-  M->>F: copia .bak · escribe .tmp · renombra
-  M-->>P: ok
-  P->>B: setState(limpio)
-```
 
 ## 12. Matriz de dependencias entre módulos
 

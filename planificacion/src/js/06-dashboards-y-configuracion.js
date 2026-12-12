@@ -1,5 +1,5 @@
         const cur = () => DB.list.find(d => d.id === DB.current) || DB.list[0];
-        const dbSave = () => { DB.savedAt = Date.now(); DB.schema = 1; storeSet(DB_KEY, JSON.stringify(DB)); refreshValBadge(); deskChanged(); vxChanged(); };
+        const dbSave = () => { DB.savedAt = Date.now(); DB.schema = 1; storeSet(DB_KEY, JSON.stringify(DB)); refreshValBadge(); vxChanged(); };
         const saveCsv = v => { cur().csv = v; dbSave(); };
         { const av = document.getElementById('app-ver'); if (av) av.textContent = 'v' + APP_VERSION; }
         const mkDash = o => ({ id: newId(), title: o.title || 'Nuevo dashboard', families: o.families || [], team: o.team || [], csv: o.csv || '' });

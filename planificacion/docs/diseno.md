@@ -11,8 +11,8 @@ Herramienta de gestión de ingeniería para carteras de productos organizadas co
 
 ## 2. Arquitectura
 
-- **Aplicación de página única** en un solo archivo HTML (Tailwind CSS desde CDN + JavaScript sin frameworks), publicada como artefacto de Claude y utilizable abierta directamente en un navegador.
-- **Código fuente** en `src/`, ensamblado por `tools/build.mjs` en `dist/pbs-dashboard.html`:
+- **Aplicación de página única** en un solo archivo HTML (Tailwind CSS compilado + JavaScript sin frameworks), que solo se usa como módulo de Vértice (`app/modulos/planificacion/index.html`).
+- **Código fuente** en `src/`, ensamblado por `tools/build.mjs` (paso intermedio en `dist/`) y `tools/build-app.mjs` en `app/modulos/planificacion/index.html`:
   - `src/index.html` (plantilla con directivas `@include`), `src/head/` (configuración de Tailwind y arranque del tema), `src/css/` (tema y estilos), `src/html/body.html` (marcado estático), `src/js/` (módulos), `docs/manual.md` (manual integrado).
   - Los módulos JS se concatenan en orden numérico en un único `<script>` y comparten el ámbito global; las declaraciones `const/let` dependen de ese orden.
 
@@ -32,7 +32,7 @@ Herramienta de gestión de ingeniería para carteras de productos organizadas co
 | 11 Contrataciones y utilidades | Contrataciones, headhunter, RRHH, descargas, textos |
 | 12 Proveedores y subcontratación | Proveedores, paquetes, ofertas |
 | 13 Informes | Fotos de seguimiento y comparativas |
-| 14 Almacenamiento | IndexedDB, copias, archivo vinculado |
+| 14 Almacenamiento | IndexedDB (copia local), copias |
 | 15 Actividades y generar plan | Ventana de actividad, CSV de planificación |
 | 16 Edición y ficha de nodo | Actualización de campos, tareas, hitos, ficha |
 | 17 Tema | Tema claro/oscuro |

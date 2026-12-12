@@ -1,5 +1,7 @@
 # Cambios · PBS Dashboard
 
+A partir de Vértice 2.0 los cambios se anotan en `CAMBIOS.md` del repositorio. Desde la 2.0.35 Planificación solo existe como módulo de Vértice: se retiraron la página web independiente, la app de escritorio, el archivo vinculado y la línea base v60.
+
 ## Vértice Modular · sin parte económica
 
 - Fuera todo lo económico: línea base y presupuesto, valor ganado, coste real, CPI/SPI/EAC, análisis económico, techo de gasto y marca I+D+I, importes de Subcontratación (presupuesto de referencia, ofertas, importe adjudicado) y honorarios del headhunter.

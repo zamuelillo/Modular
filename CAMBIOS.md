@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Planificación solo en Vértice | Se retira la versión independiente de la PBS: la página web suelta, la app de escritorio (Electron), el archivo de proyecto vinculado, las pestañas de Configuración de fuera de Vértice, el botón de tema propio y la línea base histórica. El tema sigue siempre al sistema, como el resto de Vértice (una elección antigua guardada ya no manda). Las pruebas de Planificación se ejecutan ahora contra el módulo dentro de Vértice |
+| Planificación: contraste | Los identificadores y contadores en gris tenue (p. ej. «(CRUISE-PAY)») pasan de 2,2:1 a más de 3:1 en claro y oscuro |
+
 ## 2.0.34 · 12 de diciembre de 2026
 
 | Tema | Cambio |

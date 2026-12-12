@@ -1,4 +1,4 @@
-        /* ---------- Aspecto de Vértice (solo dentro de Vértice: <html class="vx">) ----------
+        /* ---------- Aspecto de Vértice (<html class="vx">, puesto por head/theme-init.js) ----------
            Misma paleta, tipografía y componentes que Requisitos y V&V: fondo gris verdoso, superficies blancas, acento #0d6870,
            IBM Plex Sans / Condensed / Mono, botones de 7 px y tarjetas de 12 px. Claro u oscuro según el sistema. */
         html.vx { --vx-bg:#eef2f2; --vx-surface:#fff; --vx-surface2:#f5f8f8; --vx-ink:#142120; --vx-muted:#566766; --vx-line:#d3dcdb; --vx-accent:#0d6870; --vx-accent2:#e3f0f0;
@@ -20,6 +20,8 @@
             --c-cyan-800:23 62 66; --c-cyan-900:23 50 54; --c-cyan-950:16 36 39;
             --app-bg:14 21 20; --app-fg:226 234 233; --scroll-thumb:44 57 56; --scroll-thumb-h:70 86 84; }
         html.vx body { font-family: var(--vx-body); font-size: 14px; }
+        /* Texto secundario (identificadores, contadores, ✕): slate-600 es un tono de borde; como texto se lee en slate-500 (≥ 3:1) */
+        html.vx .text-slate-600:not(:hover) { color: rgb(var(--c-slate-500)); }
         html.vx .font-mono, html.vx code, html.vx pre, html.vx textarea.font-mono { font-family: var(--vx-mono); }
         html.vx h1, html.vx h2, html.vx h3 { font-family: var(--vx-display); letter-spacing: .01em; }
         html.vx .tracking-widest { letter-spacing: .06em; } html.vx .tracking-wider { letter-spacing: .03em; }

@@ -38,7 +38,7 @@ test('el formato CSV del manual documenta las 20 columnas', async () => {
 
 test('abrir el manual, navegar, buscar, ayuda contextual, F1 y Escape', async () => {
   const { page, close } = await openApp();
-  await page.click('#man-btn');
+  await page.click('#vx-top button:has-text("Manual")');
   assert.match(await page.textContent('#man-body h1'), /Introducción/);
   await page.click('#man-nav button:has-text("Planificación")');
   assert.match(await page.textContent('#man-body h1'), /Planificación/);

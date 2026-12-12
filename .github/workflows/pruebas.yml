@@ -38,7 +38,7 @@ jobs:
       - name: Pruebas en navegador
         run: npm run e2e
   planificacion:
-    # Módulo Planificación: construye desde planificacion/src, ejecuta su batería (también dentro de Vértice)
+    # Módulo Planificación (solo dentro de Vértice): construye desde planificacion/src, ejecuta su batería
     # y comprueba que app/modulos/planificacion/index.html está al día
     runs-on: ubuntu-latest
     defaults:
