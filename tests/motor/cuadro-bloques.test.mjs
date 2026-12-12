@@ -69,3 +69,16 @@ test('Planificación publica los estados en español; un resumen anterior en ing
   assert.equal(PL.nodos({ dash: { csv: [H, 'A;;Product;Dron;At Risk'].join('\n') } })[0].estado, 'En riesgo');
   assert.deepEqual(PL.normalizarResumen({ formato: PL.FORMATO_RESUMEN, nodos: [{ id: 'A', estado: 'Delayed' }] }).nodos[0].estado, 'Retrasado');
 });
+
+test('Costes: los indicadores dicen cuántas actividades cubren; si no son todas, aviso (el plazo de las demás no cuenta)', () => {
+  const r = { estado: 'ok', bac: 1000, nodos: [], cobertura: { conPresupuesto: 5, actividades: 86 }, indicadores: { cpi: 1, spit: 1.45, finPrevisto: '2026-12-11', ev: 1000, ac: 1000, eac: 1000, vac: 0 } };
+  const b = B.bloqueCostes(r, null, { href: null });
+  assert.match(b.kpis[2][2], /sobre 5 de 86 actividades/);
+  const a = b.alertas.find(x => x.tipo === 'Cobertura');
+  assert.equal(a.nivel, 'ambar');
+  assert.equal(a.texto, 'Los indicadores de Costes solo cubren 5 de 86 actividades (las que tienen presupuesto): el plazo de las demás no cuenta en el SPI');
+  const todas = B.bloqueCostes({ ...r, cobertura: { conPresupuesto: 86, actividades: 86 } }, null, { href: null });
+  assert.ok(!todas.alertas.some(x => x.tipo === 'Cobertura'));
+  assert.doesNotMatch(todas.kpis[2][2], /sobre/);
+  assert.ok(!B.bloqueCostes({ ...r, cobertura: undefined }, null, { href: null }).alertas.some(x => x.tipo === 'Cobertura'), 'resumen anterior sin cobertura');
+});

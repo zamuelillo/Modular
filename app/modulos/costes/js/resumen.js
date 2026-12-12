@@ -2,7 +2,7 @@
    nunca tarifas, importes unitarios ni líneas de presupuesto. Con el fichero cifrado se publica «reservado» (sin
    cifras), salvo que el Administrador active en Ajustes «Publicar el resumen para Dirección aunque esté cifrado».
      { formato: 'vertice-costes-resumen', version: 1, moneda, cierre, estado: 'ok' | 'sin-actividades' | 'sin-resumen' | 'reservado',
-       bac, incompleto, huerfano, nodos: [{ id, edt, nombre, tipo, bac, incompleto }], indicadores }
+       bac, incompleto, huerfano, nodos: [{ id, edt, nombre, tipo, bac, incompleto }], cobertura: { conPresupuesto, actividades }, indicadores }
    nodos: las raíces de la EDT y su primer nivel. indicadores: los totales del proyecto a la fecha de corte
    { corte, pv, ev, ac, cpi, spi, eac, vac, spit, finPrevisto, comprometido, atadoSobreEac, lineaBase } o null.
    Sin dependencias del DOM. */
@@ -16,6 +16,8 @@ export function resumenCostes(edt, totales, ajustes = {}, { fuentePlan = null, i
   const base = { formato: FORMATO_RESUMEN, version: 1, moneda: ajustes.moneda || 'EUR', cierre: ajustes.cierre || 'mensual', fuentes: { planificacion: fuentePlan || null } };
   if (ajustes.cifrado && !ajustes.resumenDireccion) return { ...base, estado: 'reservado', indicadores: null };
   const nodo = n => { const t = totales.porNodo.get(n.id) || { bac: 0, incompleto: false }; return { id: n.id, edt: n.edt, nombre: n.nombre, tipo: n.tipo, bac: t.bac, incompleto: t.incompleto }; };
+  // cobertura: de las actividades de la planificación, cuántas tienen presupuesto (los indicadores solo miden esas)
+  const ids = [...edt.porActividad.keys()], conPresupuesto = ids.filter(id => (totales.porActividad.get(id)?.bac || 0) > 0).length;
   return { ...base, estado: edt.estado, bac: totales.total, incompleto: totales.incompleto, huerfano: totales.huerfano,
-    nodos: edt.raices.flatMap(n => [nodo(n), ...n.hijos.map(nodo)]), indicadores: totalesInd(indicadores) };
+    nodos: edt.raices.flatMap(n => [nodo(n), ...n.hijos.map(nodo)]), cobertura: { conPresupuesto, actividades: ids.length }, indicadores: totalesInd(indicadores) };
 }

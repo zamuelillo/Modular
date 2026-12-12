@@ -55,3 +55,9 @@ test('resumen: con los indicadores calculados publica solo sus totales (para el 
     comprometido: 0, atadoSobreEac: false, lineaBase: 'Línea base 1' });
   assert.equal(resumenCostes(e, t, { cifrado: true }, { indicadores: ind }).indicadores, null, 'reservado: sin indicadores');
 });
+test('resumen: cuántas actividades de la planificación tienen presupuesto (lo que cubren los indicadores)', () => {
+  const R2 = { ...RES, actividades: [...RES.actividades, { id: 'A2', nodo: 'C1', edt: '1.1.1.2', nombre: 'Otra', inicio: '2027-01-04', fin: '2027-01-08' }, { id: 'A3', nodo: 'C1', edt: '1.1.1.3', nombre: 'Otra más', inicio: '2027-01-11', fin: '2027-01-15' }] };
+  const e = construirEdt(R2), r = resumenCostes(e, bac(e, PART, TAR), { moneda: 'EUR' });
+  assert.deepEqual(r.cobertura, { conPresupuesto: 1, actividades: 3 });
+  assert.equal(resumenCostes(e, bac(e, PART, TAR), { cifrado: true }).cobertura, undefined, 'reservado: sin cifras');
+});

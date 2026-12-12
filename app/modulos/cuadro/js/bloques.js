@@ -92,10 +92,13 @@ export function bloqueCostes(r, pbs, { href }) {
   if (r.huerfano) alertas.push(a('ambar', 'Presupuesto', `${eur(r.huerfano)} presupuestados en actividades que ya no están en la planificación`));
   if (r.fuentes?.planificacion && pbs?.generado && r.fuentes.planificacion !== pbs.generado) alertas.push(a('ambar', 'Datos', 'Calculado con una versión anterior de la planificación: se actualiza al abrir Costes'));
   if (r.estado === 'sin-actividades') alertas.push(a('ambar', 'Datos', 'Planificación aún no publica actividades: no hay presupuesto por actividad'));
+  // Los indicadores solo miden las actividades con presupuesto: si faltan, el plazo de las demás (p. ej. las vencidas) no cuenta
+  const cob = r.cobertura, parcial = cob && cob.actividades > 0 && cob.conPresupuesto < cob.actividades, sobre = parcial ? ` · sobre ${cob.conPresupuesto} de ${cob.actividades} actividades` : '';
+  if (parcial) alertas.push(a('ambar', 'Cobertura', `Los indicadores de Costes solo cubren ${cob.conPresupuesto} de ${cob.actividades} actividades (las que tienen presupuesto): el plazo de las demás no cuenta en el SPI`));
   return { titulo: 'Costes', mod: 'costes', href, kpis: [
       ['Presupuesto (BAC)', eur(bac), r.incompleto ? 'incompleto' : pl((r.nodos || []).length, 'partida') + ' de la EDT', r.incompleto ? 'ambar' : 'azul'],
       ['Rendimiento de coste (CPI)', ix(i.cpi), i.cpi == null ? 'sin costes reales' : `gastado ${eur(i.ac)} · ganado ${eur(i.ev)}`, niv(i.cpi)],
-      ['Rendimiento de plazo', ix(spi), spi == null ? 'sin fecha de corte' : `${nSpi}${i.finPrevisto ? ` · fin previsto ${fd(i.finPrevisto)}` : ''}`, niv(spi)],
+      ['Rendimiento de plazo', ix(spi), spi == null ? 'sin fecha de corte' : `${nSpi}${i.finPrevisto ? ` · fin previsto ${fd(i.finPrevisto)}` : ''}${sobre}`, niv(spi)],
       ['Estimación al final (EAC)', eur(i.eac), i.vac == null ? (i.corte ? `corte ${fd(i.corte)}` : '—') : `${i.vac < 0 ? 'desviación' : 'margen'} ${eur(Math.abs(i.vac))}`, vacPct == null ? 'azul' : vacPct < -0.1 ? 'rojo' : vacPct < 0 ? 'ambar' : 'verde']],
     alertas };
 }

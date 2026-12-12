@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Costes: qué miden los indicadores | Revisado por qué el Cuadro daba SPI(t) 1,45 con 10 nodos vencidos en Planificación: no es un error de cálculo. Los indicadores de Costes solo miden las actividades con presupuesto (en la demo, 5 de 86, todas al 100 %), y las vencidas no tienen presupuesto. El resumen para Dirección publica ahora esa cobertura; el Cuadro la enseña en el rendimiento de plazo («sobre 5 de 86 actividades») y avisa en ámbar si no son todas. Explicado en los manuales de Costes y del Cuadro |
+
 ## 2.0.37 · 12 de diciembre de 2026
 
 | Tema | Cambio |
