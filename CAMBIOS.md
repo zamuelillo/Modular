@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Manuales y mapa de uso | Revisión. El manual general cuenta seis módulos (añade Roadmap y Costes a la tabla), recoge la matriz de trazabilidad y el propietario externo de Requisitos y el vínculo con Requisitos de V&V al día, y su sección de Planificación se iguala con el manual del módulo (Importar…, Exportar ▾, estructura, cambios en bloque, Configuración, tramos, pedido y Facturado). En Relaciones entre módulos se añaden las del Roadmap y Costes y las referencias `road:` y de elementos de Calificación, y en Conexiones qué cuelga de qué en cada módulo. El manual de Planificación corrige el asistente (tres pasos y Aplicar), dónde queda el registro de importaciones y añade la relación con Costes. El mapa de uso menciona el perfil profesional y el importar y exportar de Planificación. Los manifiestos declaran los hitos de Planificación y los elementos de Calificación como objetos enlazables. |
+
 ## 2.0.32 · 12 de diciembre de 2026
 
 | Tema | Cambio |

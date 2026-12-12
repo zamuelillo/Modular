@@ -295,7 +295,8 @@ export const MODULOS = [
   "trazas": {
    "prefijo": "plan",
    "objetos": {
-    "nodo": "Producto, sistema, subsistema o componente de la PBS, p. ej. plan:P-01"
+    "nodo": "Producto, sistema, subsistema o componente de la PBS, p. ej. plan:P-01",
+    "hito": "Hito de un nodo de la PBS: plan:hito/<id> (en Conexiones cuelga de su nodo)"
    }
   },
   "resumen": "pbs/resumen.json",
@@ -378,6 +379,7 @@ export const MODULOS = [
    "prefijo": "cal",
    "objetos": {
     "requisito": "Requisito normativo de la base de un elemento: cal:<programa>/<id> (norma, requisito, elemento y estado en su resumen)",
+    "elemento": "Elemento del árbol de producto de un programa: cal:<programa>/el/<id>",
     "programa": "Programa (base de calificación)"
    }
   },

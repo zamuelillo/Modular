@@ -21,6 +21,7 @@
     "prefijo": "cal",
     "objetos": {
       "requisito": "Requisito normativo de la base de un elemento: cal:<programa>/<id> (norma, requisito, elemento y estado en su resumen)",
+      "elemento": "Elemento del árbol de producto de un programa: cal:<programa>/el/<id>",
       "programa": "Programa (base de calificación)"
     }
   },

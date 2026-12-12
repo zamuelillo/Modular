@@ -1,10 +1,10 @@
 # Vértice 2.0 · Manual de usuario
 
-Versión 2.0 · actualizado el 1 de diciembre de 2026 · [versión editable en Claude Docs](https://claude.ai/artifact/TwqVhK9kYKwW3KK7N632GG)
+Versión 2.0 · actualizado el 12 de diciembre de 2026 · [versión editable en Claude Docs](https://claude.ai/artifact/TwqVhK9kYKwW3KK7N632GG)
 
 ## 1. Introducción
 
-Vértice 2.0 es una plataforma de ingeniería para prototipos de sistemas aéreos no tripulados. Se compone de un **motor común** y **cinco módulos** que trabajan sobre la misma carpeta de proyecto.
+Vértice 2.0 es una plataforma de ingeniería para prototipos de sistemas aéreos no tripulados. Se compone de un **motor común** y **seis módulos** que trabajan sobre la misma carpeta de proyecto.
 
 | Tecla | Módulo | Para qué sirve |
 | --- | --- | --- |
@@ -12,19 +12,21 @@ Vértice 2.0 es una plataforma de ingeniería para prototipos de sistemas aéreo
 | 2 | **V&V** | Planificar y registrar la verificación y validación: actividades, ejecuciones, firmas, no conformidades y campañas |
 | 3 | **Planificación** | Gestionar el árbol de producto (PBS) con tareas e hitos, avance técnico, Gantt, recursos, contrataciones y subcontratación |
 | 4 | **Calificación** | Construir la base de calificación: normas aplicables a cada elemento, métodos de cumplimiento, matriz y baselines, con un copiloto de IA local |
+| 5 | **Roadmap** | La estrategia de la cartera: familias de producto, nodos tecnológicos compartidos, decisiones con punto de no retorno, capacidades e IOC |
+| 7 | **Costes** | Tasas, presupuesto por actividad ligado a la EDT de Planificación, costes reales, subcontratos comprometidos y cuadro de control (solo su Administrador y su Responsable) |
 
-La tecla **5** abre **Roadmap**: la estrategia de la cartera (familias de producto, nodos tecnológicos compartidos, decisiones con punto de no retorno, capacidades e IOC), adaptada de SinerMap y sin costes (sección 9 bis). La tecla **7** abre **Costes**: tasas y presupuesto por actividad ligados a la EDT de Planificación, solo para su Administrador y su Responsable (sección 9 ter).
+Roadmap está adaptado de SinerMap y no lleva costes (sección 9 bis); Costes es el único módulo sin solo lectura (sección 9 ter).
 
-El motor aporta lo que comparten los cuatro:
+El motor aporta lo que comparten todos:
 
 - **El proyecto gobierna.** La ficha del proyecto, los usuarios y sus roles en todos los módulos se gestionan en un solo sitio: la pantalla inicial.
 - **La misma cabecera** en todos los módulos: buzón de mensajes, tutorial, buscador (Ctrl K) y vuelta a la pantalla inicial.
-- **Las trazas** entre objetos de módulos distintos: requisito ↔ nodo de la PBS ↔ requisito normativo ↔ actividad de V&V, con enlaces directos y avisos cuando algo enlazado cambia.
+- **Las trazas** entre objetos de módulos distintos: requisito ↔ nodo de la PBS ↔ requisito normativo ↔ actividad de V&V, y también con el Roadmap y los paquetes de Costes, con enlaces directos y avisos cuando algo enlazado cambia.
 - **El paquete `.vertice`**, que exporta e importa el proyecto entero.
 
 **A quién va dirigido.** A todas las personas que trabajan en un proyecto: ingenieros de sistemas y de diseño, responsables de V&V y de calidad, jefes de proyecto, técnicos de ensayo y administradores del proyecto. Cada uno ve y puede hacer lo que le permiten sus roles (sección 13).
 
-**Cómo leer este manual.** Las secciones 2 a 5 explican lo común y conviene leerlas primero. Las secciones 6 a 9 explican cada módulo y se pueden leer por separado. La sección 10 explica cómo se relacionan los módulos entre sí. El resto es referencia: trabajo en equipo, paquete `.vertice`, roles, atajos, problemas frecuentes y glosario.
+**Cómo leer este manual.** Las secciones 2 a 5 explican lo común y conviene leerlas primero. Las secciones 6 a 9 ter explican cada módulo y se pueden leer por separado. La sección 10 explica cómo se relacionan los módulos entre sí. El resto es referencia: trabajo en equipo, paquete `.vertice`, roles, atajos, problemas frecuentes y glosario.
 
 Cada módulo tiene además un **Tutorial** en su cabecera, que recorre la pantalla paso a paso sobre el proyecto de ejemplo.
 
@@ -267,6 +269,7 @@ Requisitos es donde se escriben, revisan y aprueban los requisitos del proyecto,
 | --- | --- |
 | Requisitos | Árbol por sistema y nivel, y la ficha del requisito elegido |
 | Diagrama | Mapa de relaciones entre requisitos y nodos externos |
+| Matriz | Matriz de trazabilidad directa e inversa, con los huecos; exportar a CSV o imprimir en PDF |
 | Baselines | Propuestas y baselines cerradas; comparación con la versión actual |
 | Conflictos | Cambios tuyos que chocaron con los de otro usuario, con las dos versiones |
 | Registro | Decisiones y cambios de rol, encadenados por hash |
@@ -291,6 +294,10 @@ Los requisitos se ordenan por sistema y por nivel: L0 → L1 → L2. Cada sistem
 - **Relaciones**: padre e hijos, y dependencias (depende de, refina a, relacionado con, en conflicto con, derivado de).
 - **Plan de verificación**: una o varias filas con fase, método (T Ensayo, A Análisis, I Inspección, D Demostración, S Similaridad), MOC 0 a 9, estrategia y estado VV (No probado, Preparado, Aprobado, Omitido, Eliminado).
 - **Justificación, notas, historial de versiones** y el panel de **trazas** con otros módulos (sección 10).
+
+### Propietario externo
+
+En la tarjeta Datos de la ficha, la casilla **Propietario externo** indica que el requisito es de un proveedor o socio. Al marcarla, se elige de la lista del proyecto (pantalla inicial › Ajustes › Proveedores y socios), agrupada en Proveedores y Socios, y se guarda con **Guardar cambios**. Es solo informativo: no cambia la revisión ni el estado, y también se puede poner en los requisitos de DOORS. En el árbol se ve `🏢 nombre`, la búsqueda lo encuentra y el filtro **Propietario** muestra los de un proveedor o los que no tienen. Si se renombra el proveedor, el requisito muestra el nombre nuevo; si se quita de la lista, conserva el nombre con «(ya no está en la lista)».
 
 ### Ciclo de vida
 
@@ -321,6 +328,18 @@ Filas por nivel y una fila para los nodos externos. Se colorea por estado, tipo 
 1. El Responsable o el Administrador crea una **propuesta**: recoge todos los requisitos activos con su estado. Se puede regenerar mientras esté abierta.
 2. Al **cerrarla**, se congelan solo los aprobados, con su hash. Una baseline cerrada no cambia.
 3. La pestaña compara cada baseline con la versión actual: qué se añadió, cambió o retiró.
+
+### Matriz de trazabilidad
+
+La matriz que piden las auditorías, siempre al día con lo que publican V&V y los demás módulos.
+
+- **Directa** (requisito → verificación): por cada requisito activo, su sistema y nivel, estado y revisión, padre e hijos, relaciones, planes VV con las actividades de V&V asignadas y su estado (*según V&V* o *declarado*), trazas con otros módulos y huecos.
+- **Inversa** (objeto → requisitos): cada actividad de V&V, nodo de la PBS, elemento de Calificación o capacidad del Roadmap enlazado, con los requisitos que cubre.
+- **Huecos**: sin plan de verificación; plan sin actividad ni estado declarado; verificación fallida; requisito sin aprobar; sin padre (salvo L0); hijos sin verificar; actividad de V&V asignada a un requisito retirado.
+- **Base**: la versión actual o una baseline cerrada. Con una baseline se ven el texto y los planes de la baseline, el estado de verificación actual, y se marca la revisión actual si el requisito ha cambiado.
+- **Solo huecos** y el filtro de texto acotan la tabla. **Exportar CSV** (para Excel: UTF-8, separador «;») e **Imprimir / PDF** salen con la cabecera de proyecto, base, fecha y autor.
+
+Requisitos publica además un **resumen** (`requisitos/resumen.json`) con el estado y la verificación de cada requisito, para los demás módulos: Roadmap lo usa para las capacidades enlazadas. Se actualiza solo cuando cambia, mientras lo tiene abierto alguien con rol en Requisitos.
 
 ### Publicación, conflictos y copias
 
@@ -436,7 +455,11 @@ Una campaña agrupa ejecuciones de un periodo (por ejemplo, «Ensayos en vuelo d
 
 ### Vínculo con Requisitos
 
-V&V se vincula solo con el módulo Requisitos del mismo proyecto: un proyecto de V&V por carpeta. Los requisitos llegan de Requisitos y no se editan en V&V. Para pedir un cambio, **Pedir cambio** envía una solicitud al buzón de Requisitos. V&V sugiere el estado VV de cada plan y el Revisor de Requisitos lo confirma (sección 10).
+V&V se vincula solo con el módulo Requisitos del mismo proyecto: un proyecto de V&V por carpeta. Los requisitos llegan de Requisitos y no se editan en V&V. Para pedir un cambio, **Pedir cambio** envía una solicitud al buzón de Requisitos. V&V sugiere el estado VV de cada plan y el Revisor de Requisitos lo confirma (ver «Relación con los demás módulos»).
+
+- **Peticiones de Requisitos**: llegan al buzón aunque falle otro paso de la sincronización. Se atienden en la **Bandeja** creando o asignando una actividad. La asignación deja una traza con la petición, así que cuenta como atendida aunque fallara escribir la respuesta. Si el requisito aún no está en la copia de V&V (Requisitos no lo ha publicado o se ha retirado), la Bandeja lo indica y se podrá atender en cuanto se publique.
+- **Asignaciones**: las trazas de la carpeta mandan. Lo que añades o quitas en V&V se escribe como traza; nunca se retira la asignación de otra persona porque tu copia vaya por detrás.
+- **Errores**: si no se puede sincronizar con Requisitos (p. ej. `requisitos.json` a medio sincronizar), aparece un aviso con la causa, la hora de la última sincronización correcta y **Reintentar ahora**.
 
 ## 8. Módulo Planificación
 
@@ -487,16 +510,17 @@ En modo edición, **+ Añadir producto** (en el inicio) o **+ Añadir subnivel**
 - **Dependencias y ruta crítica**: cuatro tipos de relación, con desfase en días hábiles (positivo o negativo): **FI** fin-inicio (la de siempre), **II** inicio-inicio, **FF** fin-fin e **IF** inicio-fin. Las predecesoras pueden ser de cualquier nodo de la PBS (en la ficha, agrupadas por nodo y con buscador). Cada línea sale por fuera del extremo de la predecesora que marca el tipo (por la derecha si es el fin, por la izquierda si es el inicio) y llega con una flecha al extremo de la sucesora (o al borde del rombo de un hito). Si la sucesora queda detrás, rodea por el borde entre filas. Al pasar el ratón por una línea se resalta y dice el tipo, las actividades y el desfase. La ruta crítica se marca en rojo. Las dependencias circulares se rechazan.
 - **Recursos**: en edición, se pulsa una actividad para asignar personas y dedicación. Las sobrecargas (más del 100 % diario) se marcan.
 - **Proponer reparto por peso**: reparte la dedicación de cada persona entre sus tareas simultáneas y propone contrataciones cuando no llega.
-- **Exportar e importar** la planificación en CSV.
+- **Exportar ▾** (para todos): CSV de la planificación, PDF del Gantt o Microsoft Project (XML), del nodo abierto y sus subniveles o de todo.
 
-* **Exportar PDF**: el Gantt en A3 apaisado, con la tabla EDT, nombre, inicio, fin, días, avance y recursos, y las barras con el avance, la ruta crítica en rojo, los hitos y la línea de hoy. Ocupa varias páginas si hace falta.
-* **Exportar a Project**: un fichero XML que Microsoft Project abre directamente (Archivo › Abrir): la PBS como EDT, fechas, duración en días hábiles, avance, dependencias de los cuatro tipos con su desfase (los tramos van en las notas de la tarea), recursos con su dedicación y los festivos del calendario laboral.
-* **Importar de Project** (modo edición): en Project, *Archivo › Guardar como › XML*; aquí, «IMPORTAR DE PROJECT». Antes de aplicar nada se ve una vista previa con las actividades que se actualizan, las nuevas, los nodos que se crearán en la PBS, los días nuevos del calendario y los avisos. Lo que se exportó desde aquí vuelve reconocido por su identificador (en las notas de cada tarea) y se actualizan fechas, duración, avance, predecesoras y recursos. Las tareas nuevas van a los nodos de sus tareas de resumen (se crean los que falten) o todas a un nodo elegido. Se importan los cuatro tipos de dependencia con su desfase, entre cualquier actividad; las divisiones de tareas de Project no se leen. El avance se redondea al 25 % y los festivos se añaden al calendario laboral (las excepciones periódicas se avisan). Los ficheros .mpp no se leen: guárdalos antes como XML.
-* **Escala de tiempos**: en el desplegable «Escala», días, semanas, meses, trimestres o «Ajustar» (todo el plan en pantalla); «HOY» lleva el Gantt a la fecha actual. La escala elegida se recuerda.
+* **PDF del Gantt**: el Gantt en A3 apaisado, con la tabla EDT, nombre, inicio, fin, días, avance y recursos, y las barras con el avance, la ruta crítica en rojo, los hitos y la línea de hoy. Ocupa varias páginas si hace falta.
+* **Microsoft Project (XML)**: un fichero XML que Microsoft Project abre directamente (Archivo › Abrir): la PBS como EDT, fechas, duración en días hábiles, avance, dependencias de los cuatro tipos con su desfase (los tramos van en las notas de la tarea), recursos con su dedicación y los festivos del calendario laboral.
+* **Importar…** (modo edición, en el Gantt; también en Configuración y en el Asistente): un solo asistente en tres pasos y **Aplicar**. **1 Archivo**: abre o pega un CSV de la PBS (nodos y tareas), un CSV de planificación (`ID;Name;Type;Start;Duration;Predecessors;Resources;Progress;Weight;Node`) o un XML de Microsoft Project (en Project, *Archivo › Guardar como › XML*; los .mpp no se leen); el tipo se reconoce solo. También puedes generar las actividades desde las tareas de la PBS o descargar las plantillas. **2 Alcance**: toda la PBS o un nodo y su rama (sale elegido el nodo del Gantt); con un CSV de la PBS, la rama se sustituye por lo que trae el fichero (lo que no venga se borra; las columnas que no trae se conservan); con actividades, se añaden o sustituyen. **3 Revisión**: lo nuevo, lo que cambia (antes → después), lo que se borra, lo que queda fuera del alcance (no se toca), los errores con su línea y los avisos; con errores no se puede aplicar. **Aplicar**: se guarda (en Vértice se publica) y queda anotado quién, cuándo, el fichero y el resumen en *Configuración › Historial › Registro de importaciones* (fuera de Vértice, *Configuración › Datos*). De Project, lo exportado desde aquí vuelve reconocido por su identificador; se importan los cuatro tipos de dependencia con su desfase, el avance se redondea al 25 % y los festivos pasan al calendario laboral (solo con alcance de toda la PBS).
+* **Escala de tiempos**: en el desplegable «Escala», días, semanas, meses, trimestres o «Ajustar» (todo el plan en pantalla); «HOY» lleva el Gantt a la fecha actual. La escala elegida se recuerda. Los días no laborables se sombrean en las escalas de días, semanas y meses (en meses, como una trama fina); los del calendario laboral (festivos) en ámbar. En trimestres y «Ajustar» no se sombrean. La línea roja vertical marca hoy.
 * **Arrastrar hitos** (modo edición): el rombo está en la fila de su nodo y queda donde se suelta. A otra fecha en esa fila. Sobre la fila de otro nodo, pasa a ese nodo (también en la PBS). Sobre una actividad, si cae en el fin de la barra o después, se **ancla a su fin** (predecesora fin-inicio, con el desfase en días hábiles; a ±2 días del fin se imanta al fin; el rombo se ve con borde blanco). Si cae antes del fin, queda con fecha fija. En los dos casos el hito sigue en su nodo. Mientras arrastras, el rótulo dice qué pasará. Un hito anclado movido a la derecha conserva el ancla con desfase; llevado antes del fin se desancla con aviso. En la ficha del hito, «DESANCLAR» lo deja con la fecha que tiene.
 * **Reordenar actividades** (modo edición): arrastra el asa ⠿ de una actividad arriba o abajo. Soltada en la mitad superior de otra actividad queda delante; en la inferior, detrás; sobre un nodo, pasa a ese nodo, al final. Las tareas de la PBS siguen el mismo orden y nodo; las dependencias se conservan.
+* **Estructura desde el Gantt** (modo edición): al pasar por una fila aparecen ⇤ ⇥ (o, con el asa ⠿ seleccionada, Mayús+Tab y Tab). **⇥ en una actividad**: la actividad de encima pasa a ser un nodo del nivel siguiente, con su nombre, responsable y fechas, y esta actividad cuelga de él (la primera actividad de un nodo no se puede sangrar; las dependencias de la que pasa a nodo se quitan y se avisa de cuántas). **⇤ en una actividad**: pasa al nodo padre. **⇥ en un nodo**: cuelga del nodo hermano de encima; **⇤**: sube un nivel y queda justo detrás de su antiguo padre. El nodo lleva consigo su rama y su tipo se ajusta al nivel. **Ordenar nodos**: arrastra el asa ⠿ de un nodo arriba o abajo, entre sus hermanos (mismo padre). Todo se deshace con ↶. El responsable de un producto solo puede cambiar la estructura dentro de su producto.
 * **Crear dependencias arrastrando** (modo edición): al pasar por una actividad aparecen dos asas, al inicio y al fin de la barra. Con tramos, cada tramo tiene las suyas, y la dependencia sale de ese tramo o llega a él (el inicio del primero y el fin del último son los de la tarea entera). Arrastra una hasta el inicio o el fin de otra actividad: fin → inicio crea FI, inicio → inicio II, fin → fin FF e inicio → fin IF. Si ya había una dependencia entre las dos, cambia de tipo.
-* **Tramos** (diseño, pruebas de fabricación, retrofits…): en la ficha, «DIVIDIR EN TRAMOS» parte la tarea en tramos con nombre, duración y hueco mínimo antes de cada uno. Es una sola fila con un bloque por tramo (el nombre de cada tramo se ve al pasar el ratón y en la ficha). Una dependencia va a la tarea entera o puede salir de un tramo de la predecesora y llegar a un tramo concreto («aplica al tramo»). Quitar tramos hasta dejar uno deshace la división. **Mover un tramo** (modo edición): arrástralo. Cambian su hueco con el anterior y con el siguiente, y los demás tramos no se mueven. Si se solapa o se toca con el anterior o el siguiente, se fusionan en uno solo con el nombre del primero. Las dependencias del tramo absorbido pasan al fusionado, y si queda un solo tramo, la tarea vuelve a ser continua. La tarea entera se mueve arrastrando la raya entre tramos. La carga de recursos solo cuenta los días de tramo.
+* **Tramos** (diseño, pruebas de fabricación, retrofits…): en la ficha, «DIVIDIR EN TRAMOS» parte la tarea en tramos con nombre, duración y hueco mínimo antes de cada uno. Es una sola fila con un bloque por tramo (el nombre de cada tramo se ve al pasar el ratón y en la ficha). Una dependencia va a la tarea entera o puede salir de un tramo de la predecesora y llegar a un tramo concreto («aplica al tramo»). Quitar tramos hasta dejar uno deshace la división. **Mover un tramo** (modo edición): arrástralo. Cambian su hueco con el anterior y con el siguiente, y los demás tramos no se mueven. Si se solapa o se toca con el anterior o el siguiente, se fusionan en uno solo con el nombre del primero. Las dependencias del tramo absorbido pasan al fusionado, y si queda un solo tramo, la tarea vuelve a ser continua. **Alargar o acortar un tramo** (modo edición): tira de su borde izquierdo o derecho. Cambia el hueco con el tramo vecino y los demás no se mueven (el borde izquierdo del primero cambia el inicio de la tarea). Cada tramo dura al menos un día, y si llega a tocar a otro, se fusionan como al moverlo. La tarea entera se mueve arrastrando la raya entre tramos. La carga de recursos solo cuenta los días de tramo.
 * **Fecha límite**: en la ficha. En el Gantt es un triángulo en la parte de arriba de la fila, apuntando a la fecha (media fila de alto; un cuarto con línea base), gris si se cumple y rojo si el fin calculado la sobrepasa; la validación también lo avisa.
 * **Hitos anclados al inicio o al fin**: en la ficha del hito, «Anclado a la tarea», el extremo (inicio o fin) y el desfase en días hábiles, también negativo (p. ej. fin − 10 para una revisión diez días antes de acabar; inicio para un kick-off). El hito sigue a su tarea. Arrastrarlo funciona como siempre; si se lleva antes del extremo al que está anclado, se desancla. Si sus predecesoras no le dejan ir donde se suelta, se avisa.
 * **Hitos del nodo**: un hito de la PBS y un hito de la planificación son lo mismo. Cada hito pertenece a un nodo y tiene fecha fija o va anclado al inicio o al fin de una tarea; si va anclado, su fecha la calcula la planificación y se escribe en la PBS. Cambiar a mano la fecha de un hito anclado lo desancla. En el Gantt el rombo va en la fila de su nodo (no tiene fila propia), las dependencias llegan a él y, con línea base, el rombo de la línea base va en la misma fila, más abajo, y el desvío del hito sale en su tooltip. Un hito que solo estaba en la planificación (versiones anteriores) pasa a los hitos de su nodo.
@@ -510,22 +534,28 @@ En modo edición, **+ Añadir producto** (en el inicio) o **+ Añadir subnivel**
 ### Contrataciones y subcontratación
 
 - **Contrataciones**: los perfiles que hay que contratar, cuando el reparto deja tareas sin cubrir. Para cada uno, las tareas que lo necesitan, el periodo y la carga. **Agrupar en el mínimo de personas** reasigna sin superar el 100 % diario. Incluye el texto del puesto para RR. HH. y el seguimiento de la búsqueda externa (Propuesta → Encargo → Candidatos → Entrevistas → Oferta → Incorporado).
-- **Subcontratación**: lo asignado a «Subcontratación». Cada paquete sigue Propuesto → Solicitud de oferta → Adjudicado → En curso → Entregado, con los proveedores de la lista del proyecto (Ajustes › Proveedores y socios en la pantalla inicial). No se registran importes, y lo subcontratado no cuenta como sobrecarga.
+- **Subcontratación**: lo asignado a «Subcontratación». Cada paquete sigue Propuesto → Solicitud de oferta → Adjudicado → En curso → Entregado → **Facturado** (ya no queda nada por facturar), con los proveedores de la lista del proyecto (Ajustes › Proveedores y socios en la pantalla inicial; dentro de Vértice, Planificación no tiene pestaña de proveedores). La primera vez que se abre Planificación, los proveedores que tenía la PBS pasan a esa lista. No se registran importes, y lo subcontratado no cuenta como sobrecarga. Desde que se adjudica, el paquete lleva su **número de pedido (PO)**, único en el proyecto: es la traza con **Costes**, que compromete el coste del subcontrato y liga sus facturas por ese número, y solo deja finalizarlo cuando aquí está en **Facturado**. Quitar la adjudicación no borra el PO.
+
+El resumen público que lee Costes incluye, por cada actividad, si está en la **ruta crítica** y su **holgura**, los mismos que el Gantt: Costes los usa para calcular el fin previsto de la ruta crítica.
 
 ### Informes, validación y asistente
 
 - **Vista dirección**: compara el estado actual con una foto guardada: avance, mejoras, retrasos, nodos que entran o salen de riesgo y tareas hechas en el periodo.
 - **Vista equipo**: por persona, tareas hechas, pendientes y en nodos retrasados.
 - **Validación** (Ctrl+Shift+D): revisa equipo, nodos, fechas, tareas, hitos, planificación y sobrecargas sin modificar nada. Desde cada aviso, **ir** abre el nodo.
-- **Asistente**: crear la PBS desde cero paso a paso, o importar un CSV guiado con vista previa de errores.
+- **Asistente**: crear la PBS desde cero paso a paso, o **Importar**, que abre el mismo asistente de importación del Gantt.
 
 ### Equipo y permisos dentro de Vértice
 
-- El **equipo** de la PBS son las personas del registro de usuarios del proyecto. Las altas, bajas y nombres se gestionan en Usuarios y roles; un cambio de nombre se aplica a todas sus tareas. En la PBS solo se edita el perfil profesional de cada persona.
+- El **equipo** de la PBS son las personas del registro de usuarios del proyecto. Las altas, bajas y nombres se gestionan en Usuarios y roles; un cambio de nombre se aplica a todas sus tareas. El perfil profesional de cada persona (el que usa Contrataciones) también se escribe en Usuarios y roles, en el bloque de Planificación de su ficha.
 - Editan la PBS el **Técnico** y el **Responsable**. El responsable de un producto (dato del nodo) edita ese producto aunque no tenga rol. El **Revisor** y quien no tiene rol la ven en solo lectura.
+- **Cambios en bloque** (importar, sustituir, restaurar o importar copias, vaciar, cargar el ejemplo, generar en modo sustituir, vaciar la planificación): toda la PBS, el **Administrador** de Planificación (y el superusuario); un nodo y su rama, su **responsable** (Owner del nodo o de un nodo superior, como el responsable de un producto). El Técnico edita con normalidad, pero no hace cambios en bloque.
+- **Configuración** es una sola pantalla: arriba, el estado de la PBS del proyecto (revisión publicada, si está en la carpeta del proyecto, cuántos productos, nodos, tareas, actividades e hitos tiene y la última importación) con **Importar…** y **Exportar ▾** (CSV de la PBS, CSV de la planificación, PDF del Gantt, Microsoft Project y copia completa .json). Debajo, **Productos del proyecto** (la PBS admite varios productos: cada uno con su responsable, su familia, sus nodos y la casilla **Activo**; pulsar el nombre lo abre; **+ Añadir producto** da de alta otro), las **Familias de producto** (se editan ahí mismo) y el equipo, con el enlace a Usuarios y roles. Plegados: **Historial** (copias automáticas para restaurar y registro de importaciones), **Avanzado** (el CSV de la PBS tal como está) y **Acciones en bloque** (cargar el ejemplo, vaciar; solo quien puede hacer cambios en bloque en toda la PBS).
 - Cada cambio se publica solo a los pocos segundos. Si dos personas cambian elementos distintos, se combinan; si cambian el mismo, se mantiene la versión que se publicó antes y la otra queda en **Conflictos** (se ven al pulsar el estado de la carpeta).
 
 Planificación tiene además su propio **Manual** integrado, con el formato completo de los CSV.
+
+Detalle, roles y relación con los demás módulos en el [manual de Planificación](manuales/planificacion.md).
 
 ## 9. Módulo Calificación
 
@@ -690,6 +720,9 @@ Las diagonales unen requisito ↔ requisito normativo y nodo ↔ actividad. Cada
 | Requisito normativo ↔ actividad de V&V | El ensayo de vibración aporta evidencia a MIL-STD-810H M514 | Ficha del requisito normativo o de la actividad |
 | Nodo de la PBS ↔ actividad de V&V | El ensayo se hace sobre el nodo de propulsión | Ficha del nodo o de la actividad |
 | Elemento de Calificación ↔ nodo de la PBS | El elemento «Segmento aire › Propulsión» corresponde a su nodo | Calificación, con **Añadir desde la PBS…** |
+| Capacidad del Roadmap ↔ requisito | La capacidad «Vuelo nocturno» se define con sus requisitos | Panel de trazas, o Roadmap › Datos › **Añadir desde…** Requisitos |
+| Nodo, ensayo o hito del Roadmap ↔ nodo de la PBS, actividad de V&V, hito de Planificación o de Calificación | El nodo tecnológico «Batería» sale del nodo de la PBS, con su TRL y fecha de fin | Roadmap › Datos › **Añadir desde…** (quedan enlazados; si el origen cambia, **Actualizar** o **Mantener**) |
+| Paquete de Costes ↔ nodo de la PBS | El presupuesto de una actividad cuelga del nodo de la PBS de esa actividad; un subcontrato se liga por su número de pedido (PO) | Automático, desde la EDT de Planificación |
 
 ### El panel de trazas
 
@@ -702,7 +735,7 @@ La ficha de un requisito, un nodo, una actividad o un requisito normativo tiene 
 
 ### Enlaces directos
 
-Cada objeto tiene una referencia que lo identifica en todo el proyecto: `req:EPS-L1-001`, `req:sis/<código>` (sistema), `vv:ACT-12`, `plan:P-01`, `plan:hito/<id>` (hito de la planificación), `cal:<programa>/<id>`, `cos:<actividad>` (paquete de Costes). Un enlace con `?ir=<referencia>` abre el módulo correspondiente con ese objeto seleccionado (en Roadmap, la vista donde se ve; los sistemas de Requisitos y los programas de Calificación no tienen ficha propia). Es lo que usa el panel de trazas y lo que se puede pegar en un mensaje.
+Cada objeto tiene una referencia que lo identifica en todo el proyecto: `req:EPS-L1-001`, `req:sis/<código>` (sistema), `vv:ACT-12`, `plan:P-01`, `plan:hito/<id>` (hito de la planificación), `cal:<programa>/<id>` (requisito normativo), `cal:<programa>/el/<id>` (elemento de Calificación), `road:<id>` (familia, nodo, capacidad, decisión, hito… del Roadmap), `cos:<actividad>` (paquete de Costes). Un enlace con `?ir=<referencia>` abre el módulo correspondiente con ese objeto seleccionado (en Roadmap, la vista donde se ve; los sistemas de Requisitos y los programas de Calificación no tienen ficha propia). Es lo que usa el panel de trazas y lo que se puede pegar en un mensaje.
 
 ### Conexiones: impacto de un cambio y elementos sin conectar
 
@@ -711,7 +744,7 @@ En la pantalla inicial, **Conexiones** muestra cómo están cosidos los elemento
 **Impacto de un cambio.** Se elige un elemento (o se llega con `conexiones.html?ref=<referencia>`) y aparece todo lo que quedaría afectado si cambia, agrupado por saltos y por módulo. Cada fila dice por dónde llega («← TAC-AIR cuelga de él», «← EPS-L1-001 por traza»), marca las trazas **por revisar** (uno de sus dos extremos cambió de versión desde que se confirmó; la marca dice cuál y se ve desde los dos lados, también desde el elemento que cambió) y enlaza a su ficha. Encima de la lista, el **recorrido**: columnas de izquierda a derecha (el elemento, lo directo, 2 saltos… hasta 6, según la profundidad), con una caja por elemento del color de su módulo; línea continua si llega por traza, discontinua si cuelga de él y naranja si está por revisar. En cada columna caben 11 cajas; lo demás se agrupa por módulo («+3 más en V&V») y está en la lista. Con el filtro de módulo se atenúan las cajas de los demás módulos, sin cortar el camino. **Pulsar una caja** (o llegar a ella con Tab e Intro) centra el recorrido en ese elemento; **← Volver a …** (o Atrás) vuelve al anterior, paso a paso.
 
 - Las trazas cuentan en los dos sentidos.
-- Dentro de un módulo solo cuenta lo que **cuelga** del elemento: si cambia un requisito padre, sus hijos y lo que cuelga de ellos; si cambia un sistema, sus requisitos; si cambia un nodo de la PBS, sus nodos hijos y los paquetes de Costes de sus actividades. Cambiar un hijo no afecta al padre.
+- Dentro de un módulo solo cuenta lo que **cuelga** del elemento: si cambia un requisito padre, sus hijos y lo que cuelga de ellos; si cambia un sistema, sus requisitos; si cambia un nodo de la PBS, sus nodos hijos, sus hitos y los paquetes de Costes de sus actividades; si cambia un elemento de Calificación, sus elementos hijos y sus requisitos normativos; si cambia una familia del Roadmap, sus capacidades e hitos (y una infraestructura, sus ventanas y ensayos). Cambiar un hijo no afecta al padre.
 - **Regla de parada**: desde un elemento al que se ha llegado por una traza no se salta a otros del mismo tipo que el de partida. Por ejemplo, del requisito X se llega a la actividad ACT-12 que lo verifica, pero no a los demás requisitos que verifica ACT-12.
 - Se puede limitar la **profundidad** (1, 2, 3 saltos o todo) y filtrar por módulo.
 

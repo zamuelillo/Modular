@@ -409,7 +409,7 @@
       "title": "Motor",
       "items": [
         "La pantalla inicial abre el proyecto y solo los módulos con acceso",
-        "Usuarios, roles y proveedores y socios son comunes a todos los módulos",
+        "Usuarios, roles, perfil profesional y proveedores y socios son comunes a todos los módulos",
         "Conexiones enseña el impacto de un cambio y lo que queda sin conectar"
       ]
     },
@@ -427,7 +427,7 @@
       "title": "Entradas y salidas",
       "items": [
         "Requisitos importa CSV de DOORS y del redactor",
-        "Planificación va y vuelve con Microsoft Project",
+        "Planificación importa CSV y Project con revisión previa y exporta CSV, PDF y XML",
         "Costes saca el informe para la Dirección en CSV y PDF"
       ]
     }

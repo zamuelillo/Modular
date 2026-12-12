@@ -20,7 +20,8 @@
   "trazas": {
     "prefijo": "plan",
     "objetos": {
-      "nodo": "Producto, sistema, subsistema o componente de la PBS, p. ej. plan:P-01"
+      "nodo": "Producto, sistema, subsistema o componente de la PBS, p. ej. plan:P-01",
+      "hito": "Hito de un nodo de la PBS: plan:hito/<id> (en Conexiones cuelga de su nodo)"
     }
   },
   "resumen": "pbs/resumen.json",
