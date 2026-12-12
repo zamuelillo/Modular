@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.37 · 12 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Cuadro de mando: Costes | El bloque de Costes solo lo ven Dirección y el Administrador del cuadro (y el superusuario); quien entra en «solo lectura» ya no lo ve |
