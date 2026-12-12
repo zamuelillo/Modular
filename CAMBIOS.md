@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.36 · 12 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Fecha de los datos | El Cuadro de mando dice en cada bloque de cuándo son sus datos («datos del dd/mm hh:mm»: la última publicación del módulo). Con más de 3 días la fecha sale en ámbar y hay una alerta «Datos de hace N días» con enlace al módulo. El panel de trazas (de los módulos enlazados) y Conexiones (de todos) enseñan la misma fecha con el mismo aviso |
