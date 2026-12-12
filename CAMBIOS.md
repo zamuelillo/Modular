@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Pruebas en navegador más rápidas | `npm run e2e` ejecuta cuatro ficheros a la vez: de unos 33 a unos 12 minutos. Nuevo `npm run e2e:humo`, un grupo rápido (unos 4 minutos) con módulos, roles, inyección, buscador, trazas y Cuadro |
+| Pruebas de «Añadir desde…» | El panel de Roadmap en sus cuatro tablas (nodos desde la PBS, ensayos desde V&V, capacidades desde Requisitos e hitos desde Planificación y Calificación): buscar filtra, el botón cuenta lo marcado, «Añadir» crea la fila con lo copiado, lo traído sale «ya en el borrador», Esc y «Cerrar» cierran; y un origen sin publicar avisa sin romper |
+| Pruebas del buscador | El buscador común (Ctrl K): ↑ ↓ e Intro, Esc y clic fuera, «Ir a» sin tener en cuenta acentos, nada se pinta como HTML, un fallo del módulo no lo rompe; y en cada módulo encuentra datos propios |
+| Pruebas de Roadmap | Las tablas de categorías y tipos de hito de `iteraciones.js` y `sinermap.js` no pueden separarse sin que falle una prueba |
+
 ## 2.0.38 · 12 de diciembre de 2026
 
 | Tema | Cambio |

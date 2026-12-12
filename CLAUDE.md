@@ -5,5 +5,5 @@
 - Planificación solo existe como módulo de Vértice (`planificacion/` → `app/modulos/planificacion/index.html`): sin web independiente ni app de escritorio propia.
 - **En cada fusión con main se sube el último número de la versión**: `node herramientas/subir-version.mjs` (cambia todos los ficheros que repiten la versión y convierte «Sin publicar» de `CAMBIOS.md` en la sección de la nueva versión). `tests/motor/version.test.mjs` comprueba que coinciden.
 - Los cambios se anotan en `CAMBIOS.md`, en «Sin publicar».
-- Pruebas: `npm run pruebas` (lógica) y `npm run e2e` (navegador).
+- Pruebas: `npm run pruebas` (lógica) y `npm run e2e` (navegador, en paralelo); `npm run e2e:humo` es el grupo rápido.
 - No se fuerza nunca un push. No se lanzan compilaciones de instaladores si no se piden.
