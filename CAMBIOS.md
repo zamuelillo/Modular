@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Demostración: dirección del proyecto | La tarea «Revisión Estratégica» (PORTFOLIO-T1, hasta el 01/03/2027) estaba marcada como terminada; ahora va al 75 %. Con eso el SPI(t) de Costes y del Cuadro pasa de 1,45 a 1,09 y deja de parecer que el proyecto va muy adelantado |
+
 ## 2.0.39 · 12 de diciembre de 2026
 
 | Tema | Cambio |
