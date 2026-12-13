@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.41 · 13 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | GitHub Actions en Node 24 | `actions/checkout`, `actions/setup-node` y `actions/upload-artifact` pasan a la v6 (Node 24): GitHub deja de avisar de que Node 20 está obsoleto. Las compilaciones de escritorio usan Node 22 como el resto |
