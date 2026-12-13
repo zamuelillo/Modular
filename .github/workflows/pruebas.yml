@@ -7,8 +7,8 @@ jobs:
   logica:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - name: Motor (proyecto, usuarios, mensajes y enlaces)
@@ -21,7 +21,7 @@ jobs:
     # Política de seguridad de contenido al día en todas las páginas y en la app de escritorio
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Política de seguridad (CSP)
         run: python3 herramientas/aplicar-csp.py --comprobar
   e2e:
@@ -29,8 +29,8 @@ jobs:
     # y que ningún texto de la carpeta compartida se interprete como HTML
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
@@ -45,8 +45,8 @@ jobs:
       run:
         working-directory: planificacion
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -65,8 +65,8 @@ jobs:
       run:
         working-directory: configuracion
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -84,7 +84,7 @@ jobs:
       run:
         working-directory: motor/almacen
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
         with:
