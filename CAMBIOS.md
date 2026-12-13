@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.40 · 13 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Configuración (Árbitro SWaP), sin activar | Traída de modular3 a `configuracion/` (fuentes, pruebas, manual y lo que irá en `app/modulos/configuracion`), pero fuera de `app/modulos`: Vértice no la carga ni la enseña. Sus 58 pruebas pasan y se ejecutan en GitHub Actions. Los pasos para activarla, en `configuracion/README.md` |
