@@ -12,3 +12,7 @@ planificacion/tests/fixtures/grande.csv
 calificacion/node_modules/
 node_modules/
 .archify/
+
+# Registros locales de los hooks de Claude Code
+.claude/hooks/.file-tracker.log
+.claude/hooks/.state/
