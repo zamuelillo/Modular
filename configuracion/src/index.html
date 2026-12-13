@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Árbitro de Arquitectura Dinámica</title>
+<!--
+  Archivo GENERADO por build.mjs a partir de src/. No editar a mano.
+  CSS de Tailwind compilado e integrado: funciona sin conexión desde la primera carga.
+  Toda la lógica es Vanilla JS sin dependencias.
+-->
+<style>/*@@TAILWIND@@*/</style>
+<style>
+  /* Fallback mínimo por si Tailwind no carga (sin red y sin caché) */
+  html, body { background:#0a0d12; color:#cbd5e1; }
+  body { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  [hidden] { display:none !important; }
+  .tabnum { font-variant-numeric: tabular-nums; }
+  * { transition: none !important; animation: none !important; } /* sin animaciones superfluas */
+  select, input, textarea { color-scheme: dark; }
+  input[type=number]::-webkit-inner-spin-button { display:none; }
+  .tabla td, .tabla th { padding: 3px 6px; white-space: nowrap; }
+  /* Etiquetas de la EBOM (tipo y make/buy) */
+  .eb { display:inline-block; padding:0 6px; border-radius:4px; font-weight:700; font-size:10px; letter-spacing:.02em; white-space:nowrap; }
+  .eb-ASSEMBLY { background:#0c2a3d; color:#7dd3fc; } .eb-HW_CUSTOM, .eb-MAKE { background:#2a2150; color:#c4b5fd; }
+  .eb-HW_COTS { border:1px solid #475569; color:#94a3b8; } .eb-SW_FW, .eb-COTS_MOD { background:#3a2a10; color:#fbbf24; }
+  .eb-DOC { background:#1e293b; color:#94a3b8; } .eb-FUNC { border:1px dashed #64748b; color:#94a3b8; } .eb-BUY { background:#0f2e22; color:#6ee7b7; }
+  /* Árbol EBOM y piezas totales */
+  .ebna td { color:#64748b; } .ebna .ebpn, .ebna .ebnom { text-decoration:line-through; } .ebna .eb { opacity:.45; }
+  .ebpn { font-family:ui-monospace,monospace; font-weight:600; } .ebsn { color:#38bdf8; font-weight:700; }
+  .ebtag { display:inline-block; font-size:10px; padding:0 5px; margin-right:3px; border-radius:3px; background:#1e293b; color:#94a3b8; font-family:ui-monospace,monospace; }
+  .ebaviso { font-size:11px; font-weight:700; color:#38bdf8; }
+  .ebtot { background:#0c2a3d; border-radius:6px; padding:6px 10px; font-size:12px; } .ebtotn { font-size:22px; color:#7dd3fc; }
+  .ebsec td { background:#1e293b; font-weight:700; color:#e2e8f0; }
+  .ebchip-on { background:#0c4a6e !important; color:#fff !important; }
+  .tabla td.ebusos { white-space:normal; } .ebuso { display:inline-block; font-size:11px; background:#1e293b; border-radius:3px; padding:0 6px; margin:1px 4px 1px 0; white-space:nowrap; }
+  /* Impresión: solo la zona marcada, en negro sobre blanco. */
+  @media print {
+    body * { visibility: hidden !important; }
+    #zona-impresion, #zona-impresion * { visibility: visible !important; color: #000 !important; background: transparent !important; border-color: #999 !important; box-shadow: none !important; }
+    #zona-impresion { position: absolute; left: 0; top: 0; width: 100%; font-size: 10px; }
+    #zona-impresion .no-imprimir { display: none !important; }
+    #zona-impresion details { display: block; } #zona-impresion details > * { display: block; }
+    #zona-impresion .tabla td, #zona-impresion .tabla th { white-space: normal; }
+  }
+</style>
+</head>
+<body class="font-mono text-xs min-h-screen bg-[#0a0d12] text-slate-300">
+
+<div class="sticky top-0 z-30">
+  <barra-estado></barra-estado>
+  <nav id="pestanas" class="flex flex-wrap gap-1 px-3 pt-2 pb-0 bg-[#0a0d12] border-b border-slate-800">
+    <button data-tab="proyectos">📁 Proyectos</button>
+    <button data-tab="resumen">Resumen</button>
+    <button data-tab="arbol">Árbol de configuración</button>
+    <button data-tab="config">Trader SWaP</button>
+    <button data-tab="elec">Balance eléctrico</button>
+    <button data-tab="vv">Pruebas V&amp;V</button>
+    <button data-tab="var">Variaciones</button>
+    <button data-tab="informes">📑 Informes</button>
+    <button data-tab="datos">Datos (CSV)</button>
+    <span class="ml-auto flex gap-1 pl-3 border-l border-slate-700" aria-label="Ayudas">
+      <button data-tab="asistente">🧭 Asistente</button>
+      <button data-tab="manual">📘 Manual</button>
+    </span>
+  </nav>
+  <guia-manual></guia-manual>
+</div>
+
+<main class="p-3">
+  <div id="cargando" class="text-slate-400 p-6">Abriendo la base de datos local…</div>
+  <section data-vista="proyectos" hidden><vista-proyectos></vista-proyectos></section>
+  <section data-vista="resumen"><dashboard-arbitro></dashboard-arbitro></section>
+  <section data-vista="manual" hidden><vista-manual></vista-manual></section>
+  <section data-vista="asistente" hidden><vista-asistente></vista-asistente></section>
+  <section data-vista="arbol" hidden><vista-arbol></vista-arbol></section>
+  <section data-vista="config" hidden><vista-configuracion></vista-configuracion></section>
+  <section data-vista="elec" hidden><vista-electrica></vista-electrica></section>
+  <section data-vista="vv" hidden><vista-vv></vista-vv></section>
+  <section data-vista="var" hidden><panel-simulador></panel-simulador></section>
+  <section data-vista="informes" hidden><vista-informes></vista-informes></section>
+  <section data-vista="datos" hidden><vista-datos></vista-datos></section>
+</main>
+
+<script>
+/*@@JS@@*/
+</script>
+</body>
+</html>
