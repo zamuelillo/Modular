@@ -335,3 +335,24 @@ test('Planificación: Configuración en Vértice es una sola pantalla — resume
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Planificación: una tarea con costes en Costes no se convierte en hito; una sin costes, sí', { timeout: 180000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(7, 5000);   // Costes publica su resumen, con las actividades que tienen costes
+  await page.modulo(3, 6000); await page.evaluate(() => openPlan()); await page.waitForTimeout(500);
+  await page.click('#mode-btn'); await page.waitForTimeout(400);
+  const con = await page.evaluate(async () => (await vxConCoste()).lista);
+  assert.ok(con && con.includes('PORTFOLIO-T1'), JSON.stringify(con));
+  await page.evaluate(() => openAct('PORTFOLIO-T1')); await page.click('#act-ms'); await page.waitForTimeout(300);
+  assert.match(await page.textContent('#act-err'), /«PORTFOLIO-T1» tiene costes en Costes/);
+  assert.equal(await page.evaluate(() => planItems().find(i => i.id === 'PORTFOLIO-T1').type), 'task');
+  // Una tarea sin costes: confirmación y pasa a rombo en la fila de su nodo
+  const id = await page.evaluate(c => { closeAct(); return planItems().find(i => i.tk && i.type !== 'ms' && !c.includes(i.id)).id; }, con);
+  await page.evaluate(i => openAct(i), id); await page.click('#act-ms'); await page.waitForTimeout(300);
+  assert.match(await page.textContent('#cf-msg'), /pasa a ser un hito de «/);
+  await page.click('#confirm-modal button[onclick="cfClose(true)"]'); await page.waitForTimeout(600);
+  assert.equal(await page.evaluate(i => planItems().find(x => x.id === i).type, id), 'ms');
+  assert.equal(await page.locator(`[data-hito="${id}"]`).count() >= 1, true, 'rombo en el Gantt');
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
