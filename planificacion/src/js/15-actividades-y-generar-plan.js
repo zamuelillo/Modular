@@ -85,6 +85,7 @@
             const lab = 'text-xs text-slate-400 flex flex-col gap-1', inp = INP + ' w-full text-sm';
             document.getElementById('act-title').textContent = it ? 'Editar · ' + it.name : type === 'ms' ? 'Nuevo hito' : 'Nueva actividad';
             document.getElementById('act-del').classList.toggle('hidden', !it);
+            document.getElementById('act-ms').classList.toggle('hidden', !it || type === 'ms');
             document.getElementById('act-err').textContent = '';
             document.getElementById('act-body').innerHTML = `
                 <label class="${lab}">Nombre<input id="ac-name" value="${esc(it ? it.name : '')}" class="${inp}"></label>
@@ -116,7 +117,7 @@
             const ro = !editMode;
             document.querySelectorAll('#act-body input, #act-body select, #act-body button').forEach(e => { e.disabled = ro; });
             document.getElementById('act-save').classList.toggle('hidden', ro);
-            if (ro) { document.getElementById('act-del').classList.add('hidden'); document.getElementById('act-title').textContent = 'Ficha · ' + (it ? it.name : ''); }
+            if (ro) { document.getElementById('act-del').classList.add('hidden'); document.getElementById('act-ms').classList.add('hidden'); document.getElementById('act-title').textContent = 'Ficha · ' + (it ? it.name : ''); }
             document.getElementById('act-modal').classList.remove('hidden');
         }
         function closeAct() { document.getElementById('act-modal').classList.add('hidden'); }
@@ -158,6 +159,39 @@
             if (type === 'ms' && !old && globalNodes[nodeId]) globalNodes[nodeId].milestones.push({ id, title: name, date: '' });   // el hito nuevo es un hito del nodo
             if (item.tk && itemToTask(item)) commitTaskEdits(); else if (type === 'ms' && itemToMs(item)) commitTaskEdits(); else dbSave();
             closeAct(); refreshPlanView();
+        }
+        // ---------- Convertir una tarea en hito de su nodo (2.0.43) ----------
+        // El hito conserva el ID (las sucesoras siguen enlazadas), el nombre y las predecesoras, y queda en la fecha en que
+        // acababa la tarea. Se pierden duración, recursos, avance y tramos. No se ofrece si Costes la tiene con costes.
+        function convertirEnHito(id) {
+            const it = planItems().find(x => x.id === id); if (!it || it.type === 'ms') return false;
+            const N = globalNodes[it.nodeId]; if (!N) return false;
+            const r = schedule(gplan()).res[id], fin = r ? fromDay(r.e - 1) : (fechaOk(it.start) ? it.start : '');
+            const x = it.tk ? taskOf(it) : null;
+            if (x) { x.n.tasks.splice(x.n.tasks.indexOf(x.t), 1); normW(x.n.tasks); }
+            const l = nodeItems(N.id), k = l.indexOf(it);
+            const hito = { id, type: 'ms', name: it.name, start: fin, dur: 0, pred: (it.pred || []).map(p => Object.assign({}, p)), res: [], pr: 0, w: 1, mk: true, nodeId: N.id, msDate: fin };
+            if (it.limite) hito.limite = it.limite;
+            l.splice(k, 1, hito);
+            // Con una sola predecesora (fin→inicio o inicio→inicio) el hito queda anclado a ella: el desfase hace que caiga
+            // donde acababa la tarea y que se mueva con la predecesora si esta se retrasa.
+            const a = ancla(hito);
+            if (a && r) {
+                a.lag = (+a.lag || 0) + Math.max(0, Math.round(+it.dur || 0)); hito.start = '';
+                for (let n = 0; n < 12; n++) { const s2 = schedule(gplan()).res[id]; if (!s2 || s2.s === r.e - 1) break; a.lag += s2.s < r.e - 1 ? 1 : -1; }
+            }
+            N.milestones.push({ id, title: it.name, date: fin });
+            commitTaskEdits();
+            return true;
+        }
+        async function actToMs() {
+            const id = actCtx && actCtx.id, it = id && planItems().find(x => x.id === id); if (!it || it.type === 'ms' || !editMode) return;
+            const err = document.getElementById('act-err'); err.textContent = '';
+            let c = { hay: false, lista: null }; try { if (typeof vxConCoste === 'function') c = await vxConCoste(); } catch (e) { console.warn('Costes:', e); }
+            if (c.lista && c.lista.includes(id)) { err.textContent = `«${id}» tiene costes en Costes (presupuesto, horas o gastos): quítalos o pásalos a otra actividad antes de convertirla en hito.`; return; }
+            const N = globalNodes[it.nodeId];
+            uiConfirm(`La tarea pasa a ser un hito de «${N ? N.name : ''}». Se pierden su duración, recursos, avance y tramos.` + (c.hay && !c.lista ? ' No se ha podido comprobar Costes: ábrelo una vez para que publique la lista.' : ''),
+                () => { if (convertirEnHito(id)) { closeAct(); refreshPlanView(); toast(`«${it.name}» es ahora un hito de «${N ? N.name : ''}».`); } });
         }
         function delAct() {
             const id = actCtx && actCtx.id;

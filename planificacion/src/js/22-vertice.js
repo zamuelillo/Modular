@@ -78,6 +78,12 @@
         const vxMerge = (b, l, r) => VX.FU.fusionar3(b, l, r, VX_REGLAS);
 
         // ---------- Lectura y publicación en la carpeta del proyecto ----------
+        // Actividades con costes según el resumen de Costes (solo ids): { hay: hay resumen, lista: ids o null si el resumen no la trae }.
+        async function vxConCoste() {
+            if (!VX.io || !VX.P) return { hay: false, lista: null };
+            const CO = await import('../costes/js/publico.js'), r = await CO.leerResumen(VX.io, VX.P);
+            return r ? { hay: true, lista: Array.isArray(r.conCoste) ? r.conCoste : null } : { hay: false, lista: null };
+        }
         async function vxReadOfficial() {
             const f = await VX.io.leer(vxDir() + '/pbs.json'); if (!f) return null;
             const o = JSON.parse(f.texto); if (!o || o.formato !== VX_FORMATO) throw new Error('pbs/pbs.json no es una PBS de Vértice');

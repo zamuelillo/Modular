@@ -213,7 +213,8 @@
             <div id="act-body" class="flex flex-col gap-3"></div>
             <div id="act-err" class="text-xs text-red-400"></div>
             <div class="flex items-center gap-2 border-t border-slate-700 pt-3">
-                <button id="act-del" onclick="delAct()" class="text-red-400 hover:text-red-300 text-xs underline mr-auto">Eliminar</button>
+                <button id="act-del" onclick="delAct()" class="text-red-400 hover:text-red-300 text-xs underline">Eliminar</button>
+                <button id="act-ms" onclick="actToMs()" class="text-cyan-400 hover:text-cyan-300 text-xs underline mr-auto" title="La tarea pasa a ser un hito de su nodo, en la fecha en que acababa">Convertir en hito</button>
                 <button onclick="closeAct()" class="px-4 py-2 rounded text-slate-300 hover:bg-slate-700 text-xs font-bold">CANCELAR</button>
                 <button id="act-save" onclick="saveAct()" class="bg-cyan-600 hover:bg-cyan-500 px-4 py-2 rounded text-white text-xs font-bold">GUARDAR</button>
             </div>
