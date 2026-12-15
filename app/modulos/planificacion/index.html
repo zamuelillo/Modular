@@ -3804,19 +3804,31 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
         function convertirEnHito(id) {
             const it = planItems().find(x => x.id === id); if (!it || it.type === 'ms') return false;
             const N = globalNodes[it.nodeId]; if (!N) return false;
-            const r = schedule(gplan()).res[id], fin = r ? fromDay(r.e - 1) : (fechaOk(it.start) ? it.start : '');
+            const sch = schedule(gplan()), r = sch.res[id], fin = r ? fromDay(r.e - 1) : (fechaOk(it.start) ? it.start : '');
             const x = it.tk ? taskOf(it) : null;
-            if (x) { x.n.tasks.splice(x.n.tasks.indexOf(x.t), 1); normW(x.n.tasks); }
+            if (x) { x.n.tasks.splice(x.n.tasks.indexOf(x.t), 1); normW(x.n.tasks); if (!x.n.tasks.length) { const d = cur(); (d.seeded = d.seeded || {})[x.n.id + '-A'] = 1; } }
             const l = nodeItems(N.id), k = l.indexOf(it);
-            const hito = { id, type: 'ms', name: it.name, start: fin, dur: 0, pred: (it.pred || []).map(p => Object.assign({}, p)), res: [], pr: 0, w: 1, mk: true, nodeId: N.id, msDate: fin };
+            // los enlaces a tramos de esta tarea dejan de tener sentido: un hito no tiene tramos
+            const hito = { id, type: 'ms', name: it.name, start: fin, dur: 0, pred: (it.pred || []).map(p => { const q = Object.assign({}, p); delete q.a; return q; }), res: [], pr: 0, w: 1, mk: true, nodeId: N.id, msDate: fin };
             if (it.limite) hito.limite = it.limite;
             l.splice(k, 1, hito);
-            // Con una sola predecesora (fin→inicio o inicio→inicio) el hito queda anclado a ella: el desfase hace que caiga
-            // donde acababa la tarea y que se mueva con la predecesora si esta se retrasa.
-            const a = ancla(hito);
-            if (a && r) {
-                a.lag = (+a.lag || 0) + Math.max(0, Math.round(+it.dur || 0)); hito.start = '';
-                for (let n = 0; n < 12; n++) { const s2 = schedule(gplan()).res[id]; if (!s2 || s2.s === r.e - 1) break; a.lag += s2.s < r.e - 1 ? 1 : -1; }
+            if (r) {
+                const h = r.ef - 1;   // índice (días hábiles) del hito: el último día de la tarea
+                // Las sucesoras siguen donde estaban: el desfase compensa que ahora cuenten desde el hito y no desde el inicio,
+                // el fin o un tramo de la tarea (y que a un hito sucesor ya no se le resta el día de ajuste).
+                planItems().forEach(i => (i.pred || []).forEach(p => {
+                    if (p.id !== id || i === hito) return;
+                    const t = tipoDep(p), pq = (p.de && r.tramos && r.tramos.find(z => z.id === p.de)) || r;
+                    const adj = !desdeInicio(t) && i.type === 'ms' ? 1 : 0;
+                    p.lag = (+p.lag || 0) + (desdeInicio(t) ? pq.es : pq.ef) - adj - h; delete p.de;
+                }));
+                // Con una sola predecesora (fin→inicio o inicio→inicio) el hito queda anclado a ella: el desfase hace que caiga
+                // donde acababa la tarea y que se mueva con la predecesora si esta se retrasa.
+                const a = ancla(hito), rq = a && sch.res[a.id], q = a && planItems().find(z => z.id === a.id);
+                if (rq && q) {
+                    const t = tipoDep(a), pq = (a.de && rq.tramos && rq.tramos.find(z => z.id === a.de)) || rq;
+                    a.lag = h - (desdeInicio(t) ? pq.es : pq.ef) + (!desdeInicio(t) && q.type !== 'ms' ? 1 : 0); hito.start = '';
+                }
             }
             N.milestones.push({ id, title: it.name, date: fin });
             commitTaskEdits();
@@ -3826,7 +3838,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             const id = actCtx && actCtx.id, it = id && planItems().find(x => x.id === id); if (!it || it.type === 'ms' || !editMode) return;
             const err = document.getElementById('act-err'); err.textContent = '';
             let c = { hay: false, lista: null }; try { if (typeof vxConCoste === 'function') c = await vxConCoste(); } catch (e) { console.warn('Costes:', e); }
-            if (c.lista && c.lista.includes(id)) { err.textContent = `«${id}» tiene costes en Costes (presupuesto, horas o gastos): quítalos o pásalos a otra actividad antes de convertirla en hito.`; return; }
+            if (c.lista && c.lista.includes(id)) { err.textContent = `«${id}» tiene costes en Costes (presupuesto, horas, gastos o un subcontrato comprometido): quítalos o pásalos a otra actividad antes de convertirla en hito.`; return; }
             const N = globalNodes[it.nodeId];
             uiConfirm(`La tarea pasa a ser un hito de «${N ? N.name : ''}». Se pierden su duración, recursos, avance y tramos.` + (c.hay && !c.lista ? ' No se ha podido comprobar Costes: ábrelo una vez para que publique la lista.' : ''),
                 () => { if (convertirEnHito(id)) { closeAct(); refreshPlanView(); toast(`«${it.name}» es ahora un hito de «${N ? N.name : ''}».`); } });

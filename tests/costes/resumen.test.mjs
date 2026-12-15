@@ -74,3 +74,9 @@ test('resumen: lleva las actividades con costes (solo sus ids), también reserva
   assert.equal(r.estado, 'ok'); assert.deepEqual(r.conCoste, ['A1']);
   assert.deepEqual(resumenCostes(e, t, {}).conCoste, []);
 });
+test('actividadesConCoste: las actividades de un subcontrato con compromiso también cuentan', () => {
+  const subs = [{ id: 'C2', po: 'PO-1', actividades: ['C2-T1', 'C2-T2'] }, { id: 'C3', po: 'PO-2', actividades: ['C3-T1'] }];
+  const doc = { partidas: { A: [{ id: 'l' }] }, compromisos: { C2: { po: 'PO-1', importe: 1000 } } };
+  assert.deepEqual(actividadesConCoste(doc, subs), ['A', 'C2-T1', 'C2-T2']);
+  assert.deepEqual(actividadesConCoste(doc), ['A']);
+});

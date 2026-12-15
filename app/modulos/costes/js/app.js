@@ -91,7 +91,7 @@ async function cargar(errorFrase) {
   X.resPlan = await resumenPlan(X.io, X.P); X.edt = construirEdt(X.resPlan); X.corte ||= hoy();
   X.totales = bac(X.edt, X.doc.partidas, X.doc.tarifas, X.resPlan?.calendario);
   pintar(); irPedido();
-  if (puede()) publicarResumen(X.io, rutaResumen(X.P), resumenCostes(X.edt, X.totales, X.doc.ajustes, { fuentePlan: X.resPlan?.generado, indicadores: indSeguro(), conCoste: actividadesConCoste(X.doc) })).catch(err => console.warn('Resumen de Costes:', err));
+  if (puede()) publicarResumen(X.io, rutaResumen(X.P), resumenCostes(X.edt, X.totales, X.doc.ajustes, { fuentePlan: X.resPlan?.generado, indicadores: indSeguro(), conCoste: actividadesConCoste(X.doc, subcontratos(X.resPlan)) })).catch(err => console.warn('Resumen de Costes:', err));
 }
 function pintar() {
   if (!X.doc) return;

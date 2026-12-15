@@ -4,8 +4,8 @@
 
 | Tema | Cambio |
 | --- | --- |
-| Planificación: convertir una tarea en hito | En la ficha de una tarea (modo edición), «Convertir en hito» la pasa a hito de su nodo con el mismo nombre e ID, en la fecha en que acababa y con sus predecesoras (con una sola, anclado a ella). No se deja si la tarea tiene costes en Costes |
-| Costes: actividades con costes | El resumen público de Costes lleva la lista de actividades con presupuesto o costes reales (solo sus códigos, sin importes; también si el fichero está cifrado), para que Planificación no convierta en hito una tarea con costes |
+| Planificación: convertir una tarea en hito | En la ficha de una tarea (modo edición), «Convertir en hito» la pasa a hito de su nodo con el mismo nombre e ID, en la fecha en que acababa y con sus predecesoras (con una sola, anclado a ella). Las sucesoras no cambian de fecha. No se deja si la tarea tiene costes en Costes |
+| Costes: actividades con costes | El resumen público de Costes lleva la lista de actividades con presupuesto, costes reales o un subcontrato comprometido (solo sus códigos, sin importes; también si el fichero está cifrado), para que Planificación no convierta en hito una tarea con costes |
 
 ## 2.0.42 · 15 de diciembre de 2026
 

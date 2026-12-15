@@ -4,7 +4,7 @@
      { formato: 'vertice-costes-resumen', version: 1, moneda, cierre, estado: 'ok' | 'sin-actividades' | 'sin-resumen' | 'reservado',
        bac, incompleto, huerfano, nodos: [{ id, edt, nombre, tipo, bac, incompleto }], cobertura: { conPresupuesto, actividades }, indicadores,
        conCoste: [ids] }
-   conCoste: las actividades con presupuesto o con costes reales (solo sus ids, también «reservado»): Planificación no deja
+   conCoste: las actividades con presupuesto, costes reales o compromiso de subcontrato (solo sus ids, también «reservado»): Planificación no deja
    convertirlas en hito.
    nodos: las raíces de la EDT y su primer nivel. indicadores: los totales del proyecto a la fecha de corte
    { corte, pv, ev, ac, cpi, spi, eac, vac, spit, finPrevisto, comprometido, atadoSobreEac, lineaBase } o null.
@@ -14,10 +14,12 @@ export const FORMATO_RESUMEN = 'vertice-costes-resumen';
 /* Solo los totales del proyecto de indicadores() (indicadores.js): nada por actividad, línea ni tarifa. */
 const totalesInd = i => !i ? null : { corte: i.corte, pv: i.pv, ev: i.ev, ac: i.ac ?? null, cpi: i.cpi ?? null, spi: i.spi ?? null, eac: i.eac ?? null, vac: i.vac ?? null,
   spit: i.es?.spit ?? null, finPrevisto: i.es?.finPrevisto ?? null, comprometido: i.comprometido || 0, atadoSobreEac: !!i.atadoSobreEac, lineaBase: i.lineaBase?.nombre || null };
-/* Ids de las actividades con líneas de presupuesto o con costes reales (horas o gastos), ordenados y sin repetir. */
-export function actividadesConCoste(doc = {}) {
+/* Ids de las actividades con líneas de presupuesto, con costes reales (horas o gastos) o de un subcontrato con compromiso
+   (subs: los subcontratos de Planificación, { id, actividades }), ordenados y sin repetir. */
+export function actividadesConCoste(doc = {}, subs = []) {
   const ids = new Set(Object.entries(doc.partidas || {}).filter(([, ls]) => (ls || []).length).map(([id]) => id));
   for (const r of doc.reales || []) if (r && r.actividad) ids.add(String(r.actividad));
+  for (const s of subs || []) if (s && doc.compromisos?.[s.id]) for (const a of s.actividades || []) ids.add(String(a));
   return [...ids].sort();
 }
 export function resumenCostes(edt, totales, ajustes = {}, { fuentePlan = null, indicadores = null, conCoste = [] } = {}) {
