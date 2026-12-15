@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.43 · 15 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Planificación: convertir una tarea en hito | En la ficha de una tarea (modo edición), «Convertir en hito» la pasa a hito de su nodo con el mismo nombre e ID, en la fecha en que acababa y con sus predecesoras (con una sola, anclado a ella). Las sucesoras no cambian de fecha. No se deja si la tarea tiene costes en Costes |
