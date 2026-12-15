@@ -80,3 +80,31 @@ test('importar: un paquete con una ruta que sale de la carpeta se rechaza y no e
   assert.equal(await io2.leer('fuera/x.json'), null);
   assert.equal(await io2.leer('red/OTRO/usuarios/usuarios.json'), null, 'no escribe nada');
 });
+
+test('exportar: los ficheros del sistema (.DS_Store, ._*, Thumbs.db, desktop.ini, ~$*) no van en el paquete', async () => {
+  const { io } = await proyecto();
+  for (const f of ['.DS_Store', 'vv/.DS_Store', 'pbs/._pbs.json', 'requisitos/Thumbs.db', 'desktop.ini', 'docs/~$informe.docx'])
+    await io.escribir(P + '/' + f, 'x');
+  const rs = rutas(await PR.exportarPaquete(io, P, ana));
+  assert.deepEqual(rs.filter(r => /DS_Store|\/\._|Thumbs|desktop\.ini|~\$/.test(r)), []);
+});
+
+test('exportar: un fichero que no es de texto no impide exportar; se omite y se dice cuál', async () => {
+  const { io } = await proyecto();
+  await io.escribir(P + '/docs/plano.pdf', 'binario');
+  const leer = io.leer.bind(io);
+  io.leer = async p => { if (p.endsWith('/docs/plano.pdf')) throw new Error(p + ': stream did not contain valid UTF-8'); return leer(p); };
+  const paq = await PR.exportarPaquete(io, P, ana);
+  assert.ok(!rutas(paq).includes('docs/plano.pdf'));
+  assert.deepEqual(paq.omitidos, ['docs/plano.pdf']);
+  assert.equal((await PR.comprobarPaquete(paq)).ok, true, 'el paquete sigue siendo válido');
+});
+
+test('reemplazar: un fichero que no es de texto (.DS_Store) se copia tal cual a la copia de seguridad', async () => {
+  const { io } = await proyecto(); const paq = await PR.exportarPaquete(io, P, ana);
+  await io.escribir(P + '/.DS_Store', 'binario');
+  const leer = io.leer.bind(io);
+  io.leer = async p => { if (p.endsWith('/.DS_Store')) throw new Error(p + ': stream did not contain valid UTF-8'); return leer(p); };
+  const r = await PR.importarPaquete(io, P, ana, paq, { reemplazar: true });
+  assert.equal((await leer(r.copia + '/.DS_Store')).texto, 'binario');
+});

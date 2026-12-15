@@ -157,12 +157,16 @@ export async function crearProyecto(io, P, ident, { nombre, codigo, nombreUsuari
 
 // ---------------------------------------------------------------- paquete de proyecto completo (.vertice)
 /* Un JSON con todos los ficheros de texto del proyecto (registro, mensajes, enlaces y la carpeta de cada módulo),
-   cada uno con su SHA-256, y un hash del conjunto. Fuera: bloqueos, el historial (salvo que se pida) y lo que
+   cada uno con su SHA-256, y un hash del conjunto. Fuera: los ficheros del sistema (DEL_SISTEMA), los que no son de
+   texto (van en «omitidos»), bloqueos, el historial (salvo que se pida) y lo que
    excluya cada manifiesto (paquete.excluir). Cada módulo puede ajustar su parte con sus ganchos
    (filtrarExportacion, comprobarPaquete, ajustarImportado). */
 export const FORMATO_PAQ = 'vertice-paquete';
 export { rutaSegura };
-const excluir = historial => (r, f) => /\.lock$/.test(f.n) || MOD.excluidoDelPaquete(r) || (!historial && /(^|\/)historial(\/|$)/.test(r));
+/* Ficheros que pone el sistema o una aplicación abierta y no son del proyecto: macOS (.DS_Store, ._*), Windows
+   (Thumbs.db, desktop.ini) y los temporales de Office abiertos (~$*). */
+const DEL_SISTEMA = /^(\.DS_Store|\._.*|Thumbs\.db|desktop\.ini|~\$.*)$/i;
+const excluir = historial => (r, f) => /\.lock$/.test(f.n) || DEL_SISTEMA.test(f.n) || MOD.excluidoDelPaquete(r) || (!historial && /(^|\/)historial(\/|$)/.test(r));
 async function recorrer(io, raiz, rel, out, fuera) {
   for (const f of await io.listar(rel ? raiz + '/' + rel : raiz)) { const r = rel ? rel + '/' + f.n : f.n; if (fuera(r, f)) continue; if (f.d) await recorrer(io, raiz, r, out, fuera); else out.push(r); }
 }
@@ -175,10 +179,13 @@ export async function exportarPaquete(io, P, ident, { historial = false } = {}) 
   if (!puedeExportar(R, ident.cuenta)) throw new Error(`Exportan el proyecto completo ${textoExportadores()}`);
   let rs = []; await recorrer(io, P, '', rs, excluir(historial));
   for (const m of MOD.modulos()) { const g = await MOD.ganchos(m.id); if (g.filtrarExportacion) rs = g.filtrarExportacion(rs); }
-  const ficheros = [];
-  for (const r of rs.sort()) { const l = await io.leer(P + '/' + r); if (l) ficheros.push({ ruta: r, sha256: await M.sha256(l.texto), texto: l.texto }); }
+  const ficheros = [], omitidos = [];   // omitidos: los que no se pueden leer como texto (p. ej. un PDF dejado en la carpeta)
+  for (const r of rs.sort()) {
+    let l; try { l = await io.leer(P + '/' + r); } catch { omitidos.push(r); continue; }
+    if (l) ficheros.push({ ruta: r, sha256: await M.sha256(l.texto), texto: l.texto });
+  }
   const inf = await infoProyecto(io, P);
-  const paq = { formato: FORMATO_PAQ, version: 1, app: VERSION_VERTICE, creado: M.ahora(), por: { cuenta: ident.cuenta, nombre: nombreDe(R, ident.cuenta, ident.nombre) }, proyecto: { codigo: inf.codigo, nombre: inf.nombre }, opciones: { historial }, ficheros };
+  const paq = { formato: FORMATO_PAQ, version: 1, app: VERSION_VERTICE, creado: M.ahora(), por: { cuenta: ident.cuenta, nombre: nombreDe(R, ident.cuenta, ident.nombre) }, proyecto: { codigo: inf.codigo, nombre: inf.nombre }, opciones: { historial }, ficheros, ...(omitidos.length ? { omitidos } : {}) };
   paq.hash = await M.sha256(M.canon(ficheros.map(f => [f.ruta, f.sha256])));
   return paq;
 }
@@ -214,7 +221,7 @@ export async function importarPaquete(io, P, ident, paq, { reemplazar = false } 
     if (!ya.registro || !esSuper(ya.registro, ident.cuenta)) throw new Error('Solo un superusuario del proyecto que hay en la carpeta puede reemplazarlo');
     const todos = []; await recorrer(io, P, '', todos, (r, f) => /\.lock$/.test(f.n));
     copia = P + '-copia-' + M.ahora().slice(0, 19).replace(/[-:T]/g, '');
-    for (const r of todos) { const l = await io.leer(P + '/' + r); if (l) await io.escribir(copia + '/' + r, l.texto); }
+    for (const r of todos) await io.copiar(P + '/' + r, copia + '/' + r);   // copia byte a byte: también lo que no es texto
     for (const r of todos) if (esDoc(r)) rev.set(docs.includes(r) ? r : docs.find(d => base(d) === r), await leerRevision(io, P + '/' + r));
     const nuevos = new Set(paq.ficheros.map(f => f.ruta));
     for (const r of todos) if (!nuevos.has(r) && io.borrar) await io.borrar(P + '/' + r);

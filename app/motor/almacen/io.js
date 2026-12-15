@@ -75,7 +75,7 @@ export class IoSimulado {
   }
   async leer(path) { await this._p(); const f = await this.kv.get(norm(path)); return f ? { texto: f.texto, m: f.m, t: f.texto.length } : null; }
   async escribir(path, texto) { await this._p(); await this.kv.put(norm(path), { texto, m: this.reloj() }); }
-  async copiar(de, a) { const f = await this.leer(de); if (!f) throw new Error(de + ': no existe'); await this.escribir(a, f.texto); }
+  async copiar(de, a) { await this._p(); const f = await this.kv.get(norm(de)); if (!f) throw new Error(de + ': no existe'); await this.escribir(a, f.texto); }   // como en Tauri: sin leerlo como texto
   async horaServidor() { await this._p(); return this.reloj(); }
   async bloquear(dir, nombre, cuenta, equipo, ttl, intentos = 1, espera = 10) {
     const p = norm(dir) + '/' + nombre; let roto = null, ultimo = null, roturas = 0;

@@ -285,6 +285,8 @@ async function exportar() {
       if (PR.ESCRITORIO) { const ruta = await ESC.elegirGuardar(nombre); if (ruta) await X.io.escribir(ruta, txt); }
       else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = nombre; document.body.append(a); a.click(); a.remove(); }
       d.cerrar();
+      if (paq.omitidos?.length) dialogo(`<h2>Proyecto exportado</h2><p>No van en el paquete ${paq.omitidos.length === 1 ? 'este fichero, que no es' : `estos ${paq.omitidos.length} ficheros, que no son`} de texto (el paquete solo lleva texto):</p>
+        <ul class="mono">${paq.omitidos.slice(0, 20).map(r => `<li>${esc(r)}</li>`).join('')}${paq.omitidos.length > 20 ? `<li>… y ${paq.omitidos.length - 20} más</li>` : ''}</ul><div class="row"><button class="pb p" data-x>Entendido</button></div>`);
     } catch (ex) { d.q('#e-ok').disabled = false; err(d, ex.message || String(ex)); }
   };
 }
