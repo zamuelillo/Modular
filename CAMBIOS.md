@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.42 · 15 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Exportar proyecto completo | Ya no falla con «.DS_Store: stream did not contain valid UTF-8». Los ficheros que pone el sistema (`.DS_Store` y `._*` de macOS, `Thumbs.db` y `desktop.ini` de Windows, temporales `~$*` de Office) no van en el paquete. Cualquier otro que no sea de texto (p. ej. un PDF dejado en la carpeta) se omite, y al terminar se dice cuáles. Al reemplazar un proyecto, la copia de seguridad copia también esos ficheros tal cual |
