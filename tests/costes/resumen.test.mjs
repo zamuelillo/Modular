@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { IoSimulado, KvMemoria } from '../../app/motor/almacen/io.js';
-import { resumenCostes, FORMATO_RESUMEN } from '../../app/modulos/costes/js/resumen.js';
+import { resumenCostes, actividadesConCoste, FORMATO_RESUMEN } from '../../app/modulos/costes/js/resumen.js';
 import { leerResumen, rutaResumen } from '../../app/modulos/costes/js/publico.js';
 import { construirEdt } from '../../app/modulos/costes/js/edt.js';
 import { bac } from '../../app/modulos/costes/js/presupuesto.js';
@@ -60,4 +60,17 @@ test('resumen: cuántas actividades de la planificación tienen presupuesto (lo 
   const e = construirEdt(R2), r = resumenCostes(e, bac(e, PART, TAR), { moneda: 'EUR' });
   assert.deepEqual(r.cobertura, { conPresupuesto: 1, actividades: 3 });
   assert.equal(resumenCostes(e, bac(e, PART, TAR), { cifrado: true }).cobertura, undefined, 'reservado: sin cifras');
+});
+
+test('actividadesConCoste: partidas con líneas y reales, sin repetir ni importes', () => {
+  const doc = { partidas: { A: [{ id: 'l' }], B: [], C: [{ id: 'm' }] }, reales: [{ actividad: 'C' }, { actividad: 'D' }] };
+  assert.deepEqual(actividadesConCoste(doc), ['A', 'C', 'D']);
+  assert.deepEqual(actividadesConCoste({}), []);
+});
+test('resumen: lleva las actividades con costes (solo sus ids), también reservado', () => {
+  const e = construirEdt(RES), t = bac(e, PART, TAR);
+  assert.deepEqual(resumenCostes(e, t, { cifrado: true }, { conCoste: ['A1'] }).conCoste, ['A1']);
+  const r = resumenCostes(e, t, {}, { conCoste: ['A1'] });
+  assert.equal(r.estado, 'ok'); assert.deepEqual(r.conCoste, ['A1']);
+  assert.deepEqual(resumenCostes(e, t, {}).conCoste, []);
 });
