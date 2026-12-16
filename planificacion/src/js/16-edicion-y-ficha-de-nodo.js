@@ -1,5 +1,57 @@
 
         // ---------- Edición en vivo ----------
+        // ---------- Cambiar el código de un nodo (2.0.46) ----------
+        // Cambian el nodo, el padre de sus hijos, el nodo de sus actividades y lo que va por su código (plan, subcontrato,
+        // semilla, vista). Los IDs de tareas, actividades e hitos se conservan. Queda anotado en cur().renombres; en Vértice las
+        // trazas de los otros módulos se pasan al código nuevo (vxTerminarRenombres). Devuelve '' o el motivo por el que no se hizo.
+        function renombrarNodo(viejo, nuevo) {
+            const n = globalNodes[viejo]; nuevo = String(nuevo || '').trim().toUpperCase();
+            if (!n) return 'El nodo ya no está en la PBS.';
+            if (nuevo === viejo) return 'Es el mismo código.';
+            const e = codigoNodoError(nuevo); if (e) return e;
+            if (typeof vxLinked === 'function' && vxLinked()) {
+                if (!vxCanPublish()) return 'Solo quien puede publicar la PBS cambia el código de un nodo.';
+            }
+            if (!estructuraPermitida(viejo)) return 'Solo puedes cambiar la estructura dentro de tu producto.';
+            const d = cur(), mover = o => { if (o && Object.prototype.hasOwnProperty.call(o, viejo)) { o[nuevo] = o[viejo]; delete o[viejo]; } };
+            n.id = nuevo;
+            Object.values(globalNodes).forEach(m => { if (m.parentId === viejo) m.parentId = nuevo; });
+            delete globalNodes[viejo]; globalNodes[nuevo] = n;
+            mover(nodePlans()); (nodePlans()[nuevo] || []).forEach(i => { i.nodeId = nuevo; });
+            mover(d.seeded); mover(d.subc);
+            [collapsed, planCollapsed].forEach(c => { if (c.has(viejo)) { c.delete(viejo); c.add(nuevo); } });
+            if (currentRoot === viejo) currentRoot = nuevo;
+            if (selectedId === viejo) selectedId = nuevo;
+            const yo = (typeof vxMe === 'function' && vxMe() && vxMe().nombre) || '';
+            (d.renombres = d.renombres || []).push({ de: viejo, a: nuevo, fecha: new Date().toISOString(), por: yo });
+            guardarEstructura();
+            if (typeof VX !== 'undefined' && VX.pila) VX.pila.vaciar();   // las trazas de los otros módulos no se deshacen con ↶
+            if (typeof vxTerminarRenombres === 'function') vxTerminarRenombres();
+            return '';
+        }
+        function abrirCambioCodigo(id) {
+            const n = globalNodes[id]; if (!n) return;
+            let m = document.getElementById('codigo-modal');
+            if (!m) { m = document.createElement('div'); m.id = 'codigo-modal'; m.className = 'fixed inset-0 z-[90] bg-black/60 flex items-center justify-center p-4'; document.body.appendChild(m); }
+            const hijos = Object.values(globalNodes).filter(x => x.parentId === id).length, acts = nodeItems(id).length;
+            m.innerHTML = `<div class="bg-slate-800 border border-slate-600 rounded-lg p-5 w-full max-w-md flex flex-col gap-3 text-sm text-slate-200">
+                <div class="text-base font-bold">Cambiar el código de «${esc(n.name)}»</div>
+                <div class="text-xs text-slate-400">Código actual: <b class="font-mono text-slate-200">${esc(id)}</b> · ${hijos} hijo${hijos === 1 ? '' : 's'} · ${acts} actividad${acts === 1 ? '' : 'es'} (conservan su ID)<span id="cod-trazas"></span></div>
+                <label class="text-xs text-slate-400 flex flex-col gap-1">Código nuevo<input id="cod-nuevo" maxlength="40" spellcheck="false" oninput="nnCodigo(this);document.getElementById('cod-err').textContent=codigoNodoError(this.value,'${esc(id)}')" value="${esc(id)}" class="font-mono bg-slate-950 border border-slate-700 rounded px-2 py-2 text-slate-100 focus:outline-none focus:border-cyan-500"></label>
+                <div id="cod-err" class="text-xs text-red-400 min-h-[1rem]"></div>
+                <div class="text-[11px] text-amber-300">No se puede deshacer con ↶: para volver atrás, cambia el código otra vez.</div>
+                <div class="text-[11px] text-slate-400">Las trazas de Requisitos, V&amp;V, Calificación y Roadmap pasan al código nuevo; Costes reconoce sus compromisos. Si otra persona tiene cambios sin publicar en este nodo, quedarán en «Conflictos».</div>
+                <div class="flex justify-end gap-2"><button onclick="document.getElementById('codigo-modal').remove()" class="px-4 py-2 rounded text-slate-300 hover:bg-slate-700 text-xs font-bold">CANCELAR</button>
+                <button id="cod-ok" onclick="confirmarCambioCodigo('${esc(id)}')" class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold px-4 py-2 rounded">CAMBIAR</button></div></div>`;
+            if (typeof vxContarTrazas === 'function') vxContarTrazas(id).then(t => { const e = document.getElementById('cod-trazas'); if (e && t) e.textContent = ' · ' + t; }).catch(() => { });
+            const i = document.getElementById('cod-nuevo'); i.focus(); i.select();
+        }
+        function confirmarCambioCodigo(id) {
+            const nuevo = document.getElementById('cod-nuevo').value, e = renombrarNodo(id, nuevo);
+            if (e) { document.getElementById('cod-err').textContent = e; return; }
+            document.getElementById('codigo-modal').remove();
+            goNode(nuevo.trim().toUpperCase()); toast(`El código de «${globalNodes[nuevo.trim().toUpperCase()].name}» es ahora ${nuevo.trim().toUpperCase()}.`);
+        }
         function update(id, fn) {
             const n = globalNodes[id];
             if (!n) return;
@@ -214,7 +266,7 @@
                                 ${typeSelect(n, inp + ' text-cyan-500 font-bold uppercase')}
                                 <span class="text-cyan-500 text-xs font-bold">// ${id}</span>
                             </div>
-                            <input value="${esc(n.name)}" onchange="setField('${id}','name',this.value)" title="Nombre" class="${inp} w-full text-xl md:text-2xl font-bold text-white">${descEdit(n)}${famList()}${metaEdit(n)}<div class="mt-3"><div class="flex flex-wrap gap-2"><button onclick="openNewNode('${id}')" class="${ADD_BTN}">+ AÑADIR SUBNIVEL</button><button onclick="delNode('${id}')" class="px-4 py-2 rounded border border-red-500 text-red-400 hover:bg-slate-800 text-xs font-bold">🗑 ELIMINAR NODO</button></div></div>`
+                            <input value="${esc(n.name)}" onchange="setField('${id}','name',this.value)" title="Nombre" class="${inp} w-full text-xl md:text-2xl font-bold text-white">${descEdit(n)}${famList()}${metaEdit(n)}<div class="mt-3"><div class="flex flex-wrap gap-2"><button onclick="openNewNode('${id}')" class="${ADD_BTN}">+ AÑADIR SUBNIVEL</button><button onclick="abrirCambioCodigo('${id}')" title="Cambia el código (ID) del nodo; sus tareas y actividades conservan el suyo" class="px-4 py-2 rounded border border-slate-500 text-slate-200 hover:bg-slate-700 text-xs font-bold">Cambiar código…</button><button onclick="delNode('${id}')" class="px-4 py-2 rounded border border-red-500 text-red-400 hover:bg-slate-800 text-xs font-bold">🗑 ELIMINAR NODO</button></div></div>`
                             : `
                             <div class="text-cyan-500 text-xs font-bold tracking-widest uppercase mb-1">${esc(n.type)} // ${id}</div>
                             <h2 class="text-2xl md:text-3xl font-bold text-white">${esc(n.name)} ${helpBtn('nodo')}</h2>${n.desc ? `<p class="text-sm text-slate-300 mt-1 max-w-3xl">${esc(n.desc)}</p>` : ''}${metaView(n)}`}

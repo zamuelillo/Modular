@@ -224,7 +224,7 @@
                 arr.push(...others[n.id]);
                 if (!n.tasks.length && !n.children.length) {
                     const id = n.id + '-A';
-                    if (!arr.some(i => i.id === id) && (update || !seeded[id])) arr.push(...planFromNode(n.id, false));
+                    if (!arr.some(i => i.id === id || (i.type === 'task' && !i.tk)) && (update || !seeded[id])) arr.push(...planFromNode(n.id, false));   // una actividad suelta del nodo ya hace de su actividad automática (p. ej. tras cambiar su código)
                     seeded[id] = 1;
                 }
             });
