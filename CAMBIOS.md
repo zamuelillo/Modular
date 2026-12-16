@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.46 · 16 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Planificación: cambiar el código de un nodo | En la ficha del nodo, «Cambiar código…» cambia el código (ID) de un nodo que ya existe. Sus tareas y actividades conservan su ID. No se deshace con ↶ |
