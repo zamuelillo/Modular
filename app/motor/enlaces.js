@@ -52,6 +52,31 @@ export async function revisarTraza(io, P, uid, { de, a, versiones, por, cuenta =
   await retirarEnlace(io, P, uid, { por, cuenta, perfil, motivo: motivo || 'Revisada tras un cambio del objeto enlazado' });
   return crearTraza(io, P, { de, a, por, cuenta, perfil, motivo: 'Revisada', versiones });
 }
+/* Un objeto cambia de nombre (p. ej. el código de un nodo de la PBS: «plan:C1» → «plan:CMP-01»): cada enlace activo que lo
+   nombra se retira y se vuelve a crear igual (sus campos y versiones) con la referencia nueva. Idempotente. Devuelve cuántos cambió. */
+export async function renombrarRef(io, P, viejo, nuevo, { por, cuenta = '', perfil }) {
+  if (!viejo || !nuevo || viejo === nuevo) return 0;
+  const motivo = `Código de nodo cambiado ${viejo} → ${nuevo}`, cambia = r => r === viejo ? nuevo : r;
+  let n = 0;
+  const vivos = activos(await leerEnlaces(io, P)), ya = new Set(vivos.map(e => e.de + '\u0001' + e.a));   // si se cortó a medias, la nueva ya está: solo se retira la vieja
+  for (const e of vivos.filter(e => e.de === viejo || e.a === viejo)) {
+    const { v, uid, ts, motivo: _m, por: _p, cuenta: _c, perfil: _f, baja, activo, de, a, versiones, ...campos } = e;
+    const vs = versiones ? Object.fromEntries(Object.entries(versiones).map(([k, x]) => [cambia(k), x])) : null;
+    if (!ya.has(cambia(de) + '\u0001' + cambia(a))) await crearEnlace(io, P, { ...campos, de: cambia(de), a: cambia(a), por, cuenta, perfil, motivo, ...(vs ? { versiones: vs } : {}) });
+    await retirarEnlace(io, P, uid, { por, cuenta, perfil, motivo });
+    n++;
+  }
+  return n;
+}
+/* Cuántos enlaces activos nombran ref, por prefijo del módulo del otro extremo: { total, porModulo: { req: 2, cal: 1 } }. */
+export function contarRef(enlaces, ref) {
+  const porModulo = {}; let total = 0;
+  for (const e of activos(enlaces || [])) {
+    const otro = e.de === ref ? e.a : e.a === ref ? e.de : null; if (otro == null) continue;
+    const p = String(otro).split(':')[0]; porModulo[p] = (porModulo[p] || 0) + 1; total++;
+  }
+  return { total, porModulo };
+}
 /* ¿Ha cambiado el otro objeto desde que se enlazó? versionActual: la que da ahora su módulo. */
 export const trazaCambiada = (t, versionActual) => versionActual != null && t.versiones?.[t.otro] != null && String(t.versiones[t.otro]) !== String(versionActual);
 

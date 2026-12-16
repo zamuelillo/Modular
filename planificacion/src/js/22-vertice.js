@@ -365,6 +365,29 @@
             const t = JSON.stringify(r); if (t === vxResUlt) return;
             try { const { publicarResumen } = await import('../../motor/almacen/resumen.js'); await publicarResumen(VX.io, vxDir() + '/resumen.json', r); vxResUlt = t; } catch (e) { console.warn('Resumen de Planificación:', e); }
         }
+        /* Cambios de código de nodos (cur().renombres): las trazas de los otros módulos pasan al código nuevo. Se hace tras
+           cambiar un código (publicado antes) y al abrir, por si se cortó a medias; es idempotente. */
+        let vxRenOcupado = null;
+        async function vxTerminarRenombres() {
+            if (!VX.io || !VX.P || !vxLinked() || !vxCanPublish()) return 0;
+            if (vxRenOcupado) return vxRenOcupado;
+            vxRenOcupado = (async () => {
+                const ren = (cur().renombres || []).slice(); if (!ren.length) return 0;
+                if (vxPending(cur())) await vxPublish();
+                const ENL = await import('../../motor/enlaces.js'), autor = { por: (vxMe() && vxMe().nombre) || VX.ident.cuenta, cuenta: VX.ident.cuenta, perfil: VX_MOD };
+                let n = 0; for (const r of ren) n += await ENL.renombrarRef(VX.io, VX.P, 'plan:' + r.de, 'plan:' + r.a, autor);
+                if (n) { try { (await import('../../motor/interfaz/trazas.js')).olvidarCache(); } catch (e) { } }
+                return n;
+            })();
+            try { return await vxRenOcupado; } catch (e) { console.warn('Trazas del cambio de código:', e); return 0; } finally { vxRenOcupado = null; }
+        }
+        /* Texto para la ventana del cambio de código: cuántas trazas de otros módulos tiene el nodo. */
+        async function vxContarTrazas(id) {
+            if (!VX.io || !VX.P || !vxLinked()) return '';
+            const ENL = await import('../../motor/enlaces.js'), c = ENL.contarRef(await ENL.leerEnlaces(VX.io, VX.P), 'plan:' + id);
+            const N = { req: 'Requisitos', vv: 'V&V', cal: 'Calificación', road: 'Roadmap' };
+            return c.total ? `${c.total} traza${c.total > 1 ? 's' : ''} (${Object.entries(c.porModulo).map(([k, v]) => `${N[k] || k} ${v}`).join(', ')})` : 'sin trazas de otros módulos';
+        }
         /* Demostración: trazas de ejemplo entre nodos de la PBS de ejemplo y requisitos de la demo. */
         async function vxDemoTrazas() {
             if (VX.PR.ESCRITORIO || !VX.PR.mismaCarpeta(VX.P, VX.PR.CARPETA_DEMO) || !vxCanWrite() || !globalNodes['TAC-AIR']) return;
@@ -508,7 +531,7 @@
                     await vxProveedores(); vxPaint(); if (!VX.foto) vxAnotarPaso();
                     // Trazas con Requisitos (panel en la ficha del nodo), resumen público y apertura directa (?ir=plan:<nodo>)
                     VX.ENL = ENL; VX.MOD = await import('../../motor/modulos.js'); VX.TRZ = await import('../../motor/interfaz/trazas.js');
-                    await vxDemoTrazas(); vxIr(); vxResumenLuego();
+                    await vxDemoTrazas(); vxIr(); vxResumenLuego(); vxTerminarRenombres();
                 } catch (e) { VX.err = (e && e.message) || String(e); VX.estado = 'error'; vxPaint(); }
                 // Sondeo común del motor: la PBS y el buzón fallan por separado y esperan más tras un error; con la pestaña oculta no lee
                 const SO = await import('../../motor/sondeo.js').catch(() => null);

@@ -356,3 +356,19 @@ test('Planificación: una tarea con costes en Costes no se convierte en hito; un
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();
 });
+
+test('Planificación: al cambiar el código de un nodo sus trazas de otros módulos pasan al código nuevo', { timeout: 180000 }, async () => {
+  const page = await pagina(E);
+  await page.modulo(3, 6000); await page.evaluate(() => openPlan()); await page.waitForTimeout(500);
+  await page.click('#mode-btn'); await page.waitForTimeout(400);
+  const contar = ref => page.evaluate(async r => { const ENL = await import('../../motor/enlaces.js'); return ENL.contarRef(await ENL.leerEnlaces(VX.io, VX.P), r).total; }, ref);
+  const antes = await contar('plan:TAC-AIR');
+  assert.ok(antes > 0, 'la demo tiene trazas a TAC-AIR');
+  assert.match(await page.evaluate(() => vxContarTrazas('TAC-AIR')), /^\d+ trazas? \(/);
+  assert.equal(await page.evaluate(() => renombrarNodo('TAC-AIR', 'AIR-01')), '');
+  await page.evaluate(() => vxTerminarRenombres());
+  assert.deepEqual([await contar('plan:TAC-AIR'), await contar('plan:AIR-01')], [0, antes]);
+  assert.equal(await page.evaluate(() => !!globalNodes['AIR-01'] && !globalNodes['TAC-AIR']), true);
+  assert.deepEqual(erroresReales(page), []);
+  await page.cerrar();
+});
