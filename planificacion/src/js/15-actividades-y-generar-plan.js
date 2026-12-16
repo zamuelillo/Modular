@@ -153,12 +153,24 @@
             if (/^\d{4}-\d{2}-\d{2}$/.test(g('ac-lim'))) item.limite = g('ac-lim'); else delete item.limite;
             const items = old ? all.map(x => x === old ? item : x) : [...all, item];
             if (schedule({ start: cur().planStart || '', items }).cyc) { document.getElementById('act-err').textContent = 'Esas predecesoras crean una dependencia circular.'; return; }
+            if (!old && type === 'task' && globalNodes[nodeId]) { item.id = nuevaTareaDesdeAct(nodeId, item); item.tk = true; }   // la actividad nueva es una tarea del nodo en la PBS
             if (item.tk) { if (!res.some(r => !isHire(r) && !isSub(r))) item.sinRec = true; else delete item.sinRec; }
             const arr = nodeItems(nodeId);
             if (old) arr[arr.indexOf(old)] = item; else arr.push(item);
             if (type === 'ms' && !old && globalNodes[nodeId]) globalNodes[nodeId].milestones.push({ id, title: name, date: '' });   // el hito nuevo es un hito del nodo
             if (item.tk && itemToTask(item)) commitTaskEdits(); else if (type === 'ms' && itemToMs(item)) commitTaskEdits(); else dbSave();
             closeAct(); refreshPlanView();
+        }
+        // Crea en la PBS del nodo la tarea de una actividad (nombre, fechas, avance, responsable y peso) y devuelve su ID:
+        // el que ya tenga la actividad si está libre (las sueltas lo conservan) o NODO-T<n>.
+        function nuevaTareaDesdeAct(nodeId, item, conservarId) {
+            const n = globalNodes[nodeId], s = toDay(item.start), pr = snapPr(item.pr);
+            const t = { text: cleanText(item.name), done: pr === 100, pr, w: 0, o: (item.res || []).find(r => !isHire(r) && !isSub(r)) || '', s: s !== null ? item.start : '', e: s !== null ? fromDay(workEnd(s, +item.dur || 1)) : '' };
+            if (conservarId) t.id = item.id;
+            n.tasks.push(t);
+            if (n.tasks.length === 1) t.w = 1; else setWeight(n.tasks, n.tasks.length - 1, 1 / n.tasks.length);
+            ensureTaskIds();
+            return t.id;
         }
         // ---------- Convertir una tarea en hito de su nodo (2.0.43) ----------
         // El hito conserva el ID (las sucesoras siguen enlazadas), el nombre y las predecesoras, y queda en la fecha en que
