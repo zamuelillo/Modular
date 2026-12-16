@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Planificación: enlaces con el código viejo | Un enlace `?ir=plan:` con el código anterior de un nodo abre el nodo con su código nuevo |
+
 ## 2.0.46 · 16 de diciembre de 2026
 
 | Tema | Cambio |

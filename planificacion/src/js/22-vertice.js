@@ -350,7 +350,9 @@
             // plan:hito/<id> (hitos enlazados desde Roadmap): se abre el nodo del que cuelga el hito
             if (String(x.objeto).startsWith('hito/')) { const h = String(x.objeto).slice(5), n = Object.values(globalNodes || {}).find(n => (n.milestones || []).some(m => m.id === h));
                 if (n) goNode(n.id); else toast('El hito enlazado ya no está en la planificación'); return; }
-            if (globalNodes[x.objeto]) goNode(x.objeto); else toast('El elemento enlazado ya no está en la PBS'); }
+            // un enlace con el código viejo de un nodo (cambiado con «Cambiar código…») abre el nodo con su código actual
+            const id = globalNodes[x.objeto] ? x.objeto : aliasNodos(cur().renombres || [])[x.objeto];
+            if (id && globalNodes[id]) goNode(id); else toast('El elemento enlazado ya no está en la PBS'); }
         /* Resumen público (pbs/resumen.json): avance calculado, estado y fechas de cada nodo. Lo escribe quien puede editar. */
         let vxResT = null, vxResUlt = '';
         function vxResumenLuego() { clearTimeout(vxResT); vxResT = setTimeout(vxResumen, 1500); }

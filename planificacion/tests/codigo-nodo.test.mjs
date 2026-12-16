@@ -135,3 +135,9 @@ test('dos personas que cambian códigos a la vez: se conservan los dos cambios',
     return vxMerge({ renombres: [] }, { renombres: [a] }, { renombres: [b] }).out.renombres.map(x => x.de).sort(); });
   assert.deepEqual(r, ['C1', 'C2']);
 });
+
+test('un enlace ?ir=plan con el código viejo abre el nodo con su código nuevo', async () => {
+  const r = await ev(() => { renombrarNodo('C1', 'CMP-01'); renombrarNodo('CMP-01', 'CMP-02'); goNode('C2');
+    VX.MOD = Object.assign({}, VX.MOD, { refPedida: () => ({ modulo: 'plan', objeto: 'C1' }) }); vxIr(); return selectedId; });
+  assert.equal(r, 'CMP-02');
+});
