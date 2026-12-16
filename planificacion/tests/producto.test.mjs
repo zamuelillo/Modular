@@ -60,7 +60,7 @@ test('nuevo producto: la ventana muestra las columnas del CSV y lo que se introd
   for (const c of ['RDI', 'Budget', 'Spent']) assert.ok(!labels.includes(c), 'sin datos económicos: ' + c);
   assert.equal(await page.locator('#nn-rdi, #nn-budget, #nn-spent, #nn-tb').count(), 0);
   await page.fill('#nn-name', 'Misil Beta');
-  assert.equal(await page.textContent('#nn-idp'), 'PROD-MISIL-BETA');
+  assert.equal(await page.inputValue('#nn-id'), 'PROD-MISIL-BETA');
   await page.fill('#nn-desc', 'Misil de corto alcance; segunda iteración');
   await page.selectOption('#nn-parent', '');
   await page.selectOption('#nn-family', { index: 1 });

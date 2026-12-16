@@ -48,7 +48,7 @@ En modo edición se cambian los campos, se añaden o quitan tareas e hitos, se c
 
 ## Añadir productos y subniveles
 
-En modo edición, **+ Añadir producto** (en el inicio) o **+ Añadir subnivel** (en la ficha) abren un formulario: ID (se genera del tipo y el nombre), tipo, nombre, descripción, de quién depende, familia, responsable, estado, equipo, TRL, fechas, una tarea inicial y un hito. También se puede **cargar desde CSV**: **Revisar** muestra los errores con su número de línea y **Añadir** solo se activa sin errores.
+En modo edición, **+ Añadir producto** (en el inicio) o **+ Añadir subnivel** (en la ficha) abren un formulario: ID (se propone a partir del tipo y el nombre y se puede cambiar: mayúsculas, números y guiones, de 2 a 40, sin repetir el de otro nodo, tarea o actividad), tipo, nombre, descripción, de quién depende, familia, responsable, estado, equipo, TRL, fechas, una tarea inicial y un hito. También se puede **cargar desde CSV**: **Revisar** muestra los errores con su número de línea y **Añadir** solo se activa sin errores.
 
 ## Planificación (Gantt)
 

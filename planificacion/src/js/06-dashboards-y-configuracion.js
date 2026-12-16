@@ -233,6 +233,18 @@
             while (globalNodes[id]) id = base + '-' + k++;
             return id;
         }
+        // El código de un nodo: mayúsculas, números y guiones (2 a 40), sin coincidir con otro nodo ni con una tarea o actividad.
+        // Devuelve '' si vale o el motivo. propio: el código actual del nodo (no cuenta como repetido).
+        function codigoNodoError(codigo, propio = '') {
+            const c = String(codigo || '');
+            if (!/^[A-Z0-9][A-Z0-9-]{1,39}$/.test(c)) return 'El código solo admite mayúsculas, números y guiones (de 2 a 40).';
+            if (c === propio) return '';
+            const usados = new Set(Object.keys(globalNodes));
+            Object.values(globalNodes).forEach(n => (n.tasks || []).forEach(t => t.id && usados.add(t.id)));
+            planItems().forEach(i => usados.add(i.id));
+            return usados.has(c) ? `Ya hay un nodo, tarea o actividad con el código «${c}».` : '';
+        }
+        const nnCodigo = el => { const p = el.selectionStart; el.value = el.value.toUpperCase(); try { el.setSelectionRange(p, p); } catch (e) { } el.dataset.tocado = 1; };
         // parentId vacío = añadir producto; con parentId = añadir subnivel de ese nodo.
         // Los campos siguen el orden y los nombres de las columnas del CSV (se muestran junto a cada etiqueta).
         const NN_SEL = 'w-full bg-slate-950 border border-slate-700 text-slate-200 rounded px-2 py-2 text-sm focus:outline-none focus:border-cyan-500';
@@ -245,7 +257,7 @@
             const defParent = isProd ? ((nodes.find(x => /^categor/i.test(x.type)) || treeRoots[0] || {}).id || '') : '';
             document.getElementById('nn-title').textContent = isProd ? 'Añadir producto' : `Añadir subnivel de «${par.name}»`;
             document.getElementById('nn-body').innerHTML = `
-                <div class="flex items-center justify-between text-[11px] text-slate-500"><span><span class="font-mono">ID</span>: <b id="nn-idp" class="font-mono text-slate-300">—</b></span><span>Se genera a partir del tipo y el nombre</span></div>
+                <div class="flex items-center justify-between text-[11px] text-slate-500"><label class="flex items-center gap-2"><span class="font-mono">ID</span><input id="nn-id" oninput="nnCodigo(this)" maxlength="40" spellcheck="false" class="font-mono text-slate-200 bg-slate-950 border border-slate-700 rounded px-2 py-1 w-48 focus:outline-none focus:border-cyan-500"></label><span>Se propone a partir del tipo y el nombre; puedes cambiarlo</span></div>
                 <div class="grid grid-cols-3 gap-2">
                     ${isProd ? `<input type="hidden" id="nn-type" value="Product">${nnLab('Tipo', 'Type', `<input value="Product" disabled class="${S}">`)}` : nnLab('Tipo', 'Type', `<select id="nn-type" onchange="nnPreview()" class="${S}">${typesFor(par).map(t => `<option ${t === type ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}
                     ${nnLab('Nombre', 'Name', `<input id="nn-name" oninput="nnPreview()" class="${S}" onkeydown="if(event.key==='Enter')createNode()">`, 'col-span-2')}
@@ -286,7 +298,7 @@
             document.getElementById('nn-name').focus();
         }
         const nnVal = id => { const e = document.getElementById(id); return e ? e.value : ''; };
-        function nnPreview() { const e = document.getElementById('nn-idp'); if (e) e.textContent = uniqueId(nnVal('nn-type') || 'Product', clean(nnVal('nn-name')) || 'NUEVO'); }
+        function nnPreview() { const e = document.getElementById('nn-id'); if (e && !e.dataset.tocado) e.value = uniqueId(nnVal('nn-type') || 'Product', clean(nnVal('nn-name')) || 'NUEVO'); }
         function nnTeamPaint() { document.querySelectorAll('#nn-team .nn-chip').forEach(b => { const on = b.classList.contains('nn-on'); b.classList.toggle('bg-cyan-600', on); b.classList.toggle('text-white', on); b.classList.toggle('border-cyan-400', on); b.classList.toggle('bg-slate-800', !on); b.classList.toggle('text-slate-400', !on); b.classList.toggle('border-slate-700', !on); }); }
         function nnOwner() { // el responsable entra en el equipo y es el responsable por defecto de la tarea inicial
             const o = nnVal('nn-owner'), t = document.getElementById('nn-towner');
@@ -391,7 +403,8 @@
         function createNode() {
             const g = nnVal, name = clean(g('nn-name'));
             if (!name) { document.getElementById('nn-name').focus(); return; }
-            const type = g('nn-type') || 'Product', parentId = newNodeCtx.parentId || g('nn-parent'), id = uniqueId(type, name);
+            const type = g('nn-type') || 'Product', parentId = newNodeCtx.parentId || g('nn-parent'), id = clean(g('nn-id')).toUpperCase() || uniqueId(type, name);
+            const errId = codigoNodoError(id); if (errId) { toast(errId); document.getElementById('nn-id').focus(); return; }
             if (g('nn-start') && g('nn-due') && g('nn-due') < g('nn-start')) { toast('La fecha límite no puede ser anterior a la fecha de inicio.'); return; }
             const ts = g('nn-ts'), te = g('nn-te');
             if (ts && te && te < ts) { toast('La tarea inicial no puede terminar antes de empezar.'); return; }
