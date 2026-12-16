@@ -172,6 +172,23 @@
             ensureTaskIds();
             return t.id;
         }
+        // Actividades sueltas: las que no son ni tarea de la PBS ni hito (creadas antes de 2.0.44 desde el Gantt, importadas
+        // de un CSV de planificación o de Project, o la automática NODO-A de un nodo sin tareas). Solo las de nodos que se pueden cambiar.
+        const actividadesSueltas = () => planItems().filter(i => i.type === 'task' && !i.tk && globalNodes[i.nodeId] && (!vxLinked() || vxCanWrite() || vxOwner((prodOf(globalNodes[i.nodeId]) || {}).id)));
+        // Pasan a tareas de su nodo conservando su ID (no se rompen dependencias, líneas base, costes ni trazas). Devuelve cuántas.
+        function pasarSueltasATareas() {
+            const l = actividadesSueltas();
+            l.forEach(i => { nuevaTareaDesdeAct(i.nodeId, i, true); i.tk = true; if (!(i.res || []).some(r => !isHire(r) && !isSub(r))) i.sinRec = true; });
+            if (l.length) commitTaskEdits();
+            return l.length;
+        }
+        function pedirPasarSueltas() {
+            const l = actividadesSueltas();
+            if (!l.length) { toast('No hay actividades sueltas: todas son ya tareas de su nodo.'); return; }
+            const nodos = [...new Set(l.map(i => globalNodes[i.nodeId].name))];
+            uiConfirm(`Pasan a tareas de su nodo ${l.length} actividad${l.length > 1 ? 'es sueltas' : ' suelta'} (${nodos.join(', ')}). Conservan su ID, fechas, dependencias y recursos.`,
+                () => { const n = pasarSueltasATareas(); refreshPlanView(); toast(`${n} actividad${n > 1 ? 'es pasan' : ' pasa'} a tarea${n > 1 ? 's' : ''} de su nodo.`); });
+        }
         // ---------- Convertir una tarea en hito de su nodo (2.0.43) ----------
         // El hito conserva el ID (las sucesoras siguen enlazadas), el nombre y las predecesoras, y queda en la fecha en que
         // acababa la tarea. Se pierden duración, recursos, avance y tramos. No se ofrece si Costes la tiene con costes.

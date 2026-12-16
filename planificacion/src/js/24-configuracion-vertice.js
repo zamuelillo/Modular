@@ -15,6 +15,7 @@
                     <div class="min-w-0 flex flex-col gap-1" data-vx-config="resumen"></div>
                     <div class="flex flex-wrap gap-2 items-start">
                         <button onclick="toggleModal(false);openImport()" data-importar class="${P}">⇪ Importar…</button>
+                        <button onclick="toggleModal(false);pedirPasarSueltas()" data-pasar-sueltas class="${S}" title="Las actividades que no son tareas de ningún nodo pasan a tareas de su nodo, con el mismo ID">Pasar actividades sueltas a tareas</button>
                         <details class="relative" data-exportar><summary class="${S} list-none cursor-pointer select-none">⇩ Exportar ▾</summary>
                             <div class="absolute right-0 z-40 mt-1 flex flex-col bg-slate-800 border border-slate-600 rounded shadow-lg min-w-[13rem] py-1 text-xs">
                                 <button onclick="this.closest('details').open=false;saveFile('pbs-' + today() + '.csv', document.getElementById('csv-input').value)" class="text-left px-3 py-1.5 hover:bg-slate-700 text-slate-200">CSV de la PBS</button>

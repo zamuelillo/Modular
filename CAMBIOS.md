@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Planificación: tareas del Gantt en su nodo | Una actividad nueva creada desde el Gantt es una tarea de su nodo en la PBS (antes quedaba suelta y no salía en la ficha del nodo). «Pasar N sueltas a tareas» (Gantt en modo edición; en Vértice, también Configuración) pasa las que ya había, con el mismo ID |
+
 ## 2.0.43 · 15 de diciembre de 2026
 
 | Tema | Cambio |

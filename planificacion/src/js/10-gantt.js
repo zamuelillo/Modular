@@ -89,6 +89,7 @@
                         <button onclick="this.closest('details').open=false;exportPlanProject(${sc})" class="text-left px-3 py-1.5 hover:bg-slate-700 text-slate-200" title="Fichero XML de Microsoft Project (Archivo › Abrir en Project): EDT, fechas, avance, dependencias, recursos y festivos">Microsoft Project (XML)</button>
                     </div></details>
                 ${E ? `<button data-importar-plan onclick="openImport(${sid ? sc : 'null'})" class="${tb('border-cyan-600 text-cyan-300')}" title="CSV de la PBS, CSV de planificación, XML de Microsoft Project o actividades generadas desde las tareas: se revisa antes de aplicar">IMPORTAR…</button>` : ''}
+                ${E && actividadesSueltas().length ? `<button data-pasar-sueltas onclick="pedirPasarSueltas()" class="${tb('border-amber-600 text-amber-300')}" title="Actividades que no son tareas de ningún nodo de la PBS (no salen en la ficha del nodo): pasan a tareas de su nodo con el mismo ID">PASAR ${actividadesSueltas().length} SUELTA${actividadesSueltas().length > 1 ? 'S' : ''} A TAREAS</button>` : ''}
                 ${E ? `<label class="flex items-center gap-1">Inicio <input type="date" value="${esc(gp.start || fromDay(sch.baseDay))}" onchange="setPlanStart(this.value)" class="${INP}"></label>
                 <button onclick="openAct('','task',${sc})" class="${ADD_BTN}">+ ACTIVIDAD</button>
                 <button onclick="openAct('','ms',${sc})" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-400 text-xs font-bold px-4 py-2 rounded">+ HITO</button>
