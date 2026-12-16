@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.45 · 16 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Planificación: código del nodo al crearlo | El código (ID) de un nodo nuevo sale propuesto a partir del tipo y el nombre y se puede cambiar; se comprueba el formato y que no se repita |
