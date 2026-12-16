@@ -13,6 +13,13 @@ const cent = e => Math.round(e * 100), euros = c => c / 100;
 const error = (code, msg) => Object.assign(new Error(msg), { code });
 const ADJUDICADOS = new Set(['Adjudicado', 'En curso', 'Entregado', 'Facturado']);
 
+/* Planificación cambió el código de un nodo (renombres del resumen: [{ de, a }], en orden): el compromiso de su paquete pasa
+   al código nuevo, siguiendo la cadena (A → B → C). No pisa un compromiso que ya exista con el código nuevo. */
+export function remapearCompromisos(compromisos, renombres = []) {
+  const out = { ...(compromisos || {}) };
+  for (const { de, a } of renombres || []) if (de && a && out[de] && !out[a]) { out[a] = out[de]; delete out[de]; }
+  return out;
+}
 export function compromisosA(subs, compromisos, reales, tarifas, corte) {
   const comp = compromisos || {}, lista = subs || [];
   const valorados = (reales || []).filter(r => r.po).map(r => ({ ...r, ...importeReal(r, tarifas) })).filter(r => r.importe !== null);

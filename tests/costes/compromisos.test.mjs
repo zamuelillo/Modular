@@ -1,7 +1,8 @@
 // Subcontratos comprometidos: lo adjudicado se provisiona como facturación pendiente hasta que se finaliza.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compromisosA, pendientePorNodo, comprometer, finalizar, reabrir, quitarHuerfano } from '../../app/modulos/costes/js/compromisos.js';
+import { compromisosA, pendientePorNodo, comprometer, finalizar, reabrir, quitarHuerfano, remapearCompromisos } from '../../app/modulos/costes/js/compromisos.js';
+import { renombres } from '../../app/modulos/planificacion/js/publico.js';
 import { construirEdt } from '../../app/modulos/costes/js/edt.js';
 
 const SUBS = [{ id: 'N1', po: 'PO-1', nombre: 'Ensayo', nodo: 'N1', actividades: ['A1'], proveedor: 'Acme', estado: 'En curso' },
@@ -102,4 +103,15 @@ test('compromisos: los avisos de facturas solo miran las de hasta el corte', () 
 
 test('compromisos: comprometer rechaza una fecha imposible', () => {
   assert.throws(() => comprometer({}, SUBS[0], 100, '2026-13-45', ID), e => e.code === 'fecha');
+});
+
+test('remapearCompromisos: un compromiso con el código viejo de un nodo pasa al nuevo, también encadenado', () => {
+  assert.deepEqual(remapearCompromisos({ C1: { po: 'P' } }, [{ de: 'C1', a: 'B' }, { de: 'B', a: 'C' }]), { C: { po: 'P' } });
+  assert.deepEqual(remapearCompromisos({ C1: { po: 'X' }, B: { po: 'Y' } }, [{ de: 'C1', a: 'B' }]), { C1: { po: 'X' }, B: { po: 'Y' } }, 'no pisa uno que ya existe');
+  assert.deepEqual(remapearCompromisos({ C2: { po: 'Z' } }, []), { C2: { po: 'Z' } });
+  assert.deepEqual(remapearCompromisos(undefined, [{ de: 'C1', a: 'B' }]), {});
+});
+test('renombres del resumen de Planificación', () => {
+  assert.deepEqual(renombres({}), []);
+  assert.deepEqual(renombres({ renombres: [{ de: 'C1', a: 'B' }] }), [{ de: 'C1', a: 'B' }]);
 });

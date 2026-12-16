@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Planificación: cambiar el código de un nodo | En la ficha del nodo, «Cambiar código…» cambia el código (ID) de un nodo que ya existe. Sus tareas y actividades conservan su ID. No se deshace con ↶ |
+| Motor: trazas que siguen al nodo | Al cambiar el código de un nodo, las trazas de Requisitos, V&V, Calificación y Roadmap pasan al código nuevo (`renombrarRef`); si se corta, Planificación lo termina al abrirse |
+| Costes: compromisos de un nodo con código nuevo | Costes lee los cambios de código del resumen de Planificación y pasa el compromiso del subcontrato al código nuevo |
+
 ## 2.0.45 · 16 de diciembre de 2026
 
 | Tema | Cambio |

@@ -21,8 +21,8 @@ import { resumenCostes, actividadesConCoste } from './resumen.js';
 import { indicadores, cierreDe } from './indicadores.js';
 import { leerRealesCsv, fusionarReales, costesReales } from './reales.js';
 import { fijarLineaBase, coherencia } from './lineabase.js';
-import { compromisosA, comprometer, finalizar, reabrir, quitarHuerfano } from './compromisos.js';
-import { subcontratos } from '../../planificacion/js/publico.js';
+import { compromisosA, comprometer, finalizar, reabrir, quitarHuerfano, remapearCompromisos } from './compromisos.js';
+import { subcontratos, renombres } from '../../planificacion/js/publico.js';
 import { csvIndicadores, csvMeses, csvCierres, csvSubcontratos, nombreCsv } from './exportar.js';
 import * as V from './vistas.js';
 import { imprimir } from '../../../motor/escritorio.js';
@@ -89,6 +89,7 @@ async function cargar(errorFrase) {
   X.rev = e.revision;
   X.doc ||= await guardar(X.io, X.P, X.ident, () => { });
   X.resPlan = await resumenPlan(X.io, X.P); X.edt = construirEdt(X.resPlan); X.corte ||= hoy();
+  X.doc.compromisos = remapearCompromisos(X.doc.compromisos, renombres(X.resPlan));   // nodos con código nuevo en Planificación: se guarda en el siguiente cambio
   X.totales = bac(X.edt, X.doc.partidas, X.doc.tarifas, X.resPlan?.calendario);
   pintar(); irPedido();
   if (puede()) publicarResumen(X.io, rutaResumen(X.P), resumenCostes(X.edt, X.totales, X.doc.ajustes, { fuentePlan: X.resPlan?.generado, indicadores: indSeguro(), conCoste: actividadesConCoste(X.doc, subcontratos(X.resPlan)) })).catch(err => console.warn('Resumen de Costes:', err));
@@ -145,7 +146,7 @@ const PILA = crearDeshacer({ avisar: m => toast(m), aplicar: async (cambios, sen
 } });
 async function cambiar(fn, opts = {}, ok) {
   let antes = null, despues = null;
-  const conFoto = async d => { antes = fotoDoc(JSON.parse(JSON.stringify(d))); await fn(d); despues = fotoDoc(d); };
+  const conFoto = async d => { if (d.compromisos) d.compromisos = remapearCompromisos(d.compromisos, renombres(X.resPlan)); antes = fotoDoc(JSON.parse(JSON.stringify(d))); await fn(d); despues = fotoDoc(d); };
   try {
     await guardar(X.io, X.P, X.ident, conFoto, { frase: X.frase, ...opts }); if (opts.fraseNueva) X.frase = opts.fraseNueva;
     const cambios = antes && despues ? diferencias(antes, despues) : [];

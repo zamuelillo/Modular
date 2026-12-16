@@ -62,3 +62,5 @@ export const calendario = r => r?.calendario || { noLaborables: [], laborables: 
 export const lineasBase = r => Array.isArray(r?.lineasBase) ? r.lineasBase : [];
 /* Subcontratos (sin importes): [{ id, po, nombre, nodo, actividades, proveedor, estado }]. Costes compromete su coste por el PO. */
 export const subcontratos = r => Array.isArray(r?.subcontratos) ? r.subcontratos : [];
+/* Cambios de código de nodos, en orden: [{ de, a }]. Costes los usa para reasignar sus compromisos de subcontrato. */
+export const renombres = r => Array.isArray(r?.renombres) ? r.renombres.filter(x => x && x.de && x.a).map(({ de, a }) => ({ de, a })) : [];
