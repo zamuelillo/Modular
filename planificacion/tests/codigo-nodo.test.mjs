@@ -91,3 +91,47 @@ test('la ficha del nodo ofrece «Cambiar código…» en edición y la ventana l
   assert.equal(await ev(() => !!globalNodes['CMP-01']), true);
   assert.equal(await page.isVisible('#codigo-modal'), false);
 });
+
+test('aliasNodos: el código actual de cada código viejo, con cadenas y viajes de ida y vuelta', async () => {
+  assert.deepEqual(await ev(() => [aliasNodos([{ de: 'C1', a: 'B' }, { de: 'B', a: 'C' }]), aliasNodos([{ de: 'C1', a: 'X' }, { de: 'X', a: 'C1' }]), aliasNodos([])]),
+    [{ C1: 'C', B: 'C' }, { X: 'C1' }, {}]);
+});
+
+test('un código viejo no se reutiliza para otro nodo; volver al código anterior del mismo nodo, sí', async () => {
+  await ev(() => renombrarNodo('C1', 'CMP-01'));
+  assert.equal(await ev(() => codigoNodoError('C1')), 'El código «C1» era de otro nodo (ahora «CMP-01»): elige otro para no confundir sus trazas.');
+  assert.equal(await ev(() => renombrarNodo('C2', 'C1')), 'El código «C1» era de otro nodo (ahora «CMP-01»): elige otro para no confundir sus trazas.');
+  assert.equal(await ev(() => renombrarNodo('CMP-01', 'C1')), '');
+  assert.deepEqual(await ev(() => aliasNodos(cur().renombres)), { 'CMP-01': 'C1' });
+});
+
+test('lo publicado por otro con el código viejo se repara al cargar: fila resucitada fuera y tareas nuevas a su nodo', async () => {
+  await ev(() => renombrarNodo('C1', 'CMP-01'));
+  await ev(() => {
+    const d = cur(), filas = d.csv.split('\n'), fila = filas.find(l => l.startsWith('CMP-01;')).replace(/^CMP-01;/, 'C1;');
+    d.csv = [...filas, fila, 'C1-T9;C1;Task;Tarea de otro;;;;0;;;;Ana;;2027-03-01;2027-03-05;;;1'].join('\n');
+    (d.nodePlans.C1 = []).push({ id: 'C1-T9', nodeId: 'C1', name: 'Tarea de otro', type: 'task', tk: true, start: '2027-03-01', dur: 5, pred: [], res: [], alloc: {}, pr: 0, w: 1 });
+    loadDash(d.id);
+  });
+  assert.deepEqual(await ev(() => [!!globalNodes.C1, globalNodes['CMP-01'].tasks.some(t => t.id === 'C1-T9'), !!nodePlans().C1, nodeItems('CMP-01').filter(i => i.id === 'C1-T9').length]), [false, true, false, 1]);
+});
+
+test('si no se ha podido publicar, las trazas no se mueven todavía (y se mueven después)', async () => {
+  const r = await ev(async () => {
+    const ENL = await import('../../motor/enlaces.js'), autor = { por: 'Prueba', cuenta: 'p', perfil: 'requisitos' };
+    await ENL.crearTraza(VX.io, VX.P, { de: 'plan:C1', a: 'req:R1', ...autor });
+    const pub = window.vxPublish; window.vxPublish = async () => { };   // sin conexión: no publica nada
+    renombrarNodo('C1', 'CMP-01'); await new Promise(r => setTimeout(r, 300));
+    const n1 = await vxTerminarRenombres(), c1 = ENL.contarRef(await ENL.leerEnlaces(VX.io, VX.P), 'plan:C1').total;
+    window.vxPublish = pub; await vxPublish();
+    const n2 = await vxTerminarRenombres(), c2 = ENL.contarRef(await ENL.leerEnlaces(VX.io, VX.P), 'plan:CMP-01').total;
+    return [n1, c1, n2, c2];
+  });
+  assert.deepEqual(r, [0, 1, 1, 1]);
+});
+
+test('dos personas que cambian códigos a la vez: se conservan los dos cambios', async () => {
+  const r = await ev(() => { const a = { de: 'C1', a: 'X', fecha: '1' }, b = { de: 'C2', a: 'Y', fecha: '2' };
+    return vxMerge({ renombres: [] }, { renombres: [a] }, { renombres: [b] }).out.renombres.map(x => x.de).sort(); });
+  assert.deepEqual(r, ['C1', 'C2']);
+});

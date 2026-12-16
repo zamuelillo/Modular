@@ -48,12 +48,25 @@ test('sin ninguna persona del equipo la tarea se crea sin responsable', async ()
 
 const suelta = (id, nodeId, extra = {}) => ev(([id, nodeId, extra]) => { nodeItems(nodeId).push(Object.assign({ id, nodeId, name: 'Suelta ' + id, type: 'task', start: '2027-02-01', dur: 4, pred: [], res: ['Ana'], alloc: {}, pr: 0, w: 1 }, extra)); }, [id, nodeId, extra]);
 
-test('la actividad automática de un nodo sin tareas también es suelta y pasa a tarea', async () => {
-  assert.deepEqual(await ev(() => actividadesSueltas().map(a => a.id)), ['C3-A']);
-  assert.equal(await ev(() => pasarSueltasATareas()), 1);
-  assert.deepEqual(await ev(() => globalNodes.C3.tasks.map(t => t.id)), ['C3-A']);
-  await ev(() => syncTaskPlan(true));
-  assert.deepEqual(await ev(() => nodeItems('C3').map(i => i.id + (i.tk ? ':tarea' : ''))), ['C3-A:tarea']);
+test('la actividad automática de un nodo sin tareas no cuenta como suelta (es el propio nodo)', async () => {
+  assert.deepEqual(await ev(() => actividadesSueltas().map(a => a.id)), []);
+  assert.equal(await ev(() => pasarSueltasATareas()), 0);
+  assert.deepEqual(await ev(() => globalNodes.C3.tasks.length), 0);
+});
+
+test('una actividad nueva no deja a cero el peso de las demás tareas del nodo', async () => {
+  const antes = await ev(() => globalNodes.C1.tasks.map(t => t.w));
+  await nueva();
+  const ws = await ev(() => globalNodes.C1.tasks.map(t => t.w));
+  assert.ok(ws[0] > 0 && ws[1] > 0, JSON.stringify(ws));
+  assert.ok(Math.abs(ws[0] / ws[1] - antes[0] / antes[1]) < 1e-3, 'se mantiene el reparto entre las que había: ' + JSON.stringify([antes, ws]));
+});
+
+test('el ID de la tarea nueva no choca con una actividad suelta que ya lo tenga', async () => {
+  await suelta('C1-T3', 'C1');
+  const t = await nueva();
+  assert.notEqual(t.id, 'C1-T3');
+  assert.deepEqual(await ev(id => [planItems().filter(i => i.id === 'C1-T3').length, planItems().filter(i => i.id === id).length], t.id), [1, 1]);
 });
 
 test('una suelta pasa a tarea con el mismo id, tramos, avance y fechas', async () => {
@@ -90,6 +103,8 @@ test('sin sueltas lo dice', async () => {
 
 test('el Gantt ofrece pasar las sueltas solo en edición y si las hay', async () => {
   await ev(() => refreshPlanView());
+  assert.equal(await page.$('[data-pasar-sueltas]'), null, 'la actividad automática de C3 no cuenta');
+  await suelta('A8', 'C1'); await ev(() => refreshPlanView());
   assert.match(await page.textContent('[data-pasar-sueltas]'), /pasar 1 suelta a tareas/i);
   await ev(() => { pasarSueltasATareas(); refreshPlanView(); });
   assert.equal(await page.$('[data-pasar-sueltas]'), null, 'sin sueltas no se ofrece');

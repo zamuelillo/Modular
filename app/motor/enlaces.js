@@ -60,9 +60,9 @@ export async function renombrarRef(io, P, viejo, nuevo, { por, cuenta = '', perf
   let n = 0;
   const vivos = activos(await leerEnlaces(io, P)), ya = new Set(vivos.map(e => e.de + '\u0001' + e.a));   // si se cortó a medias, la nueva ya está: solo se retira la vieja
   for (const e of vivos.filter(e => e.de === viejo || e.a === viejo)) {
-    const { v, uid, ts, motivo: _m, por: _p, cuenta: _c, perfil: _f, baja, activo, de, a, versiones, ...campos } = e;
-    const vs = versiones ? Object.fromEntries(Object.entries(versiones).map(([k, x]) => [cambia(k), x])) : null;
-    if (!ya.has(cambia(de) + '\u0001' + cambia(a))) await crearEnlace(io, P, { ...campos, de: cambia(de), a: cambia(a), por, cuenta, perfil, motivo, ...(vs ? { versiones: vs } : {}) });
+    const { v, uid, ts, motivo: _m, baja, activo, de, a, versiones, ...campos } = e;   // conserva quién la creó (por, cuenta, perfil); la baja es de quien cambia el código
+    const vs = versiones ? Object.fromEntries(Object.entries(versiones).map(([k, x]) => [cambia(k), x])) : null, clave = cambia(de) + '\u0001' + cambia(a);
+    if (!ya.has(clave)) { await crearEnlace(io, P, { ...campos, de: cambia(de), a: cambia(a), motivo, ...(vs ? { versiones: vs } : {}) }); ya.add(clave); }
     await retirarEnlace(io, P, uid, { por, cuenta, perfil, motivo });
     n++;
   }

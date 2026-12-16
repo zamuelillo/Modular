@@ -71,6 +71,9 @@
             nodePlans: { nombre: id => 'actividad ' + id.split('\u0001')[1],
                 aMapa: np => { const m = new Map(); Object.entries(np || {}).forEach(([nid, arr]) => (arr || []).forEach(i => m.set(nid + '\u0001' + i.id, i))); return m; },
                 deMapa: (o, rm, lm) => { const np = {}; vxOrden(o, rm, lm).forEach(x => { const nid = x.split('\u0001')[0]; (np[nid] = np[nid] || []).push(o.get(x)); }); return np; } },
+            renombres: { nombre: id => 'cambio de código ' + id.split('\u0001')[0],   // dos personas que cambian códigos a la vez: se conservan los dos
+                aMapa: a => new Map((a || []).map(x => [x.de + '\u0001' + x.a + '\u0001' + x.fecha, x])),
+                deMapa: (o, rm, lm) => vxOrden(o, rm, lm).map(k => o.get(k)).sort((x, y) => String(x.fecha).localeCompare(String(y.fecha))) },
             lineasBase: { nombre: id => 'línea base ' + id,
                 aMapa: a => new Map((a || []).map(x => [x.id, x])),
                 deMapa: (o, rm, lm) => vxOrden(o, rm, lm).map(k => o.get(k)) },
@@ -118,6 +121,7 @@
                 if (nuevos > 0) toast(nuevos + ' cambio(s) tuyos coincidían con otros ya publicados: se ha mantenido la versión publicada (ver Conflictos).');
                 if (r && r.revision) VX.rev = r.revision;
                 VX.err = ''; VX.estado = 'ok'; VX.ultimo = new Date();
+                if (VX.renPend) setTimeout(vxTerminarRenombres, 0);   // un cambio de código que esperaba a publicarse
             } catch (e) { VX.err = (e && e.message) || String(e); VX.estado = 'error'; }
             finally { VX.busy = false; vxPaint(); }
         }
@@ -361,7 +365,7 @@
             const prods = nodos.filter(n => n.tipo === 'Producto');
             const r = { formato: 'vertice-pbs-resumen', nodos, productos: prods.length, enRiesgo: nodos.filter(n => /risk|riesgo/i.test(n.estado)).length,
                 avance: prods.length ? Math.round(prods.reduce((s, n) => s + n.avance, 0) / prods.length) : null, actividades: ra.actividades,
-                calendario: ra.calendario || { noLaborables: [], laborables: [] }, lineasBase: ra.lineasBase || [], subcontratos: ra.subcontratos || [], hitos: ra.hitos || [], renombres: (cur().renombres || []).map(({ de, a }) => ({ de, a })) };
+                calendario: ra.calendario || { noLaborables: [], laborables: [] }, lineasBase: ra.lineasBase || [], subcontratos: ra.subcontratos || [], hitos: ra.hitos || [], renombres: Object.entries(aliasNodos(cur().renombres || [])).map(([de, a]) => ({ de, a })) };
             const t = JSON.stringify(r); if (t === vxResUlt) return;
             try { const { publicarResumen } = await import('../../motor/almacen/resumen.js'); await publicarResumen(VX.io, vxDir() + '/resumen.json', r); vxResUlt = t; } catch (e) { console.warn('Resumen de Planificación:', e); }
         }
@@ -372,10 +376,12 @@
             if (!VX.io || !VX.P || !vxLinked() || !vxCanPublish()) return 0;
             if (vxRenOcupado) return vxRenOcupado;
             vxRenOcupado = (async () => {
-                const ren = (cur().renombres || []).slice(); if (!ren.length) return 0;
+                const ren = Object.entries(aliasNodos(cur().renombres || [])); if (!ren.length) return 0;
                 if (vxPending(cur())) await vxPublish();
+                if (vxPending(cur()) || VX.estado === 'error') { VX.renPend = true; return 0; }   // sin publicar el código nuevo, las trazas aún no se mueven
+                VX.renPend = false;
                 const ENL = await import('../../motor/enlaces.js'), autor = { por: (vxMe() && vxMe().nombre) || VX.ident.cuenta, cuenta: VX.ident.cuenta, perfil: VX_MOD };
-                let n = 0; for (const r of ren) n += await ENL.renombrarRef(VX.io, VX.P, 'plan:' + r.de, 'plan:' + r.a, autor);
+                let n = 0; for (const [de, a] of ren) n += await ENL.renombrarRef(VX.io, VX.P, 'plan:' + de, 'plan:' + a, autor);
                 if (n) { try { (await import('../../motor/interfaz/trazas.js')).olvidarCache(); } catch (e) { } }
                 return n;
             })();

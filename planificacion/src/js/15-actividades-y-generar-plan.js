@@ -153,7 +153,7 @@
             if (/^\d{4}-\d{2}-\d{2}$/.test(g('ac-lim'))) item.limite = g('ac-lim'); else delete item.limite;
             const items = old ? all.map(x => x === old ? item : x) : [...all, item];
             if (schedule({ start: cur().planStart || '', items }).cyc) { document.getElementById('act-err').textContent = 'Esas predecesoras crean una dependencia circular.'; return; }
-            if (!old && type === 'task' && globalNodes[nodeId]) { item.id = nuevaTareaDesdeAct(nodeId, item); item.tk = true; }   // la actividad nueva es una tarea del nodo en la PBS
+            if (!old && type === 'task' && globalNodes[nodeId]) { item.id = nuevaTareaDesdeAct(nodeId, item); item.tk = true; item.w = globalNodes[nodeId].tasks.find(t => t.id === item.id).w; }   // el peso lo reparte la PBS: no se pisa el de las demás   // la actividad nueva es una tarea del nodo en la PBS
             if (item.tk) { if (!res.some(r => !isHire(r) && !isSub(r))) item.sinRec = true; else delete item.sinRec; }
             const arr = nodeItems(nodeId);
             if (old) arr[arr.indexOf(old)] = item; else arr.push(item);
@@ -167,18 +167,22 @@
             const n = globalNodes[nodeId], s = toDay(item.start), pr = snapPr(item.pr);
             const t = { text: cleanText(item.name), done: pr === 100, pr, w: 0, o: (item.res || []).find(r => !isHire(r) && !isSub(r)) || '', s: s !== null ? item.start : '', e: s !== null ? fromDay(workEnd(s, +item.dur || 1)) : '' };
             if (conservarId) t.id = item.id;
+            else {   // NODO-T<n> libre entre nodos, tareas y actividades (también las sueltas)
+                const usados = new Set([...Object.keys(globalNodes), ...planItems().map(i => i.id)]); Object.values(globalNodes).forEach(m => m.tasks.forEach(x => x.id && usados.add(x.id)));
+                let k = 1; while (usados.has(n.id + '-T' + k)) k++; t.id = n.id + '-T' + k;
+            }
             n.tasks.push(t);
             if (n.tasks.length === 1) t.w = 1; else setWeight(n.tasks, n.tasks.length - 1, 1 / n.tasks.length);
             ensureTaskIds();
             return t.id;
         }
         // Actividades sueltas: las que no son ni tarea de la PBS ni hito (creadas antes de 2.0.44 desde el Gantt, importadas
-        // de un CSV de planificación o de Project, o la automática NODO-A de un nodo sin tareas). Solo las de nodos que se pueden cambiar.
-        const actividadesSueltas = () => planItems().filter(i => i.type === 'task' && !i.tk && globalNodes[i.nodeId] && (!vxLinked() || vxCanWrite() || vxOwner((prodOf(globalNodes[i.nodeId]) || {}).id)));
+        // de un CSV de planificación o de Project, no la automática NODO-A de un nodo sin tareas, que es el propio nodo). Solo las de nodos que se pueden cambiar.
+        const actividadesSueltas = () => planItems().filter(i => i.type === 'task' && !i.tk && globalNodes[i.nodeId] && !(!globalNodes[i.nodeId].tasks.length && /-A$/.test(i.id)) && (!vxLinked() || vxCanWrite() || vxOwner((prodOf(globalNodes[i.nodeId]) || {}).id)));
         // Pasan a tareas de su nodo conservando su ID (no se rompen dependencias, líneas base, costes ni trazas). Devuelve cuántas.
         function pasarSueltasATareas() {
             const l = actividadesSueltas();
-            l.forEach(i => { nuevaTareaDesdeAct(i.nodeId, i, true); i.tk = true; if (!(i.res || []).some(r => !isHire(r) && !isSub(r))) i.sinRec = true; });
+            l.forEach(i => { const nid = nuevaTareaDesdeAct(i.nodeId, i, true); if (nid !== i.id) { planItems().forEach(x => (x.pred || []).forEach(p => { if (p.id === i.id) p.id = nid; })); i.id = nid; } i.tk = true; if (!(i.res || []).some(r => !isHire(r) && !isSub(r))) i.sinRec = true; });
             if (l.length) commitTaskEdits();
             return l.length;
         }

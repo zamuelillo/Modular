@@ -46,3 +46,13 @@ test('renombrarRef cortado a medias (la nueva creada, la vieja sin retirar): al 
   assert.equal(await ENL.renombrarRef(io, P, 'plan:C1', 'plan:CMP-01', autor), 1);
   assert.deepEqual(await activas(io), [['plan:CMP-01', 'req:R1']]);
 });
+
+test('renombrarRef conserva quién creó la traza y no duplica dos iguales', async () => {
+  const io = await io0(), orig = { por: 'Ana', cuenta: 'ana', perfil: 'requisitos' };
+  await ENL.crearTraza(io, P, { de: 'plan:C1', a: 'req:R1', ...orig });
+  await ENL.crearTraza(io, P, { de: 'plan:C1', a: 'req:R1', ...orig });
+  await ENL.renombrarRef(io, P, 'plan:C1', 'plan:X', autor);
+  const act = ENL.activos(await ENL.leerEnlaces(io, P));
+  assert.equal(act.length, 1);
+  assert.deepEqual([act[0].por, act[0].cuenta, act[0].perfil], ['Ana', 'ana', 'requisitos']);
+});

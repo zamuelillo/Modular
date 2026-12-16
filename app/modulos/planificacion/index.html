@@ -1358,6 +1358,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             DB.current = id;
             const d = cur();
             team = d.team;
+            repararRenombres(d);
             planMode = hireMode = subMode = repMode = false; ganttOf = null; currentRoot = null; selectedId = null; collapsed.clear();
             document.getElementById('csv-input').value = d.csv || '';
             setTitle();
@@ -1564,12 +1565,38 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             while (globalNodes[id]) id = base + '-' + k++;
             return id;
         }
+        // Cambios de código (cur().renombres, en orden) → { códigoViejo: códigoActual }, siguiendo las cadenas (A → B → C). Un
+        // código que vuelve a estar en uso (ida y vuelta C1 → X → C1) deja de ser viejo.
+        function aliasNodos(lista) {
+            const al = {}; (lista || []).forEach(r => { if (r && r.de && r.a) { al[r.de] = r.a; delete al[r.a]; } });
+            const fin = c => { const visto = new Set(); while (al[c] && !visto.has(c)) { visto.add(c); c = al[c]; } return c; };
+            const out = {}; Object.keys(al).forEach(k => { const f = fin(k); if (f !== k) out[k] = f; });
+            return out;
+        }
+        // Lo publicado por otros con un código viejo (cambios hechos antes de recibir el cambio de código): la fila del nodo
+        // con el código viejo, si ya existe la del nuevo, sobra; sus tareas, hijos y actividades pasan al nodo con el código nuevo.
+        function repararRenombres(d) {
+            const al = aliasNodos(d.renombres || []); if (!Object.keys(al).length || !d.csv) return false;
+            const lineas = String(d.csv).split('\n'), filas = csvRows(d.csv), nodo = c => !/^task$/i.test(c[2] || ''), ids = new Set(filas.slice(1).filter(f => nodo(f.cells)).map(f => f.cells[0]));
+            let cambio = false; const fuera = [];
+            filas.slice(1).forEach(f => { const c = f.cells;
+                if (nodo(c) && al[c[0]]) { if (ids.has(al[c[0]])) { fuera.push(f); cambio = true; return; } c[0] = al[c[0]]; cambio = true; }
+                if (al[c[1]]) { c[1] = al[c[1]]; cambio = true; } });
+            if (cambio) d.csv = [lineas[0], ...filas.slice(1).filter(f => !fuera.includes(f)).map(f => f.cells.map(cellOut).join(SEP))].join('\n');
+            const np = d.nodePlans || {};
+            Object.keys(al).forEach(k => { if (!np[k]) return; const dst = np[al[k]] = np[al[k]] || [], ya = new Set(dst.map(i => i.id));
+                np[k].forEach(i => { if (!ya.has(i.id)) { i.nodeId = al[k]; dst.push(i); } }); delete np[k]; cambio = true; });
+            ['seeded', 'subc'].forEach(x => { const o = d[x]; if (o) Object.keys(al).forEach(k => { if (k in o) { if (!(al[k] in o)) o[al[k]] = o[k]; delete o[k]; cambio = true; } }); });
+            return cambio;
+        }
         // El código de un nodo: mayúsculas, números y guiones (2 a 40), sin coincidir con otro nodo ni con una tarea o actividad.
         // Devuelve '' si vale o el motivo. propio: el código actual del nodo (no cuenta como repetido).
         function codigoNodoError(codigo, propio = '') {
             const c = String(codigo || '');
             if (!/^[A-Z0-9][A-Z0-9-]{1,39}$/.test(c)) return 'El código solo admite mayúsculas, números y guiones (de 2 a 40).';
             if (c === propio) return '';
+            const al = aliasNodos(cur().renombres || []);
+            if (al[c] && al[c] !== propio) return `El código «${c}» era de otro nodo (ahora «${al[c]}»): elige otro para no confundir sus trazas.`;
             const usados = new Set(Object.keys(globalNodes));
             Object.values(globalNodes).forEach(n => (n.tasks || []).forEach(t => t.id && usados.add(t.id)));
             planItems().forEach(i => usados.add(i.id));
@@ -3805,7 +3832,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             if (/^\d{4}-\d{2}-\d{2}$/.test(g('ac-lim'))) item.limite = g('ac-lim'); else delete item.limite;
             const items = old ? all.map(x => x === old ? item : x) : [...all, item];
             if (schedule({ start: cur().planStart || '', items }).cyc) { document.getElementById('act-err').textContent = 'Esas predecesoras crean una dependencia circular.'; return; }
-            if (!old && type === 'task' && globalNodes[nodeId]) { item.id = nuevaTareaDesdeAct(nodeId, item); item.tk = true; }   // la actividad nueva es una tarea del nodo en la PBS
+            if (!old && type === 'task' && globalNodes[nodeId]) { item.id = nuevaTareaDesdeAct(nodeId, item); item.tk = true; item.w = globalNodes[nodeId].tasks.find(t => t.id === item.id).w; }   // el peso lo reparte la PBS: no se pisa el de las demás   // la actividad nueva es una tarea del nodo en la PBS
             if (item.tk) { if (!res.some(r => !isHire(r) && !isSub(r))) item.sinRec = true; else delete item.sinRec; }
             const arr = nodeItems(nodeId);
             if (old) arr[arr.indexOf(old)] = item; else arr.push(item);
@@ -3819,18 +3846,22 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             const n = globalNodes[nodeId], s = toDay(item.start), pr = snapPr(item.pr);
             const t = { text: cleanText(item.name), done: pr === 100, pr, w: 0, o: (item.res || []).find(r => !isHire(r) && !isSub(r)) || '', s: s !== null ? item.start : '', e: s !== null ? fromDay(workEnd(s, +item.dur || 1)) : '' };
             if (conservarId) t.id = item.id;
+            else {   // NODO-T<n> libre entre nodos, tareas y actividades (también las sueltas)
+                const usados = new Set([...Object.keys(globalNodes), ...planItems().map(i => i.id)]); Object.values(globalNodes).forEach(m => m.tasks.forEach(x => x.id && usados.add(x.id)));
+                let k = 1; while (usados.has(n.id + '-T' + k)) k++; t.id = n.id + '-T' + k;
+            }
             n.tasks.push(t);
             if (n.tasks.length === 1) t.w = 1; else setWeight(n.tasks, n.tasks.length - 1, 1 / n.tasks.length);
             ensureTaskIds();
             return t.id;
         }
         // Actividades sueltas: las que no son ni tarea de la PBS ni hito (creadas antes de 2.0.44 desde el Gantt, importadas
-        // de un CSV de planificación o de Project, o la automática NODO-A de un nodo sin tareas). Solo las de nodos que se pueden cambiar.
-        const actividadesSueltas = () => planItems().filter(i => i.type === 'task' && !i.tk && globalNodes[i.nodeId] && (!vxLinked() || vxCanWrite() || vxOwner((prodOf(globalNodes[i.nodeId]) || {}).id)));
+        // de un CSV de planificación o de Project, no la automática NODO-A de un nodo sin tareas, que es el propio nodo). Solo las de nodos que se pueden cambiar.
+        const actividadesSueltas = () => planItems().filter(i => i.type === 'task' && !i.tk && globalNodes[i.nodeId] && !(!globalNodes[i.nodeId].tasks.length && /-A$/.test(i.id)) && (!vxLinked() || vxCanWrite() || vxOwner((prodOf(globalNodes[i.nodeId]) || {}).id)));
         // Pasan a tareas de su nodo conservando su ID (no se rompen dependencias, líneas base, costes ni trazas). Devuelve cuántas.
         function pasarSueltasATareas() {
             const l = actividadesSueltas();
-            l.forEach(i => { nuevaTareaDesdeAct(i.nodeId, i, true); i.tk = true; if (!(i.res || []).some(r => !isHire(r) && !isSub(r))) i.sinRec = true; });
+            l.forEach(i => { const nid = nuevaTareaDesdeAct(i.nodeId, i, true); if (nid !== i.id) { planItems().forEach(x => (x.pred || []).forEach(p => { if (p.id === i.id) p.id = nid; })); i.id = nid; } i.tk = true; if (!(i.res || []).some(r => !isHire(r) && !isSub(r))) i.sinRec = true; });
             if (l.length) commitTaskEdits();
             return l.length;
         }
@@ -4232,7 +4263,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             const n = globalNodes[viejo]; nuevo = String(nuevo || '').trim().toUpperCase();
             if (!n) return 'El nodo ya no está en la PBS.';
             if (nuevo === viejo) return 'Es el mismo código.';
-            const e = codigoNodoError(nuevo); if (e) return e;
+            const e = codigoNodoError(nuevo, viejo); if (e) return e;
             if (typeof vxLinked === 'function' && vxLinked()) {
                 if (!vxCanPublish()) return 'Solo quien puede publicar la PBS cambia el código de un nodo.';
             }
@@ -5045,6 +5076,9 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             nodePlans: { nombre: id => 'actividad ' + id.split('\u0001')[1],
                 aMapa: np => { const m = new Map(); Object.entries(np || {}).forEach(([nid, arr]) => (arr || []).forEach(i => m.set(nid + '\u0001' + i.id, i))); return m; },
                 deMapa: (o, rm, lm) => { const np = {}; vxOrden(o, rm, lm).forEach(x => { const nid = x.split('\u0001')[0]; (np[nid] = np[nid] || []).push(o.get(x)); }); return np; } },
+            renombres: { nombre: id => 'cambio de código ' + id.split('\u0001')[0],   // dos personas que cambian códigos a la vez: se conservan los dos
+                aMapa: a => new Map((a || []).map(x => [x.de + '\u0001' + x.a + '\u0001' + x.fecha, x])),
+                deMapa: (o, rm, lm) => vxOrden(o, rm, lm).map(k => o.get(k)).sort((x, y) => String(x.fecha).localeCompare(String(y.fecha))) },
             lineasBase: { nombre: id => 'línea base ' + id,
                 aMapa: a => new Map((a || []).map(x => [x.id, x])),
                 deMapa: (o, rm, lm) => vxOrden(o, rm, lm).map(k => o.get(k)) },
@@ -5092,6 +5126,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                 if (nuevos > 0) toast(nuevos + ' cambio(s) tuyos coincidían con otros ya publicados: se ha mantenido la versión publicada (ver Conflictos).');
                 if (r && r.revision) VX.rev = r.revision;
                 VX.err = ''; VX.estado = 'ok'; VX.ultimo = new Date();
+                if (VX.renPend) setTimeout(vxTerminarRenombres, 0);   // un cambio de código que esperaba a publicarse
             } catch (e) { VX.err = (e && e.message) || String(e); VX.estado = 'error'; }
             finally { VX.busy = false; vxPaint(); }
         }
@@ -5335,7 +5370,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             const prods = nodos.filter(n => n.tipo === 'Producto');
             const r = { formato: 'vertice-pbs-resumen', nodos, productos: prods.length, enRiesgo: nodos.filter(n => /risk|riesgo/i.test(n.estado)).length,
                 avance: prods.length ? Math.round(prods.reduce((s, n) => s + n.avance, 0) / prods.length) : null, actividades: ra.actividades,
-                calendario: ra.calendario || { noLaborables: [], laborables: [] }, lineasBase: ra.lineasBase || [], subcontratos: ra.subcontratos || [], hitos: ra.hitos || [], renombres: (cur().renombres || []).map(({ de, a }) => ({ de, a })) };
+                calendario: ra.calendario || { noLaborables: [], laborables: [] }, lineasBase: ra.lineasBase || [], subcontratos: ra.subcontratos || [], hitos: ra.hitos || [], renombres: Object.entries(aliasNodos(cur().renombres || [])).map(([de, a]) => ({ de, a })) };
             const t = JSON.stringify(r); if (t === vxResUlt) return;
             try { const { publicarResumen } = await import('../../motor/almacen/resumen.js'); await publicarResumen(VX.io, vxDir() + '/resumen.json', r); vxResUlt = t; } catch (e) { console.warn('Resumen de Planificación:', e); }
         }
@@ -5346,10 +5381,12 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             if (!VX.io || !VX.P || !vxLinked() || !vxCanPublish()) return 0;
             if (vxRenOcupado) return vxRenOcupado;
             vxRenOcupado = (async () => {
-                const ren = (cur().renombres || []).slice(); if (!ren.length) return 0;
+                const ren = Object.entries(aliasNodos(cur().renombres || [])); if (!ren.length) return 0;
                 if (vxPending(cur())) await vxPublish();
+                if (vxPending(cur()) || VX.estado === 'error') { VX.renPend = true; return 0; }   // sin publicar el código nuevo, las trazas aún no se mueven
+                VX.renPend = false;
                 const ENL = await import('../../motor/enlaces.js'), autor = { por: (vxMe() && vxMe().nombre) || VX.ident.cuenta, cuenta: VX.ident.cuenta, perfil: VX_MOD };
-                let n = 0; for (const r of ren) n += await ENL.renombrarRef(VX.io, VX.P, 'plan:' + r.de, 'plan:' + r.a, autor);
+                let n = 0; for (const [de, a] of ren) n += await ENL.renombrarRef(VX.io, VX.P, 'plan:' + de, 'plan:' + a, autor);
                 if (n) { try { (await import('../../motor/interfaz/trazas.js')).olvidarCache(); } catch (e) { } }
                 return n;
             })();

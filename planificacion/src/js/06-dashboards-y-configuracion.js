@@ -27,6 +27,7 @@
             DB.current = id;
             const d = cur();
             team = d.team;
+            repararRenombres(d);
             planMode = hireMode = subMode = repMode = false; ganttOf = null; currentRoot = null; selectedId = null; collapsed.clear();
             document.getElementById('csv-input').value = d.csv || '';
             setTitle();
@@ -233,12 +234,38 @@
             while (globalNodes[id]) id = base + '-' + k++;
             return id;
         }
+        // Cambios de código (cur().renombres, en orden) → { códigoViejo: códigoActual }, siguiendo las cadenas (A → B → C). Un
+        // código que vuelve a estar en uso (ida y vuelta C1 → X → C1) deja de ser viejo.
+        function aliasNodos(lista) {
+            const al = {}; (lista || []).forEach(r => { if (r && r.de && r.a) { al[r.de] = r.a; delete al[r.a]; } });
+            const fin = c => { const visto = new Set(); while (al[c] && !visto.has(c)) { visto.add(c); c = al[c]; } return c; };
+            const out = {}; Object.keys(al).forEach(k => { const f = fin(k); if (f !== k) out[k] = f; });
+            return out;
+        }
+        // Lo publicado por otros con un código viejo (cambios hechos antes de recibir el cambio de código): la fila del nodo
+        // con el código viejo, si ya existe la del nuevo, sobra; sus tareas, hijos y actividades pasan al nodo con el código nuevo.
+        function repararRenombres(d) {
+            const al = aliasNodos(d.renombres || []); if (!Object.keys(al).length || !d.csv) return false;
+            const lineas = String(d.csv).split('\n'), filas = csvRows(d.csv), nodo = c => !/^task$/i.test(c[2] || ''), ids = new Set(filas.slice(1).filter(f => nodo(f.cells)).map(f => f.cells[0]));
+            let cambio = false; const fuera = [];
+            filas.slice(1).forEach(f => { const c = f.cells;
+                if (nodo(c) && al[c[0]]) { if (ids.has(al[c[0]])) { fuera.push(f); cambio = true; return; } c[0] = al[c[0]]; cambio = true; }
+                if (al[c[1]]) { c[1] = al[c[1]]; cambio = true; } });
+            if (cambio) d.csv = [lineas[0], ...filas.slice(1).filter(f => !fuera.includes(f)).map(f => f.cells.map(cellOut).join(SEP))].join('\n');
+            const np = d.nodePlans || {};
+            Object.keys(al).forEach(k => { if (!np[k]) return; const dst = np[al[k]] = np[al[k]] || [], ya = new Set(dst.map(i => i.id));
+                np[k].forEach(i => { if (!ya.has(i.id)) { i.nodeId = al[k]; dst.push(i); } }); delete np[k]; cambio = true; });
+            ['seeded', 'subc'].forEach(x => { const o = d[x]; if (o) Object.keys(al).forEach(k => { if (k in o) { if (!(al[k] in o)) o[al[k]] = o[k]; delete o[k]; cambio = true; } }); });
+            return cambio;
+        }
         // El código de un nodo: mayúsculas, números y guiones (2 a 40), sin coincidir con otro nodo ni con una tarea o actividad.
         // Devuelve '' si vale o el motivo. propio: el código actual del nodo (no cuenta como repetido).
         function codigoNodoError(codigo, propio = '') {
             const c = String(codigo || '');
             if (!/^[A-Z0-9][A-Z0-9-]{1,39}$/.test(c)) return 'El código solo admite mayúsculas, números y guiones (de 2 a 40).';
             if (c === propio) return '';
+            const al = aliasNodos(cur().renombres || []);
+            if (al[c] && al[c] !== propio) return `El código «${c}» era de otro nodo (ahora «${al[c]}»): elige otro para no confundir sus trazas.`;
             const usados = new Set(Object.keys(globalNodes));
             Object.values(globalNodes).forEach(n => (n.tasks || []).forEach(t => t.id && usados.add(t.id)));
             planItems().forEach(i => usados.add(i.id));

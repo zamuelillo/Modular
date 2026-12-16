@@ -8,7 +8,7 @@
             const n = globalNodes[viejo]; nuevo = String(nuevo || '').trim().toUpperCase();
             if (!n) return 'El nodo ya no está en la PBS.';
             if (nuevo === viejo) return 'Es el mismo código.';
-            const e = codigoNodoError(nuevo); if (e) return e;
+            const e = codigoNodoError(nuevo, viejo); if (e) return e;
             if (typeof vxLinked === 'function' && vxLinked()) {
                 if (!vxCanPublish()) return 'Solo quien puede publicar la PBS cambia el código de un nodo.';
             }
