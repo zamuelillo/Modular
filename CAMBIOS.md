@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Planificación: fechas por predecesoras en la PBS | Las fechas que dan las predecesoras (las del Gantt) pasan a las tareas, los nodos y los hitos de la PBS; si la predecesora deja de empujar, vuelven a su fecha |
+
 ## 2.0.47 · 16 de diciembre de 2026
 
 | Tema | Cambio |
