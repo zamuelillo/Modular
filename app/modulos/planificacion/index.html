@@ -1954,7 +1954,9 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                     if (obj && obj !== trs[0]) cotas[obj.id] = Math.max(cotas[obj.id] ?? -Infinity, v);
                     else bound = bound === null ? v : Math.max(bound, v);
                 });
-                const es = ci === null ? (bound !== null ? bound : b0) : (bound !== null ? Math.max(ci, bound) : ci);
+                // Como MS Project: una actividad con predecesoras empieza en cuanto ellas lo permiten (su fecha propia no cuenta; un
+                // hueco querido es desfase). Un hito conserva su fecha («no antes de») para avisar si le empujan más allá.
+                const es = bound !== null && i.type !== 'ms' ? bound : ci === null ? (bound !== null ? bound : b0) : (bound !== null ? Math.max(ci, bound) : ci);
                 let ef = es + dur(i), tramos = null;
                 if (trs) {   // cada tramo empieza tras el anterior más su hueco, o más tarde si un enlace lo pide
                     let fin = null;
@@ -2042,7 +2044,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             Object.assign(it, { nodeId: n.id, type: 'task', tk: true, name: cleanText(t.text), pr: t.pr || 0, w: t.w });
             // fp: fechas que escribió en la tarea el cálculo por predecesoras. Si la tarea sigue con ellas, la actividad conserva su
             // fecha propia («no antes de»), para volver a ella si la predecesora deja de empujar; si se cambiaron en la PBS, mandan esas.
-            const propia = it.fp && it.fp.s === t.s && it.fp.e === t.e && it.start ? it.start : null; if (!propia) delete it.fp;
+            const propia = it.fp && it.fp.s === t.s && it.fp.e === t.e && it.start ? it.start : null;   // si no, fp se queda: con predecesoras, el cambio pasa a desfase
             const s = toDay(propia || t.s), e = propia ? null : toDay(t.e);
             if (propia) { /* fecha y duración de la actividad, tal cual */ }
             else if (s !== null) { it.start = t.s; it.dur = e !== null && e >= s ? Math.max(1, countWork(s, e)) : Math.max(1, +it.dur || 1); }
@@ -2077,6 +2079,8 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
         function syncTaskPlan(update, preds) {
             const d = cur(); if (!d) return;
             const seeded = d.seeded = d.seeded || {}, nodes = treeRoots.flatMap(allNodes), byTk = new Map();
+            // Hasta la 2.0.48 la fecha propia era «no antes de»: la fecha calculada (fp) no se toma como un cambio hecho a mano
+            if (!d.asap) { Object.values(nodePlans()).flat().forEach(i => { if (i && i.type !== 'ms' && (i.pred || []).length) delete i.fp; }); d.asap = 1; }
             ensureTaskIds();
             const tasks = new Map(); nodes.forEach(n => n.tasks.forEach(t => tasks.set(t.id, n)));
             // datos anteriores: actividades NODO-T<n> de una tarea pasan a ser su actividad (mismo ID); las de tareas que ya no existen se quitan
@@ -2111,6 +2115,13 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
         function fechasPorPredecesoras() {
             const items = planItems(), conPred = i => (i.pred || []).length > 0;
             if (!items.some(i => conPred(i) || i.fp)) return;
+            // Una actividad con predecesoras movida a mano (su fecha ya no es la calculada): el hueco pasa a desfase de sus predecesoras
+            items.forEach(i => {
+                if (i.type === 'ms' || !conPred(i) || !i.fp || !i.start || i.start === i.fp.s) return;
+                const a = toDay(i.fp.s), b = toDay(i.start); if (a === null || b === null) return;
+                const dw = b > a ? countWork(a + 1, b) : -countWork(b + 1, a);
+                if (dw) i.pred.forEach(p => { p.lag = (+p.lag || 0) + dw; });
+            });
             const sch = schedule(gplan()); let cambio = false;
             items.forEach(i => {
                 const r = sch.res[i.id]; if (!r || !(conPred(i) || i.fp)) return;
@@ -2118,7 +2129,9 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                     const x = taskOf(i); if (!x) return;
                     const s = fromDay(r.s), e = fromDay(r.e - 1);
                     if (x.t.s !== s || x.t.e !== e) { x.t.s = s; x.t.e = e; cambio = true; }
-                    if (conPred(i)) i.fp = { s, e }; else delete i.fp;
+                    if (conPred(i)) { i.fp = { s, e }; i.start = s; } else delete i.fp;
+                } else if (i.type !== 'ms') {
+                    if (conPred(i)) { i.start = fromDay(r.s); i.fp = { s: i.start, e: fromDay(r.e - 1) }; } else delete i.fp;
                 } else if (i.mk) {
                     const x = msOf(i); if (!x) return;
                     const d = conPred(i) ? fromDay(r.s) : (fechaOk(i.start) ? i.start : x.m.date);
@@ -2263,7 +2276,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             if (d.mode === 'move') it.start = fromDay(ns);
             else if (d.mode === 'r') { it.dur = Math.max(1, countWork(d.s, ne - 1)); if (!it.start) it.start = fromDay(d.s); }
             else { it.start = fromDay(ns); it.dur = Math.max(1, countWork(ns, d.e - 1)); }
-            if (it.tk && itemToTask(it)) commitTaskEdits(); else dbSave();
+            if (it.tk && itemToTask(it)) commitTaskEdits(); else { fechasPorPredecesoras(); dbSave(); }
             refreshPlanView();
         }
         document.addEventListener('pointerup', endDrag);
@@ -2301,7 +2314,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             planItems().forEach(x => (x.pred || []).forEach(q => { if (q.id === id && q.de) { q.de = cambia(q.de); if (!q.de) delete q.de; } }));
             (it.pred || []).forEach(q => { if (q.a) { q.a = cambia(q.a); if (!q.a) delete q.a; } });
             aplicarTramos(it, nuevos);
-            if (it.tk && itemToTask(it)) commitTaskEdits(); else dbSave();
+            if (it.tk && itemToTask(it)) commitTaskEdits(); else { fechasPorPredecesoras(); dbSave(); }
             refreshPlanView();
             if (Object.keys(fus).length) toast(uno ? `«${it.name}»: los tramos se han unido; la tarea vuelve a ser continua.` : `«${it.name}»: tramos fusionados en «${nuevos.find(x => Object.values(fus).includes(x.id)).nombre}».`);
             return true;
@@ -2363,7 +2376,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             const nuevo = Object.assign({}, it, { pred: old ? it.pred.map(x => x === old ? p : x) : [...(it.pred || []), p] });
             if (schedule({ start: cur().planStart || '', items: all.map(x => x === it ? nuevo : x) }).cyc) { toast('No se crea: crearía una dependencia circular.'); return { ok: false, error: 'circular' }; }
             it.pred = nuevo.pred;
-            if (it.tk && itemToTask(it)) commitTaskEdits(); else dbSave();
+            if (it.tk && itemToTask(it)) commitTaskEdits(); else { fechasPorPredecesoras(); dbSave(); }
             refreshPlanView();
             const nt = (x, id) => id ? ` (${(tramosDe(x).find(t => t.id === id) || {}).nombre})` : '';
             toast(`Dependencia ${tipo}: «${q.name}»${nt(q, de)} → «${it.name}»${nt(it, a)}`);
@@ -2413,6 +2426,14 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
         // hábiles; si se lleva antes del fin de la actividad, se desancla (con aviso). «Desanclar» en la ficha del hito.
         // Ancla de un hito: una sola predecesora, a la tarea entera, al fin (FI) o al inicio (II), con desfase de cualquier signo
         const ancla = i => { const p = i && i.type === 'ms' && (i.pred || []).length === 1 ? i.pred[0] : null; return p && !p.de && ['FI', 'II'].includes(tipoDep(p)) ? p : null; };
+        // Predecesoras en pequeño: «← Fabricación +10, Diseño II» (el tipo si no es FI y el desfase en días hábiles si lo hay)
+        function predsTxt(i, by) {
+            const ps = (i && i.pred) || []; if (!ps.length) return '';
+            if (!by) { by = {}; planItems().forEach(x => { by[x.id] = x; }); }
+            return '← ' + ps.map(p => { const q = by[p.id], t = tipoDep(p), l = +p.lag || 0;
+                return (q ? cleanText(q.name) || q.id : p.id) + (t !== 'FI' ? ' ' + t : '') + (l ? (l > 0 ? ' +' : ' −') + Math.abs(l) : ''); }).join(', ');
+        }
+        const predsTitulo = (i, by) => { const t = predsTxt(i, by); return t ? 'Predecesoras: ' + (i.pred || []).map(p => p.id).join(', ') + ' (FI fin-inicio, II inicio-inicio, FF fin-fin, IF inicio-fin; desfase en días hábiles)' : ''; };
         const extremoAncla = a => tipoDep(a) === 'II' ? 'inicio' : 'fin';
         const anclaTxt = i => { const a = ancla(i), q = a && planItems().find(x => x.id === a.id); return q ? `${extremoAncla(a)} de «${q.name}»${+a.lag ? ` ${a.lag > 0 ? '+' : '−'} ${Math.abs(a.lag)} d háb.` : ''}` : ''; };
         const idxDia = (days, d) => { let lo = 0, hi = days.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (days[m] >= d) hi = m; else lo = m + 1; } return lo; };
@@ -2846,6 +2867,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             };
             (scope ? [scope] : treeRoots).forEach(n => walk(n, 0, true));
             const sItems = allI.filter(conFecha);   // un hito sin fecha ni predecesoras no se dibuja
+            const byId = {}; planItems().forEach(x => { byId[x.id] = x; });   // para nombrar las predecesoras (pueden ser de otro nodo)
             const LB = lineaBaseActiva();   // con línea base activa: mitad superior la barra actual, inferior la línea base
             const sp = {}, hitosDe = n => (nodePlans()[n.id] || []).filter(i => i.type === 'ms' && conFecha(i));
             const span = n => {
@@ -2995,7 +3017,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                     ? `<div ${E ? `data-msdrag="plan" data-id="${esc(i.id)}" data-d="${r.s}" ` : ''}class="absolute ${LB ? 'top-1 w-2.5 h-2.5' : 'top-2.5 w-3 h-3'} rotate-45 ${r.late ? 'bg-red-500' : r.crit ? 'bg-amber-400' : 'bg-cyan-400'} border ${ancla(i) ? 'border-white ring-1 ring-cyan-300' : 'border-slate-900'} ${E ? 'cursor-grab' : ''}" style="left:calc(${pos(r.s)}% - 6px);touch-action:none" title="${esc(i.name)} · ${esc(fromDay(r.s))}${ancla(i) ? ` · anclado a ${esc(anclaTxt(i))}` : ''}"></div>`
                     : `<div class="absolute top-2 ${LB ? 'h-2' : 'h-4'} ${r.tramos ? '' : `rounded border ${r.crit ? 'bg-red-500/30 border-red-400' : 'bg-cyan-500/30 border-slate-600'} overflow-hidden`} cursor-grab" data-drag="move" data-id="${esc(i.id)}" data-s="${r.s}" data-e="${r.e}" style="left:${pos(r.s)}%;width:${Math.max(pos(r.e) - pos(r.s), 0.6)}%;touch-action:none" title="${esc(i.name)} · ${esc(fromDay(r.s))} → ${esc(fromDay(r.e - 1))} · ${r.ef - r.es} d háb. · peso ${i.w ?? 1} · holgura ${r.slack} d · arrastra para mover${r.tramos ? ' (por la raya entre tramos; un tramo se arrastra solo)' : ''}; ${r.tramos ? 'tira de los bordes de cada tramo para alargarlo o acortarlo' : 'tira de los bordes para alargar o acortar'}">${r.tramos ? bloquesTramos(i, r) : `<div class="h-full ${r.crit ? 'bg-red-500' : 'bg-cyan-500'} pointer-events-none" style="width:${i.pr || 0}%"></div>`}${r.tramos ? '' : '<div data-drag="l" class="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div><div data-drag="r" class="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div>'}</div>${r.tramos || LB ? '' : pctLbl(pos(r.s), Math.max(pos(r.e) - pos(r.s), 0.6), i.pr || 0)}`;
                 return `<div ${E ? `onclick="if(!window.__pdrag)openAct('${esc(i.id)}')"` : ''} class="group relative flex items-center border-b border-slate-800/60 h-8 ${E ? 'cursor-pointer hover:bg-slate-800/40' : ''}" data-fila="a:${esc(i.id)}">
-                    <div class="shrink-0 self-stretch flex items-center whitespace-nowrap text-xs ${ms ? 'text-cyan-300' : 'text-slate-300'} sticky left-0 z-30 overflow-hidden bg-slate-900" title="${esc(i.name)}" style="margin-bottom:-1px;padding-bottom:1px;width:var(--lw);padding-left:${x.d * 10 + 12}px">${E ? `<span data-actdrag="${esc(i.id)}" tabindex="0" class="cursor-grab select-none text-slate-500 hover:text-cyan-300 mr-1 outline-none focus:text-cyan-300" title="Arrastra arriba o abajo para reordenar, o sobre otro nodo para llevarla allí${ms ? '' : ' · Tab / Mayús+Tab: sangrar / quitar sangría'}">⠿</span>` : ''}${ms ? '◆ ' : ''}<span onclick="event.stopPropagation();goNode('${esc(i.nodeId)}')" class="cursor-pointer hover:underline" title="Ir al nodo: ${esc((globalNodes[i.nodeId] || {}).name || '')}">${esc(i.name)}</span>${LB ? celdaDesvio(i) : ''}${E && !ms ? botonesSangria('a:' + i.id) : ''}</div>
+                    <div class="shrink-0 self-stretch flex items-center whitespace-nowrap text-xs ${ms ? 'text-cyan-300' : 'text-slate-300'} sticky left-0 z-30 overflow-hidden bg-slate-900" title="${esc(i.name)}" style="margin-bottom:-1px;padding-bottom:1px;width:var(--lw);padding-left:${x.d * 10 + 12}px">${E ? `<span data-actdrag="${esc(i.id)}" tabindex="0" class="cursor-grab select-none text-slate-500 hover:text-cyan-300 mr-1 outline-none focus:text-cyan-300" title="Arrastra arriba o abajo para reordenar, o sobre otro nodo para llevarla allí${ms ? '' : ' · Tab / Mayús+Tab: sangrar / quitar sangría'}">⠿</span>` : ''}${ms ? '◆ ' : ''}<span class="inline-flex flex-col min-w-0 leading-tight"><span onclick="event.stopPropagation();goNode('${esc(i.nodeId)}')" class="cursor-pointer hover:underline truncate" title="Ir al nodo: ${esc((globalNodes[i.nodeId] || {}).name || '')}">${esc(i.name)}</span>${(i.pred || []).length ? `<span class="text-[9px] text-slate-500 truncate" title="${esc(predsTitulo(i, byId))}">${esc(predsTxt(i, byId))}</span>` : ''}</span>${LB ? celdaDesvio(i) : ''}${E && !ms ? botonesSangria('a:' + i.id) : ''}</div>
                     <div class="relative flex-1 h-full" data-t0="${t0}" data-tn="${t1 - t0}">${LB ? barraLb(i) : ''}${bar}${E && !ms ? asas(i, r) : ''}${marcaLimite(i, r)}${label}</div></div>`;
             }).join('');
             const names = new Set(sItems.flatMap(i => i.res || [])), nOver = [...names].reduce((s, n) => s + (ri[n] ? ri[n].over : 0), 0);
@@ -3871,7 +3893,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             const arr = nodeItems(nodeId);
             if (old) arr[arr.indexOf(old)] = item; else arr.push(item);
             if (type === 'ms' && !old && globalNodes[nodeId]) globalNodes[nodeId].milestones.push({ id, title: name, date: '' });   // el hito nuevo es un hito del nodo
-            if (item.tk && itemToTask(item)) commitTaskEdits(); else if (type === 'ms' && itemToMs(item)) commitTaskEdits(); else dbSave();
+            if (item.tk && itemToTask(item)) commitTaskEdits(); else if (type === 'ms' && itemToMs(item)) commitTaskEdits(); else { fechasPorPredecesoras(); dbSave(); }
             closeAct(); refreshPlanView();
         }
         // Crea en la PBS del nodo la tarea de una actividad (nombre, fechas, avance, responsable y peso) y devuelve su ID:
@@ -4497,6 +4519,8 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             const STEPS = [0, 25, 50, 75, 100];
             const cols = E ? '4.5rem minmax(0,1fr) 2.5rem 7.5rem 7.5rem 1rem' : '3.5rem minmax(0,1fr) 2.5rem 6.5rem 6.5rem';
             const lab2 = 'text-[10px] text-slate-500 flex items-center gap-1';
+            const porId = {}; planItems().forEach(x => { porId[x.id] = x; });
+            const predsDe = t => { const it = porId[t.id], tx = it ? predsTxt(it, porId) : ''; return tx ? `<span class="text-[10px] text-slate-500" title="${esc(predsTitulo(it, porId))}">${esc(tx)}</span>` : ''; };
             const tasksHTML = n.tasks.length ? n.tasks.map((t, i) => E ? `
                 <div class="hover:bg-slate-800 p-2 rounded transition-colors">
                     <div class="grid items-center gap-2" style="grid-template-columns:${cols}">
@@ -4508,7 +4532,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                         <button onclick="delTask('${id}',${i})" class="text-slate-600 hover:text-red-400 text-xs" title="Eliminar">✕</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1" style="padding-left:5rem">
-                        <label class="${lab2}" title="${t.pr === 100 ? 'Track record: quién realizó la tarea' : 'Responsable'}">${t.pr === 100 ? '✔ Realizada por' : '👤'}${ownerSelect(t.o, `setTask('${id}',${i},'o',this.value)`, inp + ' w-32')}</label>${fichaBtn(t.id)}
+                        <label class="${lab2}" title="${t.pr === 100 ? 'Track record: quién realizó la tarea' : 'Responsable'}">${t.pr === 100 ? '✔ Realizada por' : '👤'}${ownerSelect(t.o, `setTask('${id}',${i},'o',this.value)`, inp + ' w-32')}</label>${fichaBtn(t.id)}${predsDe(t)}
                     </div>
                 </div>` : `
                 <div class="p-2 rounded hover:bg-slate-800/60">
@@ -4518,7 +4542,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                         <span class="text-right text-xs font-mono text-slate-400" title="Peso en el avance del nodo">${Math.round(t.w * 100)}%</span>
                         <span class="text-xs font-mono text-slate-400">${esc(t.s || '—')}</span><span class="text-xs font-mono text-slate-400">${esc(t.e || '—')}</span>
                     </div>
-                    <div class="flex flex-wrap items-center gap-3 text-[10px] text-slate-500 mt-0.5" style="padding-left:3.5rem">${t.o ? `<span class="${t.pr === 100 ? 'text-green-400/80' : ''}">${t.pr === 100 ? '✔ Realizada por ' : '👤 '}${esc(t.o)}</span>` : ''}${fichaBtn(t.id)}</div>
+                    <div class="flex flex-wrap items-center gap-3 text-[10px] text-slate-500 mt-0.5" style="padding-left:3.5rem">${t.o ? `<span class="${t.pr === 100 ? 'text-green-400/80' : ''}">${t.pr === 100 ? '✔ Realizada por ' : '👤 '}${esc(t.o)}</span>` : ''}${fichaBtn(t.id)}${predsDe(t)}</div>
                 </div>`).join('') : '<div class="text-slate-500 text-xs italic p-2">Sin tareas asociadas.</div>';
 
             // Hitos del nodo: con fecha fija o anclados a una tarea (⚓; su fecha la calcula la planificación). Cada uno tiene su ficha.

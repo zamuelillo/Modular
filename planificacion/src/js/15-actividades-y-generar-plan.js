@@ -158,7 +158,7 @@
             const arr = nodeItems(nodeId);
             if (old) arr[arr.indexOf(old)] = item; else arr.push(item);
             if (type === 'ms' && !old && globalNodes[nodeId]) globalNodes[nodeId].milestones.push({ id, title: name, date: '' });   // el hito nuevo es un hito del nodo
-            if (item.tk && itemToTask(item)) commitTaskEdits(); else if (type === 'ms' && itemToMs(item)) commitTaskEdits(); else dbSave();
+            if (item.tk && itemToTask(item)) commitTaskEdits(); else if (type === 'ms' && itemToMs(item)) commitTaskEdits(); else { fechasPorPredecesoras(); dbSave(); }
             closeAct(); refreshPlanView();
         }
         // Crea en la PBS del nodo la tarea de una actividad (nombre, fechas, avance, responsable y peso) y devuelve su ID:

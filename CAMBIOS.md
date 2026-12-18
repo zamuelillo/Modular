@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Planificación: fechas automáticas como MS Project | Una actividad con predecesoras empieza en cuanto lo permiten: se adelanta y se retrasa sola. Moverla a mano guarda el hueco como desfase. Al abrir, las tareas que tenían hueco con su predecesora se pegan a ella |
+| Planificación: predecesoras a la vista | En pequeño bajo cada actividad de la lista del Gantt y bajo cada tarea de la ficha del nodo |
+
 ## 2.0.48 · 17 de diciembre de 2026
 
 | Tema | Cambio |

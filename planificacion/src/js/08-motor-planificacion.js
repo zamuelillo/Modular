@@ -85,7 +85,9 @@
                     if (obj && obj !== trs[0]) cotas[obj.id] = Math.max(cotas[obj.id] ?? -Infinity, v);
                     else bound = bound === null ? v : Math.max(bound, v);
                 });
-                const es = ci === null ? (bound !== null ? bound : b0) : (bound !== null ? Math.max(ci, bound) : ci);
+                // Como MS Project: una actividad con predecesoras empieza en cuanto ellas lo permiten (su fecha propia no cuenta; un
+                // hueco querido es desfase). Un hito conserva su fecha («no antes de») para avisar si le empujan más allá.
+                const es = bound !== null && i.type !== 'ms' ? bound : ci === null ? (bound !== null ? bound : b0) : (bound !== null ? Math.max(ci, bound) : ci);
                 let ef = es + dur(i), tramos = null;
                 if (trs) {   // cada tramo empieza tras el anterior más su hueco, o más tarde si un enlace lo pide
                     let fin = null;
@@ -173,7 +175,7 @@
             Object.assign(it, { nodeId: n.id, type: 'task', tk: true, name: cleanText(t.text), pr: t.pr || 0, w: t.w });
             // fp: fechas que escribió en la tarea el cálculo por predecesoras. Si la tarea sigue con ellas, la actividad conserva su
             // fecha propia («no antes de»), para volver a ella si la predecesora deja de empujar; si se cambiaron en la PBS, mandan esas.
-            const propia = it.fp && it.fp.s === t.s && it.fp.e === t.e && it.start ? it.start : null; if (!propia) delete it.fp;
+            const propia = it.fp && it.fp.s === t.s && it.fp.e === t.e && it.start ? it.start : null;   // si no, fp se queda: con predecesoras, el cambio pasa a desfase
             const s = toDay(propia || t.s), e = propia ? null : toDay(t.e);
             if (propia) { /* fecha y duración de la actividad, tal cual */ }
             else if (s !== null) { it.start = t.s; it.dur = e !== null && e >= s ? Math.max(1, countWork(s, e)) : Math.max(1, +it.dur || 1); }
@@ -208,6 +210,8 @@
         function syncTaskPlan(update, preds) {
             const d = cur(); if (!d) return;
             const seeded = d.seeded = d.seeded || {}, nodes = treeRoots.flatMap(allNodes), byTk = new Map();
+            // Hasta la 2.0.48 la fecha propia era «no antes de»: la fecha calculada (fp) no se toma como un cambio hecho a mano
+            if (!d.asap) { Object.values(nodePlans()).flat().forEach(i => { if (i && i.type !== 'ms' && (i.pred || []).length) delete i.fp; }); d.asap = 1; }
             ensureTaskIds();
             const tasks = new Map(); nodes.forEach(n => n.tasks.forEach(t => tasks.set(t.id, n)));
             // datos anteriores: actividades NODO-T<n> de una tarea pasan a ser su actividad (mismo ID); las de tareas que ya no existen se quitan
@@ -242,6 +246,13 @@
         function fechasPorPredecesoras() {
             const items = planItems(), conPred = i => (i.pred || []).length > 0;
             if (!items.some(i => conPred(i) || i.fp)) return;
+            // Una actividad con predecesoras movida a mano (su fecha ya no es la calculada): el hueco pasa a desfase de sus predecesoras
+            items.forEach(i => {
+                if (i.type === 'ms' || !conPred(i) || !i.fp || !i.start || i.start === i.fp.s) return;
+                const a = toDay(i.fp.s), b = toDay(i.start); if (a === null || b === null) return;
+                const dw = b > a ? countWork(a + 1, b) : -countWork(b + 1, a);
+                if (dw) i.pred.forEach(p => { p.lag = (+p.lag || 0) + dw; });
+            });
             const sch = schedule(gplan()); let cambio = false;
             items.forEach(i => {
                 const r = sch.res[i.id]; if (!r || !(conPred(i) || i.fp)) return;
@@ -249,7 +260,9 @@
                     const x = taskOf(i); if (!x) return;
                     const s = fromDay(r.s), e = fromDay(r.e - 1);
                     if (x.t.s !== s || x.t.e !== e) { x.t.s = s; x.t.e = e; cambio = true; }
-                    if (conPred(i)) i.fp = { s, e }; else delete i.fp;
+                    if (conPred(i)) { i.fp = { s, e }; i.start = s; } else delete i.fp;
+                } else if (i.type !== 'ms') {
+                    if (conPred(i)) { i.start = fromDay(r.s); i.fp = { s: i.start, e: fromDay(r.e - 1) }; } else delete i.fp;
                 } else if (i.mk) {
                     const x = msOf(i); if (!x) return;
                     const d = conPred(i) ? fromDay(r.s) : (fechaOk(i.start) ? i.start : x.m.date);
@@ -394,7 +407,7 @@
             if (d.mode === 'move') it.start = fromDay(ns);
             else if (d.mode === 'r') { it.dur = Math.max(1, countWork(d.s, ne - 1)); if (!it.start) it.start = fromDay(d.s); }
             else { it.start = fromDay(ns); it.dur = Math.max(1, countWork(ns, d.e - 1)); }
-            if (it.tk && itemToTask(it)) commitTaskEdits(); else dbSave();
+            if (it.tk && itemToTask(it)) commitTaskEdits(); else { fechasPorPredecesoras(); dbSave(); }
             refreshPlanView();
         }
         document.addEventListener('pointerup', endDrag);
@@ -432,7 +445,7 @@
             planItems().forEach(x => (x.pred || []).forEach(q => { if (q.id === id && q.de) { q.de = cambia(q.de); if (!q.de) delete q.de; } }));
             (it.pred || []).forEach(q => { if (q.a) { q.a = cambia(q.a); if (!q.a) delete q.a; } });
             aplicarTramos(it, nuevos);
-            if (it.tk && itemToTask(it)) commitTaskEdits(); else dbSave();
+            if (it.tk && itemToTask(it)) commitTaskEdits(); else { fechasPorPredecesoras(); dbSave(); }
             refreshPlanView();
             if (Object.keys(fus).length) toast(uno ? `«${it.name}»: los tramos se han unido; la tarea vuelve a ser continua.` : `«${it.name}»: tramos fusionados en «${nuevos.find(x => Object.values(fus).includes(x.id)).nombre}».`);
             return true;
@@ -494,7 +507,7 @@
             const nuevo = Object.assign({}, it, { pred: old ? it.pred.map(x => x === old ? p : x) : [...(it.pred || []), p] });
             if (schedule({ start: cur().planStart || '', items: all.map(x => x === it ? nuevo : x) }).cyc) { toast('No se crea: crearía una dependencia circular.'); return { ok: false, error: 'circular' }; }
             it.pred = nuevo.pred;
-            if (it.tk && itemToTask(it)) commitTaskEdits(); else dbSave();
+            if (it.tk && itemToTask(it)) commitTaskEdits(); else { fechasPorPredecesoras(); dbSave(); }
             refreshPlanView();
             const nt = (x, id) => id ? ` (${(tramosDe(x).find(t => t.id === id) || {}).nombre})` : '';
             toast(`Dependencia ${tipo}: «${q.name}»${nt(q, de)} → «${it.name}»${nt(it, a)}`);
@@ -544,6 +557,14 @@
         // hábiles; si se lleva antes del fin de la actividad, se desancla (con aviso). «Desanclar» en la ficha del hito.
         // Ancla de un hito: una sola predecesora, a la tarea entera, al fin (FI) o al inicio (II), con desfase de cualquier signo
         const ancla = i => { const p = i && i.type === 'ms' && (i.pred || []).length === 1 ? i.pred[0] : null; return p && !p.de && ['FI', 'II'].includes(tipoDep(p)) ? p : null; };
+        // Predecesoras en pequeño: «← Fabricación +10, Diseño II» (el tipo si no es FI y el desfase en días hábiles si lo hay)
+        function predsTxt(i, by) {
+            const ps = (i && i.pred) || []; if (!ps.length) return '';
+            if (!by) { by = {}; planItems().forEach(x => { by[x.id] = x; }); }
+            return '← ' + ps.map(p => { const q = by[p.id], t = tipoDep(p), l = +p.lag || 0;
+                return (q ? cleanText(q.name) || q.id : p.id) + (t !== 'FI' ? ' ' + t : '') + (l ? (l > 0 ? ' +' : ' −') + Math.abs(l) : ''); }).join(', ');
+        }
+        const predsTitulo = (i, by) => { const t = predsTxt(i, by); return t ? 'Predecesoras: ' + (i.pred || []).map(p => p.id).join(', ') + ' (FI fin-inicio, II inicio-inicio, FF fin-fin, IF inicio-fin; desfase en días hábiles)' : ''; };
         const extremoAncla = a => tipoDep(a) === 'II' ? 'inicio' : 'fin';
         const anclaTxt = i => { const a = ancla(i), q = a && planItems().find(x => x.id === a.id); return q ? `${extremoAncla(a)} de «${q.name}»${+a.lag ? ` ${a.lag > 0 ? '+' : '−'} ${Math.abs(a.lag)} d háb.` : ''}` : ''; };
         const idxDia = (days, d) => { let lo = 0, hi = days.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (days[m] >= d) hi = m; else lo = m + 1; } return lo; };

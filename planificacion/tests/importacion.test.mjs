@@ -109,7 +109,8 @@ test('tarea única: borrar una tarea intermedia no desordena las demás (ID esta
   await ev(page, () => { const it = planItems().find(i => i.id === 'X3'); it.alloc = { 'Ana García': 50 }; it.pred = [{ id: 'X2', lag: 0 }, { id: 'X1', lag: 2 }]; dbSave(); });
   await ev(page, () => delTask('P1', 1));
   const r = await ev(page, () => planItems().map(i => `${i.id}|${i.name}|${i.start}|${JSON.stringify(i.alloc)}|${i.pred.map(p => p.id + ':' + p.lag).join(',')}`));
-  assert.deepEqual(r, ['X1|Uno|2027-01-04|{}|', 'X3|Tres|2027-03-01|{"Ana García":50}|X1:2']);
+  // X3 depende de X1 (+2 d háb.): empieza en cuanto lo permite (como MS Project), el miércoles tras el fin de X1
+  assert.deepEqual(r, ['X1|Uno|2027-01-04|{}|', 'X3|Tres|2027-01-20|{"Ana García":50}|X1:2']);
   const ids = await ev(page, () => document.getElementById('csv-input').value.split('\n').filter(l => /;Task;/.test(l)).map(l => l.split(';')[0]));
   assert.deepEqual(ids, ['X1', 'X3']);
   // una tarea nueva toma un ID libre que no cambia

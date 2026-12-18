@@ -51,3 +51,55 @@ test('un nodo sin tareas sigue a su actividad cuando la empujan', async () => {
   assert.notEqual(r[0], '2027-05-03');
   assert.ok(r[0] > '2027-05-03' && r[1] > '2027-05-31', JSON.stringify(r));
 });
+
+// ---- Como MS Project: con predecesoras, la tarea empieza en cuanto lo permiten (se adelanta y se retrasa sola) ----
+const fechasC2 = () => ev(() => { const t = globalNodes.C2.tasks[0]; return [t.s, t.e]; });
+const acortarC1T2 = () => ev(() => { const t = globalNodes.C1.tasks.find(x => x.id === 'C1-T2'); t.e = '2027-02-12'; commitTaskEdits(); });
+
+test('si la predecesora acaba antes, la tarea se adelanta', async () => {
+  await ev(() => { const t = globalNodes.C2.tasks[0]; t.s = '2027-03-15'; t.e = '2027-03-26'; commitTaskEdits(); });   // con hueco de dos semanas
+  await ev(() => { planItems().find(i => i.id === 'C2-T1').pred = [{ id: 'C1-T2', lag: 0 }]; commitTaskEdits(); });
+  assert.deepEqual(await fechasC2(), ['2027-03-01', '2027-03-12'], 'al enlazarla queda pegada a su predecesora');
+  await acortarC1T2();
+  assert.deepEqual(await fechasC2(), ['2027-02-15', '2027-02-26']);
+});
+
+test('moverla más tarde guarda el hueco como desfase y sigue atada a la predecesora', async () => {
+  await ev(() => { planItems().find(i => i.id === 'C2-T1').pred = [{ id: 'C1-T2', lag: 0 }]; commitTaskEdits(); });
+  const lag = await ev(() => { const it = planItems().find(i => i.id === 'C2-T1'); it.start = '2027-03-15'; itemToTask(it); commitTaskEdits(); return planItems().find(i => i.id === 'C2-T1').pred[0].lag; });
+  assert.equal(lag, 10);
+  assert.deepEqual(await fechasC2(), ['2027-03-15', '2027-03-26']);
+  await acortarC1T2();
+  assert.deepEqual(await fechasC2(), ['2027-03-01', '2027-03-12'], 'se adelanta con su predecesora y conserva el hueco');
+});
+
+test('una actividad suelta o automática con predecesoras también se pega a ellas', async () => {
+  const r = await ev(() => { planItems().find(i => i.id === 'C3-A').pred = [{ id: 'C2-T1', lag: 0 }]; commitTaskEdits();
+    return { s: fromDay(schedule(gplan()).res['C3-A'].s), nodo: globalNodes.C3.start }; });
+  assert.equal(r.s, '2027-03-15');
+  assert.equal(r.nodo, '2027-03-15');
+});
+
+test('al abrir una PBS de la 2.0.48 no se pierde el desfase ni se mueve lo que ya estaba empujado', async () => {
+  const r = await ev(() => {
+    const it = planItems().find(i => i.id === 'C2-T1'), t = globalNodes.C2.tasks[0];
+    it.pred = [{ id: 'C1-T2', lag: 10 }]; it.start = '2027-03-01'; it.fp = { s: '2027-03-15', e: '2027-03-26' }; t.s = '2027-03-15'; t.e = '2027-03-26';
+    delete cur().asap; syncTaskPlan(false);
+    const x = planItems().find(i => i.id === 'C2-T1'); return { lag: x.pred[0].lag, fechas: [t.s, t.e] };
+  });
+  assert.equal(r.lag, 10);
+  assert.deepEqual(r.fechas, ['2027-03-15', '2027-03-26']);
+});
+
+// ---- Las predecesoras se leen en pequeño en la lista del Gantt y en la ficha del nodo ----
+test('la lista del Gantt y la ficha del nodo dicen las predecesoras de cada tarea', async () => {
+  const r = await ev(() => {
+    planItems().find(i => i.id === 'C2-T1').pred = [{ id: 'C1-T2', lag: 10 }, { id: 'C1-T1', tipo: 'II', lag: 0 }]; commitTaskEdits();
+    openPlan(); const fila = document.querySelector('[data-fila="a:C2-T1"]').textContent;
+    goNode('C2'); const ficha = document.body.textContent;
+    return { fila, ficha, txt: predsTxt(planItems().find(i => i.id === 'C2-T1')) };
+  });
+  assert.equal(r.txt, '← Fabricación +10, Diseño II');
+  assert.match(r.fila, /← Fabricación \+10, Diseño II/);
+  assert.match(r.ficha, /← Fabricación \+10, Diseño II/);
+});

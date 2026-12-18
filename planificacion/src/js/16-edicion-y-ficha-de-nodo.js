@@ -208,6 +208,8 @@
             const STEPS = [0, 25, 50, 75, 100];
             const cols = E ? '4.5rem minmax(0,1fr) 2.5rem 7.5rem 7.5rem 1rem' : '3.5rem minmax(0,1fr) 2.5rem 6.5rem 6.5rem';
             const lab2 = 'text-[10px] text-slate-500 flex items-center gap-1';
+            const porId = {}; planItems().forEach(x => { porId[x.id] = x; });
+            const predsDe = t => { const it = porId[t.id], tx = it ? predsTxt(it, porId) : ''; return tx ? `<span class="text-[10px] text-slate-500" title="${esc(predsTitulo(it, porId))}">${esc(tx)}</span>` : ''; };
             const tasksHTML = n.tasks.length ? n.tasks.map((t, i) => E ? `
                 <div class="hover:bg-slate-800 p-2 rounded transition-colors">
                     <div class="grid items-center gap-2" style="grid-template-columns:${cols}">
@@ -219,7 +221,7 @@
                         <button onclick="delTask('${id}',${i})" class="text-slate-600 hover:text-red-400 text-xs" title="Eliminar">✕</button>
                     </div>
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1" style="padding-left:5rem">
-                        <label class="${lab2}" title="${t.pr === 100 ? 'Track record: quién realizó la tarea' : 'Responsable'}">${t.pr === 100 ? '✔ Realizada por' : '👤'}${ownerSelect(t.o, `setTask('${id}',${i},'o',this.value)`, inp + ' w-32')}</label>${fichaBtn(t.id)}
+                        <label class="${lab2}" title="${t.pr === 100 ? 'Track record: quién realizó la tarea' : 'Responsable'}">${t.pr === 100 ? '✔ Realizada por' : '👤'}${ownerSelect(t.o, `setTask('${id}',${i},'o',this.value)`, inp + ' w-32')}</label>${fichaBtn(t.id)}${predsDe(t)}
                     </div>
                 </div>` : `
                 <div class="p-2 rounded hover:bg-slate-800/60">
@@ -229,7 +231,7 @@
                         <span class="text-right text-xs font-mono text-slate-400" title="Peso en el avance del nodo">${Math.round(t.w * 100)}%</span>
                         <span class="text-xs font-mono text-slate-400">${esc(t.s || '—')}</span><span class="text-xs font-mono text-slate-400">${esc(t.e || '—')}</span>
                     </div>
-                    <div class="flex flex-wrap items-center gap-3 text-[10px] text-slate-500 mt-0.5" style="padding-left:3.5rem">${t.o ? `<span class="${t.pr === 100 ? 'text-green-400/80' : ''}">${t.pr === 100 ? '✔ Realizada por ' : '👤 '}${esc(t.o)}</span>` : ''}${fichaBtn(t.id)}</div>
+                    <div class="flex flex-wrap items-center gap-3 text-[10px] text-slate-500 mt-0.5" style="padding-left:3.5rem">${t.o ? `<span class="${t.pr === 100 ? 'text-green-400/80' : ''}">${t.pr === 100 ? '✔ Realizada por ' : '👤 '}${esc(t.o)}</span>` : ''}${fichaBtn(t.id)}${predsDe(t)}</div>
                 </div>`).join('') : '<div class="text-slate-500 text-xs italic p-2">Sin tareas asociadas.</div>';
 
             // Hitos del nodo: con fecha fija o anclados a una tarea (⚓; su fecha la calcula la planificación). Cada uno tiene su ficha.
