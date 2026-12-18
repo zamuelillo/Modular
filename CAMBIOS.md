@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.50 · 18 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Planificación: tareas sin fecha | Una tarea sin fecha ni predecesoras empieza con su nodo y, si el nodo no tiene fecha, con el primer nodo superior que la tenga (antes empezaba hoy) |
