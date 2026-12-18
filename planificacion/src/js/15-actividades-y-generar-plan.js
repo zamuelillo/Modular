@@ -150,6 +150,7 @@
             const res = team.filter((m, k) => ch('ar-' + k)).map(m => m.name).concat(keep, ch('ar-sub') ? [SUBC] : []), w = parseFloat(g('ac-w'));
             const item = Object.assign({}, old || {}, { id, nodeId, name, type, start: toDay(g('ac-start')) !== null ? g('ac-start') : '', dur: type === 'ms' ? 0 : Math.max(1, Math.round(parseFloat(g('ac-dur'))) || 1), pred, res, alloc, w: type === 'ms' ? 1 : (isNaN(w) ? 1 : Math.max(0, w)), pr: type === 'ms' ? 0 : snapPr(g('ac-pr')) });
             if (tram) aplicarTramos(item, tram); else delete item.tramos;
+            if (type === 'ms') { if (!g('ah-t') && pred.length === 1 && fechaOk(item.start)) item.libre = true; else delete item.libre; }   // solo se ancla con «Ancla»; con fecha propia y una predecesora es «no antes de»
             if (/^\d{4}-\d{2}-\d{2}$/.test(g('ac-lim'))) item.limite = g('ac-lim'); else delete item.limite;
             const items = old ? all.map(x => x === old ? item : x) : [...all, item];
             if (schedule({ start: cur().planStart || '', items }).cyc) { document.getElementById('act-err').textContent = 'Esas predecesoras crean una dependencia circular.'; return; }
@@ -319,7 +320,7 @@
                 rows.push(row);
                 let k = 0;
                 its.forEach(i => {
-                    const r = sch.res[i.id]; if (!r) return;
+                    const r = sch.res[i.id]; if (!r || !conFecha(i)) return;   // un hito sin fecha ni predecesoras no se exporta (iría con la fecha de hoy)
                     const ms = i.type === 'ms', s = r.s, e = ms ? r.s : r.e - 1;
                     rows.push({ kind: 'act', i, lvl: lvl + 1, num: `${num}.${++k}`, s, e, ms, dur: ms ? 0 : Math.max(1, Math.round(+i.dur || 1)), pr: i.pr || 0, crit: !!r.crit, res: (i.res || []).map(x => x + (allocOf(i, x) < 100 ? ` (${allocOf(i, x)} %)` : '')) });
                     row.s = row.s === null ? s : Math.min(row.s, s); row.e = row.e === null ? e : Math.max(row.e, e);
@@ -566,10 +567,11 @@
             an.ops.forEach(o => {
                 const nodo = clave[o.nodo] || o.nodo, res = o.res.map(r => r.n), alloc = {}; o.res.forEach(r => { if (r.u !== 100) alloc[r.n] = Math.min(100, Math.max(1, r.u)); });
                 const cambios = { name: o.t.name, start: o.start, dur: o.ms ? 0 : Math.max(1, o.t.dur || 1), pr: o.pr };
+                if (o.it && o.it.tk && !(taskOf(o.it) || { t: { s: 'x' } }).t.s && mismoDiaHabil(cambios.start, o.it.start)) cambios.start = '';   // sin fecha y con la que ya mostraba: sigue sin fecha
                 if (o.it) { Object.assign(o.it, cambios); if (res.length) { o.it.res = res; o.it.alloc = alloc; } ids.set(o, o.it); }
                 else { const it = { id: nextItemId(o.ms ? 'ms' : 'task'), type: o.ms ? 'ms' : 'task', ...cambios, pred: [], res, alloc, w: 1 }; nodeItems(nodo).push(it); planItems(); ids.set(o, it); }
             });
-            an.ops.forEach(o => { const it = ids.get(o); it.pred = o.pred.map(p => { const x = { id: ids.get(p.q).id, lag: p.lag }; if (p.tipo !== 'FI') x.tipo = p.tipo; return x; }); if (it.tk && itemToTask(it)) tareas = true; else if (it.type === 'ms') { itemToMs(it); tareas = true; } });
+            an.ops.forEach(o => { const it = ids.get(o); it.pred = predsOcultas(it.pred, o.pred.map(p => { const x = { id: ids.get(p.q).id, lag: p.lag }; if (p.tipo !== 'FI') x.tipo = p.tipo; return x; })); if (it.tk && itemToTask(it)) tareas = true; else if (it.type === 'ms') { itemToMs(it); tareas = true; } });
             if (an.fest.length) {
                 const csv = ((d.calendar && d.calendar.csv) || '').trim();
                 d.calendar = { csv: (csv || 'Date;Name;Type') + '\n' + an.fest.map(e => `${fromDay(e.d)};${String(e.name).replace(/[;\n]/g, ' ')};${e.lab ? 'Workday' : 'Holiday'}`).join('\n') };

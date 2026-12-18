@@ -368,6 +368,9 @@
         function ensureTaskIds() {
             const used = new Set(Object.keys(globalNodes));
             Object.values(globalNodes).forEach(n => n.tasks.forEach(t => { if (t.id) { if (used.has(t.id)) t.id = ''; else used.add(t.id); } }));
+            // un ID nuevo tampoco puede ser el de un hito ni el de una actividad suelta (p. ej. una tarea convertida en hito conserva su ID)
+            Object.values(globalNodes).forEach(n => (n.milestones || []).forEach(m => { if (m.id) used.add(m.id); }));
+            Object.values((cur() && cur().nodePlans) || {}).flat().forEach(i => { if (i && i.id && (!i.tk || i.type === 'ms')) used.add(i.id); });
             Object.values(globalNodes).forEach(n => n.tasks.forEach(t => { if (t.id) return; let k = 1; while (used.has(n.id + '-T' + k)) k++; t.id = n.id + '-T' + k; used.add(t.id); }));
         }
         // Predecesoras en el CSV: ID (fin-inicio), ID:desfase o ID:desfase:TIPO (FI, II, FF, IF; al leer también FS, SS, SF).

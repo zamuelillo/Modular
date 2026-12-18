@@ -238,7 +238,7 @@
             if (!processData(false)) { globalNodes = prev.nodes; document.getElementById('csv-input').value = prev.val; processData(false); return false; }
             if (r.hasPred) {
                 const tareas = new Set(deFichero.flatMap(n => n.tasks.map(t => t.id))), live = new Set(planItems().map(i => i.id));
-                planItems().forEach(i => { if (tareas.has(i.id)) i.pred = (r.preds[i.id] || []).filter(p => live.has(p.id) && p.id !== i.id).map(p => { const q = { id: p.id, lag: p.lag }; if (p.tipo) q.tipo = p.tipo; return q; }); });
+                planItems().forEach(i => { if (tareas.has(i.id)) i.pred = predsOcultas(i.pred, (r.preds[i.id] || []).filter(p => live.has(p.id) && p.id !== i.id).map(p => { const q = { id: p.id, lag: p.lag }; if (p.tipo) q.tipo = p.tipo; return q; })); });
                 planItems().forEach(i => { if (i.tk && fechaFichero[i.id]) i.start = fechaFichero[i.id]; });   // la fecha del fichero
                 huecosDeFichero([...tareas]);
             }
@@ -259,7 +259,9 @@
                 i.pred = (i.pred || []).map(p => Object.assign({}, p, { id: map[p.id] || p.id })).filter(p => used.has(p.id) && p.id !== i.id);
                 const o = hay[i.id];
                 if (!o) { nodeItems(i.nodeId).push(i); return; }
-                Object.assign(o, { name: i.name, start: i.start, pred: i.pred });
+                // una tarea sin fecha que en el fichero trae la que ya mostraba (la de su nodo) sigue sin fecha en la PBS
+                const igualSinFecha = o.tk && !(taskOf(o) || { t: { s: 'x' } }).t.s && mismoDiaHabil(i.start, o.start);
+                Object.assign(o, { name: i.name, start: igualSinFecha ? '' : i.start, pred: predsOcultas(o.pred, i.pred) });
                 if (o.type !== 'ms') { Object.assign(o, { dur: i.dur, res: i.res, alloc: i.alloc, pr: i.pr }); if (!o.tk) o.w = i.w; }
                 if (o.tk ? itemToTask(o) : o.mk ? itemToMs(o) : false) pbs = true;
             });

@@ -2,6 +2,16 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Planificación: prueba de estrés | Nueva prueba automática que genera PBS grandes y hace miles de operaciones al azar (dependencias, desfases, mover y estirar barras, avance, tareas, hitos, anclas, tramos, sangrías, cambios de código, recargar la PBS e importar lo exportado) comprobando tras cada una que nada se rompe. Los fallos que encontró están corregidos abajo |
+| Planificación: Gantt que se rompía | Una predecesora inicio-fin o fin-fin sobre una actividad muy larga ya no rompe el Gantt |
+| Planificación: IDs repetidos | Convertir una tarea en hito ya no puede dejar dos elementos con el mismo ID; cargar la PBS a mano ya no duplica la actividad propia de un nodo que se había movido a otro nodo |
+| Planificación: hitos | Un hito con fecha propia y dos predecesoras conserva su fecha si se borra una de ellas (antes se anclaba solo y saltaba); en la ficha, solo se ancla con «Ancla». Enlazar un hito con una flecha lo actualiza en la PBS en el acto. Soltar un hito sobre una actividad que depende de él ya no crea una dependencia circular |
+| Planificación: recargar e importar lo exportado | Recargar la PBS ya no añade desfase a las tareas con avance. Reimportar el CSV de planificación o el XML de Project que se acaba de exportar deja el plan igual: las tareas y los hitos sin fecha siguen sin fecha (antes tomaban la de hoy y estiraban sus nodos) y se conservan las dependencias con hitos sin fecha |
+| Planificación: tareas sin fecha y tramos | Una tarea sin fecha se coloca en su sitio en un solo guardado; al cambiar los tramos de una tarea, la fecha de fin de su nodo se actualiza en el acto |
+| Planificación: mover actividades entre nodos | Una actividad movida a un nodo sin tareas le da sus fechas al nodo (antes la actividad saltaba a las del nodo al guardar otra vez) |
+
 ## 2.0.53 · 18 de diciembre de 2026
 
 | Tema | Cambio |

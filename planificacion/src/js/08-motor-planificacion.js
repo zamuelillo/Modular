@@ -62,7 +62,8 @@
             const lagOf = p => Math.max(-5000, Math.min(5000, Math.round(+p.lag || 0)));
             const dur = i => i.type === 'ms' ? 0 : Math.min(3650, Math.max(1, Math.round(+i.dur || 1)));
             // Días hábiles que pueden hacer falta: antes de la primera fecha, los desfases negativos; después de la última, todo en serie
-            let neg = 0, pos = 0; items.forEach(i => (i.pred || []).forEach(p => { const l = lagOf(p); if (l < 0) neg -= l; else pos += l; }));
+            // (las relaciones que fijan el fin, FF e IF, restan además la duración de la sucesora, y en cadena se acumulan)
+            let neg = 0, pos = 0; items.forEach(i => (i.pred || []).forEach(p => { const l = lagOf(p); if (l < 0) neg -= l; else pos += l; if (alFin(tipoDep(p))) neg += dur(i); }));
             const lo = Math.min(baseDay, ...cs), hi = Math.max(baseDay, ...cs), tras = items.reduce((n, i) => n + dur(i), 0) + pos + 260, days = [];
             let from = lo - 7; for (let k = 0; k < neg + 5 && lo - from < 400000; ) if (isWork(--from)) k++;
             for (let d = from, k = 0; d <= hi || k < tras; d++) { if (isWork(d)) { days.push(d); if (d > hi) k++; } if (d - from > 400000) break; }
@@ -182,7 +183,10 @@
         function workEnd(s, dur) { let d = s, k = 0; for (;;) { if (isWork(d) && ++k >= Math.max(1, dur)) return d; d++; if (d - s > 4000) return d; } }
         const nodeSpan = n => { const s = toDay(n.start), e = toDay(n.due); return s !== null && e !== null && e >= s ? Math.max(1, countWork(s, e)) : 10; };
         // Inicio de una tarea sin fecha: el de su nodo; si el nodo no tiene, el del primer nodo superior que lo tenga (no hoy)
+        // Dos fechas que caen en el mismo día hábil (un sábado es el lunes siguiente)
+        const mismoDiaHabil = (a, b) => { let x = toDay(a), y = toDay(b); if (x === null || y === null) return (a || '') === (b || ''); while (!isWork(x)) x++; while (!isWork(y)) y++; return x === y; };
         function inicioHeredado(n) { for (let x = n, k = 0; x && k < 50; x = globalNodes[x.parentId], k++) if (toDay(x.start) !== null) return x.start; return ''; }
+        let tramosCambian = false;   // taskToItem cambió el fin de una tarea con tramos: hay que recalcular las fechas de los nodos
         function taskToItem(n, t, it) {
             Object.assign(it, { nodeId: n.id, type: 'task', tk: true, name: cleanText(t.text), pr: t.pr || 0, w: t.w });
             // fp: fechas que escribió en la tarea el cálculo por predecesoras. Si la tarea sigue con ellas, la actividad conserva su
@@ -192,7 +196,7 @@
             if (propia) { /* fecha y duración de la actividad, tal cual */ }
             else if (s !== null) { it.start = t.s; it.dur = e !== null && e >= s ? Math.max(1, countWork(s, e)) : Math.max(1, +it.dur || 1); }
             else { const a = inicioHeredado(n); it.start = a || ''; if (!(+it.dur >= 1)) it.dur = nodeSpan(n); }
-            if (tramosDe(it)) { aplicarTramos(it, it.tramos); if (s !== null) t.e = fromDay(workEnd(s, it.dur)); }   // con tramos manda su suma: la tarea abarca los tramos
+            if (tramosDe(it)) { aplicarTramos(it, it.tramos); if (s !== null) { const e2 = fromDay(workEnd(s, it.dur)); if (t.e !== e2) { t.e = e2; tramosCambian = true; } } }   // con tramos manda su suma: la tarea abarca los tramos
             it.pred = it.pred || []; it.alloc = it.alloc || {};
             if ((t.pr || 0) >= 100) return;
             const r = it.res || [];
@@ -234,6 +238,7 @@
                 if (tasks.has(i.id)) byTk.set(i.id, i);
                 return false;
             }); });
+            const sueltas = new Set(Object.values(others).flat().map(i => i.id));   // una NODO-A movida a otro nodo no se vuelve a crear en el suyo
             nodes.forEach(n => {
                 const arr = nodePlans()[n.id] = [];
                 n.tasks.forEach(t => {
@@ -244,23 +249,27 @@
                 arr.push(...others[n.id]);
                 if (!n.tasks.length && !n.children.length) {
                     const id = n.id + '-A';
-                    if (!arr.some(i => i.id === id || (i.type === 'task' && !i.tk)) && (update || !seeded[id])) arr.push(...planFromNode(n.id, false));   // una actividad suelta del nodo ya hace de su actividad automática (p. ej. tras cambiar su código)
+                    if (!sueltas.has(id) && !arr.some(i => i.type === 'task' && !i.tk) && (update || !seeded[id])) arr.push(...planFromNode(n.id, false));   // borrada, solo vuelve con una carga manual de la PBS   // una actividad suelta del nodo ya hace de su actividad automática (p. ej. tras cambiar su código)
                     seeded[id] = 1;
                 }
             });
             sincronizarHitos(nodes);
             const live = new Set(planItems().map(i => i.id));
             planItems().forEach(i => {
-                i.pred = (i.pred || []).filter(p => live.has(p.id) && p.id !== i.id);
+                const n0 = (i.pred || []).length; i.pred = (i.pred || []).filter(p => live.has(p.id) && p.id !== i.id);
+                if (i.type === 'ms') { if (n0 > 1 && i.pred.length === 1 && fechaOk(i.start)) i.libre = true; else if (i.pred.length !== 1) delete i.libre; }   // al borrarse una de sus predecesoras, el hito conserva su fecha propia
                 if (i.mk && !i.pred.length && !fechaOk(i.start)) { const x = msOf(i); if (x && fechaOk(x.m.date)) i.start = x.m.date; }   // se borró la actividad de su ancla: conserva su fecha
             });
             if (update && preds) huecosDeFichero(nodes.flatMap(n => n.tasks.map(t => t.id)));
             fechasPorPredecesoras();
+            if (tramosCambian) { tramosCambian = false; rollDates(); }
+            // Una tarea sin fecha (y sin predecesoras) empieza con su nodo: con el inicio del nodo ya recalculado, en el mismo guardado
+            planItems().forEach(i => { if (!i.tk || (i.pred || []).length) return; const x = taskOf(i); if (x && toDay(x.t.s) === null) i.start = inicioHeredado(x.n) || ''; });
         }
         // Actividades recién importadas: mandan las fechas del fichero. Si una empieza más tarde de lo que permiten sus predecesoras,
         // el hueco pasa a desfase, una sola vez (si empieza antes, la empujan); la fecha calculada anterior (fp) no cuenta como un cambio a mano.
         function huecosDeFichero(ids) {
-            const set = new Set(ids), items = planItems().filter(i => i.type !== 'ms' && set.has(i.id));
+            const set = new Set(ids), items = planItems().filter(i => i.type !== 'ms' && set.has(i.id) && !((+i.pr || 0) > 0));   // con avance, su inicio es el real: no hay hueco que pasar a desfase
             items.forEach(i => { delete i.fp; });
             const sel = items.filter(i => (i.pred || []).length && toDay(i.start) !== null); if (!sel.length) return;
             const sch = schedule(gplan(), { fijas: new Set(sel.map(i => i.id)) });
@@ -365,6 +374,8 @@
         }
         // Un hito sin fecha ni predecesoras no se dibuja (ni cuenta para las fechas del Gantt)
         const conFecha = i => i.type !== 'ms' || fechaOk(i.start) || (i.pred || []).length > 0;
+        // Al reimportar lo exportado: un hito sin fecha ni predecesoras no viaja en el fichero, así que sus enlaces se conservan
+        const predsOcultas = (antes, nuevas) => { const ya = new Set(nuevas.map(p => p.id)), all = planItems(); const r = nuevas.concat((antes || []).filter(p => { const q = all.find(x => x.id === p.id); return !ya.has(p.id) && q && !conFecha(q); })), k = p => { const j = (antes || []).findIndex(x => x.id === p.id); return j < 0 ? 1e9 : j; }; return r.sort((a, b) => k(a) - k(b)); };   // en el orden que tenían
         const autoPlan = () => { syncTaskPlan(false); dbSave(); };
         function migratePlans() {
             const d = cur(), root = treeRoots[0];
@@ -546,7 +557,7 @@
             const nuevo = Object.assign({}, it, { pred: old ? it.pred.map(x => x === old ? p : x) : [...(it.pred || []), p] });
             if (schedule({ start: cur().planStart || '', items: all.map(x => x === it ? nuevo : x) }).cyc) { toast('No se crea: crearía una dependencia circular.'); return { ok: false, error: 'circular' }; }
             it.pred = nuevo.pred;
-            if (it.tk && itemToTask(it)) commitTaskEdits(); else { fechasPorPredecesoras(); dbSave(); }
+            if ((it.tk && itemToTask(it)) || (it.mk && itemToMs(it))) commitTaskEdits(); else { fechasPorPredecesoras(); dbSave(); }   // un hito pasa a la PBS en el acto (y si queda anclado, sigue a su tarea)
             refreshPlanView();
             const nt = (x, id) => id ? ` (${(tramosDe(x).find(t => t.id === id) || {}).nombre})` : '';
             toast(`Dependencia ${tipo}: «${q.name}»${nt(q, de)} → «${it.name}»${nt(it, a)}`);
@@ -595,7 +606,7 @@
         // queda ANCLADO a su fin (predecesora fin-inicio) si se suelta a partir del fin; antes, con fecha fija. Un hito anclado que se mueve en horizontal conserva el ancla con un desfase en días
         // hábiles; si se lleva antes del fin de la actividad, se desancla (con aviso). «Desanclar» en la ficha del hito.
         // Ancla de un hito: una sola predecesora, a la tarea entera, al fin (FI) o al inicio (II), con desfase de cualquier signo
-        const ancla = i => { const p = i && i.type === 'ms' && (i.pred || []).length === 1 ? i.pred[0] : null; return p && !p.de && ['FI', 'II'].includes(tipoDep(p)) ? p : null; };
+        const ancla = i => { const p = i && i.type === 'ms' && !i.libre && (i.pred || []).length === 1 ? i.pred[0] : null; return p && !p.de && ['FI', 'II'].includes(tipoDep(p)) ? p : null; };
         // Predecesoras en pequeño: «← Fabricación +10, Diseño II» (el tipo si no es FI y el desfase en días hábiles si lo hay)
         function predsTxt(i, by) {
             const ps = (i && i.pred) || []; if (!ps.length) return '';
@@ -658,7 +669,9 @@
                 }
             } else if (destino && destino[0] === 'a') {   // sobre una actividad: anclado a su fin a partir del fin; antes, fecha fija. Sigue en su nodo
                 const act = planItems().find(x => x.id === destino.slice(2)); if (!act || act === it || act.type === 'ms') return refreshPlanView();
-                const r = soltarEnActividad(act, dia); it.pred = r.pred; it.start = r.start;
+                const r = soltarEnActividad(act, dia);
+                if (r.pred.length && schedule({ start: cur().planStart || '', items: planItems().map(x => x === it ? Object.assign({}, it, { pred: r.pred, libre: false }) : x) }).cyc) { toast(`No se ancla: «${act.name}» depende de «${it.name}» (sería una dependencia circular).`); return refreshPlanView(); }
+                it.pred = r.pred; it.start = r.start; delete it.libre;
                 toast(r.lag === null ? `Hito «${it.name}» con fecha fija el ${fromDay(dia)} (para anclarlo al fin de «${act.name}», suéltalo en el fin de la barra o después).` : `Hito «${it.name}» anclado al fin de «${act.name}»${r.lag ? ` con ${r.lag} día(s) de desfase` : ''}.`);
             } else if (d.delta) {
                 const a = ancla(it), sch = schedule(gplan()), q = a && sch.res[a.id];
@@ -738,8 +751,9 @@
             // Las actividades de tareas van primero (en el orden de las tareas); después las demás
             const tk = lista.filter(x => x.tk && n1.tasks.some(t => t.id === x.id)), otras = lista.filter(x => !tk.includes(x));
             if (tk.length) n1.tasks = tk.map(x => n1.tasks.find(t => t.id === x.id));
+            if (n0 !== n1 && !it.tk) it.fn = { s: n1.start, e: n1.due };   // en un nodo sin tareas, la actividad que llega le da sus fechas (no al revés)
             nodePlans()[nodo] = [...tk, ...otras]; it.nodeId = nodo;
-            if (tarea || tk.length) commitTaskEdits(); else dbSave();
+            if (tarea || tk.length || n0 !== n1) commitTaskEdits(); else dbSave();   // al cambiar de nodo, las fechas de los dos nodos se recalculan en la PBS
             refreshPlanView();
             toast(`«${it.name}» ${n0 !== n1 ? 'movida a ' + n1.name : 'reordenada'}.`);   // sus dependencias se conservan (valen entre cualquier nodo)
             return true;
