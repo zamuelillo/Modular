@@ -117,3 +117,60 @@ test('importar varias veces la misma rama con predecesoras deja siempre las fech
     assert.deepEqual(r, ['2027-02-01', '2027-02-26', 'C1-T1:10'], 'importación ' + k);
   }
 });
+
+// ---- Importar la planificación que ya hay no duplica: un ID que existe sustituye a ese elemento ----
+const planDe = () => ev(() => { exportPlanCsv(); const t = document.getElementById('txt-out').value; document.getElementById('list-modal').classList.add('hidden'); return t; });
+const importar = (texto, alcance, modo) => ev(([t, a, m]) => { openImport(a); asiCargar(t, 'plan.csv'); if (m) asi.modo = m; asiIr(2); const r = asi.rev; asiAplicar(); return { nuevos: r.nuevos.length, cambian: r.cambian.length, duplican: (r.duplican || []).length }; }, [texto, alcance, modo]);
+const foto = () => ev(() => ({ items: planItems().map(i => i.id).join(','), hitos: Object.values(globalNodes).flatMap(n => n.milestones.map(m => m.title)).join(','), tareas: Object.values(globalNodes).flatMap(n => n.tasks.map(t => t.id)).join(',') }));
+
+for (const modo of ['anadir', 'sustituir']) test(`reimportar la planificación exportada (${modo}) no duplica tareas, hitos ni actividades`, async () => {
+  await fresh();
+  const antes = await foto(), plan = await planDe();
+  for (let k = 1; k <= 2; k++) { const r = await importar(plan, 'P1', modo); assert.equal(r.nuevos, 0, 'nada nuevo'); assert.deepEqual(await foto(), antes, 'importación ' + k); }
+});
+
+test('una fila de planificación con el ID de una tarea la sustituye (fechas y avance a la tarea de la PBS)', async () => {
+  await fresh();
+  const plan = (await planDe()).replace(/^C2-T1;Pruebas;Task;2027-03-01;10;/m, 'C2-T1;Pruebas;Task;2027-04-05;10;');
+  const r = await importar(plan, 'P1', 'anadir');
+  assert.equal(r.cambian, 1);
+  assert.deepEqual(await ev(() => { const t = globalNodes.C2.tasks[0]; return [t.s, t.e]; }), ['2027-04-05', '2027-04-16']);
+});
+
+test('un XML de Project sin las notas de Vértice reimportado no duplica: cada tarea se reconoce por su nombre en su nodo', async () => {
+  await fresh();
+  const antes = await foto();
+  const xml = (await ev(() => planToMspdi())).replace(/<Notes>[^<]*<\/Notes>/g, '');   // como lo deja un fichero hecho en MS Project
+  for (let k = 1; k <= 2; k++) {
+    const r = await ev(t => { openImport('P1'); asiCargar(t, 'plan.xml'); asiIr(2); const n = asi.rev.nuevos.length; asiAplicar(); return n; }, xml);
+    assert.equal(r, 0, 'nada nuevo en la importación ' + k);
+    assert.deepEqual(await foto(), antes, 'importación ' + k);
+  }
+});
+
+// ---- La revisión enseña, en gráfico, la estructura que se carga y qué se sustituye, se duplica o es nuevo ----
+test('revisión gráfica de un CSV de planificación: recuadros y árbol con el estado de cada elemento', async () => {
+  await fresh();
+  const f = ['ID;Name;Type;Start;Duration;Predecessors;Resources;Progress;Weight;Node',
+    'C2-T1;Pruebas;Task;2027-04-05;10;;Luis;0;1;C2',          // existe y cambia: se sustituye
+    'C1-T1;Diseño;Task;2027-01-04;10;;;100;0.25;C1',          // existe y no cambia
+    'X9;Fabricación;Task;2027-02-01;10;;Ana;0;1;C1',          // otro ID con el nombre de una tarea de C1: se duplica
+    'N1;Montaje;Task;2027-05-03;5;;Ana;0;1;C1'].join('\n');   // nuevo
+  await ev(() => openImport('P1')); await ev(f => asiCargar(f, 'plan.csv'), f); await ev(() => asiIr(2));
+  const n = k => page.locator(`#asi-body [data-asi="${k}"]`).textContent().then(Number);
+  assert.deepEqual([await n('cambian'), await n('duplican'), await n('nuevos'), await n('estructura')], [1, 1, 1, 4]);
+  const filas = await ev(() => [...document.querySelectorAll('#asi-body [data-asi-arbol] [data-fila]')].map(e => e.dataset.fila + '=' + e.dataset.estado));
+  assert.deepEqual(filas, ['P1=nodo', 'S1=nodo', 'C1=nodo', 'C1-T1=igual', 'X9=duplica', 'N1=nuevo', 'C2=nodo', 'C2-T1=sustituye']);
+  assert.match(await page.locator('#asi-body [data-asi-arbol]').textContent(), /Inicio: 2027-03-01 → 2027-04-05/);
+  assert.match(await page.locator('#asi-body [data-asi-arbol]').textContent(), /ya hay «Fabricación»/);
+  await ev(() => closeImport());
+});
+
+test('revisión gráfica de un CSV de la PBS: la rama que se carga con nuevos, sustituidos y lo que se borra', async () => {
+  await fresh();
+  const f = [H, 'C1;S1;Component;Componente 1;Ana;;;;', 'C1-T1;C1;Task;Diseño final;Ana;2027-01-04;2027-01-15;100;1', 'C1-T3;C1;Task;Montaje;Ana;2027-03-01;2027-03-12;0;1'].join('\n');
+  await ev(() => openImport('C1')); await ev(f => asiCargar(f, 'rama.csv'), f); await ev(() => asiIr(2));
+  const filas = await ev(() => [...document.querySelectorAll('#asi-body [data-asi-arbol] [data-fila]')].map(e => e.dataset.fila + '=' + e.dataset.estado));
+  assert.deepEqual(filas, ['C1=igual', 'C1-T1=sustituye', 'C1-T3=nuevo', 'C1-T2=borra']);
+  await ev(() => closeImport());
+});

@@ -94,8 +94,57 @@
             });
             return { ok, fuera, rama };
         }
+        // Qué cambia en una actividad que ya existe si se sustituye por la fila del fichero
+        function asiCamposAct(o, i) {
+            const ms = i.type === 'ms', rs = x => (x.res || []).map(n => n + (allocOf(x, n) < 100 ? ':' + allocOf(x, n) : '')).join('|');
+            return [['Nombre', cleanText(o.name), cleanText(i.name)], ['Inicio', o.start || '', i.start || ''], !ms && ['Duración', String(+o.dur || 1), String(i.dur)],
+                ['Predecesoras', predOut(o.pred || []), predOut(i.pred || [])], !ms && ['Recursos', rs(o), rs(i)], !ms && ['Avance', String(o.pr || 0), String(i.pr || 0)]]
+                .filter(c => c && c[1] !== c[2]);
+        }
+        // Estructura que se va a cargar, en árbol: cada fila { nivel, clase: nodo|tarea|act|hito, id, name, estado, det }.
+        // estado: nuevo, sustituye, duplica, igual (viene y no cambia), borra (está y no viene) o nodo (solo da contexto).
+        function asiArbol(rev, S) {
+            const filas = [], est = new Map();
+            rev.nuevos.forEach(x => x.id && est.set(x.id, { estado: 'nuevo' }));
+            rev.cambian.forEach(x => est.set(x.id, { estado: 'sustituye', det: x.campos }));
+            rev.duplican.forEach(x => est.set(x.id, { estado: 'duplica', det: x.con ? `ya hay «${x.name}» con el ID ${x.con}` : `ya hay «${x.name}»` }));
+            rev.iguales.forEach(x => est.set(x.id, { estado: 'igual' }));
+            const borra = new Map();   // nodo → lo que se borra en él
+            rev.borran.forEach(x => { const n = globalNodes[x.id], dueño = n ? n.parentId || '' : (Object.values(globalNodes).find(m => m.tasks.some(t => t.id === x.id)) || {}).id || (planItems().find(i => i.id === x.id) || {}).nodeId || '';
+                (borra.get(dueño) || borra.set(dueño, []).get(dueño)).push({ id: x.id, name: x.name, nodo: !!n }); });
+            const fila = (nivel, clase, id, name, e) => filas.push(Object.assign({ nivel, clase, id, name }, e || { estado: 'igual' }));
+            const borrados = (id, nivel) => (borra.get(id) || []).forEach(b => fila(nivel, b.nodo ? 'nodo' : 'tarea', b.id, b.name, { estado: 'borra' }));
+            if (asi.tipo === 'pbs') {
+                const ns = Object.values(rev.r.nodes).filter(n => rev.ok.has(n.id)), hijos = new Map();
+                ns.forEach(n => { const p = rev.ok.has(n.parentId) ? n.parentId : ''; (hijos.get(p) || hijos.set(p, []).get(p)).push(n); });
+                const walk = (n, k) => { fila(k, 'nodo', n.id, n.name, est.get(n.id)); n.tasks.forEach(t => fila(k + 1, 'tarea', t.id, t.text, est.get(t.id))); borrados(n.id, k + 1); (hijos.get(n.id) || []).forEach(c => walk(c, k + 1)); };
+                (hijos.get('') || []).forEach(n => walk(n, 0));
+                return filas;
+            }
+            // planificación, actividades generadas y Project: el árbol de la PBS hasta los nodos que reciben algo
+            const porNodo = new Map(), nuevosN = (rev.an && rev.an.nodosNuevos) || [], clase = i => i.type === 'ms' || i.ms ? 'hito' : 'act';
+            const meter = (nodo, x) => (porNodo.get(nodo) || porNodo.set(nodo, []).get(nodo)).push(x);
+            if (rev.an) rev.an.ops.forEach((o, k) => meter(o.nodo, { id: o.it ? o.it.id : 'nuevo-' + (k + 1), name: o.t.name, clase: clase(o), e: { estado: o.it ? 'sustituye' : 'nuevo' } }));
+            else (rev.items || []).forEach(i => meter(i.nodeId, { id: i.id, name: i.name, clase: (planItems().find(x => x.id === i.id) || {}).tk ? 'tarea' : clase(i), e: est.get(i.id) }));
+            borra.forEach((xs, nodo) => { if (!porNodo.has(nodo)) porNodo.set(nodo, []); });
+            const lleva = new Set();   // nodos con algo debajo (y sus superiores)
+            const subir = id => { for (let x = id, k = 0; x && !lleva.has(x) && k < 60; k++) { lleva.add(x); const n = globalNodes[x] || nuevosN.find(m => m.key === x); x = n && n.parentId; } };
+            porNodo.forEach((xs, nodo) => subir(nodo));
+            const walk = (id, name, k, nuevo) => {
+                if (!lleva.has(id)) return;
+                fila(k, 'nodo', id, name, { estado: nuevo ? 'nuevo' : 'nodo' });
+                (porNodo.get(id) || []).forEach(x => fila(k + 1, x.clase, x.id, x.name, x.e));
+                borrados(id, k + 1);
+                const n = globalNodes[id]; (n ? n.children : []).forEach(c => walk(c.id, c.name, k + 1));
+                nuevosN.filter(m => m.parentId === id).forEach(m => walk(m.key, m.name, k + 1, true));
+            };
+            const raiz = S && globalNodes[S] ? [globalNodes[S]] : treeRoots;
+            raiz.forEach(n => walk(n.id, n.name, 0));
+            nuevosN.filter(m => !m.parentId).forEach(m => walk(m.key, m.name, 0, true));
+            return filas;
+        }
         function asiRevisar() {
-            const S = asi.alcance, rev = { nuevos: [], cambian: [], borran: [], fuera: 0, errores: [], avisos: [], resumen: '' };
+            const S = asi.alcance, rev = { nuevos: [], cambian: [], duplican: [], iguales: [], borran: [], fuera: 0, errores: [], avisos: [], resumen: '' };
             if (asi.tipo === 'pbs') {
                 const r = analyzeCsv(asi.texto, { team, externos: S ? new Set(Object.keys(globalNodes)) : null });
                 rev.errores = r.errors.map(e => (e.line ? 'Línea ' + e.line + ': ' : '') + e.msg);
@@ -110,7 +159,7 @@
                     if (!a) { rev.nuevos.push({ id, name: v.name, tarea: v.tarea }); return; }
                     const derivadas = !v.tarea && (globalNodes[id].tasks.length || (r.nodes[id] || { tasks: [] }).tasks.length);   // fechas y avance del nodo salen de sus tareas
                     const campos = PBS_CAMPOS.filter(([k]) => String(a[k]) !== String(v[k]) && !(a.tarea && k === 'type') && !(derivadas && ['start', 'due'].includes(k))).map(([k, l]) => [l, a[k], v[k]]);
-                    if (campos.length) rev.cambian.push({ id, name: v.name, campos });
+                    (campos.length ? rev.cambian : rev.iguales).push({ id, name: v.name, campos, tarea: v.tarea });
                 });
                 ant.forEach((v, id) => { if (!nue.has(id)) rev.borran.push({ id, name: v.name, tarea: v.tarea }); });
             } else if (asi.tipo === 'plan' || asi.tipo === 'generar') {
@@ -118,13 +167,22 @@
                 let items = asi.tipo === 'plan' ? parsePlanCsv(asi.texto, def) : planFromNode(def, asi.sub).filter(i => !i.tk);
                 if (S) { rev.fuera = items.filter(i => !rama.has(i.nodeId)).length; items = items.filter(i => rama.has(i.nodeId)); }
                 rev.items = items;
-                rev.nuevos = items.map(i => ({ id: i.id, name: i.name, nodo: (globalNodes[i.nodeId] || {}).name }));
-                if (asi.modo === 'sustituir') {
+                // Un ID que ya existe (tarea, hito o actividad) sustituye a ese elemento; uno nuevo con el nombre de algo que ya hay
+                // en su nodo entraría como una segunda copia (se duplica); el resto es nuevo.
+                const hay = {}; planItems().forEach(i => { hay[i.id] = i; });
+                const enFichero = new Set(items.map(i => i.id)), sustituir = asi.modo === 'sustituir';
+                items.forEach(i => {
+                    const o = hay[i.id], nodo = (globalNodes[(o || i).nodeId] || {}).name;
+                    if (o) { const campos = asiCamposAct(o, i); (campos.length ? rev.cambian : rev.iguales).push({ id: i.id, name: i.name, nodo, campos, tarea: !!o.tk }); return; }
+                    const gemelo = (nodePlans()[i.nodeId] || []).find(x => !enFichero.has(x.id) && x.type === i.type && cleanText(x.name) === cleanText(i.name) && !(sustituir && !x.tk && !x.mk));
+                    (gemelo ? rev.duplican : rev.nuevos).push({ id: i.id, name: i.name, nodo, con: gemelo && gemelo.id });
+                });
+                if (sustituir) {
                     const nodos = asi.tipo === 'generar' ? (asi.sub ? allNodes(globalNodes[def]) : [globalNodes[def]]).map(n => n.id) : [...new Set(items.map(i => i.nodeId))];
                     rev.nodos = nodos;
-                    nodos.forEach(id => (nodePlans()[id] || []).filter(i => !i.tk && !i.mk).forEach(i => rev.borran.push({ id: i.id, name: i.name })));
+                    nodos.forEach(id => (nodePlans()[id] || []).filter(i => !i.tk && !i.mk && !enFichero.has(i.id)).forEach(i => rev.borran.push({ id: i.id, name: i.name })));
                 }
-                if (!items.length && asi.modo !== 'sustituir') rev.errores.push(asi.tipo === 'plan' ? 'El CSV no contiene actividades del alcance.' : 'El nodo no tiene tareas ni subniveles de los que generar actividades.');
+                if (!items.length && !sustituir) rev.errores.push(asi.tipo === 'plan' ? 'El CSV no contiene actividades del alcance.' : 'El nodo no tiene tareas ni subniveles de los que generar actividades.');
             } else if (asi.tipo === 'project') {
                 const rama = asiRama(S), an = analizarProject(asi.px, { modo: asi.pmodo, nodo: S || asi.nodoIni || '' });
                 if (S) {
@@ -141,7 +199,8 @@
                 rev.cambian = an.ops.filter(o => o.it).map(o => ({ id: o.it.id, name: o.it.name, campos: [] }));
                 if (!an.ops.length && !an.fest.length && !an.nodosNuevos.length) rev.errores.push('No hay nada que importar en el alcance elegido.');
             }
-            rev.resumen = [rev.nuevos.length && `${rev.nuevos.length} nuevo(s)`, rev.cambian.length && `${rev.cambian.length} cambia(n)`, rev.borran.length && `${rev.borran.length} se borra(n)`, rev.fuera && `${rev.fuera} fuera del alcance`].filter(Boolean).join(', ') || 'sin cambios';
+            if (!rev.errores.length) rev.arbol = asiArbol(rev, S);
+            rev.resumen = [rev.nuevos.length && `${rev.nuevos.length} nuevo(s)`, rev.cambian.length && `${rev.cambian.length} cambia(n)`, rev.duplican.length && `${rev.duplican.length} se duplica(n)`, rev.borran.length && `${rev.borran.length} se borra(n)`, rev.fuera && `${rev.fuera} fuera del alcance`].filter(Boolean).join(', ') || 'sin cambios';
             return rev;
         }
         function asiAplicar() {
@@ -184,12 +243,25 @@
         }
         // Actividades de un CSV de planificación o generadas desde las tareas: se añaden o sustituyen las de sus nodos
         function aplicarActividades(items, sustituir, nodos, generar) {
-            if (sustituir) nodos.forEach(id => { nodePlans()[id] = generar ? [] : (nodePlans()[id] || []).filter(i => i.tk || i.mk); if (generar) delete (cur().seeded || {})[id + '-A']; });
+            const enFichero = new Set(items.map(i => i.id));
+            if (sustituir) nodos.forEach(id => { nodePlans()[id] = generar ? [] : (nodePlans()[id] || []).filter(i => i.tk || i.mk || enFichero.has(i.id)); if (generar) delete (cur().seeded || {})[id + '-A']; });
             if (generar && sustituir) { syncTaskPlan(false); persist(); return; }
-            const used = new Set(planItems().map(i => i.id)), map = {};
-            items.forEach(i => { const o = i.id; while (used.has(i.id)) i.id += '_'; used.add(i.id); map[o] = i.id; });
-            items.forEach(i => { i.pred = (i.pred || []).map(p => Object.assign({}, p, { id: map[p.id] || p.id })).filter(p => used.has(p.id) && p.id !== i.id); nodeItems(i.nodeId).push(i); });
-            huecosDeFichero(items.map(i => i.id)); fechasPorPredecesoras();
+            // un ID que ya existe sustituye a ese elemento (no se copia); los nuevos solo cambian de ID si chocan con un nodo o una tarea
+            const hay = {}; planItems().forEach(i => { hay[i.id] = i; });
+            const used = new Set([...Object.keys(globalNodes), ...Object.values(globalNodes).flatMap(n => n.tasks.map(t => t.id)), ...Object.keys(hay)]), map = {};
+            items.forEach(i => { const o = i.id; if (hay[o]) { map[o] = o; return; } while (used.has(i.id)) i.id += '_'; used.add(i.id); map[o] = i.id; });
+            let pbs = false;
+            items.forEach(i => {
+                i.pred = (i.pred || []).map(p => Object.assign({}, p, { id: map[p.id] || p.id })).filter(p => used.has(p.id) && p.id !== i.id);
+                const o = hay[i.id];
+                if (!o) { nodeItems(i.nodeId).push(i); return; }
+                Object.assign(o, { name: i.name, start: i.start, pred: i.pred });
+                if (o.type !== 'ms') { Object.assign(o, { dur: i.dur, res: i.res, alloc: i.alloc, pr: i.pr }); if (!o.tk) o.w = i.w; }
+                if (o.tk ? itemToTask(o) : o.mk ? itemToMs(o) : false) pbs = true;
+            });
+            huecosDeFichero(items.map(i => i.id));
+            if (pbs) { commitTaskEdits(); return; }
+            fechasPorPredecesoras();
             dbSave();
         }
         const ASI_PLANTILLAS = {
@@ -245,20 +317,45 @@
                 pie.innerHTML = `${cancelar}<button onclick="asiIr(0)" class="${C}">ATRÁS</button><button onclick="asiIr(2)" class="${P}" ${ops.length ? '' : 'disabled'}>SIGUIENTE</button>`;
                 return;
             }
-            const rev = asi.rev, lst = (xs, f) => xs.length ? `<ul class="list-disc pl-5 max-h-40 overflow-y-auto">${xs.slice(0, 60).map(f).join('')}${xs.length > 60 ? `<li class="text-slate-500">… y ${xs.length - 60} más</li>` : ''}</ul>` : '';
-            const fila = (t, n, k) => `<div class="flex justify-between"><span>${t}</span><span class="font-mono text-cyan-300" data-asi="${k}">${n}</span></div>`;
+            const rev = asi.rev;
             const an = rev.an;
             body.innerHTML = `<div><span class="text-slate-400">Origen:</span> <b>${esc(tipoTxt)}</b> · <span class="text-slate-400">Alcance:</span> <b>${asi.alcance ? '«' + esc((globalNodes[asi.alcance] || {}).name || asi.alcance) + '» y su rama' : 'Toda la PBS'}</b></div>
                 ${rev.errores.length ? `<div class="text-red-400" data-asi-errores>${rev.errores.slice(0, 20).map(e => '✖ ' + esc(e)).join('<br>')}</div>` : `
-                <div class="flex flex-col gap-1">${fila('Nuevos', rev.nuevos.length, 'nuevos')}${fila('Cambian', rev.cambian.length, 'cambian')}${fila('Se borran', rev.borran.length, 'borran')}${fila('Fuera del alcance (no se tocan)', rev.fuera, 'fuera')}
-                ${an ? fila('Nodos nuevos en la PBS', an.nodosNuevos.length, 'nodos') + fila('Días nuevos del calendario laboral', an.fest.length, 'dias') : ''}</div>
-                ${rev.nuevos.length ? `<details open><summary class="cursor-pointer text-slate-400">Nuevos</summary>${lst(rev.nuevos, x => `<li>${esc(x.name)}${x.id ? ` <span class="text-slate-500 font-mono">${esc(x.id)}</span>` : ''}${x.nodo ? ` <span class="text-slate-500">→ ${esc(x.nodo)}</span>` : ''}</li>`)}</details>` : ''}
-                ${rev.cambian.length ? `<details open><summary class="cursor-pointer text-slate-400">Cambian</summary>${lst(rev.cambian, x => `<li><b>${esc(x.name)}</b> <span class="text-slate-500 font-mono">${esc(x.id)}</span>${x.campos.map(([c, a, b]) => `<div class="text-slate-400">${esc(c)}: <span class="line-through">${esc(a) || '—'}</span> → <span class="text-cyan-300">${esc(b) || '—'}</span></div>`).join('')}</li>`)}</details>` : ''}
-                ${rev.borran.length ? `<details open><summary class="cursor-pointer text-amber-300">Se borran</summary>${lst(rev.borran, x => `<li>${esc(x.name)} <span class="text-slate-500 font-mono">${esc(x.id)}</span></li>`)}</details>` : ''}
-                ${an && an.nodosNuevos.length ? `<div class="text-slate-400">Nodos: ${an.nodosNuevos.map(n => esc(n.name)).join(', ')}</div>` : ''}
+                ${asiRecuadros(rev)}
+                ${asiArbolHTML(rev.arbol || [])}
+                ${an && an.fest.length ? `<div class="text-slate-400">Días nuevos del calendario laboral: <span class="font-mono" data-asi="dias">${an.fest.length}</span></div>` : ''}
                 ${rev.fuera ? `<div class="text-amber-300">⚠ ${rev.fuera} elemento(s) del fichero quedan fuera del alcance y no se importan.</div>` : ''}`}
                 ${rev.avisos.length ? `<div class="text-amber-300 flex flex-col gap-0.5 max-h-40 overflow-y-auto" data-asi-avisos>${rev.avisos.slice(0, 40).map(a => `<div>⚠ ${esc(a)}</div>`).join('')}</div>` : ''}`;
             pie.innerHTML = `${cancelar}<button onclick="asiIr(1)" class="${C}">ATRÁS</button><button id="asi-ok" onclick="asiAplicar()" class="${P}" ${rev.errores.length ? 'disabled' : ''}>APLICAR</button>`;
+        }
+        // Colores de cada estado en la revisión (los mismos en los recuadros y en el árbol)
+        const ASI_ESTADOS = { nuevo: ['Nuevo', 'bg-green-500/15 text-green-300 border-green-500/50'], sustituye: ['Se sustituye', 'bg-amber-500/15 text-amber-300 border-amber-500/50'],
+            duplica: ['Se duplica', 'bg-red-500/15 text-red-300 border-red-500/60'], borra: ['Se borra', 'bg-slate-700/40 text-slate-400 border-slate-500'], igual: ['Sin cambios', 'bg-slate-800 text-slate-400 border-slate-700'] };
+        function asiRecuadros(rev) {
+            const arb = rev.arbol || [], estructura = arb.filter(f => f.estado !== 'borra' && f.estado !== 'nodo').length, an = rev.an;
+            const caja = (k, n, titulo, sub, cls) => `<div class="rounded border p-2 ${cls}"><div class="text-[10px] uppercase tracking-wide opacity-80">${titulo}</div><div class="text-xl font-bold font-mono" data-asi="${k}">${n}</div><div class="text-[10px] opacity-70">${sub}</div></div>`;
+            return `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2" data-asi-recuadros>
+                ${caja('estructura', estructura, 'Estructura', 'elementos que trae el fichero', 'border-cyan-500/50 bg-cyan-500/10 text-cyan-200')}
+                ${caja('cambian', rev.cambian.length, ASI_ESTADOS.sustituye[0], 'ya existen y cambian', ASI_ESTADOS.sustituye[1])}
+                ${caja('duplican', rev.duplican.length, ASI_ESTADOS.duplica[0], 'otro ID con un nombre que ya está', ASI_ESTADOS.duplica[1])}
+                ${caja('nuevos', rev.nuevos.length, ASI_ESTADOS.nuevo[0], 'no estaban', ASI_ESTADOS.nuevo[1])}</div>
+                <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-400"><span>Se borran: <b class="font-mono text-slate-200" data-asi="borran">${rev.borran.length}</b></span><span>Sin cambios: <b class="font-mono text-slate-200" data-asi="iguales">${rev.iguales.length}</b></span>
+                <span>Fuera del alcance (no se tocan): <b class="font-mono text-slate-200" data-asi="fuera">${rev.fuera}</b></span>${an ? `<span>Nodos nuevos en la PBS: <b class="font-mono text-slate-200" data-asi="nodos">${an.nodosNuevos.length}</b></span>` : ''}</div>`;
+        }
+        function asiArbolHTML(filas) {
+            if (!filas.length) return '';
+            const ic = { nodo: '▸', tarea: '☐', act: '▬', hito: '◆' };
+            const det = f => Array.isArray(f.det) ? f.det.map(([c, a, b]) => `<div class="text-[10px] text-slate-400">${esc(c)}: <span class="line-through">${esc(a) || '—'}</span> → <span class="text-amber-300">${esc(b) || '—'}</span></div>`).join('') : f.det ? `<div class="text-[10px] text-red-300">${esc(f.det)}</div>` : '';
+            const max = 400, vis = filas.slice(0, max);
+            return `<div><div class="flex justify-between items-baseline mb-1"><span class="text-slate-400">Estructura que se va a cargar</span>
+                <span class="flex flex-wrap gap-1 text-[10px]">${['nuevo', 'sustituye', 'duplica', 'borra', 'igual'].map(k => `<span class="px-1.5 rounded border ${ASI_ESTADOS[k][1]}">${ASI_ESTADOS[k][0]}</span>`).join('')}</span></div>
+                <div data-asi-arbol class="max-h-72 overflow-y-auto border border-slate-700 rounded bg-slate-900/60 py-1">${vis.map(f => {
+                    const e = ASI_ESTADOS[f.estado], nodo = f.clase === 'nodo';
+                    return `<div data-fila="${esc(f.id)}" data-estado="${f.estado}" class="flex items-start gap-2 px-2 py-0.5 ${f.estado === 'borra' ? 'opacity-70' : ''}" style="padding-left:${f.nivel * 14 + 8}px">
+                        <span class="w-3 text-slate-500 shrink-0">${ic[f.clase] || '·'}</span>
+                        <div class="min-w-0 flex-1"><span class="${nodo ? 'font-bold text-slate-200' : 'text-slate-300'} ${f.estado === 'borra' ? 'line-through' : ''}">${esc(f.name)}</span> <span class="text-slate-500 font-mono text-[10px]">${f.id.startsWith('nuevo-') ? '' : esc(f.id)}</span>${det(f)}</div>
+                        ${e ? `<span class="shrink-0 px-1.5 rounded border text-[10px] ${e[1]}">${e[0]}</span>` : ''}</div>`;
+                }).join('')}${filas.length > max ? `<div class="px-2 text-slate-500">… y ${filas.length - max} más</div>` : ''}</div></div>`;
         }
         // Registro de importaciones (Configuración › Datos)
         function registroImportHTML() {

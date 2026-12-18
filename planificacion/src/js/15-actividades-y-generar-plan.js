@@ -511,6 +511,7 @@
             const nodoDe = k => globalNodes[k] || nodosNuevos.find(n => n.key === k);
             const destino = globalNodes[op.nodo] ? op.nodo : (treeRoots[0] && treeRoots[0].id);
             const pila = [];   // nodo de cada nivel de resumen
+            const usados = new Set();   // actividades ya emparejadas con una tarea del fichero
             px.tareas.forEach(t => {
                 pila.length = Math.min(pila.length, t.lvl - 1);
                 const padre = [...pila].reverse().find(Boolean) || null;
@@ -525,10 +526,14 @@
                     pila[t.lvl - 1] = op.modo === 'nodos' ? k : null;
                     return;
                 }
-                const id = (/^Actividad\s+(\S+)/.exec(t.notas) || [])[1], it = porId.get(id);
+                const id = (/^Actividad\s+(\S+)/.exec(t.notas) || [])[1], ms = t.ms || (!t.sum && t.dur === 0);
+                let it = porId.get(id);
                 const nodo = it ? it.nodeId : (op.modo === 'nodos' && padre) || destino;
                 if (!nodo) return avisos.push(`«${t.name}»: no hay ningún nodo donde ponerla.`);
-                const o = { t, it, nodo, ms: t.ms || (!t.sum && t.dur === 0), res: px.asign.filter(a => a.t === t.uid).map(a => ({ n: a.r, u: Math.round(a.u * 100) })) };
+                // sin la nota de Vértice (un fichero hecho en MS Project): la actividad de su nodo con el mismo nombre y tipo
+                if (!it) it = (nodePlans()[nodo] || []).find(x => !usados.has(x.id) && (x.type === 'ms') === ms && cleanText(x.name).toLowerCase() === cleanText(t.name).toLowerCase());
+                if (it) usados.add(it.id);
+                const o = { t, it, nodo, ms, res: px.asign.filter(a => a.t === t.uid).map(a => ({ n: a.r, u: Math.round(a.u * 100) })) };
                 ops.push(o); refs.set(t.uid, o);
             });
             // Predecesoras de los cuatro tipos (<Type> de MS Project: 0 FF, 1 FS, 2 SF, 3 SS), entre cualquier actividad importada
