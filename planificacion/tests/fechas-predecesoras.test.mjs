@@ -150,14 +150,14 @@ test('una tarea sin fecha en un nodo sin fechas empieza con el nodo superior, no
 test('desfases muy grandes (positivos o negativos) y un año mal escrito no rompen el cálculo', async () => {
   const r = await ev(() => {
     const out = [], p = id => planItems().find(i => i.id === id);
-    p('C1-T2').pred = [{ id: 'C1-T1', lag: -40 }]; commitTaskEdits(); out.push(globalNodes.C1.tasks[1].s);
-    p('C1-T2').pred = []; p('C2-T1').pred = [{ id: 'C1-T2', lag: 999999 }]; commitTaskEdits(); out.push(globalNodes.C2.tasks[0].s);
+    p('C2-T1').pred = [{ id: 'C1-T2', lag: -40 }]; commitTaskEdits(); out.push(globalNodes.C2.tasks[0].s);
+    p('C2-T1').pred = [{ id: 'C1-T2', lag: 999999 }]; commitTaskEdits(); out.push(globalNodes.C2.tasks[0].s);
     p('C2-T1').pred = [{ id: 'C1-T2', lag: 0 }]; const t = globalNodes.C1.tasks[0]; t.s = '0207-01-04'; t.e = '0207-01-15'; commitTaskEdits(); out.push(globalNodes.C2.tasks[0].s);
     openPlan(); return out;
   });
-  assert.equal(r[0], '2026-11-23');
+  assert.equal(r[0], '2027-01-04');
   assert.ok(r[1] > '2040-01-01', r[1]);
-  assert.equal(r[2], '2027-01-04', 'sigue a su predecesora (que acaba el 1 de enero) aunque otra tarea tenga el año mal escrito');
+  assert.equal(r[2], '2027-03-01', 'sigue a su predecesora aunque otra tarea tenga el año mal escrito');
   const v = await ev(() => validateData().R.filter(x => /0207-01-04/.test(x.msg)).length);
   assert.equal(v, 1, 'la validación avisa de la fecha con el año mal escrito');
 });
@@ -194,4 +194,46 @@ test('en un nodo sin tareas, cambiar sus fechas en la PBS mueve su actividad y m
     planItems().find(i => i.id === 'C3-A').start = '2027-07-01'; fechasPorPredecesoras(); return { a, nodo: [n.start, n.due] }; });
   assert.deepEqual(r.a, ['2027-06-01', '2027-06-30']);
   assert.deepEqual(r.nodo, ['2027-07-01', '2027-07-30']);
+});
+
+// ---- Tareas con avance: inicio real fijado (2.0.53) ----
+test('una tarea en curso o terminada conserva su inicio aunque su predecesora acabe después', async () => {
+  const r = await ev(() => { const p = id => planItems().find(i => i.id === id);
+    p('C1-T2').pred = [{ id: 'C2-T1', lag: 0 }]; p('C1-T1').pred = [{ id: 'C2-T1', lag: 0 }]; commitTaskEdits();
+    const sch = schedule(gplan()), a = globalNodes.C1.tasks[1], b = globalNodes.C1.tasks[0];
+    return { curso: [a.s, a.e], hecha: [b.s, b.e], conf: sch.res['C1-T2'].conflicto, fija: sch.res['C1-T2'].fija, critHecha: sch.res['C1-T1'].crit, empujan: sch.res['C1-T2'].empujan }; });
+  assert.deepEqual(r.curso, ['2027-01-18', '2027-02-26']);
+  assert.deepEqual(r.hecha, ['2027-01-04', '2027-01-15']);
+  assert.equal(r.fija, true);
+  assert.ok(r.conf > 0, 'se marca el conflicto: empezó antes de que acabara su predecesora');
+  assert.deepEqual(r.empujan, ['C2-T1']);
+  assert.equal(r.critHecha, false, 'una tarea terminada no es crítica');
+});
+
+test('con el avance a 0 la tarea vuelve a seguir a su predecesora; moverla a mano con avance no crea desfase', async () => {
+  const r = await ev(() => { const p = id => planItems().find(i => i.id === id), t = globalNodes.C1.tasks[1];
+    p('C1-T2').pred = [{ id: 'C2-T1', lag: 0 }]; commitTaskEdits();
+    t.s = '2027-01-25'; t.e = '2027-03-05'; commitTaskEdits(); const movida = [t.s, p('C1-T2').pred[0].lag];
+    t.pr = 0; commitTaskEdits(); return { movida, cero: t.s }; });
+  assert.deepEqual(r.movida, ['2027-01-25', 0]);
+  assert.equal(r.cero, '2027-03-15');
+});
+
+test('en el Gantt: terminada en verde, inicio fijado marcado y el conflicto en ámbar con sus días; en la ficha y en la validación también', async () => {
+  const r = await ev(() => { planItems().find(i => i.id === 'C1-T2').pred = [{ id: 'C2-T1', lag: 0 }]; commitTaskEdits(); openPlan();
+    const bar = id => document.querySelector(`[data-fila="a:${id}"] [data-drag="move"]`), fila = id => document.querySelector(`[data-fila="a:${id}"]`);
+    const out = { hecha: bar('C1-T1').className, fijada: !!bar('C1-T2').querySelector('[data-fijada]'), sinFijar: !!bar('C2-T1').querySelector('[data-fijada]'),
+      conf: (fila('C1-T2').querySelector('[data-conflicto]') || {}).textContent || '', borde: bar('C1-T2').className, titulo: bar('C1-T2').title };
+    goNode('C1'); out.ficha = (document.querySelector('[data-conflicto-tarea="C1-T2"]') || {}).textContent || '';
+    out.val = validateData().R.filter(x => /Fabricación/.test(x.msg) && /antes de que acabara/.test(x.msg)).map(x => x.sev);
+    return out; });
+  assert.match(r.hecha, /bg-green-500\/30/);
+  assert.doesNotMatch(r.hecha, /red/);
+  assert.equal(r.fijada, true); assert.equal(r.sinFijar, false);
+  assert.match(r.conf, /⚠ \d+ d/);
+  assert.match(r.borde, /border-amber-400/); assert.match(r.borde, /border-dashed/);
+  assert.match(r.titulo, /Inicio real fijado: 2027-01-18/);
+  assert.match(r.titulo, /Empezó antes de que acabara «Pruebas»/);
+  assert.match(r.ficha, /⚠/);
+  assert.deepEqual(r.val, ['warn']);
 });

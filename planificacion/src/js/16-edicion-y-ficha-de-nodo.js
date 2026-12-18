@@ -209,7 +209,10 @@
             const cols = E ? '4.5rem minmax(0,1fr) 2.5rem 7.5rem 7.5rem 1rem' : '3.5rem minmax(0,1fr) 2.5rem 6.5rem 6.5rem';
             const lab2 = 'text-[10px] text-slate-500 flex items-center gap-1';
             const porId = {}; planItems().forEach(x => { porId[x.id] = x; });
-            const predsDe = t => { const it = porId[t.id], tx = it ? predsTxt(it, porId) : ''; return tx ? `<span class="text-[10px] text-slate-500" title="${esc(predsTitulo(it, porId))}">${esc(tx)}</span>` : ''; };
+            const schF = n.tasks.some(t => (porId[t.id] || {}).pred && porId[t.id].pred.length && (t.pr || 0) > 0) ? schedule(gplan()) : null;
+            // Con avance, si su predecesora acaba después de su inicio real: aviso en ámbar (no en rojo)
+            const confDe = t => { const r = schF && schF.res[t.id]; return r && r.conflicto ? ` <span data-conflicto-tarea="${esc(t.id)}" class="text-amber-300 font-bold" title="Empezó antes de que acabara ${esc((r.empujan || []).map(id => '«' + ((porId[id] || {}).name || id) + '»').join(', '))}">⚠ ${r.conflicto} d</span>` : ''; };
+            const predsDe = t => { const it = porId[t.id], tx = it ? predsTxt(it, porId) : ''; return tx ? `<span class="text-[10px] text-slate-500" title="${esc(predsTitulo(it, porId))}">${esc(tx)}${confDe(t)}</span>` : ''; };
             const tasksHTML = n.tasks.length ? n.tasks.map((t, i) => E ? `
                 <div class="hover:bg-slate-800 p-2 rounded transition-colors">
                     <div class="grid items-center gap-2" style="grid-template-columns:${cols}">

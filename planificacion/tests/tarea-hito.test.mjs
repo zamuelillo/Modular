@@ -100,7 +100,7 @@ test('con inicio fijado lejos de su predecesora, el hito cae igualmente donde ac
 
 test('las sucesoras no se mueven: ni las fin→inicio ni las inicio→inicio', async () => {
   const antes = await ev(() => { const a = planItems().find(i => i.id === 'C2-T1'); a.pred = [{ id: 'C1-T2', lag: 0 }]; a.start = '';
-    const b = planItems().find(i => i.id === 'C1-T1'); b.pred = [{ id: 'C1-T2', lag: 2, tipo: 'II' }]; b.start = '';
+    const b = planItems().find(i => i.id === 'C1-T1'); b.pred = [{ id: 'C1-T2', lag: 2, tipo: 'II' }]; b.start = ''; b.pr = 0; globalNodes.C1.tasks[0].pr = 0;   // sin avance: una tarea con avance no se mueve
     const s = schedule(gplan()).res; return [s['C2-T1'].s, s['C1-T1'].s]; });
   await ev(() => convertirEnHito('C1-T2'));
   assert.deepEqual(await ev(() => { const s = schedule(gplan()).res; return [s['C2-T1'].s, s['C1-T1'].s]; }), antes);

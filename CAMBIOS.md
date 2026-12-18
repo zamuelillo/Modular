@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Planificación: inicio real fijado | Una tarea con avance (en curso o terminada) conserva su inicio: sus predecesoras ya no la mueven, y al moverla a mano no se crea desfase. Con el avance a 0 vuelve a seguir a sus predecesoras. Una tarea terminada no cuenta para la ruta crítica |
+| Planificación: cómo se ve en el Gantt | Terminada en verde; raya al principio de la barra cuando el inicio está fijado; si empezó antes de que acabara su predecesora, borde ámbar discontinuo y «⚠ N d» (también en la ficha del nodo y como aviso en la validación). El rojo queda solo para la ruta crítica |
+
 ## 2.0.52 · 18 de diciembre de 2026
 
 | Tema | Cambio |

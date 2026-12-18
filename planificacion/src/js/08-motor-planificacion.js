@@ -75,7 +75,7 @@
                 if (state[i.id] === 2) return res[i.id];
                 if (state[i.id] === 1) { cyc = true; return null; }
                 state[i.id] = 1;
-                const c = toDay(i.start), ci = c === null ? null : wIdx(c), trs = tramosDe(i), cotas = {};
+                const c = toDay(i.start), ci = c === null ? null : wIdx(c), trs = tramosDe(i), cotas = {}, vs = [];
                 let bound = null;
                 (i.pred || []).forEach(p => {
                     const q = by[p.id];
@@ -89,11 +89,13 @@
                     const obj = trs ? (p.a && trs.find(x => x.id === p.a)) || (alFin(t) ? trs[trs.length - 1] : trs[0]) : null;
                     const v = (desdeInicio(t) ? pq.es : pq.ef) + lagOf(p) - adj - (alFin(t) ? (obj ? obj.dur : dur(i)) : 0);
                     if (obj && obj !== trs[0]) cotas[obj.id] = Math.max(cotas[obj.id] ?? -Infinity, v);
-                    else bound = bound === null ? v : Math.max(bound, v);
+                    else { bound = bound === null ? v : Math.max(bound, v); vs.push([p.id, v]); }
                 });
                 // Como MS Project: una actividad con predecesoras empieza en cuanto ellas lo permiten (su fecha propia no cuenta; un
                 // hueco querido es desfase). Un hito conserva su fecha («no antes de») para avisar si le empujan más allá.
-                const es = opt.fijas && opt.fijas.has(i.id) && ci !== null ? ci : bound !== null && i.type !== 'ms' ? bound : ci === null ? (bound !== null ? bound : b0) : (bound !== null ? Math.max(ci, bound) : ci);
+                // Una tarea con avance (en curso o terminada) ya empezó: su inicio real queda fijo y sus predecesoras no la mueven
+                const fija = i.type !== 'ms' && (+i.pr || 0) > 0 && ci !== null;
+                const es = (fija || (opt.fijas && opt.fijas.has(i.id))) && ci !== null ? ci : bound !== null && i.type !== 'ms' ? bound : ci === null ? (bound !== null ? bound : b0) : (bound !== null ? Math.max(ci, bound) : ci);
                 let ef = es + dur(i), tramos = null;
                 if (trs) {   // cada tramo empieza tras el anterior más su hueco, o más tarde si un enlace lo pide
                     let fin = null;
@@ -103,6 +105,8 @@
                 const ms = i.type === 'ms';
                 const r = { es, ef, s: days[es], e: ms ? days[es] : days[ef - 1] + 1, ci, bound, lateDays: ms && ci !== null && es > ci ? es - ci : 0 };
                 if (tramos) r.tramos = tramos;
+                if (fija) { r.fija = true; r.conflicto = bound !== null && bound > ci ? bound - ci : 0; r.empujan = vs.filter(x => x[1] > ci).map(x => x[0]); }
+                if (!ms && (+i.pr || 0) >= 100) r.hecha = true;
                 state[i.id] = 2; res[i.id] = r;
                 return r;
             }
@@ -111,7 +115,7 @@
             const libre = i => i.type === 'ms' && !(i.pred || []).some(p => by[p.id] && p.id !== i.id), fin = i => i.type === 'ms' ? res[i.id].es + 1 : res[i.id].ef;
             const atados = items.filter(i => !libre(i)), end = atados.length ? Math.max(...atados.map(fin)) : items.length ? Math.max(...items.map(fin)) : b0;
             const succ = {};
-            items.forEach(i => (i.pred || []).forEach(p => { const q = by[p.id], t = tipoDep(p); if (q && q !== i && !vacio(q)) (succ[p.id] = succ[p.id] || []).push({ id: i.id, t, lag: lagOf(p), adj: !desdeInicio(t) && i.type === 'ms' && q.type !== 'ms' ? 1 : 0 }); }));
+            items.forEach(i => (i.pred || []).forEach(p => { const q = by[p.id], t = tipoDep(p); if (q && q !== i && !vacio(q) && !res[i.id].fija) (succ[p.id] = succ[p.id] || []).push({ id: i.id, t, lag: lagOf(p), adj: !desdeInicio(t) && i.type === 'ms' && q.type !== 'ms' ? 1 : 0 }); }));
             const memo = {}, durS = i => res[i.id] && res[i.id].tramos ? res[i.id].ef - res[i.id].es : dur(i);   // con tramos, el intervalo calculado
             function ls(i) {
                 if (i.id in memo) return memo[i.id];
@@ -124,7 +128,7 @@
                 });
                 return (memo[i.id] = lf - durS(i));
             }
-            items.forEach(i => { const r = res[i.id]; r.slack = ls(i) - r.es; r.crit = r.slack <= 0 && !(libre(i) && !succ[i.id]); r.late = r.lateDays > 0; });
+            items.forEach(i => { const r = res[i.id]; r.slack = ls(i) - r.es; r.crit = r.slack <= 0 && !(libre(i) && !succ[i.id]) && !r.hecha; r.late = r.lateDays > 0; });
             return { res, end, b0, days, cyc, baseDay };
         }
         // Carga por recurso: esfuerzo = días hábiles × dedicación; sobrecarga cuando la suma de dedicaciones supera el 100 %
@@ -280,7 +284,7 @@
             if (!items.some(i => conPred(i) || i.fp) && !hojas.length) return;
             // Una actividad con predecesoras movida a mano (su fecha ya no es la calculada): el hueco pasa a desfase de sus predecesoras
             items.forEach(i => {
-                if (i.type === 'ms' || !conPred(i) || !i.fp || !i.start || i.start === i.fp.s) return;
+                if (i.type === 'ms' || (+i.pr || 0) > 0 || !conPred(i) || !i.fp || !i.start || i.start === i.fp.s) return;   // con avance, su inicio es el real
                 let a = toDay(i.fp.s), b = toDay(i.start); if (a === null || b === null) return;
                 while (!isWork(b)) b++;   // en sábado o festivo empieza el siguiente día hábil
                 const dw = b > a ? countWork(a + 1, b) : -countWork(b + 1, a);
