@@ -2,6 +2,15 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Planificación: fechas que se retrasaban solas | Una tarea sin fecha que es predecesora de otra de su nodo hacía que las fechas se retrasaran en cada guardado; ahora toma en la PBS la fecha calculada y se queda quieta |
+| Planificación: cálculo que se rompía | Un desfase muy grande (positivo o negativo) o una fecha con el año mal escrito (p. ej. 0207) ya no rompen el cálculo; esa fecha no sube a los nodos y la validación la marca |
+| Planificación: hitos sin fecha | Una tarea que depende de un hito sin fecha ya no se va a hoy; un hito anclado cuya actividad se borra conserva su fecha |
+| Planificación: nodos sin tareas | Cambiar en la PBS las fechas de un nodo sin tareas mueve su actividad en el Gantt, y mover la actividad cambia las del nodo |
+| Planificación: mover a un sábado | Una tarea enlazada movida a mano a un sábado o festivo empieza el siguiente día hábil |
+| Planificación: avisos al importar | La revisión del CSV de planificación avisa de predecesoras que no existen y de dependencias circulares |
+
 ## 2.0.51 · 18 de diciembre de 2026
 
 | Tema | Cambio |

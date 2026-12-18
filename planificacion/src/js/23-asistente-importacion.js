@@ -182,6 +182,10 @@
                     rev.nodos = nodos;
                     nodos.forEach(id => (nodePlans()[id] || []).filter(i => !i.tk && !i.mk && !enFichero.has(i.id)).forEach(i => rev.borran.push({ id: i.id, name: i.name })));
                 }
+                // Predecesoras que no están en ningún sitio y ciclos: se avisa antes de aplicar
+                items.forEach(i => (i.pred || []).forEach(p => { if (!hay[p.id] && !enFichero.has(p.id)) rev.avisos.push(`«${i.id}» depende de «${p.id}», que no está ni en el fichero ni en la planificación: se ignora esa dependencia.`); }));
+                const fuera = new Set((rev.borran || []).map(x => x.id)), mezcla = [...planItems().filter(x => !enFichero.has(x.id) && !fuera.has(x.id)), ...items];
+                if (items.length && schedule({ start: cur().planStart || '', items: mezcla }).cyc) rev.avisos.push('Las predecesoras forman una dependencia circular: las fechas de las actividades del ciclo no serán fiables. Revisa la columna Predecessors.');
                 if (!items.length && !sustituir) rev.errores.push(asi.tipo === 'plan' ? 'El CSV no contiene actividades del alcance.' : 'El nodo no tiene tareas ni subniveles de los que generar actividades.');
             } else if (asi.tipo === 'project') {
                 const rama = asiRama(S), an = analizarProject(asi.px, { modo: asi.pmodo, nodo: S || asi.nodoIni || '' });

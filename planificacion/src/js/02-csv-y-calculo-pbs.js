@@ -34,7 +34,7 @@
 
         // Fechas: el nodo empieza con la primera de sus tareas y termina con la última; el peso se reparte por duración
         function syncNodeDates(n) {
-            const ts = n.tasks || [], ss = ts.map(t => t.s).filter(Boolean).sort(), ee = ts.map(t => t.e).filter(Boolean).sort();
+            const ok = d => toDay(d) !== null, ts = n.tasks || [], ss = ts.map(t => t.s).filter(ok).sort(), ee = ts.map(t => t.e).filter(ok).sort();   // una fecha no válida (año mal escrito) no se propaga al nodo
             if (ss.length) n.start = ss[0];
             if (ee.length) n.due = ee[ee.length - 1];
             if (ts.length && ts.every(t => t.s && t.e)) {
@@ -51,8 +51,9 @@
                 n.children.forEach(walk);
                 syncNodeDates(n);
                 const ss = [], ee = [];
-                (n.tasks || []).forEach(t => { if (t.s) ss.push(t.s); if (t.e) ee.push(t.e); });
-                n.children.forEach(c => { if (c.start) ss.push(c.start); if (c.due) ee.push(c.due); });
+                const ok = d => toDay(d) !== null;
+                (n.tasks || []).forEach(t => { if (ok(t.s)) ss.push(t.s); if (ok(t.e)) ee.push(t.e); });
+                n.children.forEach(c => { if (ok(c.start)) ss.push(c.start); if (ok(c.due)) ee.push(c.due); });
                 if (n.children.length && (ss.length || ee.length)) {
                     if (ss.length) n.start = ss.sort()[0];
                     if (ee.length) n.due = ee.sort()[ee.length - 1];

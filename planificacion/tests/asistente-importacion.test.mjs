@@ -174,3 +174,10 @@ test('revisión gráfica de un CSV de la PBS: la rama que se carga con nuevos, s
   assert.deepEqual(filas, ['C1=igual', 'C1-T1=sustituye', 'C1-T3=nuevo', 'C1-T2=borra']);
   await ev(() => closeImport());
 });
+
+test('la revisión del CSV de planificación avisa de predecesoras que no existen y de ciclos', async () => {
+  const av = await ev(() => { openImport(''); asiCargar('ID;Name;Type;Start;Duration;Predecessors;Resources;Progress;Weight;Node\nC2-T1;Pruebas;Task;2027-03-01;10;C1-T2|ZZ9;;0;1;C2\nC1-T2;Fabricación;Task;2027-01-18;30;C2-T1;;50;1;C1', 'plan.csv'); asiIr(2); return asi.rev.avisos; });
+  assert.ok(av.some(a => /«ZZ9», que no está/.test(a)), JSON.stringify(av));
+  assert.ok(av.some(a => /dependencia circular/.test(a)), JSON.stringify(av));
+  await ev(() => closeImport && closeImport());
+});

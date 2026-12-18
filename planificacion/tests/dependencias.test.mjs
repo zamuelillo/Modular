@@ -297,7 +297,7 @@ test('cambiar las fechas de la tarea en la PBS no descuadra sus tramos', async (
 });
 
 // ---------- Correcciones tras la primera validación: hitos anclados a inicio o fin, fecha límite, %, tramos, ficha desde el nodo
-const conHito = pred => ev(pred => { nodeItems('C2').push({ id: 'H9', nodeId: 'C2', type: 'ms', name: 'Kick-off', start: '', dur: 0, pred, res: [], pr: 0, w: 1 }); const s = schedule(gplan()); const h = planItems().find(i => i.id === 'H9'); return { dia: fromDay(s.res.H9.s), idx: s.days.indexOf(s.res.H9.s), ancla: !!ancla(h), txt: anclaTxt(h) }; }, pred);
+const conHito = pred => ev(pred => { nodeItems('C2').push({ id: 'H9', nodeId: 'C2', type: 'ms', name: 'Kick-off', start: '', dur: 0, pred, res: [], pr: 0, w: 1 }); const s = schedule(gplan()); const h = planItems().find(i => i.id === 'H9'); return { dia: fromDay(s.res.H9.s), idx: s.res.H9.es - s.b0, ancla: !!ancla(h), txt: anclaTxt(h) }; }, pred);
 test('hito anclado al inicio de una tarea, también con desfase negativo', async () => {
   await fresh();
   const a = await conHito([{ id: 'C2-T1', lag: 0, tipo: 'II' }]);

@@ -145,3 +145,53 @@ test('una tarea sin fecha en un nodo sin fechas empieza con el nodo superior, no
   assert.equal(r.T2, r.S1, 'con el nodo superior');
   assert.equal(r.T2, '2027-06-07');
 });
+
+// ---- Revisión de casos límite (2.0.52) ----
+test('desfases muy grandes (positivos o negativos) y un año mal escrito no rompen el cálculo', async () => {
+  const r = await ev(() => {
+    const out = [], p = id => planItems().find(i => i.id === id);
+    p('C1-T2').pred = [{ id: 'C1-T1', lag: -40 }]; commitTaskEdits(); out.push(globalNodes.C1.tasks[1].s);
+    p('C1-T2').pred = []; p('C2-T1').pred = [{ id: 'C1-T2', lag: 999999 }]; commitTaskEdits(); out.push(globalNodes.C2.tasks[0].s);
+    p('C2-T1').pred = [{ id: 'C1-T2', lag: 0 }]; const t = globalNodes.C1.tasks[0]; t.s = '0207-01-04'; t.e = '0207-01-15'; commitTaskEdits(); out.push(globalNodes.C2.tasks[0].s);
+    openPlan(); return out;
+  });
+  assert.equal(r[0], '2026-11-23');
+  assert.ok(r[1] > '2040-01-01', r[1]);
+  assert.equal(r[2], '2027-01-04', 'sigue a su predecesora (que acaba el 1 de enero) aunque otra tarea tenga el año mal escrito');
+  const v = await ev(() => validateData().R.filter(x => /0207-01-04/.test(x.msg)).length);
+  assert.equal(v, 1, 'la validación avisa de la fecha con el año mal escrito');
+});
+
+test('una tarea que depende de un hito sin fecha no se va a hoy', async () => {
+  const r = await ev(() => { globalNodes.C2.milestones.push({ id: 'HX', title: 'Sin fecha', date: '' }); syncTaskPlan(false);
+    planItems().find(i => i.id === 'C2-T1').pred = [{ id: 'HX', lag: 0 }]; commitTaskEdits(); const t = globalNodes.C2.tasks[0]; return [t.s, t.e]; });
+  assert.deepEqual(r, ['2027-03-01', '2027-03-12']);
+});
+
+test('una predecesora sin fecha no hace que las fechas se retrasen en cada guardado', async () => {
+  const r = await ev(() => { const n = globalNodes.C3; n.tasks.push({ id: 'C3-T1', text: 'X', s: '', e: '', pr: 0, w: .5 }, { id: 'C3-T2', text: 'Y', s: '', e: '', pr: 0, w: .5 }); syncTaskPlan(false);
+    planItems().find(i => i.id === 'C3-T2').pred = [{ id: 'C3-T1', lag: 0 }]; const out = []; for (let k = 0; k < 3; k++) { commitTaskEdits(); out.push(n.tasks.map(t => t.s).join('/')); } return out; });
+  assert.equal(new Set(r).size, 1, JSON.stringify(r));
+  assert.ok(r[0].split('/').every(Boolean), 'la predecesora toma su fecha en la PBS');
+});
+
+test('mover a mano una tarea enlazada a un sábado la deja el lunes siguiente', async () => {
+  const r = await ev(() => { planItems().find(i => i.id === 'C2-T1').pred = [{ id: 'C1-T2', lag: 0 }]; commitTaskEdits();
+    const t = globalNodes.C2.tasks[0]; t.s = '2027-03-13'; t.e = '2027-03-26'; commitTaskEdits(); return [t.s, planItems().find(i => i.id === 'C2-T1').pred[0].lag]; });
+  assert.deepEqual(r, ['2027-03-15', 10]);
+});
+
+test('un hito anclado cuya actividad se borra conserva su fecha y se sigue dibujando', async () => {
+  const r = await ev(() => { globalNodes.C2.milestones.push({ id: 'HA', title: 'A', date: '' }); syncTaskPlan(false);
+    planItems().find(i => i.id === 'HA').pred = [{ id: 'C2-T1', lag: 0 }]; commitTaskEdits();
+    globalNodes.C2.tasks = []; commitTaskEdits(); const h = planItems().find(i => i.id === 'HA'); return [h.start, conFecha(h)]; });
+  assert.deepEqual(r, ['2027-03-12', true]);
+});
+
+test('en un nodo sin tareas, cambiar sus fechas en la PBS mueve su actividad y mover la actividad cambia las del nodo', async () => {
+  const r = await ev(() => { const n = globalNodes.C3; n.start = '2027-06-01'; n.due = '2027-06-30'; commitTaskEdits();
+    const x = schedule(gplan()).res['C3-A'], a = [fromDay(x.s), fromDay(x.e - 1)];
+    planItems().find(i => i.id === 'C3-A').start = '2027-07-01'; fechasPorPredecesoras(); return { a, nodo: [n.start, n.due] }; });
+  assert.deepEqual(r.a, ['2027-06-01', '2027-06-30']);
+  assert.deepEqual(r.nodo, ['2027-07-01', '2027-07-30']);
+});

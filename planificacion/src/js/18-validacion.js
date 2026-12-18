@@ -3,7 +3,7 @@
         const VAL_LOG = [];
         window.addEventListener('error', e => VAL_LOG.push({ t: new Date().toLocaleTimeString(), m: (e.message || 'error') + (e.lineno ? ' (línea ' + e.lineno + ')' : '') }));
         window.addEventListener('unhandledrejection', e => VAL_LOG.push({ t: new Date().toLocaleTimeString(), m: 'Promesa rechazada: ' + ((e.reason && e.reason.message) || e.reason) }));
-        const VAL_ISO = /^\d{4}-\d{2}-\d{2}$/, vDay = s => { if (!VAL_ISO.test(s || '')) return null; const t = Date.parse(s); return isNaN(t) || new Date(t).toISOString().slice(0, 10) !== s ? null : Math.round(t / 864e5); }, vFmt = d => new Date(d * 864e5).toISOString().slice(0, 10);
+        const VAL_ISO = /^\d{4}-\d{2}-\d{2}$/, vDay = s => { if (!VAL_ISO.test(s || '')) return null; const t = Date.parse(s); return isNaN(t) || new Date(t).toISOString().slice(0, 10) !== s || +s.slice(0, 4) < 1900 || +s.slice(0, 4) > 2199 ? null : Math.round(t / 864e5); }, vFmt = d => new Date(d * 864e5).toISOString().slice(0, 10);
 
         function validateData(src) {
             const live = !src, GN = live ? globalNodes : src.GN, tm = live ? (team || []) : (src.team || []);
@@ -32,6 +32,7 @@
                         const ts = vDay(t.s), te = vDay(t.e), tr = { node: n.id };
                         if (!(t.pr >= 0 && t.pr <= 100)) add('error', 'Tareas', n.name + ' › «' + t.text + '»: avance fuera de 0-100 (' + t.pr + ')', tr);
                         if (t.w < 0) add('error', 'Tareas', n.name + ' › «' + t.text + '»: peso negativo', tr);
+                        if ((t.s && ts === null) || (t.e && te === null)) add('error', 'Fechas', n.name + ' › «' + t.text + '»: fecha no válida (' + (t.s && ts === null ? t.s : t.e) + '); la planificación no la tiene en cuenta', tr);
                         if (ts !== null && te !== null && te < ts) add('error', 'Fechas', n.name + ' › «' + t.text + '»: termina antes de empezar', tr);
                         if ((t.s && !t.e) || (!t.s && t.e)) add('warn', 'Fechas', n.name + ' › «' + t.text + '»: tiene solo una de las dos fechas', tr);
                         if (!t.s && !t.e && (t.pr || 0) < 100) add('info', 'Fechas', n.name + ' › «' + t.text + '»: sin fechas', tr);

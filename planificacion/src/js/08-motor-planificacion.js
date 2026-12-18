@@ -1,4 +1,4 @@
-        const toDay = s => { if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return null; const t = Date.parse(s); return isNaN(t) ? null : Math.round(t / DAY); }; // fechas imposibles (2027-13-45) → null
+        const toDay = s => { if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return null; const y = +s.slice(0, 4), t = Date.parse(s); return isNaN(t) || y < 1900 || y > 2199 ? null : Math.round(t / DAY); }; // fechas imposibles (2027-13-45) o con el año mal escrito (0207) → null
         const fromDay = d => new Date(d * DAY).toISOString().slice(0, 10);
         const todayDay = () => toDay(new Date().toISOString().slice(0, 10));
         const plans = () => (cur().plans = cur().plans || []);
@@ -59,12 +59,18 @@
             items.forEach(i => { by[i.id] = i; });
             const baseDay = toDay(plan.start) ?? todayDay();
             const cs = items.map(i => toDay(i.start)).filter(x => x !== null);
-            const from = Math.min(baseDay, ...cs) - 7, days = [];
-            for (let d = from; d <= from + 5000; d++) if (isWork(d)) days.push(d);
+            const lagOf = p => Math.max(-5000, Math.min(5000, Math.round(+p.lag || 0)));
+            const dur = i => i.type === 'ms' ? 0 : Math.min(3650, Math.max(1, Math.round(+i.dur || 1)));
+            // Días hábiles que pueden hacer falta: antes de la primera fecha, los desfases negativos; después de la última, todo en serie
+            let neg = 0, pos = 0; items.forEach(i => (i.pred || []).forEach(p => { const l = lagOf(p); if (l < 0) neg -= l; else pos += l; }));
+            const lo = Math.min(baseDay, ...cs), hi = Math.max(baseDay, ...cs), tras = items.reduce((n, i) => n + dur(i), 0) + pos + 260, days = [];
+            let from = lo - 7; for (let k = 0; k < neg + 5 && lo - from < 400000; ) if (isWork(--from)) k++;
+            for (let d = from, k = 0; d <= hi || k < tras; d++) { if (isWork(d)) { days.push(d); if (d > hi) k++; } if (d - from > 400000) break; }
             const wIdx = d => { let lo = 0, hi = days.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (days[m] >= d) hi = m; else lo = m + 1; } return lo; };
             const b0 = wIdx(baseDay), res = {}, state = {};
             let cyc = false;
-            const dur = i => i.type === 'ms' ? 0 : Math.max(1, Math.round(+i.dur || 1));
+            // Un hito sin fecha ni predecesoras no se dibuja: tampoco empuja a sus sucesoras (si no, irían a hoy)
+            const vacio = q => q.type === 'ms' && toDay(q.start) === null && !(q.pred || []).some(x => by[x.id] && x.id !== q.id);
             function calc(i) {
                 if (state[i.id] === 2) return res[i.id];
                 if (state[i.id] === 1) { cyc = true; return null; }
@@ -73,7 +79,7 @@
                 let bound = null;
                 (i.pred || []).forEach(p => {
                     const q = by[p.id];
-                    if (!q || q === i) return;
+                    if (!q || q === i || vacio(q)) return;
                     const r = calc(q);
                     if (!r) return;
                     // Cota sobre el inicio de i (o de uno de sus tramos): desde el inicio o el fin de q (o de su tramo «de»), y si
@@ -81,7 +87,7 @@
                     const t = tipoDep(p), adj = !desdeInicio(t) && i.type === 'ms' && q.type !== 'ms' ? 1 : 0;
                     const pq = (p.de && r.tramos && r.tramos.find(x => x.id === p.de)) || r;
                     const obj = trs ? (p.a && trs.find(x => x.id === p.a)) || (alFin(t) ? trs[trs.length - 1] : trs[0]) : null;
-                    const v = (desdeInicio(t) ? pq.es : pq.ef) + (+p.lag || 0) - adj - (alFin(t) ? (obj ? obj.dur : dur(i)) : 0);
+                    const v = (desdeInicio(t) ? pq.es : pq.ef) + lagOf(p) - adj - (alFin(t) ? (obj ? obj.dur : dur(i)) : 0);
                     if (obj && obj !== trs[0]) cotas[obj.id] = Math.max(cotas[obj.id] ?? -Infinity, v);
                     else bound = bound === null ? v : Math.max(bound, v);
                 });
@@ -105,7 +111,7 @@
             const libre = i => i.type === 'ms' && !(i.pred || []).some(p => by[p.id] && p.id !== i.id), fin = i => i.type === 'ms' ? res[i.id].es + 1 : res[i.id].ef;
             const atados = items.filter(i => !libre(i)), end = atados.length ? Math.max(...atados.map(fin)) : items.length ? Math.max(...items.map(fin)) : b0;
             const succ = {};
-            items.forEach(i => (i.pred || []).forEach(p => { const q = by[p.id], t = tipoDep(p); if (q && q !== i) (succ[p.id] = succ[p.id] || []).push({ id: i.id, t, lag: +p.lag || 0, adj: !desdeInicio(t) && i.type === 'ms' && q.type !== 'ms' ? 1 : 0 }); }));
+            items.forEach(i => (i.pred || []).forEach(p => { const q = by[p.id], t = tipoDep(p); if (q && q !== i && !vacio(q)) (succ[p.id] = succ[p.id] || []).push({ id: i.id, t, lag: lagOf(p), adj: !desdeInicio(t) && i.type === 'ms' && q.type !== 'ms' ? 1 : 0 }); }));
             const memo = {}, durS = i => res[i.id] && res[i.id].tramos ? res[i.id].ef - res[i.id].es : dur(i);   // con tramos, el intervalo calculado
             function ls(i) {
                 if (i.id in memo) return memo[i.id];
@@ -240,7 +246,10 @@
             });
             sincronizarHitos(nodes);
             const live = new Set(planItems().map(i => i.id));
-            planItems().forEach(i => { i.pred = (i.pred || []).filter(p => live.has(p.id) && p.id !== i.id); });
+            planItems().forEach(i => {
+                i.pred = (i.pred || []).filter(p => live.has(p.id) && p.id !== i.id);
+                if (i.mk && !i.pred.length && !fechaOk(i.start)) { const x = msOf(i); if (x && fechaOk(x.m.date)) i.start = x.m.date; }   // se borró la actividad de su ancla: conserva su fecha
+            });
             if (update && preds) huecosDeFichero(nodes.flatMap(n => n.tasks.map(t => t.id)));
             fechasPorPredecesoras();
         }
@@ -257,24 +266,38 @@
         // con predecesoras y a los nodos sin tareas cuya actividad se empuja. Cada actividad guarda su fecha propia (it.start).
         function fechasPorPredecesoras() {
             const items = planItems(), conPred = i => (i.pred || []).length > 0;
-            if (!items.some(i => conPred(i) || i.fp)) return;
+            // Nodos hoja sin tareas: sus fechas y las de su actividad van a la par. Con una sola actividad, si las fechas del nodo ya no
+            // son las que ella le escribió (fn), se cambiaron en la PBS y la actividad las toma (sin fn, la primera vez, mandan las del
+            // nodo salvo que la actividad tenga predecesoras).
+            const hojas = Object.values(globalNodes).filter(n => !n.tasks.length && !n.children.length).map(n => ({ n, own: (nodePlans()[n.id] || []).filter(i => i.type !== 'ms') })).filter(x => x.own.length);
+            hojas.forEach(({ n, own }) => {
+                const it = own[0], s = toDay(n.start), e = toDay(n.due);
+                if (own.length !== 1 || s === null || (it.fn ? n.start === it.fn.s && n.due === it.fn.e : conPred(it))) return;
+                if (n.start !== it.start || (e !== null && e >= s && countWork(s, e) !== +it.dur && !tramosDe(it))) { it.start = n.start; if (e !== null && e >= s && !tramosDe(it)) it.dur = Math.max(1, countWork(s, e)); }
+            });
+            const esPred = new Set(items.flatMap(i => (i.pred || []).map(p => p.id)));
+            const sinFecha = i => i.tk ? !(taskOf(i) || { t: {} }).t.s : i.type !== 'ms' && toDay(i.start) === null;
+            if (!items.some(i => conPred(i) || i.fp) && !hojas.length) return;
             // Una actividad con predecesoras movida a mano (su fecha ya no es la calculada): el hueco pasa a desfase de sus predecesoras
             items.forEach(i => {
                 if (i.type === 'ms' || !conPred(i) || !i.fp || !i.start || i.start === i.fp.s) return;
-                const a = toDay(i.fp.s), b = toDay(i.start); if (a === null || b === null) return;
+                let a = toDay(i.fp.s), b = toDay(i.start); if (a === null || b === null) return;
+                while (!isWork(b)) b++;   // en sábado o festivo empieza el siguiente día hábil
                 const dw = b > a ? countWork(a + 1, b) : -countWork(b + 1, a);
                 if (dw) i.pred.forEach(p => { p.lag = (+p.lag || 0) + dw; });
             });
             const sch = schedule(gplan()); let cambio = false;
+            // Una predecesora sin fecha (hereda la de su nodo, que sale de sus tareas) toma en la PBS la calculada: si no, cada
+            // guardado la volvería a mover detrás de su sucesora
             items.forEach(i => {
-                const r = sch.res[i.id]; if (!r || !(conPred(i) || i.fp)) return;
+                const r = sch.res[i.id]; if (!r || r.s === undefined || !(conPred(i) || i.fp || (esPred.has(i.id) && sinFecha(i)))) return;
                 if (i.tk) {
                     const x = taskOf(i); if (!x) return;
                     const s = fromDay(r.s), e = fromDay(r.e - 1);
                     if (x.t.s !== s || x.t.e !== e) { x.t.s = s; x.t.e = e; cambio = true; }
                     if (conPred(i)) { i.fp = { s, e }; i.start = s; } else delete i.fp;
                 } else if (i.type !== 'ms') {
-                    if (conPred(i)) { i.start = fromDay(r.s); i.fp = { s: i.start, e: fromDay(r.e - 1) }; } else delete i.fp;
+                    if (conPred(i)) { i.start = fromDay(r.s); i.fp = { s: i.start, e: fromDay(r.e - 1) }; } else { if (sinFecha(i)) i.start = fromDay(r.s); delete i.fp; }
                 } else if (i.mk) {
                     const x = msOf(i); if (!x) return;
                     const d = conPred(i) ? fromDay(r.s) : (fechaOk(i.start) ? i.start : x.m.date);
@@ -283,12 +306,12 @@
                 }
             });
             // nodo hoja sin tareas: sus fechas son las de sus actividades si alguna tiene predecesoras
-            Object.values(globalNodes).forEach(n => {
-                if (n.tasks.length || n.children.length) return;
-                const own = (nodePlans()[n.id] || []).filter(i => i.type !== 'ms' && sch.res[i.id]);
-                if (!own.some(conPred)) return;
+            hojas.forEach(({ n, own }) => {
+                own = own.filter(i => sch.res[i.id] && sch.res[i.id].s !== undefined);
+                if (!own.some(i => conPred(i) || toDay(i.start) !== null)) return;   // sin fecha propia irían a hoy: el nodo no se toca
                 const a = fromDay(Math.min(...own.map(i => sch.res[i.id].s))), b = fromDay(Math.max(...own.map(i => sch.res[i.id].e - 1)));
                 if (n.start !== a || n.due !== b) { n.start = a; n.due = b; cambio = true; }
+                if (own.length === 1) own[0].fn = { s: a, e: b };
             });
             if (cambio) rollDates();
         }
