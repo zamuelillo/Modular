@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.49 · 18 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Planificación: fechas automáticas como MS Project | Una actividad con predecesoras empieza en cuanto lo permiten: se adelanta y se retrasa sola. Moverla a mano guarda el hueco como desfase. Al abrir, las tareas que tenían hueco con su predecesora se pegan a ella |
