@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.54 · 18 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Planificación: prueba de estrés | Nueva prueba automática que genera PBS grandes y hace miles de operaciones al azar (dependencias, desfases, mover y estirar barras, avance, tareas, hitos, anclas, tramos, sangrías, cambios de código, recargar la PBS e importar lo exportado) comprobando tras cada una que nada se rompe. Los fallos que encontró están corregidos abajo |
