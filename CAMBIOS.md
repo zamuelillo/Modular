@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.51 · 18 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Planificación: importar sin duplicar | Un CSV de planificación con el ID de una tarea, un hito o una actividad que ya existen los sustituye (antes entraban copias con «_»); de Project, una tarea sin la nota de Vértice se reconoce por su nombre en su nodo |

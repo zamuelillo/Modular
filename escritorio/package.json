@@ -1,7 +1,7 @@
 {
   "name": "vertice-escritorio",
   "private": true,
-  "version": "2.0.50",
+  "version": "2.0.51",
   "scripts": {
     "tauri": "tauri"
   },
