@@ -171,6 +171,8 @@
         // Último día hábil de una actividad que empieza en el día s y dura dur días hábiles
         function workEnd(s, dur) { let d = s, k = 0; for (;;) { if (isWork(d) && ++k >= Math.max(1, dur)) return d; d++; if (d - s > 4000) return d; } }
         const nodeSpan = n => { const s = toDay(n.start), e = toDay(n.due); return s !== null && e !== null && e >= s ? Math.max(1, countWork(s, e)) : 10; };
+        // Inicio de una tarea sin fecha: el de su nodo; si el nodo no tiene, el del primer nodo superior que lo tenga (no hoy)
+        function inicioHeredado(n) { for (let x = n, k = 0; x && k < 50; x = globalNodes[x.parentId], k++) if (toDay(x.start) !== null) return x.start; return ''; }
         function taskToItem(n, t, it) {
             Object.assign(it, { nodeId: n.id, type: 'task', tk: true, name: cleanText(t.text), pr: t.pr || 0, w: t.w });
             // fp: fechas que escribió en la tarea el cálculo por predecesoras. Si la tarea sigue con ellas, la actividad conserva su
@@ -179,7 +181,7 @@
             const s = toDay(propia || t.s), e = propia ? null : toDay(t.e);
             if (propia) { /* fecha y duración de la actividad, tal cual */ }
             else if (s !== null) { it.start = t.s; it.dur = e !== null && e >= s ? Math.max(1, countWork(s, e)) : Math.max(1, +it.dur || 1); }
-            else { it.start = toDay(n.start) !== null ? n.start : ''; if (!(+it.dur >= 1)) it.dur = nodeSpan(n); }
+            else { const a = inicioHeredado(n); it.start = a || ''; if (!(+it.dur >= 1)) it.dur = nodeSpan(n); }
             if (tramosDe(it)) { aplicarTramos(it, it.tramos); if (s !== null) t.e = fromDay(workEnd(s, it.dur)); }   // con tramos manda su suma: la tarea abarca los tramos
             it.pred = it.pred || []; it.alloc = it.alloc || {};
             if ((t.pr || 0) >= 100) return;

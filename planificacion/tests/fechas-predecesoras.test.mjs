@@ -134,3 +134,14 @@ test('un CSV de planificación importado conserva sus fechas y sus predecesoras'
   assert.equal(r.s, '2027-06-21');
   assert.equal(r.lag, 5);
 });
+
+// ---- Una tarea sin fecha ni predecesoras empieza con su nodo; si el nodo no tiene fecha, con el primer nodo superior que la tenga ----
+test('una tarea sin fecha en un nodo sin fechas empieza con el nodo superior, no hoy', async () => {
+  const H2 = 'ID;Parent_ID;Type;Name;Owner;Start;Due;Progress;Weight;Predecessors';
+  await loadCsv(page, [H2, 'P1;;Product;Producto;Ana;;;;;', 'S1;P1;System;Sistema;Ana;;;;;', 'C1;S1;Component;Sin fechas;Ana;;;;;',
+    'C2;S1;Component;Con fechas;Ana;2027-06-07;2027-06-30;;;', 'T2;C1;Task;Sin fecha;Ana;;;0;1;', 'T5;C2;Task;Sin fecha en C2;Ana;;;0;1;'].join('\n'));
+  const r = await ev(() => { const s = schedule(gplan()), f = id => fromDay(s.res[id].s); return { T2: f('T2'), T5: f('T5'), S1: globalNodes.S1.start }; });
+  assert.equal(r.T5, '2027-06-07', 'con su nodo');
+  assert.equal(r.T2, r.S1, 'con el nodo superior');
+  assert.equal(r.T2, '2027-06-07');
+});
