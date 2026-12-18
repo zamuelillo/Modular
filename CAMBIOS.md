@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.53 · 18 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Planificación: inicio real fijado | Una tarea con avance (en curso o terminada) conserva su inicio: sus predecesoras ya no la mueven, y al moverla a mano no se crea desfase. Con el avance a 0 vuelve a seguir a sus predecesoras. Una tarea terminada no cuenta para la ruta crítica |
