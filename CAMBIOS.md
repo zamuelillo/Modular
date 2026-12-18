@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.52 · 18 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Planificación: fechas que se retrasaban solas | Una tarea sin fecha que es predecesora de otra de su nodo hacía que las fechas se retrasaran en cada guardado; ahora toma en la PBS la fecha calculada y se queda quieta |
