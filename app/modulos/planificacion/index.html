@@ -1923,7 +1923,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             return it;
         }
         // Planificación hacia delante y hacia atrás en días hábiles (índices sobre la lista de días laborables)
-        function schedule(plan) {
+        function schedule(plan, opt = {}) {   // opt.fijas: Set de IDs que se quedan en su fecha (para medir su hueco al importar)
             const items = plan.items, by = {};
             items.forEach(i => { by[i.id] = i; });
             const baseDay = toDay(plan.start) ?? todayDay();
@@ -1956,7 +1956,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                 });
                 // Como MS Project: una actividad con predecesoras empieza en cuanto ellas lo permiten (su fecha propia no cuenta; un
                 // hueco querido es desfase). Un hito conserva su fecha («no antes de») para avisar si le empujan más allá.
-                const es = bound !== null && i.type !== 'ms' ? bound : ci === null ? (bound !== null ? bound : b0) : (bound !== null ? Math.max(ci, bound) : ci);
+                const es = opt.fijas && opt.fijas.has(i.id) && ci !== null ? ci : bound !== null && i.type !== 'ms' ? bound : ci === null ? (bound !== null ? bound : b0) : (bound !== null ? Math.max(ci, bound) : ci);
                 let ef = es + dur(i), tramos = null;
                 if (trs) {   // cada tramo empieza tras el anterior más su hueco, o más tarde si un enlace lo pide
                     let fin = null;
@@ -1964,7 +1964,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
                     ef = fin;
                 }
                 const ms = i.type === 'ms';
-                const r = { es, ef, s: days[es], e: ms ? days[es] : days[ef - 1] + 1, ci, lateDays: ms && ci !== null && es > ci ? es - ci : 0 };
+                const r = { es, ef, s: days[es], e: ms ? days[es] : days[ef - 1] + 1, ci, bound, lateDays: ms && ci !== null && es > ci ? es - ci : 0 };
                 if (tramos) r.tramos = tramos;
                 state[i.id] = 2; res[i.id] = r;
                 return r;
@@ -2108,7 +2108,17 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             sincronizarHitos(nodes);
             const live = new Set(planItems().map(i => i.id));
             planItems().forEach(i => { i.pred = (i.pred || []).filter(p => live.has(p.id) && p.id !== i.id); });
+            if (update && preds) huecosDeFichero(nodes.flatMap(n => n.tasks.map(t => t.id)));
             fechasPorPredecesoras();
+        }
+        // Actividades recién importadas: mandan las fechas del fichero. Si una empieza más tarde de lo que permiten sus predecesoras,
+        // el hueco pasa a desfase, una sola vez (si empieza antes, la empujan); la fecha calculada anterior (fp) no cuenta como un cambio a mano.
+        function huecosDeFichero(ids) {
+            const set = new Set(ids), items = planItems().filter(i => i.type !== 'ms' && set.has(i.id));
+            items.forEach(i => { delete i.fp; });
+            const sel = items.filter(i => (i.pred || []).length && toDay(i.start) !== null); if (!sel.length) return;
+            const sch = schedule(gplan(), { fijas: new Set(sel.map(i => i.id)) });
+            sel.forEach(i => { const r = sch.res[i.id], gap = r && r.bound !== null ? r.es - r.bound : 0; if (gap > 0) i.pred.forEach(p => { p.lag = (+p.lag || 0) + gap; }); });   // antes de lo permitido: se empuja, como en Project
         }
         // Las fechas que dan las predecesoras (las del Gantt) pasan a la PBS: a las tareas (y con ellas a sus nodos), a los hitos
         // con predecesoras y a los nodos sin tareas cuya actividad se empuja. Cada actividad guarda su fecha propia (it.start).
@@ -5777,7 +5787,8 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
         // La rama del alcance se sustituye por lo que trae el fichero; lo demás de la PBS queda igual
         function fusionarPbs(rev, S) {
             const r = rev.r, ok = rev.ok, rama = asiRama(S), nuevo = {};
-            const deFichero = Object.values(r.nodes).filter(n => ok.has(n.id));
+            const deFichero = Object.values(r.nodes).filter(n => ok.has(n.id)), fechaFichero = {};
+            deFichero.forEach(n => n.tasks.forEach(t => { if (t.id && t.s) fechaFichero[t.id] = t.s; }));   // antes de recalcular
             Object.values(globalNodes).forEach(n => {   // la rama va donde estaba el nodo del alcance
                 if (n.id === S) { (ok.has(S) ? [] : [n]).concat(deFichero).forEach(x => { nuevo[x.id] = x; }); return; }
                 if (!rama.has(n.id)) nuevo[n.id] = n;
@@ -5788,6 +5799,8 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             if (r.hasPred) {
                 const tareas = new Set(deFichero.flatMap(n => n.tasks.map(t => t.id))), live = new Set(planItems().map(i => i.id));
                 planItems().forEach(i => { if (tareas.has(i.id)) i.pred = (r.preds[i.id] || []).filter(p => live.has(p.id) && p.id !== i.id).map(p => { const q = { id: p.id, lag: p.lag }; if (p.tipo) q.tipo = p.tipo; return q; }); });
+                planItems().forEach(i => { if (i.tk && fechaFichero[i.id]) i.start = fechaFichero[i.id]; });   // la fecha del fichero
+                huecosDeFichero([...tareas]);
             }
             commitTaskEdits();
             return true;
@@ -5799,6 +5812,7 @@ FUS-KF;INS-FUS;Component;Filtro de Kalman Extendido;3;90000;At Risk;0;Modelo de 
             const used = new Set(planItems().map(i => i.id)), map = {};
             items.forEach(i => { const o = i.id; while (used.has(i.id)) i.id += '_'; used.add(i.id); map[o] = i.id; });
             items.forEach(i => { i.pred = (i.pred || []).map(p => Object.assign({}, p, { id: map[p.id] || p.id })).filter(p => used.has(p.id) && p.id !== i.id); nodeItems(i.nodeId).push(i); });
+            huecosDeFichero(items.map(i => i.id)); fechasPorPredecesoras();
             dbSave();
         }
         const ASI_PLANTILLAS = {

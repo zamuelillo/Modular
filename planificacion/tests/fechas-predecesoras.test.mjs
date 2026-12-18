@@ -103,3 +103,34 @@ test('la lista del Gantt y la ficha del nodo dicen las predecesoras de cada tare
   assert.match(r.fila, /← Fabricación \+10, Diseño II/);
   assert.match(r.ficha, /← Fabricación \+10, Diseño II/);
 });
+
+// ---- Importar: mandan las fechas del fichero; la diferencia con lo que permiten las predecesoras pasa a desfase, una vez ----
+const H = 'ID;Parent_ID;Type;Name;Owner;Start;Due;Progress;Weight;Predecessors';
+const CSV = [H, 'P1;;Product;Producto;Ana;;;;;', 'S1;P1;System;Sistema;Ana;;;;;',
+  'T1;S1;Task;Diseño;Ana;2027-01-04;2027-01-29;0;1;',
+  'T2;S1;Task;Fabricación;Ana;2027-02-01;2027-03-26;0;1;T1',
+  'T3;S1;Task;Ensayo;Ana;2027-04-05;2027-04-16;0;1;T2:5',
+  'T4;S1;Task;Entrega;Ana;2027-05-03;2027-05-07;0;1;T3'].join('\n');   // T4 empieza dos semanas después de lo que permite T3
+const estado = () => ev(() => Object.values(globalNodes).flatMap(n => n.tasks).map(t => `${t.id} ${t.s}..${t.e} ${(planItems().find(i => i.id === t.id).pred || []).map(p => p.id + ':' + (p.lag || 0)).join(',')}`));
+
+test('importar varias veces el mismo CSV de PBS deja siempre las mismas fechas, las del fichero', async () => {
+  const esperado = ['T1 2027-01-04..2027-01-29 ', 'T2 2027-02-01..2027-03-26 T1:0', 'T3 2027-04-05..2027-04-16 T2:5', 'T4 2027-05-03..2027-05-07 T3:10'];
+  for (let k = 1; k <= 3; k++) { assert.equal(await loadCsv(page, CSV), true); assert.deepEqual(await estado(), esperado, 'importación ' + k); }
+});
+
+test('reimportar el CSV que da la propia PBS no cambia nada', async () => {
+  await loadCsv(page, CSV);
+  const antes = await estado();
+  for (let k = 1; k <= 2; k++) { await loadCsv(page, await ev(() => cur().csv)); assert.deepEqual(await estado(), antes, 'reimportación ' + k); }
+});
+
+test('un CSV de planificación importado conserva sus fechas y sus predecesoras', async () => {
+  const r = await ev(() => {
+    const items = parsePlanCsv('ID;Name;Type;Start;Duration;Predecessors;Resources;Progress;Weight;Node\nA1;Uno;Task;2027-06-07;5;;Ana;0;1;C3\nA2;Dos;Task;2027-06-21;5;A1;Ana;0;1;C3', 'C3');
+    aplicarActividades(items, false, ['C3'], false);
+    const sch = schedule(gplan()), a2 = planItems().find(i => i.id === 'A2');
+    return { s: fromDay(sch.res.A2.s), lag: a2.pred[0].lag };
+  });
+  assert.equal(r.s, '2027-06-21');
+  assert.equal(r.lag, 5);
+});

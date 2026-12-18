@@ -105,3 +105,15 @@ test('Gantt de un nodo: «Exportar ▾» con CSV, PDF y Project para todos; «Im
   assert.equal(await ev(() => !document.getElementById('asi-modal').classList.contains('hidden') && asi.alcance), 'C1');
   await ev(() => { closeImport(); editMode = false; });
 });
+
+test('importar varias veces la misma rama con predecesoras deja siempre las fechas del fichero', async () => {
+  await fresh();
+  const f = [H + ';Predecessors', 'C1;S1;Component;Componente 1;Ana;;;;;', 'C1-T1;C1;Task;Diseño;Ana;2027-01-04;2027-01-15;0;1;',
+    'C1-T2;C1;Task;Fabricación;Ana;2027-02-01;2027-02-26;0;1;C1-T1'].join('\n');   // dos semanas después de lo que permite C1-T1
+  for (let k = 1; k <= 3; k++) {
+    await ev(() => openImport('C1')); await ev(f => asiCargar(f, 'rama.csv'), f); await ev(() => asiIr(2));
+    assert.equal(await ev(() => asiAplicar()), true);
+    const r = await ev(() => { const t = globalNodes.C1.tasks.find(x => x.id === 'C1-T2'); return [t.s, t.e, planItems().find(i => i.id === 'C1-T2').pred.map(p => p.id + ':' + p.lag).join()]; });
+    assert.deepEqual(r, ['2027-02-01', '2027-02-26', 'C1-T1:10'], 'importación ' + k);
+  }
+});

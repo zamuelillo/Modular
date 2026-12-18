@@ -164,7 +164,8 @@
         // La rama del alcance se sustituye por lo que trae el fichero; lo demás de la PBS queda igual
         function fusionarPbs(rev, S) {
             const r = rev.r, ok = rev.ok, rama = asiRama(S), nuevo = {};
-            const deFichero = Object.values(r.nodes).filter(n => ok.has(n.id));
+            const deFichero = Object.values(r.nodes).filter(n => ok.has(n.id)), fechaFichero = {};
+            deFichero.forEach(n => n.tasks.forEach(t => { if (t.id && t.s) fechaFichero[t.id] = t.s; }));   // antes de recalcular
             Object.values(globalNodes).forEach(n => {   // la rama va donde estaba el nodo del alcance
                 if (n.id === S) { (ok.has(S) ? [] : [n]).concat(deFichero).forEach(x => { nuevo[x.id] = x; }); return; }
                 if (!rama.has(n.id)) nuevo[n.id] = n;
@@ -175,6 +176,8 @@
             if (r.hasPred) {
                 const tareas = new Set(deFichero.flatMap(n => n.tasks.map(t => t.id))), live = new Set(planItems().map(i => i.id));
                 planItems().forEach(i => { if (tareas.has(i.id)) i.pred = (r.preds[i.id] || []).filter(p => live.has(p.id) && p.id !== i.id).map(p => { const q = { id: p.id, lag: p.lag }; if (p.tipo) q.tipo = p.tipo; return q; }); });
+                planItems().forEach(i => { if (i.tk && fechaFichero[i.id]) i.start = fechaFichero[i.id]; });   // la fecha del fichero
+                huecosDeFichero([...tareas]);
             }
             commitTaskEdits();
             return true;
@@ -186,6 +189,7 @@
             const used = new Set(planItems().map(i => i.id)), map = {};
             items.forEach(i => { const o = i.id; while (used.has(i.id)) i.id += '_'; used.add(i.id); map[o] = i.id; });
             items.forEach(i => { i.pred = (i.pred || []).map(p => Object.assign({}, p, { id: map[p.id] || p.id })).filter(p => used.has(p.id) && p.id !== i.id); nodeItems(i.nodeId).push(i); });
+            huecosDeFichero(items.map(i => i.id)); fechasPorPredecesoras();
             dbSave();
         }
         const ASI_PLANTILLAS = {

@@ -54,7 +54,7 @@
             return it;
         }
         // Planificación hacia delante y hacia atrás en días hábiles (índices sobre la lista de días laborables)
-        function schedule(plan) {
+        function schedule(plan, opt = {}) {   // opt.fijas: Set de IDs que se quedan en su fecha (para medir su hueco al importar)
             const items = plan.items, by = {};
             items.forEach(i => { by[i.id] = i; });
             const baseDay = toDay(plan.start) ?? todayDay();
@@ -87,7 +87,7 @@
                 });
                 // Como MS Project: una actividad con predecesoras empieza en cuanto ellas lo permiten (su fecha propia no cuenta; un
                 // hueco querido es desfase). Un hito conserva su fecha («no antes de») para avisar si le empujan más allá.
-                const es = bound !== null && i.type !== 'ms' ? bound : ci === null ? (bound !== null ? bound : b0) : (bound !== null ? Math.max(ci, bound) : ci);
+                const es = opt.fijas && opt.fijas.has(i.id) && ci !== null ? ci : bound !== null && i.type !== 'ms' ? bound : ci === null ? (bound !== null ? bound : b0) : (bound !== null ? Math.max(ci, bound) : ci);
                 let ef = es + dur(i), tramos = null;
                 if (trs) {   // cada tramo empieza tras el anterior más su hueco, o más tarde si un enlace lo pide
                     let fin = null;
@@ -95,7 +95,7 @@
                     ef = fin;
                 }
                 const ms = i.type === 'ms';
-                const r = { es, ef, s: days[es], e: ms ? days[es] : days[ef - 1] + 1, ci, lateDays: ms && ci !== null && es > ci ? es - ci : 0 };
+                const r = { es, ef, s: days[es], e: ms ? days[es] : days[ef - 1] + 1, ci, bound, lateDays: ms && ci !== null && es > ci ? es - ci : 0 };
                 if (tramos) r.tramos = tramos;
                 state[i.id] = 2; res[i.id] = r;
                 return r;
@@ -239,7 +239,17 @@
             sincronizarHitos(nodes);
             const live = new Set(planItems().map(i => i.id));
             planItems().forEach(i => { i.pred = (i.pred || []).filter(p => live.has(p.id) && p.id !== i.id); });
+            if (update && preds) huecosDeFichero(nodes.flatMap(n => n.tasks.map(t => t.id)));
             fechasPorPredecesoras();
+        }
+        // Actividades recién importadas: mandan las fechas del fichero. Si una empieza más tarde de lo que permiten sus predecesoras,
+        // el hueco pasa a desfase, una sola vez (si empieza antes, la empujan); la fecha calculada anterior (fp) no cuenta como un cambio a mano.
+        function huecosDeFichero(ids) {
+            const set = new Set(ids), items = planItems().filter(i => i.type !== 'ms' && set.has(i.id));
+            items.forEach(i => { delete i.fp; });
+            const sel = items.filter(i => (i.pred || []).length && toDay(i.start) !== null); if (!sel.length) return;
+            const sch = schedule(gplan(), { fijas: new Set(sel.map(i => i.id)) });
+            sel.forEach(i => { const r = sch.res[i.id], gap = r && r.bound !== null ? r.es - r.bound : 0; if (gap > 0) i.pred.forEach(p => { p.lag = (+p.lag || 0) + gap; }); });   // antes de lo permitido: se empuja, como en Project
         }
         // Las fechas que dan las predecesoras (las del Gantt) pasan a la PBS: a las tareas (y con ellas a sus nodos), a los hitos
         // con predecesoras y a los nodos sin tareas cuya actividad se empuja. Cada actividad guarda su fecha propia (it.start).

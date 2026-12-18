@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Planificación: importar no mueve las fechas | Importar el mismo fichero (PBS, rama o CSV de planificación) da siempre las mismas fechas, las del fichero: si una tarea empieza más tarde de lo que permiten sus predecesoras, el hueco pasa a desfase una sola vez; si empieza antes, la empujan |
+
 ## 2.0.49 · 18 de diciembre de 2026
 
 | Tema | Cambio |
