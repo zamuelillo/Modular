@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { openApp, loadCsv, fx, closeBrowser } from './helpers.mjs';
 
 let app, page;
-before(async () => { app = await openApp(); page = app.page; });
+before(async () => { app = await openApp(); page = app.page; await page.evaluate(() => storeSet('pbs_plan_deps', 'todas')); });
 after(async () => { assert.deepEqual(page.errors, [], 'errores de JavaScript durante los tests'); await app.close(); await closeBrowser(); });
 const ev = (fn, arg) => page.evaluate(fn, arg);
 const fresh = async (csv = fx('mini.csv')) => { await ev(() => { cur().nodePlans = {}; cur().seeded = {}; delete cur().lineasBase; delete cur().lineaBaseActiva; }); assert.equal(await loadCsv(page, csv), true); };

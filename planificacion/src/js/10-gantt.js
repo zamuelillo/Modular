@@ -10,6 +10,45 @@
         const ESCALAS = { dias: { n: 'Días', ppd: 30 }, semanas: { n: 'Semanas', ppd: 9 }, meses: { n: 'Meses', ppd: 2.6 }, trimestres: { n: 'Trimestres', ppd: 0.95 }, ajustar: { n: 'Ajustar', ppd: null } };
         const planEscala = () => { const v = storeGet('pbs_plan_escala'); return ESCALAS[v] ? v : 'ajustar'; };
         function setPlanEscala(v) { if (!ESCALAS[v]) return; storeSet('pbs_plan_escala', v); refreshPlanView(); if (v !== 'ajustar') setTimeout(planIrHoy, 30); }
+        // Qué dependencias se dibujan (2.0.56): Selección (las de la actividad bajo el ratón o pulsada), Ruta crítica, Todas o
+        // Ninguna. Se recuerda en el equipo, como la escala; también la columna «Pred.» (predecesoras por número EDT).
+        const DEPS = { sel: 'Selección', crit: 'Ruta crítica', todas: 'Todas', ninguna: 'Ninguna' };
+        const planDeps = () => { const v = storeGet('pbs_plan_deps'); return DEPS[v] ? v : 'sel'; };
+        function setPlanDeps(v) { if (!DEPS[v]) return; storeSet('pbs_plan_deps', v); window.__depFoco = null; window.__depFijo = false; const s = document.getElementById('plan-deps'); if (s) s.value = v; pintarLineas(); }
+        const planColPred = () => storeGet('pbs_plan_colpred') === '1';
+        function setPlanColPred(on) { storeSet('pbs_plan_colpred', on ? '1' : ''); refreshPlanView(); }
+        // Actividad enfocada (modo Selección): la que está bajo el ratón; al pulsarla en modo vista queda fijada hasta pulsar fuera.
+        const enfocar = (id, fijo) => { if (id === (window.__depFoco || null) && !!fijo === !!window.__depFijo) return; window.__depFoco = id; window.__depFijo = !!fijo; pintarLineas(); };
+        document.addEventListener('mouseover', e => {
+            if (window.__depFijo || !e.target.closest) return;
+            const t = e.target.closest('#gantt-scroll [data-hito], #gantt-scroll [data-fila^="a:"]');
+            enfocar(t ? t.dataset.hito || t.dataset.fila.slice(2) : null, false);
+        });
+        document.addEventListener('click', e => {
+            if (!e.target.closest || e.target.closest('#ms-bubble')) return;
+            const t = !editMode && e.target.closest('#gantt-scroll [data-fila^="a:"]'), id = t ? t.dataset.fila.slice(2) : null;
+            if (id && !(window.__depFijo && window.__depFoco === id)) enfocar(id, true);
+            else if (window.__depFijo) enfocar(id, false);
+        });
+        // Mini lista de predecesoras (contador «← N» del Gantt); cada una lleva a su barra
+        function verPreds(ev, id) {
+            const by = {}; planItems().forEach(x => { by[x.id] = x; }); const i = by[id]; if (!i) return;
+            bubbleAt(ev, `<div class="font-bold text-sm leading-tight mb-1">Predecesoras de «${esc(i.name)}»</div>` + (i.pred || []).map(p => {
+                const q = by[p.id], l = +p.lag || 0;
+                return `<button type="button" data-irpred="${esc(p.id)}" onclick="event.stopPropagation();irAPred('${esc(p.id)}')" class="block w-full text-left px-1 py-0.5 rounded hover:bg-slate-300 text-[11px]" title="Ir a su barra">${esc(q ? cleanText(q.name) || q.id : p.id)} · ${tipoDep(p)}${l ? ` ${l > 0 ? '+' : '−'}${Math.abs(l)} d` : ''}</button>`;
+            }).join(''));
+        }
+        function irAPred(id) {
+            hideMsBubble();
+            const fila = () => document.querySelector(`#gantt-scroll [data-fila="a:${CSS.escape(id)}"] [data-drag="move"]`) || document.querySelector(`#gantt-scroll [data-hito="${CSS.escape(id)}"]`);
+            if (!fila()) {   // plegada: se despliega el camino hasta su nodo
+                const it = planItems().find(x => x.id === id); if (!it) return;
+                Object.values(globalNodes).forEach(n => { if (planCollapsed.has(n.id) && allNodes(n).some(x => x.id === it.nodeId)) planCollapsed.delete(n.id); });
+                refreshPlanView();
+            }
+            const b = fila(); if (b) b.scrollIntoView({ block: 'center', inline: 'center' });
+            enfocar(id, true);
+        }
         // Ancho de la columna de nombres del Gantt (ch), arrastrando su borde o con ← →; se recuerda en el equipo. Vacío: automático.
         const LW_MIN = 12, LW_MAX = 150;
         const planLw = () => { const v = Math.round(+storeGet('pbs_plan_lw')); return v ? Math.min(LW_MAX, Math.max(LW_MIN, v)) : 0; };
@@ -56,6 +95,11 @@
             (scope ? [scope] : treeRoots).forEach(n => walk(n, 0, true));
             const sItems = allI.filter(conFecha);   // un hito sin fecha ni predecesoras no se dibuja
             const byId = {}; planItems().forEach(x => { byId[x.id] = x; });   // para nombrar las predecesoras (pueden ser de otro nodo)
+            const CP = planColPred(), edt = {};   // columna «Pred.»: número EDT de cada fila, como al exportar
+            if (CP) planExportRows(scopeId).rows.forEach(r => { edt[r.kind === 'node' ? 'n:' + r.n.id : r.i.id] = r.num; });
+            const numEdt = k => CP && edt[k] ? `<span data-edt class="font-mono text-[10px] text-slate-500 mr-1.5">${esc(edt[k])}</span>` : '';
+            const colPred = i => { const t = (i.pred || []).map(p => { const ty = tipoDep(p), l = +p.lag || 0; return (edt[p.id] || p.id) + (ty !== 'FI' ? ty : '') + (l ? (l > 0 ? '+' : '−') + Math.abs(l) : ''); }).join('; ');
+                return `<span data-colpred class="absolute ${LB ? 'right-10' : 'right-2'} top-1/2 -translate-y-1/2 w-[17ch] text-right truncate text-[10px] font-mono text-slate-400 bg-slate-900" title="${esc(predsTitulo(i, byId))}">${esc(t)}</span>`; };
             const LB = lineaBaseActiva();   // con línea base activa: mitad superior la barra actual, inferior la línea base
             const sp = {}, hitosDe = n => (nodePlans()[n.id] || []).filter(i => i.type === 'ms' && conFecha(i));
             const span = n => {
@@ -81,6 +125,8 @@
                 <button onclick="planCollapseAll(${sc},true)" class="${tb()}" title="Pliega el árbol de la planificación">▸ COLAPSAR</button>
                 <button onclick="planCollapseAll(${sc},false)" class="${tb()}" title="Despliega todo el árbol">▾ EXPANDIR</button>
                 <label class="flex items-center gap-1">Escala <select id="plan-escala" onchange="setPlanEscala(this.value)" title="Escala de tiempos" class="${INP} text-xs">${Object.entries(ESCALAS).map(([k, x]) => `<option value="${k}" ${planEscala() === k ? 'selected' : ''}>${x.n}</option>`).join('')}</select></label><button onclick="planIrHoy()" class="${tb()}" title="Desplazar hasta hoy">HOY</button>
+                <label class="flex items-center gap-1" title="Qué flechas de dependencia se dibujan. Selección: solo las de la actividad bajo el ratón (o la pulsada): cian las que llegan, gris las que salen">Dependencias <select id="plan-deps" onchange="setPlanDeps(this.value)" class="${INP} text-xs">${Object.entries(DEPS).map(([k, x]) => `<option value="${k}" ${planDeps() === k ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+                <label class="flex items-center gap-1 cursor-pointer" title="Columna con las predecesoras por su número EDT, como en Microsoft Project (3FI+10; 5II)"><input type="checkbox" id="plan-colpred" ${CP ? 'checked' : ''} onchange="setPlanColPred(this.checked)"> Columna Pred.</label>
                 <span class="flex items-center gap-1" title="${LB ? esc(`«${LB.nombre}» · ${LB.fecha} · ${LB.por}`) : 'Compara la planificación con una foto guardada (la elección es de este equipo)'}">Línea base <select id="plan-lb" onchange="elegirLineaBase(this.value)" class="${INP} text-xs"><option value="">Ninguna</option>${(cur().lineasBase || []).map(l => `<option value="${esc(l.id)}" ${LB && LB.id === l.id ? 'selected' : ''}>${esc(l.nombre)} · ${esc(l.fecha)}</option>`).join('')}</select>${puedeLineaBase() ? `<button onclick="pedirNombreLineaBase()" class="${tb()}" title="Guarda las fechas calculadas ahora como línea base del proyecto">GUARDAR…</button>${LB ? `<button onclick="confirmarBorrarLineaBase('${esc(LB.id)}')" class="${tb()}" title="Borrar la línea base elegida (para todo el proyecto)">🗑</button>` : ''}` : ''}</span>
                 <span id="plan-lb-nuevo" class="hidden items-center gap-1"><input id="plan-lb-nombre" placeholder="Nombre (p. ej. Aprobada CDR)" onkeydown="if(event.key==='Enter')guardarLineaBaseUI();if(event.key==='Escape')pedirNombreLineaBase(false)" class="${INP} text-xs w-48"><button onclick="guardarLineaBaseUI()" class="${tb('border-cyan-600 text-cyan-300')}">GUARDAR</button><button onclick="pedirNombreLineaBase(false)" class="${tb()}">✕</button></span>
                 <details class="relative" data-exportar><summary class="${tb()} list-none cursor-pointer select-none" title="Exportar la planificación${sid ? ' de este nodo y sus subniveles' : ''}">EXPORTAR ▾</summary>
@@ -111,7 +157,7 @@
             const pos = d => ((d - t0) / (t1 - t0)) * 100;
             const ticks = escalaTicks(esc_, t0, t1);
             const k = ppd ? 1 : ticks.length > 14 ? 3 : ticks.length > 7 ? 2 : 1, now = todayDay(), RH = 32;
-            const lwAuto = Math.ceil(Math.max(...rows.map(x => (x.n ? x.n.name.length + 3 : x.i.name.length + 2) + x.d * 1.7)) + 4 + (LB ? 6 : 0));
+            const lwAuto = Math.ceil(Math.max(...rows.map(x => (x.n ? x.n.name.length + 3 : x.i.name.length + 2) + x.d * 1.7)) + 4 + (LB ? 6 : 0) + (CP ? 24 : 0));
             const lw = planLw() || lwAuto;   // ancho de la columna de nombres (ch): el que se arrastró o el automático
             let shade = '';
             // No laborables: en Días, Semanas y Meses (en Meses, trama fina); los días del calendario laboral (festivos) en ámbar.
@@ -196,7 +242,7 @@
                     const hs = hitosDe(n), ms = (LB ? hs.map(barraLb).join('') : '') + hs.map(i => marcaLimite(i, sch.res[i.id])).join('') + hs.map(rombo).join('');
                     const own = n.owner ? `<span class="absolute top-2.5 text-[9px] whitespace-nowrap ${isSub(n.owner) ? 'text-violet-300' : 'text-slate-400'}" style="${a !== null ? (pos(b) > 76 && pos(a) > 38 ? `right:calc(${100 - pos(a)}% + 5px)` : `left:calc(${pos(b)}% + 5px)`) : 'left:4px'}">👤 ${esc(n.owner)}</span>` : '';
                     return `<div class="group relative flex items-center border-b border-slate-800/60 h-8${(prodOf(n) || {}).inactive ? ' opacity-50' : ''}" data-fila="n:${esc(n.id)}"${(prodOf(n) || {}).inactive ? ' title="Producto desactivado: solo se ve en modo edición"' : ''}>
-                        <div class="shrink-0 self-stretch flex items-center whitespace-nowrap text-xs text-white sticky left-0 z-30 overflow-hidden bg-slate-900" title="${esc(n.name)}" style="margin-bottom:-1px;padding-bottom:1px;width:var(--lw);padding-left:${x.d * 10 + 12}px">${E ? `<span data-nodedrag="${esc(n.id)}" tabindex="0" class="cursor-grab select-none text-slate-500 hover:text-cyan-300 mr-1 outline-none focus:text-cyan-300" title="Arrastra arriba o abajo para ordenar entre sus hermanos · Tab / Mayús+Tab: sangrar / quitar sangría">⠿</span>` : ''}${x.has ? `<span onclick="togglePlan('${esc(n.id)}')" class="inline-block w-4 text-slate-400 hover:text-cyan-300 cursor-pointer select-none" title="${planCollapsed.has(n.id) ? 'Desplegar' : 'Plegar'}">${planCollapsed.has(n.id) ? '▸' : '▾'}</span>` : '<span class="inline-block w-4"></span>'}<span onclick="goNode('${esc(n.id)}')" class="cursor-pointer hover:underline font-bold" title="Ir al nodo">${esc(n.name)}</span>${E ? ` <span onclick="openAct('','task','${esc(n.id)}')" class="text-cyan-400 cursor-pointer hover:text-cyan-300" title="Añadir actividad a este nodo">＋</span>${botonesSangria('n:' + n.id)}` : ''}</div>
+                        <div class="shrink-0 self-stretch flex items-center whitespace-nowrap text-xs text-white sticky left-0 z-30 overflow-hidden bg-slate-900" title="${esc(n.name)}" style="margin-bottom:-1px;padding-bottom:1px;width:var(--lw);padding-left:${x.d * 10 + 12}px">${E ? `<span data-nodedrag="${esc(n.id)}" tabindex="0" class="cursor-grab select-none text-slate-500 hover:text-cyan-300 mr-1 outline-none focus:text-cyan-300" title="Arrastra arriba o abajo para ordenar entre sus hermanos · Tab / Mayús+Tab: sangrar / quitar sangría">⠿</span>` : ''}${x.has ? `<span onclick="togglePlan('${esc(n.id)}')" class="inline-block w-4 text-slate-400 hover:text-cyan-300 cursor-pointer select-none" title="${planCollapsed.has(n.id) ? 'Desplegar' : 'Plegar'}">${planCollapsed.has(n.id) ? '▸' : '▾'}</span>` : '<span class="inline-block w-4"></span>'}${numEdt('n:' + n.id)}<span onclick="goNode('${esc(n.id)}')" class="cursor-pointer hover:underline font-bold" title="Ir al nodo">${esc(n.name)}</span>${E ? ` <span onclick="openAct('','task','${esc(n.id)}')" class="text-cyan-400 cursor-pointer hover:text-cyan-300" title="Añadir actividad a este nodo">＋</span>${botonesSangria('n:' + n.id)}` : ''}</div>
                         <div class="relative flex-1 h-full" data-t0="${t0}" data-tn="${t1 - t0}">${bar}${ms}${own}</div></div>`;
                 }
                 const i = x.i, r = sch.res[i.id], ms = i.type === 'ms';
@@ -212,7 +258,7 @@
                     ? `<div ${E ? `data-msdrag="plan" data-id="${esc(i.id)}" data-d="${r.s}" ` : ''}class="absolute ${LB ? 'top-1 w-2.5 h-2.5' : 'top-2.5 w-3 h-3'} rotate-45 ${r.late ? 'bg-red-500' : r.crit ? 'bg-amber-400' : 'bg-cyan-400'} border ${ancla(i) ? 'border-white ring-1 ring-cyan-300' : 'border-slate-900'} ${E ? 'cursor-grab' : ''}" style="left:calc(${pos(r.s)}% - 6px);touch-action:none" title="${esc(i.name)} · ${esc(fromDay(r.s))}${ancla(i) ? ` · anclado a ${esc(anclaTxt(i))}` : ''}"></div>`
                     : `<div class="absolute top-2 ${LB ? 'h-2' : 'h-4'} ${r.tramos ? '' : `rounded border ${colBar(r).caja} overflow-hidden`} cursor-grab" data-drag="move" data-id="${esc(i.id)}" data-s="${r.s}" data-e="${r.e}" style="left:${pos(r.s)}%;width:${Math.max(pos(r.e) - pos(r.s), 0.6)}%;touch-action:none" title="${esc(i.name)} · ${esc(fromDay(r.s))} → ${esc(fromDay(r.e - 1))} · ${r.ef - r.es} d háb. · peso ${i.w ?? 1} · holgura ${r.slack} d${esc(tipFija(r))} · arrastra para mover${r.tramos ? ' (por la raya entre tramos; un tramo se arrastra solo)' : ''}; ${r.tramos ? 'tira de los bordes de cada tramo para alargarlo o acortarlo' : 'tira de los bordes para alargar o acortar'}">${marcaFija(r)}${r.tramos ? bloquesTramos(i, r) : `<div class="h-full ${colBar(r).relleno} pointer-events-none" style="width:${i.pr || 0}%"></div>`}${r.tramos ? '' : '<div data-drag="l" class="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div><div data-drag="r" class="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize bg-white/25 hover:bg-white/60"></div>'}</div>${r.tramos || LB ? '' : pctLbl(pos(r.s), Math.max(pos(r.e) - pos(r.s), 0.6), i.pr || 0)}`;
                 return `<div ${E ? `onclick="if(!window.__pdrag)openAct('${esc(i.id)}')"` : ''} class="group relative flex items-center border-b border-slate-800/60 h-8 ${E ? 'cursor-pointer hover:bg-slate-800/40' : ''}" data-fila="a:${esc(i.id)}">
-                    <div class="shrink-0 self-stretch flex items-center whitespace-nowrap text-xs ${ms ? 'text-cyan-300' : 'text-slate-300'} sticky left-0 z-30 overflow-hidden bg-slate-900" title="${esc(i.name)}" style="margin-bottom:-1px;padding-bottom:1px;width:var(--lw);padding-left:${x.d * 10 + 12}px">${E ? `<span data-actdrag="${esc(i.id)}" tabindex="0" class="cursor-grab select-none text-slate-500 hover:text-cyan-300 mr-1 outline-none focus:text-cyan-300" title="Arrastra arriba o abajo para reordenar, o sobre otro nodo para llevarla allí${ms ? '' : ' · Tab / Mayús+Tab: sangrar / quitar sangría'}">⠿</span>` : ''}${ms ? '◆ ' : ''}<span class="inline-flex flex-col min-w-0 leading-tight"><span onclick="event.stopPropagation();goNode('${esc(i.nodeId)}')" class="cursor-pointer hover:underline truncate" title="Ir al nodo: ${esc((globalNodes[i.nodeId] || {}).name || '')}">${esc(i.name)}</span>${(i.pred || []).length ? `<span class="text-[9px] text-slate-500 truncate" title="${esc(predsTitulo(i, byId))}">${esc(predsTxt(i, byId))}</span>` : ''}</span>${LB ? celdaDesvio(i) : ''}${E && !ms ? botonesSangria('a:' + i.id) : ''}</div>
+                    <div class="shrink-0 self-stretch flex items-center whitespace-nowrap text-xs ${ms ? 'text-cyan-300' : 'text-slate-300'} sticky left-0 z-30 overflow-hidden bg-slate-900" title="${esc(i.name)}" style="margin-bottom:-1px;padding-bottom:1px;width:var(--lw);padding-left:${x.d * 10 + 12}px${CP ? ';padding-right:' + (LB ? 22 : 18) + 'ch' : ''}">${E ? `<span data-actdrag="${esc(i.id)}" tabindex="0" class="cursor-grab select-none text-slate-500 hover:text-cyan-300 mr-1 outline-none focus:text-cyan-300" title="Arrastra arriba o abajo para reordenar, o sobre otro nodo para llevarla allí${ms ? '' : ' · Tab / Mayús+Tab: sangrar / quitar sangría'}">⠿</span>` : ''}${numEdt(i.id)}${ms ? '◆ ' : ''}<span class="inline-flex flex-col min-w-0 leading-tight"><span onclick="event.stopPropagation();goNode('${esc(i.nodeId)}')" class="cursor-pointer hover:underline truncate" title="Ir al nodo: ${esc((globalNodes[i.nodeId] || {}).name || '')}">${esc(i.name)}</span>${(i.pred || []).length ? `<button type="button" data-predchip="${esc(i.id)}" onclick="event.stopPropagation();verPreds(event,'${esc(i.id)}')" class="w-fit text-[9px] text-slate-500 hover:text-cyan-300 leading-tight" title="${esc(predsTitulo(i, byId))} · pulsa para verlas e ir a ellas">← ${i.pred.length}</button>` : ''}</span>${CP ? colPred(i) : ''}${LB ? celdaDesvio(i) : ''}${E && !ms ? botonesSangria('a:' + i.id) : ''}</div>
                     <div class="relative flex-1 h-full" data-t0="${t0}" data-tn="${t1 - t0}">${LB ? barraLb(i) : ''}${bar}${E && !ms ? asas(i, r) : ''}${marcaLimite(i, r)}${label}</div></div>`;
             }).join('');
             const names = new Set(sItems.flatMap(i => i.res || [])), nOver = [...names].reduce((s, n) => s + (ri[n] ? ri[n].over : 0), 0);
@@ -221,7 +267,7 @@
             return tools + kpis + `
                 <div id="gantt-scroll" class="overflow-x-auto bg-slate-900 border border-slate-800 rounded-lg py-3 pr-3" data-hoy="${now > t0 && now < t1 ? (now - t0) / (t1 - t0) : ''}" data-lw="${lw}" style="--lw:${lw}ch">
                     <div style="${ppd ? `width:calc(var(--lw) + ${Math.round((t1 - t0) * ppd)}px)` : `min-width:max(680px, calc(var(--lw) + 480px))`}">
-                        <div class="relative flex h-6 text-[10px] text-slate-500"><div class="shrink-0 sticky left-0 z-40 bg-slate-900 text-xs" style="width:var(--lw)"><div data-lwdrag tabindex="0" role="separator" aria-orientation="vertical" aria-label="Ancho de la columna de nombres" title="Arrastra para cambiar el ancho de los nombres (← → con el teclado) · doble clic: ancho automático" class="absolute top-0 -right-1 w-2 cursor-col-resize z-40 hover:bg-cyan-400/40 focus:bg-cyan-400/40 outline-none" style="height:${rows.length * RH + 24}px;touch-action:none"></div>${LB ? '<span class="absolute right-2 bottom-1 text-[10px] text-slate-500" title="Retraso del fin respecto a la línea base, en días hábiles">Desvío</span>' : ''}</div><div class="relative flex-1">${ticks.map((t, n) => n % k ? '' : `<span class="absolute whitespace-nowrap ${t.fuerte ? 'text-slate-300 font-bold' : ''}" style="left:${pos(t.t)}%;padding-left:2px">${t.l}</span>`).join('')}</div></div>
+                        <div class="relative flex h-6 text-[10px] text-slate-500"><div class="shrink-0 sticky left-0 z-40 bg-slate-900 text-xs" style="width:var(--lw)"><div data-lwdrag tabindex="0" role="separator" aria-orientation="vertical" aria-label="Ancho de la columna de nombres" title="Arrastra para cambiar el ancho de los nombres (← → con el teclado) · doble clic: ancho automático" class="absolute top-0 -right-1 w-2 cursor-col-resize z-40 hover:bg-cyan-400/40 focus:bg-cyan-400/40 outline-none" style="height:${rows.length * RH + 24}px;touch-action:none"></div>${LB ? '<span class="absolute right-2 bottom-1 text-[10px] text-slate-500" title="Retraso del fin respecto a la línea base, en días hábiles">Desvío</span>' : ''}${CP ? `<span class="absolute ${LB ? 'right-10' : 'right-2'} bottom-1 text-[10px] text-slate-500" title="Predecesoras por número EDT (FI fin-inicio salvo que se diga; desfase en días hábiles)">Pred.</span>` : ''}</div><div class="relative flex-1">${ticks.map((t, n) => n % k ? '' : `<span class="absolute whitespace-nowrap ${t.fuerte ? 'text-slate-300 font-bold' : ''}" style="left:${pos(t.t)}%;padding-left:2px">${t.l}</span>`).join('')}</div></div>
                         <div class="relative">
                             <div data-fondo class="absolute inset-y-0 pointer-events-none" style="left:var(--lw);right:0">${grid}</div>
                             ${body}
@@ -229,7 +275,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="text-[10px] text-slate-500 mt-2">Cada nodo resume la planificación de todo lo que cuelga de él (barra gris, relleno = avance) · ◆ = hito del nodo, en su fila (borde blanco = anclado a una tarea; ámbar = crítico; rojo = pasa de su fecha) · días hábiles (L-V menos el calendario laboral; no laborables sombreados) · barra cian = actividad (rojo = ruta crítica) · <span class="text-red-400">recurso en rojo</span> = sobrecarga (púlsalo) · <span class="text-amber-300">ámbar</span> = contratación propuesta${E ? ' · pulsa una actividad para editarla, ＋ para añadir a un nodo' : ''}</div>
+                <div class="text-[10px] text-slate-500 mt-2">Cada nodo resume la planificación de todo lo que cuelga de él (barra gris, relleno = avance) · ◆ = hito del nodo, en su fila (borde blanco = anclado a una tarea; ámbar = crítico; rojo = pasa de su fecha) · días hábiles (L-V menos el calendario laboral; no laborables sombreados) · barra cian = actividad (rojo = ruta crítica) · flechas según «Dependencias» (en Selección, pasa el ratón por una actividad; ← N = sus predecesoras, púlsalo) · <span class="text-red-400">recurso en rojo</span> = sobrecarga (púlsalo) · <span class="text-amber-300">ámbar</span> = contratación propuesta${E ? ' · pulsa una actividad para editarla, ＋ para añadir a un nodo' : ''}</div>
                 <div class="mt-5 bg-slate-900 border border-slate-800 rounded-lg p-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                         <div class="text-slate-400 text-xs font-bold tracking-widest uppercase">Recursos${nOver ? ` · <span class="text-red-400">${nOver} día(s) en sobrecarga</span>` : ''}</div>
@@ -270,13 +316,20 @@
                 if (cal) { const c = cal.getBoundingClientRect(); svg.style.left = (c.left - caja.left) + 'px'; svg.style.width = c.width + 'px';
                     if (fondo) { fondo.style.left = (c.left - caja.left) + 'px'; fondo.style.width = c.width + 'px'; fondo.style.right = 'auto'; } }
                 const W = svg.getBoundingClientRect().width, RH = +svg.dataset.rh || 32, S = 8, f = n => Math.round(n * 10) / 10;
-                svg.innerHTML = deps.map(d => {
+                const modo = planDeps(), foco = modo === 'sel' ? window.__depFoco || null : null;
+                const llega = d => d.k.endsWith('>' + foco), suya = d => foco && (llega(d) || d.k.startsWith(foco + '>'));
+                const vis = deps.filter(d => modo === 'todas' || (modo === 'crit' && d.crit) || suya(d));
+                // Selección: se atenúa el calendario de todas las filas menos la enfocada y las que enlaza
+                const sc = svg.closest('#gantt-scroll'), rel = new Set(foco ? [foco, ...vis.flatMap(d => d.k.split('>'))] : []);
+                if (sc) { sc.classList.toggle('dep-foco', !!foco); sc.querySelectorAll('[data-rel]').forEach(x => x.removeAttribute('data-rel'));
+                    rel.forEach(id => { const x = sc.querySelector(`[data-fila="a:${CSS.escape(id)}"]`) || sc.querySelector(`[data-hito="${CSS.escape(id)}"]`)?.closest('[data-fila]'); if (x) x.dataset.rel = ''; }); }
+                svg.innerHTML = vis.map(d => {
                     const d1 = d.sale === 'inicio' ? -1 : 1, e2 = d.llega === 'inicio' ? -1 : 1;   // lado por el que sale; lado por el que llega
                     const x1 = d.x1 / 100 * W + d1 * d.m1, x2 = d.x2 / 100 * W + e2 * d.m2, a = x1 + d1 * S, b = x2 + e2 * S;
                     const directo = e2 < 0 ? a <= b : a >= b, yb = d.y1 < d.y2 ? d.fy : d.fy + RH;
                     const pts = directo ? [[x1, d.y1], [a, d.y1], [a, d.y2], [x2, d.y2]] : [[x1, d.y1], [a, d.y1], [a, yb], [b, yb], [b, d.y2], [x2, d.y2]];
                     const P = l => l.map(([x, y]) => f(x) + ',' + f(y)).join(' '), toque = pts.map(p => p.slice()); toque[0][0] += d1 * 4; toque[toque.length - 1][0] += e2 * 4;
-                    const col = d.crit ? 'rgb(var(--c-red-500))' : 'rgb(var(--c-slate-500))';
+                    const col = foco ? (llega(d) ? 'rgb(var(--c-cyan-400))' : 'rgb(var(--c-slate-400))') : d.crit ? 'rgb(var(--c-red-500))' : 'rgb(var(--c-slate-500))';
                     return `<g data-dep="${esc(d.k)}" data-tipo="${d.t}" data-sale="${d.sale}" data-llega="${d.llega}" class="dep" style="--dep:${col}"><title>${esc(d.txt)}</title>`
                         + `<polyline points="${P(toque)}" fill="none" stroke="transparent" stroke-width="7" style="pointer-events:stroke"/>`
                         + `<polyline class="dep-l" points="${P(pts)}" fill="none" stroke-width="1.2"/>`

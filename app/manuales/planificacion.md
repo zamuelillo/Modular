@@ -55,7 +55,7 @@ Al abrir un producto aparece el árbol a la izquierda y la ficha del nodo elegid
 - **Peso de las tareas**: si todas tienen inicio y fin, es proporcional a su duración en días hábiles; si no, se usa el peso indicado o un reparto igual.
 - **Fechas del nodo**: van de la tarea o subnivel más temprano al más tardío. Cuando se calculan así aparecen bloqueadas: se cambian en las tareas o en los subniveles. Un nodo final sin tareas tiene fechas propias, que van a la par con su actividad del Gantt (ver «Nodos sin tareas»).
 - **Tareas**: avance, texto, peso, inicio, fin y responsable. Una tarea al 100 % guarda quién la hizo («✔ Realizada por…»).
-  - **Predecesoras en pequeño**: bajo cada tarea se lee de qué depende, p. ej. «← Fabricación +10, Diseño II» (el tipo si no es FI y el desfase en días hábiles). Al pasar el ratón salen sus IDs.
+  - **Predecesoras en pequeño**: bajo cada tarea se lee de qué depende, p. ej. «← Fabricación +10, Diseño II» (el tipo si no es FI y el desfase en días hábiles). Al pasar el ratón salen sus IDs. (En el Gantt, en cambio, solo se ve el contador «← N»: ver «Gantt».)
   - **Conflicto de inicio**: si una tarea con avance empezó antes de que acabara su predecesora, junto a sus predecesoras sale en ámbar «⚠ N d» (días hábiles de solape).
 - **Hitos**: línea de tiempo del nodo. Un hito anclado muestra «⚓» y a qué está anclado (p. ej. «⚓ fin de «Fabricación» + 5 d háb.»).
 - **FICHA ›**: cada tarea y cada hito tiene su ficha. En visualización se ve sin cambiarla; en edición se edita.
@@ -91,7 +91,13 @@ En modo edición, en la ficha del nodo, **Cambiar código…**.
 - **Tarea = actividad**: lo que cambias en la ficha (nombre, fechas, avance, responsable) se ve en el Gantt, y lo que cambias en el Gantt (mover, alargar, editar) vuelve a la tarea, a las fechas del nodo y a la PBS. Borrar la actividad de una tarea borra la tarea (se pide confirmación).
 - **Actividad nueva**: creada desde el Gantt (＋ de la fila de un nodo o «+ ACTIVIDAD») es también una tarea de su nodo en la PBS.
 - **Actividades sueltas** (de versiones anteriores, o importadas de un CSV de planificación o de Project) no salen en la ficha del nodo. El botón **Pasar N sueltas a tareas** (Gantt en modo edición; en Vértice también en Configuración) las pasa a tareas de su nodo con el mismo ID, sin tocar fechas, dependencias ni recursos. La actividad propia de un nodo sin tareas no cuenta como suelta.
-- **Predecesoras a la vista**: bajo el nombre de cada actividad se lee en pequeño de qué depende («← Fabricación +10, Diseño II»).
+- **Predecesoras a la vista**: bajo el nombre de cada actividad, un contador «← 2» dice cuántas tiene. Al pasar el ratón salen en el título; al pulsarlo se abre una mini lista, una por línea («Fabricación · FI +10 d», «Diseño · II»), y pulsar una lleva a su barra.
+- **Dependencias** (selector de la barra; se recuerda en el equipo, como la escala):
+  - **Selección** (por defecto): no se dibuja ninguna flecha hasta que pasas el ratón por una actividad o un hito. Entonces salen solo las suyas: en **cian** las que llegan (sus predecesoras) y en **gris** las que salen (sus sucesoras); el resto de filas se atenúa. En modo vista, al pulsar una actividad el resaltado se queda fijo hasta que pulsas fuera.
+  - **Ruta crítica**: solo las flechas rojas de la ruta crítica.
+  - **Todas**: todas las flechas, como antes de la 2.0.56.
+  - **Ninguna**: ninguna flecha.
+- **Columna Pred.** (casilla de la barra; apagada por defecto): pone el número EDT delante de cada nodo y actividad y, a la derecha de los nombres, las predecesoras por su número, como en MS Project (`1.2.1.2+10; 1.2.1.1II`: el tipo si no es FI y el desfase en días hábiles). Los números son los mismos que al exportar.
 - **Árbol plegable**: ▾ / ▸ junto a cada nodo.
 - **Ancho de los nombres**: la columna de nombres se ensancha o estrecha arrastrando su borde derecho (o, con el borde seleccionado, con ← →). Se recuerda en el equipo; con doble clic vuelve al automático. Un nombre que no cabe se corta y se ve entero al pasar el ratón.
 
@@ -415,6 +421,7 @@ En **Conexiones** (pantalla inicial) cada nodo cuelga de su nodo padre, y sus hi
 
 | Versión | Mejora |
 | --- | --- |
+| 2.0.56 | Gantt más limpio: selector **Dependencias** (Selección por defecto, Ruta crítica, Todas, Ninguna), contador «← N» con mini lista en lugar del texto de predecesoras y **columna Pred.** opcional con números EDT |
 | 2.0.55 | Ficha de la actividad más clara: predecesoras activas arriba y el resto plegado con buscador; recursos plegados con su resumen |
 | 2.0.54 | **Prueba de estrés** y lo que encontró: el Gantt ya no se rompe con una predecesora inicio-fin o fin-fin sobre una actividad muy larga; sin IDs repetidos al convertir en hito ni al cargar la PBS tras mover una actividad propia; un hito con fecha propia conserva su fecha al perder una predecesora y solo se ancla con «Ancla»; soltar un hito sobre una actividad que depende de él no crea un ciclo; un hito enlazado con flecha pasa a la PBS en el acto; recargar la PBS no añade desfase a tareas con avance; reimportar lo exportado (CSV o Project) deja el plan igual (sin fechas nuevas en tareas e hitos sin fecha, con sus dependencias); tareas sin fecha y tramos se asientan en un guardado; una actividad movida a un nodo sin tareas le da sus fechas |
 | 2.0.53 | **Inicio real fijado**: una tarea con avance conserva su inicio y no gana desfase; terminada en verde y fuera de la ruta crítica; raya de inicio fijado; conflicto en ámbar con «⚠ N d» en el Gantt, la ficha y la validación |

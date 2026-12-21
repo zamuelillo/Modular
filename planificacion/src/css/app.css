@@ -38,4 +38,6 @@
 
 /* Dependencias del Gantt (2.0.20): color por línea; resaltado al pasar el ratón */
 svg[data-lineas] .dep-l{stroke:var(--dep)}svg[data-lineas] .dep-f{fill:var(--dep)}
+/* Modo Selección (2.0.56): con una actividad enfocada, el calendario de las demás filas se atenúa */
+#gantt-scroll.dep-foco [data-fila]:not([data-rel]) > div:last-child{opacity:.35}
 svg[data-lineas] g.dep:hover .dep-l{stroke:rgb(var(--c-cyan-400));stroke-width:2.2}svg[data-lineas] g.dep:hover .dep-f{fill:rgb(var(--c-cyan-400))}

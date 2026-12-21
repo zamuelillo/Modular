@@ -8,7 +8,7 @@ let app, page;
 before(async () => { app = await openApp(); page = app.page; assert.equal(await loadCsv(page, fx('mini.csv')), true); });
 after(async () => { assert.deepEqual(page.errors, [], 'errores de JavaScript durante los tests'); await app.close(); await closeBrowser(); });
 const ev = (fn, arg) => page.evaluate(fn, arg);
-const plan = async escala => { await ev(e => { storeSet('pbs_plan_escala', e); openPlan(); }, escala); await page.waitForTimeout(400); };
+const plan = async escala => { await ev(e => { storeSet('pbs_plan_escala', e); storeSet('pbs_plan_deps', 'todas'); openPlan(); }, escala); await page.waitForTimeout(400); };
 
 /* Dónde está la línea de hoy y dónde debería estar según el calendario de las filas ([data-tn]). */
 const hoy = () => ev(() => {

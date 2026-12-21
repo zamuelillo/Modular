@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Planificación: dependencias en el Gantt | Selector **Dependencias** en la barra: **Selección** (por defecto; sin flechas hasta pasar el ratón por una actividad o pulsarla, y entonces solo las suyas, cian las que llegan y gris las que salen, con lo demás atenuado), **Ruta crítica**, **Todas** o **Ninguna**; se recuerda en el equipo |
+| Planificación: predecesoras en el Gantt | Bajo cada nombre, un contador «← N» en lugar del texto encadenado; al pulsarlo, mini lista («Fabricación · FI +10 d») y pulsar una lleva a su barra. La ficha del nodo sigue igual |
+| Planificación: columna Pred. | Casilla opcional (apagada por defecto): número EDT delante de cada nombre y predecesoras por número, como en MS Project (`1.2.1.2+10; 1.2.1.1II`) |
+
 ## 2.0.55 · 21 de diciembre de 2026
 
 | Tema | Cambio |

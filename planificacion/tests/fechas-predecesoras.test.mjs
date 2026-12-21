@@ -96,11 +96,17 @@ test('la lista del Gantt y la ficha del nodo dicen las predecesoras de cada tare
   const r = await ev(() => {
     planItems().find(i => i.id === 'C2-T1').pred = [{ id: 'C1-T2', lag: 10 }, { id: 'C1-T1', tipo: 'II', lag: 0 }]; commitTaskEdits();
     openPlan(); const fila = document.querySelector('[data-fila="a:C2-T1"]').textContent;
+    const chip = document.querySelector('[data-fila="a:C2-T1"] [data-predchip]'); chip.click();
+    const lista = document.getElementById('ms-bubble').textContent;
     goNode('C2'); const ficha = document.body.textContent;
-    return { fila, ficha, txt: predsTxt(planItems().find(i => i.id === 'C2-T1')) };
+    return { fila, ficha, chip: chip.textContent, lista, txt: predsTxt(planItems().find(i => i.id === 'C2-T1')) };
   });
   assert.equal(r.txt, '← Fabricación +10, Diseño II');
-  assert.match(r.fila, /← Fabricación \+10, Diseño II/);
+  // En el Gantt, solo un contador; la lista sale al pulsarlo
+  assert.doesNotMatch(r.fila, /Fabricación \+10/);
+  assert.equal(r.chip.trim(), '← 2');
+  assert.match(r.lista, /Fabricación · FI \+10 d/);
+  assert.match(r.lista, /Diseño · II/);
   assert.match(r.ficha, /← Fabricación \+10, Diseño II/);
 });
 
