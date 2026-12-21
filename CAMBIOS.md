@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.56 · 21 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Planificación: dependencias en el Gantt | Selector **Dependencias** en la barra: **Selección** (por defecto; sin flechas hasta pasar el ratón por una actividad o pulsarla, y entonces solo las suyas, cian las que llegan y gris las que salen, con lo demás atenuado), **Ruta crítica**, **Todas** o **Ninguna**; se recuerda en el equipo |
