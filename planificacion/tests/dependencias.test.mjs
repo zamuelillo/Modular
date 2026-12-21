@@ -671,3 +671,23 @@ test('redimensionar tramos: primer tramo por la izquierda, último por la derech
   await ev(() => redimTramo('C2-T1', 't1', 'tr', 3));
   assert.deepEqual((await tramosDeC2()).tramos, [['t1', 'Diseño', 8, 0], ['t3', 'Ensayo', 2, 3]]);
 });
+
+test('ficha: las predecesoras activas se ven arriba; marcar una la sube y desmarcarla la devuelve a su nodo; los recursos van plegados', async () => {
+  await fresh();
+  const r = await ev(() => {
+    if (!editMode) toggleMode();
+    planItems().find(i => i.id === 'C2-T1').pred = [{ id: 'C1-T2', lag: 3 }]; commitTaskEdits(); openAct('C2-T1');
+    const arriba = () => [...document.querySelectorAll('#ac-pact [data-pred] span[title]')].map(e => e.title);
+    const a = arriba(), k = actCtx.others.indexOf('C1-T1'), c = document.getElementById('ap-' + k);
+    c.checked = true; moverPred(c); const b = arriba();
+    saveAct(); const guardadas = planItems().find(i => i.id === 'C2-T1').pred.map(p => p.id);
+    openAct('C2-T1'); const c2 = document.getElementById('ap-' + actCtx.others.indexOf('C1-T2')); c2.checked = false; moverPred(c2);
+    const enSuNodo = !!c2.closest('#ac-pcand'), plegado = !document.getElementById('ac-recursos').open; closeAct();
+    return { a, b, guardadas, enSuNodo, plegado };
+  });
+  assert.deepEqual(r.a, ['Fabricación']);
+  assert.deepEqual(r.b, ['Fabricación', 'Diseño']);
+  assert.deepEqual(r.guardadas.sort(), ['C1-T1', 'C1-T2']);
+  assert.equal(r.enSuNodo, true);
+  assert.equal(r.plegado, true);
+});

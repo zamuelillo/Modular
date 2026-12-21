@@ -172,7 +172,7 @@ Un nodo final sin tareas tiene su actividad propia (`NODO-A`), y sus fechas van 
 ### Crearlas y verlas
 
 - **Arrastrando** (modo edición): al pasar por una actividad aparecen dos asas, al inicio y al fin de la barra. Arrastra una hasta el inicio o el fin de otra actividad: fin → inicio crea FI, inicio → inicio II, fin → fin FF e inicio → fin IF. Si ya había una dependencia entre las dos, cambia de tipo. Un hito enlazado así se actualiza en la PBS en el acto.
-- **En la ficha** de la actividad: marcas la predecesora, su tipo, su desfase y, con tramos, a qué tramo aplica.
+- **En la ficha** de la actividad: arriba se ven **las predecesoras activas**, cada una con su nodo, su tipo, su desfase y, con tramos, a qué tramo aplica. Para añadir o quitar, **＋ AÑADIR O QUITAR PREDECESORAS** despliega todas las demás, agrupadas por nodo y con buscador: marcar una la sube a las activas y desmarcarla la devuelve a su nodo.
 - **Líneas**: cada línea sale por fuera del extremo de la predecesora que marca el tipo (por la derecha si es el fin, por la izquierda si es el inicio) y llega con una flecha al extremo de la sucesora (o al borde del rombo de un hito). Si la sucesora queda detrás, rodea por el borde entre filas. Al pasar el ratón se resalta y dice el tipo, las actividades (y tramos) y el desfase.
 - **Dependencias circulares**: se rechazan («No se crea: crearía una dependencia circular»), también al soltar un hito sobre una actividad que depende de él. Al importar un CSV de planificación, la revisión avisa de ellas y de predecesoras que no existen.
 - **Ruta crítica**: en rojo. Un hito con fecha fija y sin predecesoras no alarga el proyecto ni es crítico si nada depende de él; una tarea terminada tampoco.
@@ -236,7 +236,7 @@ En modo edición:
 ## Fecha límite, recursos y reparto
 
 - **Fecha límite**: en la ficha de la actividad. En el Gantt es un triángulo arriba de la fila (media fila de alto; un cuarto con línea base), gris si se cumple y rojo si el fin calculado la sobrepasa; la validación también lo avisa.
-- **Recursos**: en edición, se pulsa una actividad para asignar personas y dedicación (1–100 %). Las sobrecargas (más del 100 % diario) se marcan; las tareas completadas y lo subcontratado no cuentan como carga.
+- **Recursos**: en edición, se pulsa una actividad para asignar personas y dedicación (1–100 %). En la ficha van plegados: la línea «Recursos» dice lo asignado (p. ej. «Luis 100 %») y al pulsarla se despliega la lista del equipo y **Proponer reparto**. Las sobrecargas (más del 100 % diario) se marcan; las tareas completadas y lo subcontratado no cuentan como carga.
 - **Proponer reparto por peso**: reparte la dedicación de cada persona entre sus tareas simultáneas según su peso (con un mínimo por tarea) y propone contrataciones cuando no llega.
 
 ## Línea base
@@ -415,6 +415,7 @@ En **Conexiones** (pantalla inicial) cada nodo cuelga de su nodo padre, y sus hi
 
 | Versión | Mejora |
 | --- | --- |
+| 2.0.55 | Ficha de la actividad más clara: predecesoras activas arriba y el resto plegado con buscador; recursos plegados con su resumen |
 | 2.0.54 | **Prueba de estrés** y lo que encontró: el Gantt ya no se rompe con una predecesora inicio-fin o fin-fin sobre una actividad muy larga; sin IDs repetidos al convertir en hito ni al cargar la PBS tras mover una actividad propia; un hito con fecha propia conserva su fecha al perder una predecesora y solo se ancla con «Ancla»; soltar un hito sobre una actividad que depende de él no crea un ciclo; un hito enlazado con flecha pasa a la PBS en el acto; recargar la PBS no añade desfase a tareas con avance; reimportar lo exportado (CSV o Project) deja el plan igual (sin fechas nuevas en tareas e hitos sin fecha, con sus dependencias); tareas sin fecha y tramos se asientan en un guardado; una actividad movida a un nodo sin tareas le da sus fechas |
 | 2.0.53 | **Inicio real fijado**: una tarea con avance conserva su inicio y no gana desfase; terminada en verde y fuera de la ruta crítica; raya de inicio fijado; conflicto en ámbar con «⚠ N d» en el Gantt, la ficha y la validación |
 | 2.0.52 | Revisión de casos límite: fechas que se retrasaban solas con tareas sin fecha; desfases enormes y años mal escritos ya no rompen el cálculo; hitos sin fecha no mandan a hoy; nodos sin tareas y su actividad a la par; mover a sábado; avisos de predecesoras inexistentes y ciclos al importar |

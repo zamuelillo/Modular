@@ -12,22 +12,39 @@
             const orden = {}; treeRoots.flatMap(allNodes).forEach((n, k) => { orden[n.id] = k; });
             const cands = planItems().filter(x => x !== it).sort((a, b) => (orden[a.nodeId] ?? 1e9) - (orden[b.nodeId] ?? 1e9));
             actCtx.others = cands.map(x => x.id);
-            let grupo = null;
-            return cands.map((o, k) => {
+            let grupo = null; const act = [];
+            const cand = cands.map((o, k) => {
                 const p = o.id === sinAncla ? null : ((it && it.pred) || []).find(x => x.id === o.id), nn = globalNodes[o.nodeId], tq = tramosDe(o), t = tipoDep(p);
+                const nodo = `<span data-nodo class="text-[10px] text-slate-500 truncate max-w-[8rem] ${p ? '' : 'hidden'}">${esc(nn ? nn.name : o.nodeId)}</span>`;
                 const cab = o.nodeId !== grupo ? `<div data-grupo="${esc(o.nodeId)}" class="text-[10px] uppercase tracking-wide text-slate-500 pt-1">${esc(nn ? nn.name : o.nodeId)}${o.nodeId === nodeId ? ' · este nodo' : ''}</div>` : '';
                 grupo = o.nodeId;
-                return cab + `<div data-pred="${k}" data-grupo-de="${esc(o.nodeId)}" data-q="${esc((o.name + ' ' + (nn ? nn.name : '') + ' ' + o.id).toLowerCase())}" class="flex flex-wrap items-center gap-2 text-xs"><input type="checkbox" id="ap-${k}" ${p ? 'checked' : ''} class="accent-cyan-500"><span class="flex-1 min-w-[8rem] truncate text-slate-300" title="${esc(o.name)}">${o.type === 'ms' ? '◆ ' : ''}${esc(o.name)}</span>`
+                const fila = `<div data-pred="${k}" data-grupo-de="${esc(o.nodeId)}" data-q="${esc((o.name + ' ' + (nn ? nn.name : '') + ' ' + o.id).toLowerCase())}" class="flex flex-wrap items-center gap-2 text-xs"><input type="checkbox" id="ap-${k}" ${p ? 'checked' : ''} onchange="moverPred(this)" class="accent-cyan-500"><span class="flex-1 min-w-[8rem] truncate text-slate-300" title="${esc(o.name)}">${o.type === 'ms' ? '◆ ' : ''}${esc(o.name)}</span>${nodo}`
                     + `<select id="at-${k}" title="Tipo de relación" class="${INP} w-16">${TIPOS_DEP.map(x => `<option value="${x}" title="${TITULO_TIPO[x]}" ${x === t ? 'selected' : ''}>${x}</option>`).join('')}</select>`
                     + `<input id="al-${k}" type="number" value="${p ? p.lag : 0}" title="Desfase (días hábiles)" class="${INP} w-14">`
                     + (tq ? `<select id="ad-${k}" title="Desde el tramo de la predecesora" class="${INP} w-28"><option value="">tarea entera</option>${tq.map(x => `<option value="${esc(x.id)}" ${p && p.de === x.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>` : '')
                     + `<select id="aa2-${k}" data-a="${esc((p && p.a) || '')}" title="Aplica al tramo de esta actividad" class="${INP} w-28 ${actCtx.tramos ? '' : 'hidden'}">${opcionesA((p && p.a) || '')}</select></div>`;
-            }).join('') || '<div class="text-xs italic text-slate-500">No hay otras actividades.</div>';
+                if (p) { act.push(fila); return cab; }   // la activa va arriba; aquí queda la cabecera de su nodo para cuando se quite
+                return cab + fila;
+            }).join('');
+            if (!cands.length) return '<div class="text-xs italic text-slate-500">No hay otras actividades.</div>';
+            return `<div id="ac-pact" class="space-y-1">${act.join('')}<div data-pvacio class="text-xs italic text-slate-500 ${act.length ? 'hidden' : ''}">Sin predecesoras.</div></div>`
+                + `<details id="ac-padd" class="mt-2 border-t border-slate-700 pt-1"><summary class="cursor-pointer text-[11px] font-bold text-cyan-300">＋ AÑADIR O QUITAR PREDECESORAS</summary>`
+                + `<input id="ac-pbus" oninput="filtrarPreds()" placeholder="Buscar actividad o nodo…" class="${INP} w-full text-xs my-1"><div id="ac-pcand" class="max-h-48 overflow-y-auto space-y-1">${cand}</div></details>`;
+        }
+        // Marcar o desmarcar una predecesora la lleva a la lista de activas (arriba, con su nodo) o la devuelve a su nodo
+        function moverPred(c) {
+            const f = c.closest('[data-pred]'), act = document.getElementById('ac-pact');
+            if (c.checked) act.insertBefore(f, act.querySelector('[data-pvacio]'));
+            else { const h = document.querySelector(`#ac-pcand [data-grupo="${CSS.escape(f.dataset.grupoDe)}"]`); if (h) h.after(f); }
+            f.querySelector('[data-nodo]').classList.toggle('hidden', !c.checked);
+            act.querySelector('[data-pvacio]').classList.toggle('hidden', !!act.querySelector('[data-pred]'));
+            filtrarPreds();
         }
         function filtrarPreds() {
-            const q = (document.getElementById('ac-pbus').value || '').trim().toLowerCase(), vis = {};
-            document.querySelectorAll('#ac-preds [data-pred]').forEach(r => { const v = !q || r.dataset.q.includes(q); r.classList.toggle('hidden', !v); if (v) vis[r.dataset.grupoDe] = true; });
-            document.querySelectorAll('#ac-preds [data-grupo]').forEach(h => h.classList.toggle('hidden', !vis[h.dataset.grupo]));
+            const b = document.getElementById('ac-pbus'); if (!b) return;   // también oculta las cabeceras de nodo que se quedan sin actividades
+            const q = (b.value || '').trim().toLowerCase(), vis = {};
+            document.querySelectorAll('#ac-pcand [data-pred]').forEach(r => { const v = !q || r.dataset.q.includes(q); r.classList.toggle('hidden', !v); if (v) vis[r.dataset.grupoDe] = true; });
+            document.querySelectorAll('#ac-pcand [data-grupo]').forEach(h => h.classList.toggle('hidden', !vis[h.dataset.grupo]));
         }
         // ----- Tramos en la ficha (actCtx.tramos mientras se edita; null = tarea continua)
         const opcionesA = sel => '<option value="">tarea entera</option>' + (actCtx.tramos || []).map(t => `<option value="${esc(t.id)}" ${t.id === sel ? 'selected' : ''}>${esc(t.nombre || t.id)}</option>`).join('');
@@ -73,7 +90,7 @@
             pintarTramos();
             const d = document.getElementById('ac-dur'); if (d && !actCtx.tramos) { d.readOnly = false; d.classList.remove('opacity-60'); }
         }
-        function actNodeChanged() { document.getElementById('ac-preds').innerHTML = predList(document.getElementById('ac-node').value, null); }
+        function actNodeChanged() { document.getElementById('ac-preds').innerHTML = predList(document.getElementById('ac-node').value, null); filtrarPreds(); }
         function openAct(id, newType, nodeId) {
             const it = id ? planItems().find(x => x.id === id) : null;
             if (id && !it) return;
@@ -104,15 +121,17 @@
                 ${type === 'ms' ? '' : `<div class="grid grid-cols-2 gap-2">
                     <label class="${lab}">Avance<select id="ac-pr" class="${inp}">${[0, 25, 50, 75, 100].map(v => `<option value="${v}" ${it && it.pr === v ? 'selected' : ''}>${v}%</option>`).join('')}</select></label>
                     <label class="${lab}">Peso (reparte el esfuerzo)<input id="ac-w" type="number" min="0" step="0.05" value="${it && it.w !== undefined ? it.w : 1}" class="${inp}"></label></div>`}
-                <div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs text-slate-400" title="FI fin-inicio · II inicio-inicio · FF fin-fin · IF inicio-fin">${type === 'ms' ? 'Actividades de las que depende el hito' : 'Predecesoras'} · de cualquier nodo de la PBS · tipo y desfase en días hábiles</div><input id="ac-pbus" oninput="filtrarPreds()" placeholder="Buscar…" class="${INP} w-36 text-xs"></div>
-                <div id="ac-preds" class="max-h-40 overflow-y-auto space-y-1 bg-slate-900 border border-slate-700 rounded p-2">${predList(nid, it, type === 'ms' && ancla(it) ? ancla(it).id : null)}</div>
+                <div class="text-xs text-slate-400" title="FI fin-inicio · II inicio-inicio · FF fin-fin · IF inicio-fin">${type === 'ms' ? 'Actividades de las que depende el hito' : 'Predecesoras'} · de cualquier nodo de la PBS · tipo y desfase en días hábiles</div>
+                <div id="ac-preds" class="bg-slate-900 border border-slate-700 rounded p-2">${predList(nid, it, type === 'ms' && ancla(it) ? ancla(it).id : null)}</div>
                 ${it && ancla(it) ? `<div class="flex items-center gap-2 text-xs text-cyan-300">⚓ Anclado al ${esc(anclaTxt(it))}<button onclick="closeAct();desanclarHito('${esc(it.id)}')" class="px-2 py-1 rounded border border-cyan-600 text-cyan-300 hover:bg-cyan-900/30">DESANCLAR</button></div>` : ''}
-                <div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs text-slate-400">Recursos${type === 'ms' ? '' : ' y % de dedicación diaria'}</div>${type === 'ms' ? '' : `<button onclick="closeAct();proposeAlloc()" class="px-3 py-1 rounded border border-cyan-600 text-cyan-300 hover:bg-slate-700 text-[11px] font-bold">PROPONER REPARTO</button>`}</div>
-                <div class="space-y-1">${team.map((m, k) => `<div class="flex items-center gap-2 text-xs text-slate-300"><label class="flex items-center gap-2 flex-1"><input type="checkbox" id="ar-${k}" ${it && (it.res || []).includes(m.name) ? 'checked' : ''} class="accent-cyan-500">${esc(m.name)}</label>${type === 'ms' ? '' : `<input id="aa-${k}" type="number" min="1" max="100" value="${it ? allocOf(it, m.name) : 100}" title="% de dedicación" class="${INP} w-16"><span class="text-slate-500">%</span>`}</div>`).join('') || '<span class="italic text-[10px] text-slate-500">Añade personas en ⚙ CONFIGURACIÓN → EQUIPO</span>'}
+                <details id="ac-recursos" class="bg-slate-900 border border-slate-700 rounded p-2"><summary class="cursor-pointer text-xs text-slate-400">Recursos${type === 'ms' ? '' : ' y % de dedicación diaria'} · <span class="text-slate-200">${esc(((it && it.res) || []).map(x => type === 'ms' || isSub(x) ? x : `${x} ${allocOf(it, x)} %`).join(', ') || 'sin asignar')}</span></summary>
+                ${type === 'ms' ? '' : `<div class="flex justify-end my-1"><button onclick="closeAct();proposeAlloc()" class="px-3 py-1 rounded border border-cyan-600 text-cyan-300 hover:bg-slate-700 text-[11px] font-bold">PROPONER REPARTO</button></div>`}
+                <div class="space-y-1 max-h-64 overflow-y-auto">${team.map((m, k) => `<div class="flex items-center gap-2 text-xs text-slate-300"><label class="flex items-center gap-2 flex-1"><input type="checkbox" id="ar-${k}" ${it && (it.res || []).includes(m.name) ? 'checked' : ''} class="accent-cyan-500">${esc(m.name)}</label>${type === 'ms' ? '' : `<input id="aa-${k}" type="number" min="1" max="100" value="${it ? allocOf(it, m.name) : 100}" title="% de dedicación" class="${INP} w-16"><span class="text-slate-500">%</span>`}</div>`).join('') || '<span class="italic text-[10px] text-slate-500">Añade personas en ⚙ CONFIGURACIÓN → EQUIPO</span>'}
                 ${((it && it.res) || []).filter(x => !team.some(m => m.name === x) && !isSub(x)).map((x, k) => `<label class="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" id="ak-${k}" data-n="${esc(x)}" checked class="accent-cyan-500">${esc(x)} <span class="text-slate-500">(${isHire(x) ? 'contratación' : 'fuera del equipo del área'})</span></label>`).join('')}
                 <label class="flex items-center gap-2 text-xs text-violet-300"><input type="checkbox" id="ar-sub" ${it && (it.res || []).includes(SUBC) ? 'checked' : ''} class="accent-violet-500">🤝 ${SUBC} (capacidad externa, sin límite)</label>
-                ${it && (it.res || []).filter(isHire).length ? `<div class="text-[11px] text-amber-300">Contratación propuesta: ${esc((it.res || []).filter(isHire).join(', '))}</div>` : ''}</div>`;
+                ${it && (it.res || []).filter(isHire).length ? `<div class="text-[11px] text-amber-300">Contratación propuesta: ${esc((it.res || []).filter(isHire).join(', '))}</div>` : ''}</div></details>`;
             if (type !== 'ms') tramosEditados();
+            filtrarPreds();
             // sin modo edición la ficha se ve pero no se cambia (se abre desde la vista del nodo)
             const ro = !editMode;
             document.querySelectorAll('#act-body input, #act-body select, #act-body button').forEach(e => { e.disabled = ro; });

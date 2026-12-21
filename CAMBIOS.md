@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Planificación: ficha de la actividad | Las predecesoras activas se ven arriba de un vistazo, con su nodo, tipo y desfase; las demás van en «＋ Añadir o quitar predecesoras», plegado y con buscador. Marcar una la sube; desmarcarla la devuelve a su nodo. Los recursos van plegados, con el resumen de lo asignado («Luis 100 %») a la vista |
+
 ## 2.0.54 · 18 de diciembre de 2026
 
 | Tema | Cambio |
