@@ -44,8 +44,8 @@ test('vértice: la pantalla inicial ofrece el módulo Planificación y lleva a �
   await page.waitForSelector('#vx-perfil'); await page.locator('#vx-perfil').click();
   await page.waitForURL(/inicio\.html\?elegir$/); await page.waitForSelector('.perfil');
   assert.ok(await page.locator('[data-p="planificacion"].ultimo').count(), 'el módulo queda marcado como último usado');
-  // con la tecla 3 también se entra
-  await page.keyboard.press('3'); await page.waitForURL(/\/modulos\/planificacion\/index\.html$/); await listo(page);
+  // con su tecla (P) también se entra
+  await page.keyboard.press('p'); await page.waitForURL(/\/modulos\/planificacion\/index\.html$/); await listo(page);
   assert.deepEqual(page.errors.filter(e => !/__TAURI__|invoke/.test(e)), []);
   await close();
 });
