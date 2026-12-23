@@ -9,7 +9,7 @@ const texto = async (page, sel) => (await page.locator(sel).first().innerText())
 
 test('trazas en los cuatro módulos: ver, abrir el otro extremo, añadir y retirar; sugerencia de evidencia', { timeout: 360000 }, async () => {
   const page = await pagina(E);
-  for (const t of [2, 3, 4]) await page.modulo(t);           // V&V publica su resumen; PBS y Calificación siembran sus trazas
+  for (const t of ['V', 'P', 'C']) await page.modulo(t);           // V&V publica su resumen; PBS y Calificación siembran sus trazas
   // Requisitos ve las de Planificación y Calificación
   await page.ir('modulos/requisitos/index.html?ir=req:EPS-L1-001', 6000);
   assert.ok((await texto(page, '#vx-trazas')).includes('TAC-AIR'));
@@ -52,7 +52,7 @@ test('trazas en los cuatro módulos: ver, abrir el otro extremo, añadir y retir
 
 test('paquete .vertice con los cuatro módulos y sus trazas: se comprueba entero', { timeout: 240000 }, async () => {
   const page = await pagina(E);
-  for (const t of [2, 3, 4]) await page.modulo(t);
+  for (const t of ['V', 'P', 'C']) await page.modulo(t);
   const r = await page.evaluate(async () => { const PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), P = PR.CARPETA_DEMO;
     const paq = await PR.exportarPaquete(io, P, PR.DEMO_USUARIOS[0]), c = await PR.comprobarPaquete(paq), rs = paq.ficheros.map(f => f.ruta);
     return { ok: c.ok, problemas: c.problemas, partes: ['requisitos/', 'vv/', 'pbs/', 'calificacion/', 'enlaces/'].map(p => rs.some(x => x.startsWith(p))) }; });
@@ -68,7 +68,7 @@ const envejecerVV = page => page.evaluate(async () => {
 
 test('panel de trazas: de cuándo son los datos de cada módulo enlazado, en ámbar con más de 3 días', { timeout: 240000 }, async () => {
   const page = await pagina(E);
-  for (const t of [2, 3]) await page.modulo(t);
+  for (const t of ['V', 'P']) await page.modulo(t);
   await envejecerVV(page);
   await page.ir('modulos/planificacion/index.html?ir=plan:TAC-GCS', 7000);
   const f = page.locator('#vx-trazas .vx-trz-fechas');

@@ -15,7 +15,7 @@ const escribirCal = (page, cerrados) => page.evaluate(async cerrados => {
 
 test('Roadmap: datos reales de PBS, V&V y Calificación en las iteraciones', { timeout: 240000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(5, 4000);
+  await page.modulo('O', 4000);
   const uidVV = await page.evaluate(async () => {
     const PL = await import('/modulos/planificacion/js/publico.js'), VV = await import('/modulos/vv/js/publico.js'), EN = await import('/motor/enlaces.js'), PR = await import('/motor/proyecto.js');
     const io = await PR.abrirIo(PR.identidadDemo()), P = PR.CARPETA_DEMO, ident = await PR.identidad(io), quien = { por: 'Ana', cuenta: ident.cuenta, perfil: 'roadmap' };

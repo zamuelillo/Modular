@@ -8,7 +8,7 @@ let E; before(async () => { E = await arrancar(); }); after(async () => { await 
 
 test('Roadmap: capacidad enlazada con requisitos', { timeout: 240000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(5, 4000);
+  await page.modulo('O', 4000);
   // Hito futuro que pone en servicio una capacidad, y sus objetos trazables incluyen las capacidades
   const { hito, cap, trazable } = await page.evaluate(async () => {
     const MOT = await import('/modulos/roadmap/js/motor.js'), RM = await import('/modulos/roadmap/js/publico.js'), PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo());

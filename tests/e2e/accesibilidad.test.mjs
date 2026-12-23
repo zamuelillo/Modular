@@ -49,7 +49,7 @@ test('pantalla inicial: campos con nombre y nada clicable fuera del teclado', as
 
 test('Requisitos: árbol, ficha y plan de verificación accesibles; Intro sobre un nodo lo selecciona', { timeout: 90000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(1, 5000);
+  await page.modulo('R', 5000);
   await sinFallos(page, 'Requisitos · lista');
   const nodos = page.locator('.node[data-sel]');
   const segundo = nodos.nth(1), uid = await segundo.getAttribute('data-sel');
@@ -62,7 +62,7 @@ test('Requisitos: árbol, ficha y plan de verificación accesibles; Intro sobre 
 
 test('V&V: todas las pestañas sin clicables fuera del teclado ni campos sin nombre', { timeout: 300000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(2, 8000);
+  await page.modulo('V', 8000);
   // Todas las pestañas de todos los grupos
   const pestanas = await page.evaluate(async () => { const V = await import('/modulos/vv/js/vv.js'); return V.TAB_GROUPS.flatMap(g => g[2].map(t => t[0])); });
   assert.ok(pestanas.length > 10, 'pestañas: ' + pestanas);
@@ -76,7 +76,7 @@ test('V&V: todas las pestañas sin clicables fuera del teclado ni campos sin nom
 
 test('Planificación: tarjetas e indicadores con foco; Intro sobre una tarjeta de producto la abre', { timeout: 90000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000);
+  await page.modulo('P', 6000);
   await sinFallos(page, 'Planificación · inicio');
   const tarjeta = page.locator('[data-vx-tecla]', { hasText: 'PROD-' }).first();
   const antes = await page.evaluate(() => document.body.innerText.length);
@@ -89,7 +89,7 @@ test('Planificación: tarjetas e indicadores con foco; Intro sobre una tarjeta d
 
 test('Calificación: segmentos y avisos con foco y campos con nombre', { timeout: 90000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(4, 6000);
+  await page.modulo('C', 6000);
   await sinFallos(page, 'Calificación · inicio');
   assert.deepEqual(erroresReales(page), []);
   await page.cerrar();

@@ -4,8 +4,7 @@ Traída de `zamuelillo/archi` (commit ba9d8b8). **No está activa**: Vértice so
 `app/modulos/`, y esta no la tiene. No sale en la pantalla inicial, ni en roles, trazas, Cuadro o paquete.
 **A partir de aquí se desarrolla en esta carpeta**, no en archi. Allí quedan los diseños y planes (`docs/superpowers/`).
 
-- `modulo/`: lo que irá en `app/modulos/arquitectura/` (cómo funciona, en `modulo/README.md`). Igual que en archi, salvo la
-  tecla: **9**, porque la 2 es de V&V y la 6 de Configuración.
+- `modulo/`: lo que irá en `app/modulos/arquitectura/` (cómo funciona, en `modulo/README.md`). Su tecla será la **A**.
 - `tests/`: sus pruebas; irán en `tests/`.
 - `probar.mjs`: copia Vértice a una carpeta temporal, activa allí el módulo y pasa las pruebas, sin tocar `app/`:
   `node arquitectura/probar.mjs` (lógica) y `node arquitectura/probar.mjs tests/e2e/arquitectura.test.mjs` (navegador).
@@ -29,7 +28,6 @@ Diseño y plan: `docs/superpowers/specs/2026-12-23-consistencia-requisitos-confi
 1. Copiar `modulo/` a `app/modulos/arquitectura/` y `tests/` a `tests/`; añadir `tests/arquitectura/*.test.mjs` a `npm run pruebas`.
 2. `python3 herramientas/indice-modulos.py` y `python3 herramientas/aplicar-csp.py`; escribir su manual en `docs/manuales/` y `python3 herramientas/manuales.py`.
 3. Activar también Configuración (`configuracion/README.md`) y que Requisitos atienda sus mensajes `limite` y `asignacion`.
-   Con los dos módulos activados fallan hoy seis pruebas de `tests/motor/`: cuatro listas que hay que ampliar (`acceso`, `manifiestos`,
-   `modulos-fase5` y `proyecto`); `escritorio-ambito`, porque Configuración imprime con `window.print()` y no con `imprimir()`;
-   y `nuevo-modulo`, porque se agotan las teclas 1–9 y el generador no sabe crear otro módulo sin tecla.
+   Con los dos módulos activados fallan hoy seis pruebas de `tests/motor/`: cuatro listas que hay que ampliar (`acceso`, `manifiestos`, dos,
+   `modulos-fase5` y `proyecto`) y `escritorio-ambito`, porque Configuración imprime con `window.print()` y no con `imprimir()`.
 4. `npm run pruebas`, `npm run e2e` y nota en `CAMBIOS.md`.

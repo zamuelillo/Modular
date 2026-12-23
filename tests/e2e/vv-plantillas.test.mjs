@@ -9,7 +9,7 @@ const V = (page, cuerpo, a) => page.evaluate(`(async () => { const V = await imp
 
 test('V&V: plantilla con nombre editable, asignada a una actividad y copiada en su ejecución; PDF para imprimir', { timeout: 150000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(2, 8000);
+  await page.modulo('V', 8000);
   await V(page, `V.go('checklists')`); await page.waitForTimeout(400);
   const env = await V(page, `return Object.keys(V.S.plantillas).find(k => V.S.plantillas[k].some(i => (V.subDefault(i) || []).length > 1))`);
   // Duplicar la predeterminada → plantilla con nombre
@@ -49,7 +49,7 @@ test('V&V: plantilla con nombre editable, asignada a una actividad y copiada en 
 
 test('V&V: criterio cualitativo (cumple / no cumple) y adjuntos de actividad y ejecución', { timeout: 150000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(2, 8000);
+  await page.modulo('V', 8000);
   const tid = await V(page, `return V.S.ensayos.find(t => V.tipoOf(t) === 'ensayo' && V.execsOf(t.id).length).id`);
   // Criterio cualitativo: el editor lo guarda sin umbrales y la evaluación sigue cumple / con observaciones / no cumple
   await V(page, `V.openTestEditor(a); V.fcritAdd(); const i = V.UI.form.criterios.length - 1; V.fcritTipo(i, 'cual'); V.fcrit(i, 'nombre', 'El paracaídas se despliega correctamente')`, tid);
@@ -96,7 +96,7 @@ test('V&V: criterio cualitativo (cumple / no cumple) y adjuntos de actividad y e
 
 test('V&V: crear una plantilla desde cero, observaciones del criterio cualitativo y panel de detalle ancho y ajustable', { timeout: 150000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(2, 8000);
+  await page.modulo('V', 8000);
   // Nueva plantilla vacía desde la vista de checklists
   await V(page, `V.go('checklists')`); await page.waitForTimeout(300);
   await page.click('[data-accion="uiPon(\'tplCrear\',true)"]'); await page.waitForTimeout(200);

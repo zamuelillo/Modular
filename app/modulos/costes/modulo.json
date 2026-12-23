@@ -6,7 +6,7 @@
   "descripcion": "Tasas, presupuesto por actividad y valor ganado, ligados a la EDT de Planificación.",
   "icono": "documento",
   "entrada": "index.html",
-  "tecla": "7",
+  "orden": 7,
   "datos": "costes",
   "acceso": "rol",
   "tarjeta": {

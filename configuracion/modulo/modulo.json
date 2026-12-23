@@ -6,7 +6,7 @@
   "descripcion": "Árbitro SWaP: árbol de configuración, líneas base, variaciones con su cascada, mercado de márgenes y escalamiento al CCB.",
   "icono": "cubo",
   "entrada": "index.html",
-  "tecla": "6",
+  "orden": 6,
   "datos": "configuracion",
   "tarjeta": {
     "puntos": [

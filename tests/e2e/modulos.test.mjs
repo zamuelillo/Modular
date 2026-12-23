@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { arrancar, pagina, erroresReales } from './entorno.mjs';
 
 let E; before(async () => { E = await arrancar(); }); after(async () => { await E?.cerrar(); });
-const MODULOS = [[1, 'requisitos', 'Requisitos'], [2, 'vv', 'V&V'], [3, 'planificacion', 'Planificación'], [4, 'calificacion', 'Calificación'], [5, 'roadmap', 'Roadmap'], [7, 'costes', 'Costes'], [8, 'cuadro', 'Cuadro de mando']];
+const MODULOS = [['R', 'requisitos', 'Requisitos'], ['V', 'vv', 'V&V'], ['P', 'planificacion', 'Planificación'], ['C', 'calificacion', 'Calificación'], ['O', 'roadmap', 'Roadmap'], ['S', 'costes', 'Costes'], ['U', 'cuadro', 'Cuadro de mando']];
 
 test('pantalla inicial: los siete módulos con su tecla, y cada uno con la cabecera común sobre el proyecto activo', { timeout: 240000 }, async () => {
   const page = await pagina(E);

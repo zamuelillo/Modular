@@ -9,7 +9,7 @@ const doc = page => page.evaluate(async () => { const P = await import('/modulos
 
 test('Roadmap: escenario en la carpeta del proyecto, sin costes, con vistas, trazas y solo lectura sin rol', { timeout: 180000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(5, 6000);
+  await page.modulo('O', 6000);
   const d = await doc(page);
   assert.ok(d.revision >= 1 && d.escenario.familias.length > 0, 'escenario guardado en roadmap/roadmap.json');
   // Sin costes: ni importes ni columnas de coste
@@ -38,7 +38,7 @@ test('Roadmap: escenario en la carpeta del proyecto, sin costes, con vistas, tra
 
 test('Roadmap: estado común y, si otro guarda mientras tanto, no se pisa y se recarga con su versión', { timeout: 180000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(5, 6000);
+  await page.modulo('O', 6000);
   assert.match(await page.locator('#cab').innerText(), /Sincronizado · r\d+/);
   // Otra sesión guarda y, enseguida (antes de que el sondeo lo vea), la página intenta guardar sobre su versión anterior
   const r = await page.evaluate(async () => {

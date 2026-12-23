@@ -28,7 +28,7 @@ after(async () => { await E?.cerrar(); await new Promise(ok => IA?.close(ok)); }
 test('copiloto local: detecta modelos, prueba la conexión y redacta una justificación sin salir del equipo', { timeout: 240000 }, async () => {
   const page = await pagina(E), url = `http://127.0.0.1:${IA.address().port}`, fuera = [];
   page.on('request', q => { const h = new URL(q.url()).hostname; if (!['127.0.0.1', 'localhost'].includes(h) && !/fonts\./.test(h)) fuera.push(q.url()); });
-  await page.modulo(4);
+  await page.modulo('C');
   // Ajustes: activar, servidor «Otro» en este equipo, dirección del servidor simulado, detectar modelos
   await page.click('[data-view="ajustes"]'); await page.waitForTimeout(500);
   const txt = await page.locator('#view').innerText();
@@ -59,7 +59,7 @@ test('copiloto local: detecta modelos, prueba la conexión y redacta una justifi
 
 test('copiloto: una dirección fuera del equipo se rechaza (y la política de seguridad tampoco la permitiría)', { timeout: 120000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(4);
+  await page.modulo('C');
   await page.evaluate(() => { localStorage.setItem('qualify:copiloto', JSON.stringify({ activo: true, proveedor: 'anthropic', clave: 'sk-secreta' })); });
   await page.reload(); await page.waitForTimeout(4000);
   assert.equal(await page.evaluate(() => localStorage.getItem('qualify:copiloto')), null, 'la configuración antigua (con clave) se borra');

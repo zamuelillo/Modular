@@ -12,7 +12,7 @@ const hito = (page, id) => page.locator(`article.hito[data-id="${id}"]`);
 
 test('Roadmap: iteraciones, ventanas movidas, decisiones y Revisor', { timeout: 240000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(5, 6000);
+  await page.modulo('O', 6000);
   await vista(page, 'iteraciones');
   assert.equal(await hito(page, 'Q-INS').locator('.estado').textContent(), 'Entra');
 
@@ -71,7 +71,7 @@ test('Roadmap: iteraciones, ventanas movidas, decisiones y Revisor', { timeout: 
 
 test('Roadmap: datos de iteracion manipulados no inyectan HTML y una copia JSON antigua se migra (revisión final)', { timeout: 180000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(5, 5000);
+  await page.modulo('O', 5000);
   const malo = '<img src=x onerror="window.__xss=1">';
   await page.evaluate(async malo => {
     const P = await import('/modulos/roadmap/js/publico.js'), PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), ident = await PR.identidad(io);
@@ -95,7 +95,7 @@ test('Roadmap: datos de iteracion manipulados no inyectan HTML y una copia JSON 
 
 test('Roadmap: motivo conservado, iteración incompleta, migración guardada y sin pisar el guardado de otro (2.0.8)', { timeout: 240000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(5, 5000);
+  await page.modulo('O', 5000);
   const original = (await doc(page)).escenario;
   const guardarOtro = (caso, esc0) => page.evaluate(async ([caso, esc0]) => { const P = await import('/modulos/roadmap/js/publico.js'), PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), ident = await PR.identidad(io);
     await P.guardar(io, PR.CARPETA_DEMO, ident, d => { if (caso === 'antiguo') { const e = d.escenario; delete e.ventanas; delete e.ensayos; e.incrementos = e.incrementos.map(({ ensayos, ...h }) => h); d.iteracion = { decisiones: null }; } else if (caso === 'restaurar') { d.escenario = esc0; d.iteracion = { movimientos: 'x' }; } else d.escenario.meta.nombre = 'Cambiado por otro'; }); }, [caso, esc0 || null]);

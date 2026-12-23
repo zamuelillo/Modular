@@ -17,7 +17,7 @@ async function limpio(page, donde) {
 
 test('ningún texto de la carpeta compartida se interpreta como HTML (cuatro módulos, buzón, trazas y usuarios)', { timeout: 420000 }, async () => {
   const page = await pagina(E);
-  for (const t of [2, 3, 4]) await page.modulo(t);          // V&V vinculado, PBS y programa de calificación de ejemplo
+  for (const t of ['V', 'P', 'C']) await page.modulo(t);          // V&V vinculado, PBS y programa de calificación de ejemplo
   // Motor: ficha del proyecto, nombre de un usuario, mensaje del buzón y traza con motivo
   await page.evaluate(async C => {
     const PR = await import('/motor/proyecto.js'), MEN = await import('/motor/mensajes.js'), ENL = await import('/motor/enlaces.js');
@@ -28,19 +28,19 @@ test('ningún texto de la carpeta compartida se interpreta como HTML (cuatro mó
     await ENL.crearTraza(io, P, { de: 'req:EPS-L1-001', a: 'plan:TAC-GCS', por: C.autor, cuenta: ana.cuenta, perfil: 'requisitos', motivo: C.motivo });
   }, C);
   // Requisitos: título de un requisito, publicado
-  await page.modulo(1, 4000);
+  await page.modulo('R', 4000);
   await page.evaluate(async C => { const S = window.__C.sync, r = Object.values(window.__C.d.requisitos).find(x => x.id === 'EPS-L1-001');
     await S.guardar('requisitos', { ...r, titulo: C['req-titulo'] }); await S.publicar(); }, C);
   // V&V: nombre de una actividad y título de una no conformidad (se guardan en la carpeta)
-  await page.modulo(2);
+  await page.modulo('V');
   await page.evaluate(async C => { S.ensayos.find(t => t.id === 'I-01').nombre = C['vv-actividad']; if (S.ncs?.[0]) S.ncs[0].titulo = C['vv-nc']; markDirty(); persist(); }, C);
   await page.waitForTimeout(4000);
   // Planificación: nombre de un nodo y de una tarea
-  await page.modulo(3);
+  await page.modulo('P');
   await page.evaluate(C => { globalNodes['TAC-AIR'].name = C['pbs-nodo']; globalNodes['TAC-AIR'].tasks[0].text = C['pbs-tarea']; persist(); }, C);
   await page.waitForTimeout(4000);
   // Calificación: programa, elemento y evidencia de un requisito normativo
-  await page.modulo(4);
+  await page.modulo('C');
   await page.evaluate(async C => { const p = S.programas[0]; p.nombre = C['cal-programa']; p.nodos.find(n => n.tipo === 'equipo').nombre = C['cal-elemento']; p.base[0].evidencia = C['cal-evidencia']; await saveProg(p); }, C);
   await page.waitForTimeout(1500);
 
@@ -74,8 +74,8 @@ test('ningún texto de la carpeta compartida se interpreta como HTML (cuatro mó
 
 test('tampoco en Costes, Roadmap, proveedores y Conexiones de sus objetos', { timeout: 300000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 4000); await page.waitForTimeout(2500);   // Planificación publica su resumen (actividades)
-  await page.modulo(5, 5000);                                     // Roadmap siembra su escenario
+  await page.modulo('P', 4000); await page.waitForTimeout(2500);   // Planificación publica su resumen (actividades)
+  await page.modulo('O', 5000);                                     // Roadmap siembra su escenario
   await page.ir('modulos/costes/index.html', 5000);               // Costes siembra su documento
   const Y = Object.fromEntries(['cos-tasa', 'cos-concepto', 'rm-familia', 'rm-capacidad', 'rm-corto', 'rm-hito', 'rm-infra', 'prov', 'prov-area'].map(n => [n, X(n)]));
   const refs = await page.evaluate(async Y => {

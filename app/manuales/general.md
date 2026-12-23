@@ -8,13 +8,13 @@ Vértice 2.0 es una plataforma de ingeniería para prototipos de sistemas aéreo
 
 | Tecla | Módulo | Para qué sirve |
 | --- | --- | --- |
-| 1 | **Requisitos** | Redactar requisitos (EARS), fijar criterios y márgenes SWaP, revisarlos y aprobarlos por rol, y congelarlos en baselines |
-| 2 | **V&V** | Planificar y registrar la verificación y validación: actividades, ejecuciones, firmas, no conformidades y campañas |
-| 3 | **Planificación** | Gestionar el árbol de producto (PBS) con tareas e hitos, avance técnico, Gantt, recursos, contrataciones y subcontratación |
-| 4 | **Calificación** | Construir la base de calificación: normas aplicables a cada elemento, métodos de cumplimiento, matriz y baselines, con un copiloto de IA local |
-| 5 | **Roadmap** | La estrategia de la cartera: familias de producto, nodos tecnológicos compartidos, decisiones con punto de no retorno, capacidades e IOC |
-| 7 | **Costes** | Tasas, presupuesto por actividad ligado a la EDT de Planificación, costes reales, subcontratos comprometidos y cuadro de control (solo su Administrador y su Responsable) |
-| 8 | **Cuadro de mando** | Para Dirección: indicadores y alertas de todos los módulos del proyecto en una página, con enlace a cada objeto; solo lectura e imprimible |
+| R | **Requisitos** | Redactar requisitos (EARS), fijar criterios y márgenes SWaP, revisarlos y aprobarlos por rol, y congelarlos en baselines |
+| V | **V&V** | Planificar y registrar la verificación y validación: actividades, ejecuciones, firmas, no conformidades y campañas |
+| P | **Planificación** | Gestionar el árbol de producto (PBS) con tareas e hitos, avance técnico, Gantt, recursos, contrataciones y subcontratación |
+| C | **Calificación** | Construir la base de calificación: normas aplicables a cada elemento, métodos de cumplimiento, matriz y baselines, con un copiloto de IA local |
+| O | **Roadmap** | La estrategia de la cartera: familias de producto, nodos tecnológicos compartidos, decisiones con punto de no retorno, capacidades e IOC |
+| S | **Costes** | Tasas, presupuesto por actividad ligado a la EDT de Planificación, costes reales, subcontratos comprometidos y cuadro de control (solo su Administrador y su Responsable) |
+| U | **Cuadro de mando** | Para Dirección: indicadores y alertas de todos los módulos del proyecto en una página, con enlace a cada objeto; solo lectura e imprimible |
 
 Roadmap está adaptado de SinerMap y no lleva costes (sección 9 bis); Costes es el único módulo sin solo lectura (sección 9 ter).
 
@@ -108,7 +108,7 @@ Los instaladores de esta versión no están firmados, así que el sistema avisa 
 2. En «Proyecto», pulsa **Nuevo proyecto…**. Elige la carpeta del proyecto dentro de la biblioteca sincronizada e indica el código y el nombre. Vértice crea la parte de cada módulo y el registro de usuarios, contigo como superusuario.
 3. Si te han enviado un proyecto completo, pulsa **Importar…** (bloque «Copia completa») y elige el fichero `.vertice`.
 4. Abre **Ajustes › Usuarios y roles** y da de alta a los demás con su cuenta `DOMINIO\usuario` y sus roles en cada módulo.
-5. Elige un módulo con su botón o con su tecla (1 a 4).
+5. Elige un módulo con su botón o con su tecla (la letra que lleva al lado).
 
 Los demás usuarios abren Vértice, pulsan **Abrir proyecto…** y eligen la misma carpeta. Desde entonces aparece en «Recientes».
 
@@ -138,7 +138,7 @@ Arriba aparece el proyecto activo (código, nombre y carpeta). Debajo, sus accio
 
 Debajo aparece un módulo por línea, solo los que puedes ver: icono, tecla, nombre, descripción, tus roles en ese módulo y los mensajes pendientes. Si no tienes acceso a un módulo, no aparece; si llegas a él por un enlace, vuelves aquí con el aviso «No tienes acceso a…».
 
-- Se entra con un clic o pulsando la tecla del módulo: **1** Requisitos, **2** V&V, **3** Planificación, **4** Calificación, **5** Roadmap, **7** Costes, **8** Cuadro de mando (la 6 está reservada).
+- Se entra con un clic o pulsando la tecla del módulo: **R** Requisitos, **V** V&V, **P** Planificación, **C** Calificación, **O** Roadmap, **S** Costes, **U** Cuadro de mando. Es la primera letra del nombre que no usa ya un módulo anterior, y es la misma para todos los usuarios.
 - Con **Entrar siempre con este perfil en este equipo** activado, Vértice abre directamente ese módulo la próxima vez. Para volver a elegir, usa **Cambiar perfil** en la cabecera.
 
 ### Ajustes del proyecto
@@ -153,7 +153,7 @@ En Requisitos, cada requisito puede tener un **propietario externo** de esta lis
 
 El panel **Usuarios y roles** muestra la lista de personas del proyecto, con un buscador por nombre o cuenta.
 
-Cada persona ocupa una línea: nombre y cuenta, la insignia de superusuario si lo es y **un indicador por módulo** (su tecla, 1 a 5). Relleno: tiene rol; con borde discontinuo: solo lectura; tachado: sin acceso. Al pasar el ratón por un indicador se ven sus roles; «+n» junto a V&V es el número de funciones de ensayo. **Al pulsar la persona** (o con Intro) se despliegan sus roles y funciones por módulo; al volver a pulsar se pliega. El filtro **Acceso a** muestra quién tiene rol, solo lectura o ningún acceso en un módulo. La explicación completa está en **? Cómo funciona**.
+Cada persona ocupa una línea: nombre y cuenta, la insignia de superusuario si lo es y **un indicador por módulo** (su tecla). Relleno: tiene rol; con borde discontinuo: solo lectura; tachado: sin acceso. Al pasar el ratón por un indicador se ven sus roles; «+n» junto a V&V es el número de funciones de ensayo. **Al pulsar la persona** (o con Intro) se despliegan sus roles y funciones por módulo; al volver a pulsar se pliega. El filtro **Acceso a** muestra quién tiene rol, solo lectura o ningún acceso en un módulo. La explicación completa está en **? Cómo funciona**.
 
 - **Añadir persona**: cuenta de Windows (`DOMINIO\usuario`), nombre tal como debe salir en firmas e informes, y sus roles en cada módulo.
 - **Editar** (o **Ver**, si no puedes gestionarla): cambia los roles de una persona. Cada módulo es un bloque plegable con su resumen en la cabecera; vienen abiertos los que tienen roles o funciones. Cada administrador solo asigna los roles de su módulo; el superusuario, todos.
@@ -912,7 +912,7 @@ Todo Vértice se puede usar sin ratón.
 
 | Atajo | Dónde | Qué hace |
 | --- | --- | --- |
-| 1, 2, 3, 4 | Pantalla inicial | Entra en Requisitos, V&V, Planificación o Calificación |
+| R, V, P, C, O, S, U | Pantalla inicial | Entra en Requisitos, V&V, Planificación, Calificación, Roadmap, Costes o Cuadro de mando |
 | Ctrl K (⌘K en Mac) | Cualquier módulo | Abre el buscador |
 | / | Fuera de un campo de texto | Abre el buscador |
 | ↑ ↓, Intro, Esc | Buscador | Elegir, abrir y cerrar |

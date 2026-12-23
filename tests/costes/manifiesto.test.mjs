@@ -1,4 +1,4 @@
-// Manifiesto de Costes: solo Administrador y Responsable, sin solo lectura, tecla 7 (la 6 está reservada).
+// Manifiesto de Costes: solo Administrador y Responsable, sin solo lectura.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,7 +8,6 @@ test('costes: manifiesto', () => {
   assert.equal(M.id, 'costes');
   assert.deepEqual(Object.keys(M.roles), ['admin', 'resp']);
   assert.equal(M.acceso, 'rol');
-  assert.equal(M.tecla, '7');
   assert.equal(M.datos, 'costes');
   assert.equal(M.registro.clave, 'cos');
   assert.equal(M.trazas.prefijo, 'cos');

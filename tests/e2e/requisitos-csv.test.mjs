@@ -8,7 +8,7 @@ let E; before(async () => { E = await arrancar(); }); after(async () => { await 
 
 test('Requisitos: plantilla, importar CSV de requisitos nuevos y quedan Propuesto y editables', { timeout: 120000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(1, 5000);
+  await page.modulo('R', 5000);
   await page.click('nav.tabs [data-tab=ajustes]'); await page.waitForTimeout(400);
   await page.click('nav.subtabs [data-tab=doors]'); await page.waitForTimeout(400);
   assert.equal(await page.getAttribute('[data-imp-modo=nuevos]', 'aria-selected'), 'true');

@@ -8,7 +8,7 @@ const esperar = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 1500
 
 // ---------------------------------------------------------------- Costes
 async function abrirCostes(page) {
-  await page.modulo(3, 4000); await page.waitForTimeout(2500);
+  await page.modulo('P', 4000); await page.waitForTimeout(2500);
   await page.ir('modulos/costes/index.html');
   await page.waitForSelector('#tabs, #frase-card, #sin-edt', { timeout: 20000 });
   if (await page.locator('[data-vista="presupuesto"]').count() && !(await page.locator('#edt').count())) { await page.click('[data-vista="presupuesto"]'); await page.waitForSelector('#edt'); }
@@ -61,7 +61,7 @@ test('Costes: si otra persona cambia lo mismo después, no se deshace y se avisa
 // ---------------------------------------------------------------- Calificación
 test('Calificación: deshacer y rehacer mover un elemento; con cambio posterior de otro, no', { timeout: 150000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(4, 7000);
+  await page.modulo('C', 7000);
   await page.evaluate(() => { S.view = 'producto'; render(); }); await page.waitForTimeout(400);
   const { id, destino, origen } = await page.evaluate(() => { const p = prog(), n = p.nodos.find(x => x.tipo === 'subsistema' && hijos(p, x.id).length === 0) || p.nodos.find(x => x.tipo === 'equipo');
     const d = p.nodos.find(x => x.tipo === 'rama' && x.id !== n.parentId && !descendientes(p, n.id).includes(x.id)); return { id: n.id, destino: d.id, origen: n.parentId }; });
@@ -85,7 +85,7 @@ test('Calificación: deshacer y rehacer mover un elemento; con cambio posterior 
 // ---------------------------------------------------------------- Requisitos
 test('Requisitos: deshacer y rehacer la edición de un requisito; una decisión vacía la pila', { timeout: 150000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(1, 5000);
+  await page.modulo('R', 5000);
   const leer = uid => page.evaluate(async u => { const PR = await import('/motor/proyecto.js'), RQ = await import('/modulos/requisitos/js/publico.js'), io = await PR.abrirIo(PR.identidadDemo());
     return (await RQ.leerOficial(io, PR.CARPETA_DEMO)).requisitos[u].titulo; }, uid);
   const r = await page.evaluate(async () => { const PR = await import('/motor/proyecto.js'), RQ = await import('/modulos/requisitos/js/publico.js'), io = await PR.abrirIo(PR.identidadDemo());
@@ -108,7 +108,7 @@ test('Requisitos: deshacer y rehacer la edición de un requisito; una decisión 
 // ---------------------------------------------------------------- V&V
 const vv = (page, cuerpo, a) => page.evaluate(`(async () => { const V = await import('/modulos/vv/js/vv.js'); const a = ${JSON.stringify(a ?? null)}; ${cuerpo} })()`);
 async function abrirVV(page) {
-  await page.modulo(2, 8000);
+  await page.modulo('V', 8000);
   await page.waitForFunction(() => window.S && S.vinculo && S.ensayos?.length && S.requisitos?.length, null, { timeout: 30000 });
   await page.waitForTimeout(1500);
 }
@@ -142,7 +142,7 @@ const nombreFamilia = async page => (await docRoadmap(page))?.escenario?.familia
 
 test('Roadmap: deshacer y rehacer un cambio del escenario guardado', { timeout: 180000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(5, 6000);
+  await page.modulo('O', 6000);
   await page.waitForFunction(() => window.SINERMAP?.S?.data?.familias?.length, null, { timeout: 20000 });
   const antes = await page.evaluate(() => window.SINERMAP.S.data.familias[0].nombre);
   await page.evaluate(() => { const S = window.SINERMAP.S; S.data.familias[0].nombre = 'Familia cambiada'; S.commit(); });
@@ -163,7 +163,7 @@ test('Roadmap: deshacer y rehacer un cambio del escenario guardado', { timeout: 
 // ---------------------------------------------------------------- Planificación
 test('Planificación: deshacer y rehacer un cambio de la PBS (desactivar un producto)', { timeout: 180000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000);
+  await page.modulo('P', 6000);
   await page.waitForSelector('#vx-deshacer', { timeout: 20000 });
   const activo = () => page.evaluate(() => !/;no\s*$/m.test(document.getElementById('csv-input').value));
   assert.equal(await activo(), true);

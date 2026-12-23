@@ -10,8 +10,8 @@ after(async () => { await E.cerrar(); });
 test('los dos módulos abren en el mismo proyecto', async () => {
   const page = await pagina(E);
   try {
-    await page.modulo(6, 1000); assert.match(await page.title(), /Configuración/);
-    await page.modulo(9, 1000); assert.match(await page.title(), /Arquitectura/);
+    await page.modulo('N', 1000); assert.match(await page.title(), /Configuración/);
+    await page.modulo('A', 1000); assert.match(await page.title(), /Arquitectura/);
     assert.deepEqual(erroresReales(page), []);
   } finally { await page.cerrar(); }
 });
@@ -118,7 +118,7 @@ test('el requisito y el ASR enseñan lo que da Configuración, y el requisito, l
   try {
     await sembrado(page); await cfg(page);
     await publicado(page, r => r.reparto?.some(x => x.codigo === 'ENE' && x.masa_g));
-    await page.modulo(9);
+    await page.modulo('A');
     await page.evaluate(async () => {
       const PR = await import('../../motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), P = await PR.carpetaProyecto(io), DE = await import('./js/decisiones.js'), { leerRequisitos } = await import('./js/trazas.js'), { abrirModelo } = await import('./js/almacen.js');
       const A = await abrirModelo(io, P, { quien: () => 'DEMO\\ana', cliente: 'NAVEGADOR', sondeoMs: 3600000 }), requisito = (await leerRequisitos(io, P)).get('req:EPS-L1-001');
@@ -127,7 +127,7 @@ test('el requisito y el ASR enseñan lo que da Configuración, y el requisito, l
     await requisito(page, 'EPS-L1-001', 'DEMO\\ana');
     assert.match(await page.textContent('#c-swap'), /Masa: [\d,.]+ de 4,2 kg asignados a ENE/);
     await page.waitForSelector('#vx-trazas a[href*="arquitectura"]');
-    await page.modulo(9); await page.click('#btn-decisiones'); await page.click('#de-asr'); await page.click('.acuerdos table [data-decision="ASR-EPS-L1-001"], .acuerdos table tr:has-text("EPS-L1-001") [data-decision]');
+    await page.modulo('A'); await page.click('#btn-decisiones'); await page.click('#de-asr'); await page.click('.acuerdos table [data-decision="ASR-EPS-L1-001"], .acuerdos table tr:has-text("EPS-L1-001") [data-decision]');
     await page.waitForSelector('#de-presupuestos [data-asignado]'); const t = await page.textContent('#de-presupuestos');
     assert.match(t, /Masa ≤ 4,?\.?2 kg: se reparte en Configuración/); assert.match(t, /asignados a ENE/);
     assert.deepEqual(erroresReales(page), []);
@@ -155,7 +155,7 @@ test('un equipo de Arquitectura se trae al árbol y el CCB cita el ADR que cambi
     await page.selectOption('[data-disp-arq]', 'si'); await page.selectOption('[data-disp-adr]', 'ADR-0002'); await page.fill('[data-disp-nota]', 'Acta 7');
     await page.click('[data-accion="disposicion"]'); await page.waitForFunction(() => !Store.motor.esc.bloqueado);
     await publicado(page, r => r.disposiciones?.some(d => d.adr === 'ADR-0002') && r.elementos.some(x => x.masa_g === 1250));
-    await page.modulo(9);
+    await page.modulo('A');
     await page.evaluate(id => window.__arq.seleccionar(id), ref.slice(4)); await page.waitForSelector('#vx-trazas a[href*="configuracion"]');
     const t = await page.textContent('#vx-trazas'); assert.ok(t.includes(e.codigo) && /1\.?250 g/.test(t), t);
     await page.click('#btn-decisiones'); await page.click('#de-adr'); await page.click('.acuerdos table [data-decision="ADR-0002"]');

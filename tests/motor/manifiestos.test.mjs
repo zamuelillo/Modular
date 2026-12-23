@@ -21,14 +21,21 @@ test('hay manifiesto en cada módulo, el id coincide con la carpeta y el índice
   assert.deepEqual(MOD.ids().slice().sort(), ids);
 });
 
+test('la tecla de cada módulo es la primera letra libre de su nombre, por orden', () => {
+  assert.equal(MOD.modulos().filter(m => ids.includes(m.id)).map(m => m.id + ' ' + m.tecla).join(', '), 'requisitos R, vv V, planificacion P, calificacion C, roadmap O, costes S, cuadro U');
+  const otro = (id, nombre) => { MOD.registrar({ id, nombre, orden: 90 }); return MOD.modulo(id).tecla; };
+  assert.equal(otro('x1', 'Árbol'), 'A', 'sin tilde'); assert.equal(otro('x2', 'V&V'), '', 'sin letras libres no hay tecla');
+  assert.equal(MOD.modulo('costes').tecla, 'S', 'añadir un módulo detrás no cambia las demás'); MOD.olvidar('x1'); MOD.olvidar('x2');
+});
+
 test('los manifiestos cumplen el contrato', () => {
-  const unicos = { prefijo: new Set(), tecla: new Set(), datos: new Set(), clave: new Set() };
+  const unicos = { prefijo: new Set(), orden: new Set(), datos: new Set(), clave: new Set() };
   const unico = (k, v, id) => { assert.ok(!unicos[k].has(v), `${id}: ${k} «${v}» repetido`); unicos[k].add(v); };
   const STD = Object.keys(MOD.ROLES_ESTANDAR);
   for (const id of ids) {
     const m = leer(id), dir = path.join(MODULOS, id);
     assert.equal(m.formato, 'vertice-modulo'); assert.equal(m.version, 3);
-    for (const k of ['nombre', 'descripcion', 'icono', 'entrada', 'datos', 'tecla']) assert.ok(typeof m[k] === 'string' && m[k], `${id}.${k}`);
+    for (const k of ['nombre', 'descripcion', 'icono', 'entrada', 'datos']) assert.ok(typeof m[k] === 'string' && m[k], `${id}.${k}`);
     for (const f of [m.entrada, m.ganchos, m.publico].filter(Boolean)) assert.ok(fs.existsSync(path.join(dir, f)), `${id}: no existe ${f}`);
     assert.ok(Array.isArray(m.tarjeta?.puntos) && m.tarjeta.puntos.length, `${id}: tarjeta.puntos`);
     // Roles: los estándar, y solo esos (el manifiesto dice con qué id los guarda). Todos los cuatro, salvo un módulo solo
@@ -51,7 +58,7 @@ test('los manifiestos cumplen el contrato', () => {
     for (const [t, rs] of Object.entries(m.atienden || {})) { assert.equal(MOD.tipoMensaje(t)?.para, id, `${id}: atiende ${t}, que no va a este módulo`); rs.forEach(r => assert.ok(STD.includes(r), `${id}: atiende con un rol no estándar (${r})`)); }
     for (const rs of Object.values(m.demo?.porCuenta || {})) rs.forEach(r => assert.ok(STD.includes(r), `${id}: rol de demostración ${r}`));
     for (const f of Object.keys(m.demo?.porNombre || {})) assert.ok(m.funciones?.[f], `${id}: función de demostración ${f}`);
-    unico('prefijo', m.trazas.prefijo, id); unico('tecla', m.tecla, id); unico('datos', m.datos, id); unico('clave', m.registro.clave, id);
+    unico('prefijo', m.trazas.prefijo, id); assert.ok(Number.isInteger(m.orden), `${id}.orden`); unico('orden', m.orden, id); unico('datos', m.datos, id); unico('clave', m.registro.clave, id);
     if (m.registro.claveFunciones) unico('clave', m.registro.claveFunciones, id);
   }
 });

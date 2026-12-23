@@ -5,6 +5,7 @@
 | Tema | Cambio |
 | --- | --- |
 | Arquitectura, sin activar | El módulo Arquitectura (vistas NAF, flujos, ICD y contratos, ASR, ADR, presupuestos y líneas base) se trae de `zamuelillo/archi` a `arquitectura/`, fuera de `app/modulos`: no cambia nada en la aplicación. En su README, lo pendiente para casarlo con Requisitos y Configuración |
+| Pantalla inicial: teclas | Cada módulo se abre con una letra en vez de un número: la primera de su nombre que no use ya un módulo anterior. **R** Requisitos, **V** V&V, **P** Planificación, **C** Calificación, **O** Roadmap, **S** Costes, **U** Cuadro de mando. En el manifiesto, `orden` sustituye a `tecla` |
 | Requisitos: límites y solicitudes | La ficha enseña cuánto de su límite SWaP está asignado en Configuración y qué elementos de Arquitectura lo cubren, y permite preparar o rechazar las solicitudes de cambio de límite que llegan al buzón. Solo se ve con esos módulos activos |
 | Configuración y Arquitectura, sin activar | Configuración asume los límites aprobados de los requisitos y solicita el cambio cuando una variación no cabe; trae los equipos de Arquitectura al árbol y el CCB cita el ADR que cambia la arquitectura. No cambia nada en la aplicación hasta activarlos |
 

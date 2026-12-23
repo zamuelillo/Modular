@@ -6,7 +6,7 @@ import { arrancar, pagina, erroresReales } from './entorno.mjs';
 let E; before(async () => { E = await arrancar(); }); after(async () => { await E?.cerrar(); });
 /* Planificación publica su resumen (con actividades) al abrirse; luego, Costes. */
 async function abrirCostes(page, usuario = '') {
-  await page.modulo(3, 4000);
+  await page.modulo('P', 4000);
   await page.waitForFunction(() => true); await page.waitForTimeout(2500);
   await page.ir('modulos/costes/index.html' + (usuario ? '?usuario=' + usuario : ''));
   await page.waitForSelector('#tabs, #frase-card, #sin-edt', { timeout: 20000 });
@@ -87,7 +87,7 @@ test('Costes: activar el cifrado; con frase mala no se abre y con la buena sí',
 
 test('Costes: el cuadro resumen abre primero, con indicadores, curva, productos y cierre mensual', { timeout: 180000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 4000); await page.waitForTimeout(2500);
+  await page.modulo('P', 4000); await page.waitForTimeout(2500);
   await page.ir('modulos/costes/index.html'); await page.waitForSelector('#cuadro', { timeout: 20000 });
   const kpi = id => page.locator(`[data-kpi="${id}"] b`).innerText();
   assert.match(await kpi('bac'), /€/); assert.match(await kpi('pv'), /€/); assert.match(await kpi('ev'), /€/);
@@ -107,7 +107,7 @@ test('Costes: el cuadro resumen abre primero, con indicadores, curva, productos 
 
 test('Costes: costes incurridos a mano y desde CSV suben el CR del cuadro', { timeout: 180000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 4000); await page.waitForTimeout(2500);
+  await page.modulo('P', 4000); await page.waitForTimeout(2500);
   await page.ir('modulos/costes/index.html'); await page.waitForSelector('#cuadro', { timeout: 20000 });
   const cr = async () => euros(await page.locator('[data-kpi="ac"] b').innerText());
   const ac0 = await cr();
@@ -138,7 +138,7 @@ test('Costes: costes incurridos a mano y desde CSV suben el CR del cuadro', { ti
 test('Costes: línea base de coste fijada sobre una de Planificación, con avisos de coherencia', { timeout: 180000 }, async () => {
   const page = await pagina(E);
   page.on('dialog', d => d.accept());
-  await page.modulo(3, 3000);
+  await page.modulo('P', 3000);
   await page.evaluate(() => guardarLineaBase('Aprobada CDR')); await page.waitForTimeout(5000);   // Planificación la publica en su resumen
   await page.ir('modulos/costes/index.html'); await page.waitForSelector('#cuadro', { timeout: 20000 });
   assert.match(await page.locator('#contra').innerText(), /sin línea base/);
@@ -164,7 +164,7 @@ test('Costes: línea base de coste fijada sobre una de Planificación, con aviso
 test('Costes: el Responsable fija la línea base; borrarla es del Administrador', { timeout: 180000 }, async () => {
   const page = await pagina(E);
   page.on('dialog', d => d.accept());
-  await page.modulo(3, 3000);
+  await page.modulo('P', 3000);
   await page.evaluate(() => guardarLineaBase('Revisión PDR')); await page.waitForTimeout(5000);
   await page.ir('modulos/costes/index.html?usuario=' + encodeURIComponent('DEMO\\eva')); await page.waitForSelector('#cuadro', { timeout: 20000 });
   await page.click('[data-vista="presupuesto"]'); await page.waitForSelector('#lineas-base');
@@ -179,7 +179,7 @@ test('Costes: el Responsable fija la línea base; borrarla es del Administrador'
 test('Costes: perfil de reparto de una línea y tabla por meses', { timeout: 180000 }, async () => {
   const page = await pagina(E);
   page.on('dialog', d => d.accept());
-  await page.modulo(3, 4000); await page.waitForTimeout(2500);
+  await page.modulo('P', 4000); await page.waitForTimeout(2500);
   await page.ir('modulos/costes/index.html'); await page.waitForSelector('#cuadro', { timeout: 20000 });
   await page.click('[data-vista="presupuesto"]'); await page.waitForSelector('#edt');
   if (await page.locator('[data-usar-lb=""]').count()) { await page.click('[data-usar-lb=""]'); await page.waitForSelector('#tabla-lb tr.activa', { state: 'detached' }); }
@@ -205,7 +205,7 @@ test('Costes: perfil de reparto de una línea y tabla por meses', { timeout: 180
 
 /* Fase 3: subcontrato en Planificación (PO y estado) → comprometer en Costes, facturar con su PO y finalizar. */
 async function subcontratoEnPlan(page, estado) {
-  await page.modulo(3, 3000);
+  await page.modulo('P', 3000);
   await page.evaluate(est => { const n = globalNodes['AERO-FUS']; n.owner = SUBC; const d = subD(n.id);
     if (!d.award) { d.offers = [{ prov: 'Acme', st: 'Recibida' }]; subAward(n.id, 0); }
     subPo(n.id, 'PO-PRUEBA'); subSet(n.id, 'st', est); }, estado);
@@ -317,7 +317,7 @@ test('Costes: finalizar no pisa una corrección hecha en otra pestaña; el Admin
   assert.match(await fila.innerText(), /Finalizado/);
   assert.match(await fila.innerText(), /20\.000,00/, 'la corrección de la otra pestaña se conserva');
   // El paquete vuelve a medios propios en Planificación: su compromiso queda huérfano y el Administrador lo quita
-  await page.modulo(3, 3000);
+  await page.modulo('P', 3000);
   await page.evaluate(() => { delete subData()['AERO-FUS']; update('AERO-FUS', x => { x.owner = ''; }); });
   await page.waitForTimeout(5000);
   await page.ir('modulos/costes/index.html'); await page.waitForSelector('#cuadro', { timeout: 20000 });

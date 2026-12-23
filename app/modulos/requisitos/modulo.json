@@ -6,7 +6,7 @@
   "descripcion": "Redactar, revisar y aprobar los requisitos del sistema.",
   "icono": "documento",
   "entrada": "index.html",
-  "tecla": "1",
+  "orden": 1,
   "datos": "requisitos",
   "tarjeta": {
     "puntos": [

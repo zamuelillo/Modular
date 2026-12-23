@@ -4,7 +4,7 @@ Creado con `herramientas/nuevo-modulo.py`. Añadirlo no ha tocado el motor: el m
 
 | Fichero | Qué es |
 | --- | --- |
-| `modulo.json` | Manifiesto: nombre, icono y tecla de la pantalla inicial; carpeta de datos (`cuadro/`); dos roles estándar, Administrador y Revisor (que aquí se llama Dirección, por «nombresRoles»); clave en el registro de usuarios (`cmd`); prefijo de trazas (`cmd:`); paquete; ganchos y API pública |
+| `modulo.json` | Manifiesto: nombre, icono y orden en la pantalla inicial; carpeta de datos (`cuadro/`); dos roles estándar, Administrador y Revisor (que aquí se llama Dirección, por «nombresRoles»); clave en el registro de usuarios (`cmd`); prefijo de trazas (`cmd:`); paquete; ganchos y API pública |
 | `index.html`, `js/app.js` | La página, con la cabecera, el buscador y el tutorial comunes |
 | `js/publico.js` | API pública (solo lectura para los demás módulos); `cuadro/cuadro.json` guarda los umbrales |
 | `js/bloques.js` | Cálculo de los bloques, las alertas agrupadas y los umbrales (sin DOM; `tests/motor/cuadro-bloques.test.mjs`) |

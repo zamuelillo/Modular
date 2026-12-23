@@ -8,7 +8,7 @@ let E; before(async () => { E = await arrancar(); }); after(async () => { await 
 
 test('Roadmap: enlazar un hito con Calificación y un nodo con la PBS desde «Datos reales…»', { timeout: 240000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000); // Planificación prepara la PBS de la demo (sus nodos son trazables)
+  await page.modulo('P', 6000); // Planificación prepara la PBS de la demo (sus nodos son trazables)
   await page.ir('modulos/roadmap/index.html#iteraciones', 6000);
   const id = await page.evaluate(async () => { const RM = await import('/modulos/roadmap/js/publico.js'), PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo());
     const hs = (await RM.leer(io, PR.CARPETA_DEMO)).escenario.incrementos.filter(h => (h.nodos || []).length || h.nodo);

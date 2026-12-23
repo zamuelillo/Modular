@@ -6,7 +6,7 @@
   "descripcion": "Estrategia convergente: familias, nodos tecnológicos, decisiones con punto de no retorno, capacidades e IOC.",
   "icono": "arbol",
   "entrada": "index.html",
-  "tecla": "5",
+  "orden": 5,
   "datos": "roadmap",
   "tarjeta": {
     "puntos": [

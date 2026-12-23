@@ -5,7 +5,7 @@ solo carga los módulos que tienen carpeta en `app/modulos/`, y esta no la tiene
 en roles, trazas, Cuadro o paquete.
 
 - `src/`, `build.mjs`, `tema-modular.mjs`, `test/`: el Árbitro, con sus pruebas propias (jsdom).
-- `modulo/`: lo que irá en `app/modulos/configuracion/` (manifiesto con la tecla 6, enlace con el motor, ganchos, API
+- `modulo/`: lo que irá en `app/modulos/configuracion/` (manifiesto, enlace con el motor, ganchos, API
   pública y CSS). Sus imports del motor existen en el motor actual.
 - `manual.md`: su manual, que irá en `docs/manuales/configuracion.md`.
 - `README-arbitro.md`: notas del código fuente original.

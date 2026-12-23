@@ -6,7 +6,7 @@
   "descripcion": "Trazabilidad de la verificación y la validación.",
   "icono": "verificacion",
   "entrada": "index.html",
-  "tecla": "2",
+  "orden": 2,
   "datos": "vv",
   "tarjeta": {
     "puntos": [

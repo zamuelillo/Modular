@@ -6,7 +6,7 @@
   "descripcion": "Propuesta y control de la base de calificación del sistema.",
   "icono": "escudo",
   "entrada": "index.html",
-  "tecla": "4",
+  "orden": 4,
   "datos": "calificacion",
   "tarjeta": {
     "puntos": [

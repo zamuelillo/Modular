@@ -32,8 +32,8 @@ export async function pagina(E, { ancho = 1400, alto = 900 } = {}) {
   page.on('console', m => { if (m.type() === 'error') errores.push('consola: ' + m.text().slice(0, 300)); });
   page.errores = errores;
   page.ir = async (ruta, espera = 0) => { await page.goto(E.base + ruta); if (espera) await page.waitForTimeout(espera); };
-  /* Pantalla inicial → módulo por su tecla (1 Requisitos, 2 V&V, 3 Planificación, 4 Calificación). */
-  page.modulo = async (tecla, espera = 6000) => { await page.ir('inicio.html?elegir', 1500); await page.keyboard.press(String(tecla)); await page.waitForSelector('#vx-buscar', { timeout: 20000 }); await page.waitForTimeout(espera); };
+  /* Pantalla inicial → módulo por su tecla (R Requisitos, V V&V, P Planificación, C Calificación…). */
+  page.modulo = async (tecla, espera = 6000) => { await page.ir('inicio.html?elegir', 1500); await page.keyboard.press(tecla.toLowerCase()); await page.waitForSelector('#vx-buscar', { timeout: 20000 }); await page.waitForTimeout(espera); };
   page.cerrar = () => ctx.close();
   return page;
 }

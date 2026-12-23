@@ -105,7 +105,7 @@ test('tieneFicha: los sistemas de Requisitos y los programas de Calificación no
 });
 test('llamar: si el gancho de un módulo falla, los demás siguen respondiendo', async () => {
   const MOD = await import('../../app/motor/modulos.js'), err = console.error; console.error = () => { };
-  MOD.registrar({ id: 'roto', nombre: 'Roto', tecla: 'z', ganchos: '../../../tests/motor/fixtures/gancho-roto.mjs', trazas: { prefijo: 'roto', objetos: { x: 'x' } } });
+  MOD.registrar({ id: 'roto', nombre: 'Roto', ganchos: '../../../tests/motor/fixtures/gancho-roto.mjs', trazas: { prefijo: 'roto', objetos: { x: 'x' } } });
   try {
     const r = await MOD.llamar('objetosTrazables', null, 'P');
     assert.ok(!('roto' in r)); assert.ok(Object.keys(r).length > 0, 'responden los demás');

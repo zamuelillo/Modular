@@ -15,7 +15,7 @@ async function esperar(fn, ms) { const fin = Date.now() + ms; while (Date.now() 
 
 test('Calificación: los cambios de otro programa aparecen solos y el estado es el común', { timeout: 120000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(4, 6000);
+  await page.modulo('C', 6000);
   assert.match(await page.locator('#cab').innerText(), /Sincronizado/);
   await cambiarFuera(page, 'Cambiado por otro equipo');
   assert.ok(await esperar(async () => (await nombreEnSelector(page)) === 'Cambiado por otro equipo', 15000), 'llega solo');
@@ -25,7 +25,7 @@ test('Calificación: los cambios de otro programa aparecen solos y el estado es 
 
 test('Calificación: no recarga mientras se escribe en un campo; al dejarlo, sí', { timeout: 120000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(4, 6000);
+  await page.modulo('C', 6000);
   const antes = await nombreEnSelector(page);
   await page.evaluate(() => { const i = document.createElement('input'); i.id = 'campo-prueba'; i.type = 'text'; document.querySelector('main, body').append(i); });
   // el campo es de la propia página: un campo de texto con el foco, como cualquier otro del módulo

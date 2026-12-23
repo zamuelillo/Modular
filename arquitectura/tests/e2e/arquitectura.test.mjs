@@ -10,7 +10,7 @@ after(async () => { await E.cerrar(); });
 test('el módulo abre desde la pantalla inicial', async () => {
   const page = await pagina(E);
   try {
-    await page.modulo(9);
+    await page.modulo('A');
     assert.match(await page.title(), /Arquitectura/);
     assert.deepEqual(erroresReales(page), []);
   } finally { await page.cerrar(); }

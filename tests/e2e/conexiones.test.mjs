@@ -20,7 +20,7 @@ const calcular = page => page.evaluate(async () => {
 
 test('Conexiones: impacto de un requisito con hijos, profundidad y entorno acotado', { timeout: 240000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000); // Planificación publica la PBS y sus actividades
+  await page.modulo('P', 6000); // Planificación publica la PBS y sus actividades
   const d = await calcular(page);
   assert.ok(d.conHijos, 'la demo tiene un requisito con hijos');
   await page.ir('conexiones.html?ref=' + encodeURIComponent(d.conHijos), 4000);
@@ -42,7 +42,7 @@ test('Conexiones: impacto de un requisito con hijos, profundidad y entorno acota
 
 test('Conexiones: recorrido por columnas; pulsar una caja la centra y se puede volver atrás', { timeout: 240000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000);
+  await page.modulo('P', 6000);
   const d = await calcular(page);
   await page.ir('conexiones.html?volver=' + encodeURIComponent('inicio.html?elegir') + '&ref=' + encodeURIComponent(d.conHijos), 4000);
   assert.equal(await page.locator('#atras').count(), 0, 'sin recorrido previo no hay «Volver a»');
@@ -78,7 +78,7 @@ test('Conexiones: recorrido por columnas; pulsar una caja la centra y se puede v
 
 test('Conexiones: sin conectar, filtros, CSV y enlace a la ficha', { timeout: 240000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000); // con la PBS hay reglas que comprobar
+  await page.modulo('P', 6000); // con la PBS hay reglas que comprobar
   await page.ir('conexiones.html', 4000);
   await page.click('#tab-sueltos'); await page.waitForTimeout(300);
   assert.equal(await page.getAttribute('#tab-sueltos', 'aria-selected'), 'true');
@@ -102,7 +102,7 @@ test('Conexiones: sin conectar, filtros, CSV y enlace a la ficha', { timeout: 24
 
 test('Conexiones: sin acceso a Costes no aparece ningún cos:', { timeout: 240000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000);
+  await page.modulo('P', 6000);
   const d = await calcular(page);
   assert.ok(d.conPaquete, 'con acceso hay paquetes de Costes bajo algún nodo');
   await page.ir('conexiones.html?ref=' + encodeURIComponent(d.conPaquete), 4000);
@@ -115,7 +115,7 @@ test('Conexiones: sin acceso a Costes no aparece ningún cos:', { timeout: 24000
 
 test('Conexiones: de cuándo son los datos de cada módulo, en ámbar con más de 3 días', { timeout: 240000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(2, 6000);
+  await page.modulo('V', 6000);
   await page.evaluate(async () => {
     const PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), f = PR.CARPETA_DEMO + '/vv/resumen.json';
     const r = JSON.parse((await io.leer(f)).texto); r.generado = new Date(Date.now() - 5 * 864e5).toISOString(); await io.escribir(f, JSON.stringify(r));
@@ -146,7 +146,7 @@ test('Conexiones: se ve bien a 390 px sin desplazamiento horizontal', { timeout:
 
 test('Enlaces ?ir= de Costes y Roadmap abren el elemento, y «Volver» no admite otro sitio', { timeout: 240000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000);
+  await page.modulo('P', 6000);
   const act = await page.evaluate(async () => { const PR = await import('/motor/proyecto.js'), PL = await import('/modulos/planificacion/js/publico.js');
     const io = await PR.abrirIo(PR.identidadDemo()); return PL.actividades(await PL.leerResumen(io, PR.CARPETA_DEMO))[0]; });
   await page.ir('modulos/costes/index.html?ir=' + encodeURIComponent('cos:' + act.id));

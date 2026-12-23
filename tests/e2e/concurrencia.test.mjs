@@ -9,7 +9,7 @@ let E; before(async () => { E = await arrancar(); }); after(async () => { await 
 
 test('Calificación: dos guardados simultáneos del mismo programa → uno guarda y el otro recibe conflicto', { timeout: 120000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(4, 6000);
+  await page.modulo('C', 6000);
   const r = await page.evaluate(async () => {
     const path = 'programas/' + S.progId + '.json';
     const base = await Store.read(path);

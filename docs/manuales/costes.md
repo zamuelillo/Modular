@@ -5,7 +5,7 @@ Vértice 2.0 · manual del módulo Costes · [manual general](../manual-usuario.
 ## Antes de empezar
 
 - **Quién lo ve**: solo el **Administrador** y el **Responsable** de Costes y el superusuario. A diferencia de los demás módulos, Costes **no** admite «solo lectura»: quien no tiene rol no lo ve en la pantalla inicial ni puede abrirlo por un enlace.
-- **Tecla 7** en la pantalla inicial.
+- **Tecla S** en la pantalla inicial.
 - **Cabecera común**: proyecto, usuario y roles, ✉ buzón, **Tutorial**, **Buscar** (Ctrl K: actividades y tasas) y **Cambiar perfil**.
 
 ## Para qué sirve

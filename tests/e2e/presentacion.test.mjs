@@ -38,7 +38,7 @@ test('Inicio: pulsar otra vez el botón no reimporta el proyecto', { timeout: 12
 test('ATALAYA-200: abre los cuatro módulos, Costes, Roadmap y Conexiones sin errores', { timeout: 300000 }, async () => {
   const page = await pagina(E);
   await cargar(page);
-  for (const t of [1, 2, 3, 4]) await page.modulo(t, 5000);
+  for (const t of ['R', 'V', 'P', 'C']) await page.modulo(t, 5000);
   for (const r of ['modulos/costes/index.html', 'modulos/roadmap/index.html', 'conexiones.html']) await page.ir(r, 4000);
   assert.match(await page.locator('#proj').innerText(), /ATALAYA-200/);
   assert.deepEqual(erroresReales(page), []);
@@ -60,7 +60,7 @@ test('ATALAYA-200: Marta recorre los cuatro módulos, Roadmap y Conexiones sin e
   const page = await pagina(E);
   await cargar(page);
   await page.evaluate(async () => { const PR = await import('/motor/proyecto.js'); PR.fijarIdentidadDemo('DEMO\\marta'); });
-  for (const t of [1, 2, 3, 4]) await page.modulo(t, 5000);
+  for (const t of ['R', 'V', 'P', 'C']) await page.modulo(t, 5000);
   for (const r of ['modulos/roadmap/index.html', 'conexiones.html']) await page.ir(r, 4000);
   assert.equal(await page.evaluate(async () => (await import('/motor/proyecto.js')).identidadDemo().cuenta), 'DEMO\\marta');
   assert.deepEqual(erroresReales(page), []);

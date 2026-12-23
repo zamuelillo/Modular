@@ -7,7 +7,7 @@ let E; before(async () => { E = await arrancar(); }); after(async () => { await 
 
 test('Requisitos: cinco pestañas y Ajustes con Registro, Copias, Usuarios, Configuración, Migración y Prueba técnica', { timeout: 90000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(1, 5000);
+  await page.modulo('R', 5000);
   assert.deepEqual((await page.locator('nav.tabs button').allInnerTexts()).map(t => t.replace(/\d+$/, '').trim()), ['Requisitos', 'Diagrama', 'Matriz', 'Baselines', 'Conflictos', '⚙ Ajustes']);
   await page.click('nav.tabs [data-tab=ajustes]'); await page.waitForTimeout(500);
   assert.deepEqual(await page.locator('nav.subtabs button').allInnerTexts(), ['Registro', 'Copias', 'Usuarios y roles', 'Configuración', 'Migración', 'Importar CSV', 'Prueba técnica']);

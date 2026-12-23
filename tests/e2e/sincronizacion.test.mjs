@@ -10,7 +10,7 @@ const api = (page, fn, arg) => page.evaluate(fn, arg);
 
 test('Sincronización: peticiones, respuesta por traza y asignaciones que no se pisan', { timeout: 240000 }, async () => {
   const vv = await pagina(E);
-  await vv.modulo(2, 9000);
+  await vv.modulo('V', 9000);
   const { reqUid, reqId, act, act2 } = await vv.evaluate(() => { const r = S.requisitos.find(x => x.uidReq); return { reqUid: r.uidReq, reqId: r.id, act: S.ensayos[0].id, act2: S.ensayos.find(t => !t.verifica.includes(r.id) && t.id !== S.ensayos[0].id).id }; });
   // 1. Petición sobre un requisito que V&V aún no tiene y otra sobre uno que sí
   const [mx, mok] = await api(vv, async ([reqUid, reqId]) => { const MEN = await import('/motor/mensajes.js'), PR = await import('/motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), P = PR.CARPETA_DEMO;
@@ -53,7 +53,7 @@ test('Diagnóstico de sincronización en la pantalla inicial', { timeout: 120000
 
 test('Requisitos: sincroniza por el contrato común; el cambio de otra sesión llega con el sondeo de la página', { timeout: 120000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(1, 5000);
+  await page.modulo('R', 5000);
   assert.ok(await page.evaluate(() => !!window.__C.alm && !window.__C.sync.sondeo$), 'almacén común y sin sondeo propio del sincronizador');
   assert.match(await page.locator('#chipSync').innerText(), /Sincronizado · r\d+/);
   const rev = await page.evaluate(async () => {

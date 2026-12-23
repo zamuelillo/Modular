@@ -13,7 +13,7 @@ async function esperar(page, expr, a, ms = 20000) {
 }
 async function abrirVV(E) {
   const page = await pagina(E);
-  await page.modulo(2, 8000);
+  await page.modulo('V', 8000);
   await page.waitForFunction(() => window.S && S.vinculo && S.ensayos?.length && S.requisitos?.length, null, { timeout: 30000 });
   await esperar(page, `V.lastExec('SYS-05') && V.C && V.C.test && V.C.test['SYS-05']`, null, 30000);
   return page;

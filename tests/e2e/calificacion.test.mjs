@@ -9,7 +9,7 @@ const trazasDe = (page, prefijo) => page.evaluate(async x => { const ENL = await
 
 test('Calificación: mover un elemento a otro segmento arrastrando; eliminar el programa retira sus trazas', { timeout: 150000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(4, 7000);
+  await page.modulo('C', 7000);
   await page.evaluate(() => { S.view = 'producto'; render(); }); await page.waitForTimeout(400);
   // Un elemento (subsistema o equipo) y un segmento (rama) distinto del suyo
   const { id, destino, nombre } = await page.evaluate(() => { const p = prog(), n = p.nodos.find(x => x.tipo === 'subsistema' && hijos(p, x.id).length === 0) || p.nodos.find(x => x.tipo === 'equipo');
@@ -42,7 +42,7 @@ test('Calificación: mover un elemento a otro segmento arrastrando; eliminar el 
 
 test('Calificación: catálogo con filtros y borrado de varias normas; recuento de la base; matriz por cualquier elemento y dominio', { timeout: 150000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(4, 7000);
+  await page.modulo('C', 7000);
   // Catálogo: filtro «sin usar», marcar las visibles y eliminarlas
   await page.evaluate(() => { S.view = 'catalogo'; render(); }); await page.waitForTimeout(300);
   const total = await page.evaluate(() => S.catalogo.normas.length);

@@ -10,7 +10,7 @@ let E; before(async () => { E = await arrancar(); }); after(async () => { await 
 
 test('V&V: sin manejadores en línea; todas las acciones delegadas de sus vistas encuentran sus funciones', { timeout: 300000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(2, 8000);
+  await page.modulo('V', 8000);
   const faltan = new Set(), enLinea = new Set(); let total = 0;
   const revisar = async () => {
     const r = await page.evaluate(async () => {
@@ -48,7 +48,7 @@ test('V&V: sin manejadores en línea; todas las acciones delegadas de sus vistas
 
 test('V&V: un clic, un cambio, un plegado, Intro y una tecla delegados actúan como antes', { timeout: 120000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(2, 8000);
+  await page.modulo('V', 8000);
   const V = (cuerpo, a) => page.evaluate(`(async () => { const V = await import('/modulos/vv/js/vv.js'); const a = ${JSON.stringify(a ?? null)}; ${cuerpo} })()`);
   // Clic: los grupos de pestañas cambian de vista
   await page.locator('[role=tablist] button', { hasText: /Calidad|NC|No conformidades/ }).first().click();

@@ -32,7 +32,7 @@ const abrir = async page => { await page.click('[data-act="desde"]'); await page
 
 test('Roadmap: «Añadir desde…» en las cuatro tablas — buscar, contar, añadir, marcar lo traído y cerrar', { timeout: 300000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(5, 4000);
+  await page.modulo('O', 4000);
   const { capacidades } = await preparar(page);
   assert.ok(capacidades.length >= 2, 'la demostración tiene requisitos');
   const casos = [
@@ -82,7 +82,7 @@ test('Roadmap: «Añadir desde…» en las cuatro tablas — buscar, contar, añ
 
 test('Roadmap: «Añadir desde…» sin nada publicado en el origen avisa y no rompe', { timeout: 120000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(5, 4000);
+  await page.modulo('O', 4000);
   await page.evaluate(async () => { const M = await import('/motor/modulos.js'), PR = await import('/motor/proyecto.js');
     const io = await PR.abrirIo(PR.identidadDemo()); await io.escribir(M.carpetaDatos(PR.CARPETA_DEMO, 'vv') + '/resumen.json', 'no es un resumen'); });
   await page.ir('modulos/roadmap/index.html#datos', 6000);

@@ -8,7 +8,7 @@ let E; before(async () => { E = await arrancar(); }); after(async () => { await 
 
 test('Calificación: edita el Técnico; el Revisor y quien no tiene rol, solo lectura (sin escribir en la carpeta)', { timeout: 240000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(4);                                       // Ana (superusuaria): prepara el programa de ejemplo
+  await page.modulo('C');                                       // Ana (superusuaria): prepara el programa de ejemplo
   const estado = () => page.evaluate(() => ({ escribe: Store.puedeEscribir(), banner: document.getElementById('banner').innerText, roles: Store.roles }));
   assert.equal((await estado()).escribe, true);
   for (const [u, escribe, texto] of [['DEMO\\luis', true, ''], ['DEMO\\nferrer', false, 'Revisor'], ['DEMO\\marta', false, 'no tienes rol']]) {
@@ -27,7 +27,7 @@ test('Calificación: edita el Técnico; el Revisor y quien no tiene rol, solo le
 
 test('Planificación: el Revisor no puede editar ni añadir trazas; Requisitos refleja los roles del registro', { timeout: 240000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3);
+  await page.modulo('P');
   await page.ir('modulos/planificacion/index.html?ir=plan:TAC-AIR&usuario=' + encodeURIComponent('DEMO\\mcastillo'), 7000);
   assert.equal(await page.isDisabled('#mode-btn'), true, 'Editar deshabilitado');
   assert.equal(await page.locator('#vx-trazas [data-trz-anadir]').count(), 0, 'sin «Añadir traza»');
@@ -50,8 +50,8 @@ test('Acceso por módulo: sin rol ni solo lectura, el módulo no aparece ni se a
     await PR.modificarRegistro(io, P, ana, R => PR.guardarUsuario(R, ana.cuenta, { clave: PR.usuarioDe(R, 'DEMO\\marta').clave, lectura: ['requisitos', 'vv', 'planificacion', 'roadmap'] })); });
   await page.ir('inicio.html?elegir&usuario=' + encodeURIComponent('DEMO\\marta'), 2500);
   assert.deepEqual(await visibles(), ['requisitos', 'vv', 'planificacion', 'roadmap']);
-  await page.keyboard.press('4'); await page.waitForTimeout(800);
-  assert.match(page.url(), /inicio\.html/, 'la tecla 4 no entra');
+  await page.keyboard.press('c'); await page.waitForTimeout(800);
+  assert.match(page.url(), /inicio\.html/, 'la tecla C no entra');
   // Por enlace directo: vuelve a la pantalla inicial con el aviso
   await page.goto(E.base + 'modulos/calificacion/index.html?usuario=' + encodeURIComponent('DEMO\\marta'));
   await page.waitForURL(/sinacceso=calificacion/, { timeout: 15000 }); await page.waitForTimeout(1500);
@@ -105,7 +105,7 @@ test('Usuarios: un indicador por módulo, detalle plegado, filtro por acceso y m
 
 test('Perfil profesional: se escribe en «Usuarios y roles» y Planificación lo usa en su equipo', { timeout: 180000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000);                                 // crea la PBS del proyecto
+  await page.modulo('P', 6000);                                 // crea la PBS del proyecto
   await page.ir('inicio.html?elegir', 2500);
   await page.click('button.ajb[data-ajuste=usuarios]'); await page.waitForTimeout(400);
   await page.locator('tr.fila-u', { hasText: 'Luis Gómez' }).locator('[data-ed]').click(); await page.waitForTimeout(300);
@@ -114,7 +114,7 @@ test('Perfil profesional: se escribe en «Usuarios y roles» y Planificación lo
   await campo.evaluate(i => i.closest('details').open = true);
   await campo.fill('Ingeniero de sistemas');
   await page.click('.modal #e-ok'); await page.waitForTimeout(800);
-  await page.modulo(3, 6000);
+  await page.modulo('P', 6000);
   const rol = await page.evaluate(() => (cur().team || []).find(m => m.name === 'Luis Gómez')?.role);
   assert.equal(rol, 'Ingeniero de sistemas');
   assert.deepEqual(erroresReales(page), []);

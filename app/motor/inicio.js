@@ -32,7 +32,7 @@ function pintarModulos() {
   $('#manuales').innerHTML = '📖 Manuales: <a href="manuales/general.html">General</a>' + MOD.modulos().map(m => ` · <a href="manuales/${esc(m.id)}.html" data-man="${esc(m.id)}">${esc(m.nombre)}</a>`).join('') + ' · <a href="manuales/arquitectura-uso.html">Cómo se conectan</a>';
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || document.querySelector('.mdl, .lateral')) return;
-    const m = MOD.modulos().find(x => x.tecla === e.key); if (m) entrar(m.id);
+    const m = MOD.modulos().find(x => x.tecla === e.key.toUpperCase()); if (m) entrar(m.id);
   });
   (caja.querySelector('.perfil.ultimo') || caja.querySelector('.perfil'))?.focus();
   if (!PR.ESCRITORIO) {

@@ -9,7 +9,7 @@ const aviso = page => page.evaluate(() => (document.querySelector('.vbz-btn')?.i
 
 test('Mensajería: la petición de Requisitos avisa a V&V aunque falle la sincronización del vínculo', { timeout: 180000 }, async () => {
   const vv = await pagina(E);
-  await vv.modulo(2, 9000);
+  await vv.modulo('V', 9000);
   assert.equal(await aviso(vv), '');
   // V&V ya abierto; requisitos.json queda ilegible y Requisitos envía una petición desde un requisito
   const [f, t] = await vv.evaluate(async () => {

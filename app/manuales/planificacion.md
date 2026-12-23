@@ -9,7 +9,7 @@ Este manual explica el módulo entero: la PBS, la ficha de cada nodo, el Gantt, 
 - **Proyecto y carpeta**: todos los módulos trabajan sobre la carpeta del proyecto activo, que se elige en la pantalla inicial. En la demostración del navegador la carpeta está simulada.
 - **Acceso**: el módulo solo aparece si tienes un rol en él o «solo lectura». Los roles los asigna el superusuario o el Administrador del módulo en la pantalla inicial › **Usuarios y roles**.
 - **Cabecera común**: proyecto, estado de la carpeta, usuario y roles, **Proyecto…**, ✉ buzón de mensajes entre módulos, **Tutorial**, **Buscar** (Ctrl K) y **Cambiar perfil**.
-- **Solo dentro de Vértice**: Planificación es un módulo de Vértice; no hay web suelta ni aplicación de escritorio propia. Se abre desde la tarjeta **PBS y planificación** de la pantalla inicial (o con la tecla **3**).
+- **Solo dentro de Vértice**: Planificación es un módulo de Vértice; no hay web suelta ni aplicación de escritorio propia. Se abre desde la tarjeta **PBS y planificación** de la pantalla inicial (o con la tecla **P**).
 - El funcionamiento común (instalación, trabajo en equipo, copias, paquete `.vertice`, atajos y solución de problemas) está en el [manual general](../manual-usuario.md).
 
 ## Para qué sirve

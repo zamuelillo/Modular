@@ -11,7 +11,7 @@ const elegida = page => page.locator('.vx-buscador .vx-fila.on .t').innerText();
 
 test('buscador: ↑ ↓ eligen, Intro abre, Esc y el fondo cierran, «Ir a» sin acentos y nada se pinta como HTML', { timeout: 120000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(8, 3000);
+  await page.modulo('U', 3000);
   const abrir = () => page.evaluate(async () => {
     const B = await import('/motor/interfaz/buscador.js');
     window.__abierto = null; window.__cerrado = 0;
@@ -54,7 +54,7 @@ test('buscador: ↑ ↓ eligen, Intro abre, Esc y el fondo cierran, «Ir a» sin
 });
 
 /* [tecla, módulo, texto que buscar en la demostración] */
-const MODULOS = [[1, 'Requisitos', 'sistema'], [2, 'V&V', 'ensayo'], [3, 'Planificación', 'a'], [4, 'Calificación', 'a'], [5, 'Roadmap', 'a'], [7, 'Costes', 'a']];
+const MODULOS = [['R', 'Requisitos', 'sistema'], ['V', 'V&V', 'ensayo'], ['P', 'Planificación', 'a'], ['C', 'Calificación', 'a'], ['O', 'Roadmap', 'a'], ['S', 'Costes', 'a']];
 
 test('buscador en cada módulo: Ctrl K encuentra datos propios y Intro abre el elegido', { timeout: 300000 }, async () => {
   const page = await pagina(E);

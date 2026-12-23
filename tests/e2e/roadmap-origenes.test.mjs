@@ -29,7 +29,7 @@ const abrirPanel = async page => { await page.click('[data-act="desde"]'); await
 
 test('Roadmap: crear nodos desde la PBS, con traza y aviso de cambio', { timeout: 300000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(5, 4000);
+  await page.modulo('O', 4000);
   await escribirPBS(page, 'Batería de litio');
   await page.ir('modulos/roadmap/index.html#datos', 6000);
   await tabNodos(page);
@@ -105,7 +105,7 @@ test('Roadmap: crear nodos desde la PBS, con traza y aviso de cambio', { timeout
 
 test('Roadmap: un ensayo creado desde V&V sin infraestructura no se puede aplicar', { timeout: 240000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(5, 4000);
+  await page.modulo('O', 4000);
   await page.evaluate(async () => {
     const VV = await import('/modulos/vv/js/publico.js'), PR = await import('/motor/proyecto.js');
     const io = await PR.abrirIo(PR.identidadDemo());
@@ -125,7 +125,7 @@ test('Roadmap: un ensayo creado desde V&V sin infraestructura no se puede aplica
 
 test('Roadmap: un hito de Planificación se trae enlazado (plan:hito/<id>) y su enlace abre el nodo del hito', { timeout: 240000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 8000);   // Planificación publica sus hitos en el resumen
+  await page.modulo('P', 8000);   // Planificación publica sus hitos en el resumen
   const h = await page.evaluate(async () => { const PL = await import('/modulos/planificacion/js/publico.js'), PR = await import('/motor/proyecto.js');
     const io = await PR.abrirIo(PR.identidadDemo()); return PL.hitos(await PL.leerResumen(io, PR.CARPETA_DEMO)).find(x => x.nodo); });
   assert.ok(h, 'la demo tiene hitos');
@@ -149,7 +149,7 @@ test('Roadmap: un hito de Planificación se trae enlazado (plan:hito/<id>) y su 
 
 test('Roadmap: hitos por categoría — revisiones de la PBS como sugerencia, «Añadir» con su tipo, leyenda que filtra y comprobaciones', { timeout: 300000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 8000);   // Planificación publica sus hitos (los de los nodos raíz son las revisiones)
+  await page.modulo('P', 8000);   // Planificación publica sus hitos (los de los nodos raíz son las revisiones)
   const rv = await page.evaluate(async () => { const PL = await import('/modulos/planificacion/js/publico.js'), PR = await import('/motor/proyecto.js');
     const io = await PR.abrirIo(PR.identidadDemo()), r = await PL.leerResumen(io, PR.CARPETA_DEMO), raiz = new Set(r.nodos.filter(n => !n.padre).map(n => n.id));
     return PL.hitos(r).find(h => raiz.has(h.nodo) && h.fecha); });

@@ -5,7 +5,7 @@ Planificación. Manual: `docs/manuales/costes.md`. Diseño: `docs/superpowers/sp
 
 | Fichero | Qué es |
 | --- | --- |
-| `modulo.json` | Manifiesto: tecla 7, datos en `costes/`, solo roles Administrador y Responsable, `"acceso": "rol"` (sin solo lectura), trazas `cos:`, resumen `costes/resumen.json` |
+| `modulo.json` | Manifiesto: datos en `costes/`, solo roles Administrador y Responsable, `"acceso": "rol"` (sin solo lectura), trazas `cos:`, resumen `costes/resumen.json` |
 | `js/publico.js` | Documento `costes/costes.json` (bloqueo y revisión; en claro o cifrado) y lectura del resumen para otros módulos |
 | `js/cifrado.js` | AES-GCM con clave PBKDF2 de la frase de paso |
 | `js/tarifas.js` | CSV de tarifas, vigencias, tasa vigente y carga sobre el catálogo |

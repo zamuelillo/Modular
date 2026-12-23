@@ -19,7 +19,7 @@ def generar():
             m = json.loads(f.read_text(encoding='utf-8'))
             if m.get('id') != d.name: sys.exit(f'{f}: el id «{m.get("id")}» no coincide con la carpeta «{d.name}»')
             ms.append(m)
-    ms.sort(key=lambda m: (str(m.get('tecla', '9')), m['id']))
+    ms.sort(key=lambda m: (m.get('orden', 99), m['id']))
     cuerpo = json.dumps(ms, ensure_ascii=False, indent=1)
     return ('// Generado por herramientas/indice-modulos.py a partir del modulo.json de cada carpeta de app/modulos. No editar a mano.\n'
             f'export const MODULOS = {cuerpo};\nexport default MODULOS;\n')

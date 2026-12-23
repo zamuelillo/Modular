@@ -9,7 +9,7 @@ const CSV = 'Object Identifier;Object Text;Verification Method\nSRS-1;the UAV sh
 
 test('Requisitos: importar de DOORS, vista previa, importación y ficha bloqueada', { timeout: 120000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(1, 5000);
+  await page.modulo('R', 5000);
   await page.click('nav.tabs [data-tab=ajustes]'); await page.waitForTimeout(400);
   await page.click('nav.subtabs [data-tab=doors]'); await page.waitForTimeout(400);
   await page.click('[data-imp-modo=doors]'); await page.waitForTimeout(300);

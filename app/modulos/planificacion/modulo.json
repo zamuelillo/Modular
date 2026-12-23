@@ -6,7 +6,7 @@
   "descripcion": "Árbol de producto (PBS), tareas e hitos, avance y planificación del proyecto.",
   "icono": "calendario",
   "entrada": "index.html",
-  "tecla": "3",
+  "orden": 3,
   "datos": "pbs",
   "tarjeta": {
     "puntos": [

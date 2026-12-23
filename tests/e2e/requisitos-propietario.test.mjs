@@ -11,7 +11,7 @@ test('Requisitos: propietario externo en la ficha, etiqueta en el árbol y filtr
   const id = await page.evaluate(async () => { const PR = await import('/motor/proyecto.js'), PV = await import('/motor/proveedores.js'), io = await PR.abrirIo(PR.identidadDemo());
     const d = await PV.guardarProveedores(io, PR.CARPETA_DEMO, await PR.identidad(io), [{ nombre: 'Acme Aero', tipo: 'proveedor' }, { nombre: 'Univ. Norte', tipo: 'socio' }], { revisionBase: 0 });
     return d.lista[0].id; });
-  await page.modulo(1, 5000);
+  await page.modulo('R', 5000);
   await page.locator('#arbol .node').first().click(); await page.waitForTimeout(500);
   await page.check('#prop-on'); await page.waitForTimeout(300);
   assert.equal(await page.locator('#prop-sel optgroup').count(), 2);

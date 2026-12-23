@@ -8,7 +8,7 @@ let E; before(async () => { E = await arrancar(); }); after(async () => { await 
 
 test('Planificación: desactivar un producto lo oculta en visualización sin borrar sus datos', { timeout: 120000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000);
+  await page.modulo('P', 6000);
   const id = 'PROD-TAC';
   const estado = () => page.evaluate(i => ({ tarjeta: document.getElementById('home-container').innerText.includes(i), productos: productsList().length,
     gantt: planHTML(null).includes(globalNodes[i].name), ganttPadre: planHTML(globalNodes[i].parentId).includes(globalNodes[i].name), propio: planHTML(i).includes(globalNodes[i].name), informes: scopeNodes().some(n => n.id === i), existe: !!globalNodes[i], tareas: globalNodes[i].tasks.length }), id);
@@ -44,7 +44,7 @@ test('Planificación: desactivar un producto lo oculta en visualización sin bor
 
 test('Planificación: la planificación se exporta en PDF (Gantt) y para Microsoft Project (XML)', { timeout: 120000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000);
+  await page.modulo('P', 6000);
   await page.evaluate(() => openPlan()); await page.waitForTimeout(800);
   const bajar = async texto => { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('details[data-exportar] > summary').then(() => page.click(`details[data-exportar] button:has-text("${texto}")`))]);
     const fs = await import('node:fs'); return { nombre: dl.suggestedFilename(), bytes: fs.readFileSync(await dl.path()) }; };
@@ -72,7 +72,7 @@ test('Planificación: la planificación se exporta en PDF (Gantt) y para Microso
 
 test('Planificación: escala de tiempos (días, semanas, meses, trimestres, ajustar), «Hoy» y la escala se recuerda', { timeout: 120000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000);
+  await page.modulo('P', 6000);
   await page.evaluate(() => openPlan()); await page.waitForTimeout(600);
   const medir = () => page.evaluate(() => { const s = document.getElementById('gantt-scroll'); return { ancho: s.scrollWidth, visible: s.clientWidth, x: s.scrollLeft,
     marcas: [...s.querySelectorAll('.h-6 span.absolute')].slice(0, 3).map(e => e.textContent) }; });
@@ -97,7 +97,7 @@ test('Planificación: escala de tiempos (días, semanas, meses, trimestres, ajus
 
 test('Planificación: arrastrar hitos del nodo — de fecha, a otro nodo y anclados al fin de una actividad (con desfase o desanclados)', { timeout: 150000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000);
+  await page.modulo('P', 6000);
   await page.evaluate(() => { openPlan(); }); await page.waitForTimeout(500);
   await page.selectOption('#plan-escala', 'semanas'); await page.waitForTimeout(400);
   // En modo edición cada rombo está en su fecha y todas las filas comparten el mismo origen del calendario
@@ -153,7 +153,7 @@ test('Planificación: arrastrar hitos del nodo — de fecha, a otro nodo y ancla
 
 test('Planificación: importar de Project (XML) — vista previa, ida y vuelta por ID, nodos nuevos, los cuatro tipos de dependencia y festivos', { timeout: 150000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000); await page.evaluate(() => openPlan()); await page.waitForTimeout(500);
+  await page.modulo('P', 6000); await page.evaluate(() => openPlan()); await page.waitForTimeout(500);
   await page.click('#mode-btn'); await page.waitForTimeout(400);
   const fechas = () => page.evaluate(() => { const r = schedule(gplan()).res; return Object.fromEntries(planItems().map(i => [i.id, [r[i.id].s, r[i.id].e, i.pr, JSON.stringify(i.pred)]])); });
   // 1) Lo exportado vuelve sin cambios: todo se reconoce por su ID y ninguna fecha se mueve
@@ -207,7 +207,7 @@ test('Planificación: importar de Project (XML) — vista previa, ida y vuelta p
 
 test('Planificación: reordenar actividades arrastrando en el Gantt y llevarlas a otro nodo', { timeout: 120000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000); await page.evaluate(() => openPlan()); await page.waitForTimeout(500);
+  await page.modulo('P', 6000); await page.evaluate(() => openPlan()); await page.waitForTimeout(500);
   await page.click('#mode-btn'); await page.waitForTimeout(400);
   const orden = n => page.evaluate(n => (nodePlans()[n] || []).map(x => x.id), n);
   const n = await page.evaluate(() => Object.keys(nodePlans()).find(k => nodePlans()[k].filter(x => x.tk).length >= 3));
@@ -233,7 +233,7 @@ test('Planificación: reordenar actividades arrastrando en el Gantt y llevarlas 
 
 test('Planificación: los recursos que se quitan desaparecen del Gantt (ficha de la actividad y equipo de un nodo)', { timeout: 120000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000); await page.evaluate(() => openPlan()); await page.waitForTimeout(500);
+  await page.modulo('P', 6000); await page.evaluate(() => openPlan()); await page.waitForTimeout(500);
   await page.click('#mode-btn'); await page.waitForTimeout(400);
   // Desde la ficha: la actividad de una tarea se queda sin recursos (no vuelve el responsable), también tras sincronizar
   const r = await page.evaluate(async () => {
@@ -260,7 +260,7 @@ test('Planificación: los recursos que se quitan desaparecen del Gantt (ficha de
 test('Planificación: los proveedores de la PBS pasan a la lista del proyecto (motor) sin duplicarse', { timeout: 120000 }, async () => {
   const page = await pagina(E);
   await page.ir('inicio.html?elegir&usuario=' + encodeURIComponent('DEMO\\ana'), 1500);
-  await page.modulo(3);
+  await page.modulo('P');
   const motor = () => page.evaluate(async () => { const PR = await import('/motor/proyecto.js'), PV = await import('/motor/proveedores.js'), io = await PR.abrirIo(PR.identidadDemo());
     return (await PV.leerProveedores(io, PR.CARPETA_DEMO)).lista.map(p => p.nombre); });
   await page.evaluate(async () => { cur().providers = [{ name: 'Acme Aero', area: 'Estructuras', contact: 'a@acme' }, { name: 'Beta Sistemas', area: 'Aviónica', contact: '' }]; await vxProveedores(); });
@@ -276,7 +276,7 @@ test('Planificación: los proveedores de la PBS pasan a la lista del proyecto (m
 
 test('Planificación: cambios en bloque según el rol — el superusuario importa toda la PBS; un Técnico edita pero no importa ni vacía', { timeout: 120000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000);
+  await page.modulo('P', 6000);
   await page.waitForFunction(() => vxLinked() && VX.estado === 'ok', null, { timeout: 20000 });
   assert.deepEqual(await page.evaluate(() => [bloqueRol().todo, puedeBloque(null), alcancesBloque()[0].id]), [true, true, null], 'superusuario: toda la PBS');
   await page.evaluate(() => { openConfig('base'); });
@@ -297,7 +297,7 @@ test('Planificación: cambios en bloque según el rol — el superusuario import
 
 test('Planificación: Configuración en Vértice es una sola pantalla — resumen, importar/exportar, familias, equipo, productos y plegables', { timeout: 120000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000);
+  await page.modulo('P', 6000);
   await page.waitForFunction(() => vxLinked() && VX.estado === 'ok', null, { timeout: 20000 });
   await page.evaluate(() => openConfig('team'));
   assert.equal(await page.isVisible('#vx-config'), true);
@@ -338,8 +338,8 @@ test('Planificación: Configuración en Vértice es una sola pantalla — resume
 
 test('Planificación: una tarea con costes en Costes no se convierte en hito; una sin costes, sí', { timeout: 180000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(7, 5000);   // Costes publica su resumen, con las actividades que tienen costes
-  await page.modulo(3, 6000); await page.evaluate(() => openPlan()); await page.waitForTimeout(500);
+  await page.modulo('S', 5000);   // Costes publica su resumen, con las actividades que tienen costes
+  await page.modulo('P', 6000); await page.evaluate(() => openPlan()); await page.waitForTimeout(500);
   await page.click('#mode-btn'); await page.waitForTimeout(400);
   const con = await page.evaluate(async () => (await vxConCoste()).lista);
   assert.ok(con && con.includes('PORTFOLIO-T1'), JSON.stringify(con));
@@ -359,7 +359,7 @@ test('Planificación: una tarea con costes en Costes no se convierte en hito; un
 
 test('Planificación: al cambiar el código de un nodo sus trazas de otros módulos pasan al código nuevo', { timeout: 180000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(3, 6000); await page.evaluate(() => openPlan()); await page.waitForTimeout(500);
+  await page.modulo('P', 6000); await page.evaluate(() => openPlan()); await page.waitForTimeout(500);
   await page.click('#mode-btn'); await page.waitForTimeout(400);
   const contar = ref => page.evaluate(async r => { const ENL = await import('../../motor/enlaces.js'); return ENL.contarRef(await ENL.leerEnlaces(VX.io, VX.P), r).total; }, ref);
   const antes = await contar('plan:TAC-AIR');

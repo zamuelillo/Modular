@@ -7,7 +7,7 @@ let E; before(async () => { E = await arrancar(); }); after(async () => { await 
 
 test('Requisitos: matriz de trazabilidad, CSV y resumen publicado', { timeout: 180000 }, async () => {
   const page = await pagina(E);
-  await page.modulo(1, 5000);
+  await page.modulo('R', 5000);
   // Una traza de Roadmap a un requisito: aparece en la directa y en la inversa
   const id = await page.evaluate(async () => {
     const EN = await import('/motor/enlaces.js'), PR = await import('/motor/proyecto.js'), RQ = await import('/modulos/requisitos/js/publico.js');

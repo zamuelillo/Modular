@@ -4,11 +4,11 @@ Plataforma de ingeniería para prototipos de sistemas aéreos no tripulados: un 
 
 | Tecla | Módulo | Qué hace |
 | --- | --- | --- |
-| 1 | **Requisitos** | Redacción EARS, criterios y márgenes SWaP, revisión y aprobación por rol, baselines ([README](app/modulos/requisitos/README.md)) |
-| 2 | **V&V** | Trazabilidad de la verificación y la validación: actividades, ejecuciones, firmas, no conformidades, campañas |
-| 3 | **Planificación** | Árbol de producto (PBS) con tareas e hitos, avance técnico, Gantt, recursos, contrataciones y subcontratación ([README](planificacion/README.md)) |
-| 4 | **Calificación** | Bases de calificación: normas aplicables a cada elemento, métodos de cumplimiento, matriz, baselines, copiloto con IA local ([README](calificacion/README.md)) |
-| 5 | **Roadmap** | Estrategia convergente (SinerMap simplificado, sin costes): familias de producto, nodos tecnológicos compartidos, decisiones con punto de no retorno y rutas, capacidades e IOC, roadmap de incrementos e impacto de fallos y retrasos ([README](app/modulos/roadmap/README.md)) |
+| R | **Requisitos** | Redacción EARS, criterios y márgenes SWaP, revisión y aprobación por rol, baselines ([README](app/modulos/requisitos/README.md)) |
+| V | **V&V** | Trazabilidad de la verificación y la validación: actividades, ejecuciones, firmas, no conformidades, campañas |
+| P | **Planificación** | Árbol de producto (PBS) con tareas e hitos, avance técnico, Gantt, recursos, contrataciones y subcontratación ([README](planificacion/README.md)) |
+| C | **Calificación** | Bases de calificación: normas aplicables a cada elemento, métodos de cumplimiento, matriz, baselines, copiloto con IA local ([README](calificacion/README.md)) |
+| O | **Roadmap** | Estrategia convergente (SinerMap simplificado, sin costes): familias de producto, nodos tecnológicos compartidos, decisiones con punto de no retorno y rutas, capacidades e IOC, roadmap de incrementos e impacto de fallos y retrasos ([README](app/modulos/roadmap/README.md)) |
 
 Lo común lo pone el motor: **el proyecto gobierna** (ficha, usuarios y roles de todos los módulos desde la pantalla inicial, con roles estándar Administrador, Responsable, Técnico y Revisor), la **misma cabecera** en todos (✉ buzón de mensajes entre módulos, Tutorial, Buscar con Ctrl K, Cambiar perfil), las **trazas** entre objetos de módulos distintos (requisito ↔ nodo de la PBS ↔ requisito normativo ↔ actividad de V&V, con enlaces directos y avisos si algo cambia), el paquete **`.vertice`** con el proyecto entero y la **política de seguridad**. Con «Entrar siempre con este perfil en este equipo» se salta la pantalla inicial.
 
@@ -70,7 +70,7 @@ El motor no tiene nada escrito sobre ningún módulo: lo saca de su `modulo.json
 
 | Campo | Para qué |
 | --- | --- |
-| `nombre`, `descripcion`, `icono`, `tecla`, `entrada`, `tarjeta.puntos` | Tarjeta de la pantalla inicial y cabecera |
+| `nombre`, `descripcion`, `icono`, `orden`, `entrada`, `tarjeta.puntos` | Tarjeta de la pantalla inicial y cabecera. La tecla sale sola: la primera letra del nombre que no use un módulo anterior |
 | `datos` | Su carpeta dentro del proyecto |
 | `roles`, `ayudaRoles` | Con qué id guarda el módulo cada uno de los cuatro roles estándar y qué significan en él |
 | `funciones`, `ayudaFunciones` | Funciones propias que no dan permisos (V&V: funciones de ensayo, quién firma cada paso) |

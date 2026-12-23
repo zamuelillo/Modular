@@ -2,7 +2,7 @@
 """Crea un módulo nuevo de Vértice en app/modulos/<id>/ y regenera el índice de módulos. No toca el motor.
 
 Uso:
-  python3 herramientas/nuevo-modulo.py <id> --nombre "Planificación" [--prefijo plan] [--tecla 3]
+  python3 herramientas/nuevo-modulo.py <id> --nombre "Planificación" [--prefijo plan]
           [--icono calendario] [--descripcion "…"] [--datos <carpeta>] [--raiz <carpeta app>]
 
 Lo que se crea (un módulo que funciona tal cual y se amplía después):
@@ -20,7 +20,7 @@ import argparse, json, pathlib, re, subprocess, sys
 
 AQUI = pathlib.Path(__file__).resolve().parent
 ap = argparse.ArgumentParser(description='Crea un módulo nuevo de Vértice')
-ap.add_argument('id'); ap.add_argument('--nombre', required=True); ap.add_argument('--prefijo'); ap.add_argument('--tecla')
+ap.add_argument('id'); ap.add_argument('--nombre', required=True); ap.add_argument('--prefijo')
 ap.add_argument('--icono', default='cubo'); ap.add_argument('--descripcion'); ap.add_argument('--datos')
 ap.add_argument('--raiz', default=str(AQUI.parent / 'app'))
 a = ap.parse_args()
@@ -37,15 +37,13 @@ ocupado = lambda k, v: any((m.get(k) if k != 'prefijo' else m.get('trazas', {}).
 if ocupado('prefijo', prefijo): sys.exit(f'El prefijo «{prefijo}» ya lo usa otro módulo: elige otro con --prefijo')
 if ocupado('datos', datos): sys.exit(f'La carpeta de datos «{datos}» ya la usa otro módulo: elige otra con --datos')
 if any(m.get('registro', {}).get('clave') == clave for m in existentes): sys.exit(f'La clave de registro «{clave}» ya la usa otro módulo')
-teclas = {str(m.get('tecla')) for m in existentes}
-tecla = a.tecla or next(str(i) for i in range(1, 10) if str(i) not in teclas)
-if tecla in teclas: sys.exit(f'La tecla {tecla} ya la usa otro módulo')
+orden = max((m.get('orden', 0) for m in existentes), default=0) + 1
 nombre = a.nombre.strip(); desc = a.descripcion or f'Módulo {nombre} del proyecto.'
 fichero = f'{a.id}.json'
 
 manifiesto = {
   "formato": "vertice-modulo", "version": 3, "id": a.id, "nombre": nombre, "descripcion": desc, "icono": a.icono,
-  "entrada": "index.html", "tecla": tecla, "datos": datos,
+  "entrada": "index.html", "orden": orden, "datos": datos,
   "tarjeta": {"puntos": [f"Elementos de {nombre} en la carpeta del proyecto", "Roles propios en el registro común", "Mensajes y trazas con los demás módulos"]},
   "roles": {"admin": "admin", "resp": "resp", "tec": "tec", "rev": "rev"},
   "ayudaRoles": {"admin": f"Configura {nombre} y asigna sus roles.", "resp": f"Aprueba y da la conformidad de {nombre}.", "tec": "Crea y edita los elementos.", "rev": "Revisa los elementos."},
@@ -191,7 +189,7 @@ Creado con `herramientas/nuevo-modulo.py`. Añadirlo no ha tocado el motor: el m
 
 | Fichero | Qué es |
 | --- | --- |
-| `modulo.json` | Manifiesto: nombre, icono y tecla de la pantalla inicial; carpeta de datos (`{datos}/`); los cuatro roles estándar (Administrador, Responsable, Técnico, Revisor); clave en el registro de usuarios (`{clave}`); prefijo de trazas (`{prefijo}:`); paquete; ganchos y API pública |
+| `modulo.json` | Manifiesto: nombre, icono y orden en la pantalla inicial; carpeta de datos (`{datos}/`); los cuatro roles estándar (Administrador, Responsable, Técnico, Revisor); clave en el registro de usuarios (`{clave}`); prefijo de trazas (`{prefijo}:`); paquete; ganchos y API pública |
 | `index.html`, `js/app.js` | La página, con la cabecera, el buscador y el tutorial comunes |
 | `js/publico.js` | API pública (solo lectura para los demás módulos) |
 | `js/motor.js` | Ganchos para el motor: crear su parte del proyecto, demo, información y paquete |
@@ -209,4 +207,4 @@ Después de cambiar `modulo.json`, ejecuta `python3 herramientas/indice-modulos.
 (DIR / 'js' / 'motor.js').write_text(GANCHOS, encoding='utf-8')
 (DIR / 'README.md').write_text(README, encoding='utf-8')
 subprocess.run([sys.executable, str(AQUI / 'indice-modulos.py'), '--raiz', str(RAIZ)], check=True)
-print(f'Módulo «{nombre}» creado en {DIR} (tecla {tecla}, datos {datos}/, trazas {prefijo}:, registro {clave})')
+print(f'Módulo «{nombre}» creado en {DIR} (datos {datos}/, trazas {prefijo}:, registro {clave})')

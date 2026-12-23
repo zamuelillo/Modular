@@ -2,17 +2,23 @@
    Módulos de Vértice: lo que el motor sabe de ellos sale de sus manifiestos (app/modulos/<id>/modulo.json,
    reunidos en app/modulos/indice.js). Añadir un módulo no toca el motor.
 
-   Del manifiesto se toman: nombre, icono, entrada y tecla (pantalla inicial); carpeta de datos; roles,
+   Del manifiesto se toman: nombre, icono, entrada y orden (pantalla inicial; la tecla sale del nombre); carpeta de datos; roles,
    quién los gestiona y su clave en el registro de usuarios; tipos de mensaje (origen, destino y quién los
    atiende); prefijo de las trazas; resumen público; ficheros del paquete; ganchos (js/motor.js) y API
    pública para otros módulos (js/publico.js). Sin dependencias del DOM.
    ===================================================================== */
 import { MODULOS as INDICE } from '../modulos/indice.js';
 
-let LISTA = INDICE.slice();
+/* La tecla de cada módulo: la primera letra de su nombre que no use otro anterior, sin tildes. Cuentan todos, también los
+   que un usuario no ve: así la tecla es la misma para todos. Vacía si no queda ninguna letra libre. */
+function conTeclas(l) {
+  const usadas = new Set();
+  return l.map(m => { const tecla = m.nombre.normalize('NFD').toUpperCase().match(/[A-Z]/g)?.find(c => !usadas.has(c)) || ''; usadas.add(tecla); return { ...m, tecla }; });
+}
+let LISTA = conTeclas(INDICE);
 export const TIPO_NOTA = 'nota';
 
-/* Todos los módulos (siempre activos), en el orden de su tecla. */
+/* Todos los módulos (siempre activos), en el orden de su manifiesto. */
 export const modulos = () => LISTA;
 export const ids = () => LISTA.map(m => m.id);
 export const modulo = id => LISTA.find(m => m.id === id) || null;
@@ -20,8 +26,8 @@ export const nombre = id => modulo(id)?.nombre || id;
 /* Módulo solo para quien tiene rol (manifiesto «acceso»: "rol", p. ej. Costes): sin rol no hay solo lectura. */
 export const soloRol = id => modulo(id)?.acceso === 'rol';
 /* Solo para pruebas: añadir o retirar un manifiesto en memoria. */
-export function registrar(m) { LISTA = LISTA.filter(x => x.id !== m.id).concat(m).sort((a, b) => String(a.tecla ?? '9').localeCompare(String(b.tecla ?? '9')) || a.id.localeCompare(b.id)); }
-export function olvidar(id) { LISTA = LISTA.filter(m => m.id !== id); }
+export function registrar(m) { LISTA = conTeclas(LISTA.filter(x => x.id !== m.id).concat(m).sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99) || a.id.localeCompare(b.id))); }
+export function olvidar(id) { LISTA = conTeclas(LISTA.filter(m => m.id !== id)); }
 
 // ---------------------------------------------------------------- roles estándar y funciones
 /* Roles iguales en todos los módulos (además del superusuario, que lo administra todo). Dan permisos sobre los datos

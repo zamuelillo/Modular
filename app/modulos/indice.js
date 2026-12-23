@@ -8,7 +8,7 @@ export const MODULOS = [
   "descripcion": "Redactar, revisar y aprobar los requisitos del sistema.",
   "icono": "documento",
   "entrada": "index.html",
-  "tecla": "1",
+  "orden": 1,
   "datos": "requisitos",
   "tarjeta": {
    "puntos": [
@@ -104,7 +104,7 @@ export const MODULOS = [
   "descripcion": "Trazabilidad de la verificación y la validación.",
   "icono": "verificacion",
   "entrada": "index.html",
-  "tecla": "2",
+  "orden": 2,
   "datos": "vv",
   "tarjeta": {
    "puntos": [
@@ -280,7 +280,7 @@ export const MODULOS = [
   "descripcion": "Árbol de producto (PBS), tareas e hitos, avance y planificación del proyecto.",
   "icono": "calendario",
   "entrada": "index.html",
-  "tecla": "3",
+  "orden": 3,
   "datos": "pbs",
   "tarjeta": {
    "puntos": [
@@ -363,7 +363,7 @@ export const MODULOS = [
   "descripcion": "Propuesta y control de la base de calificación del sistema.",
   "icono": "escudo",
   "entrada": "index.html",
-  "tecla": "4",
+  "orden": 4,
   "datos": "calificacion",
   "tarjeta": {
    "puntos": [
@@ -438,7 +438,7 @@ export const MODULOS = [
   "descripcion": "Estrategia convergente: familias, nodos tecnológicos, decisiones con punto de no retorno, capacidades e IOC.",
   "icono": "arbol",
   "entrada": "index.html",
-  "tecla": "5",
+  "orden": 5,
   "datos": "roadmap",
   "tarjeta": {
    "puntos": [
@@ -520,7 +520,7 @@ export const MODULOS = [
   "descripcion": "Tasas, presupuesto por actividad y valor ganado, ligados a la EDT de Planificación.",
   "icono": "documento",
   "entrada": "index.html",
-  "tecla": "7",
+  "orden": 7,
   "datos": "costes",
   "acceso": "rol",
   "tarjeta": {
@@ -588,7 +588,7 @@ export const MODULOS = [
   "descripcion": "Indicadores y alertas de todos los módulos del proyecto, para dirección (solo lectura).",
   "icono": "cubo",
   "entrada": "index.html",
-  "tecla": "8",
+  "orden": 8,
   "datos": "cuadro",
   "tarjeta": {
    "puntos": [

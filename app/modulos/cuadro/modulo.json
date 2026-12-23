@@ -6,7 +6,7 @@
   "descripcion": "Indicadores y alertas de todos los módulos del proyecto, para dirección (solo lectura).",
   "icono": "cubo",
   "entrada": "index.html",
-  "tecla": "8",
+  "orden": 8,
   "datos": "cuadro",
   "tarjeta": {
     "puntos": [

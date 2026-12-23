@@ -7,8 +7,8 @@ let E; before(async () => { E = await arrancar(); }); after(async () => { await 
 
 test('Cuadro de mando: un bloque por módulo con datos, alertas ordenadas con enlace y filtro; rol Dirección', { timeout: 180000 }, async () => {
   const page = await pagina(E);
-  for (const k of [1, 2, 3, 4, 5, 7]) await page.modulo(k, 5000);   // cada módulo publica su resumen al abrirse
-  await page.modulo(8, 5000);
+  for (const k of ['R', 'V', 'P', 'C', 'O', 'S']) await page.modulo(k, 5000);   // cada módulo publica su resumen al abrirse
+  await page.modulo('U', 5000);
   assert.deepEqual(await page.locator('.cm-bloque h3').allInnerTexts(), ['Requisitos', 'V&V', 'Planificación', 'Calificación', 'Roadmap', 'Costes']);
   assert.equal(await page.locator('.cm-bloque').first().locator('.cm-kpi').count(), 4);
   // Alertas agrupadas por módulo y tipo: primero los grupos rojos; como mucho 5 por grupo; cada una enlaza con ?ir= a su módulo
@@ -52,8 +52,8 @@ test('Cuadro de mando: un bloque por módulo con datos, alertas ordenadas con en
 
 test('Cuadro de mando: cada bloque dice de cuándo son sus datos y avisa en ámbar con más de 3 días', { timeout: 180000 }, async () => {
   const page = await pagina(E);
-  for (const k of [2, 3]) await page.modulo(k, 5000);
-  await page.modulo(8, 5000);
+  for (const k of ['V', 'P']) await page.modulo(k, 5000);
+  await page.modulo('U', 5000);
   const fecha = t => page.locator('.cm-bloque', { has: page.locator('h3', { hasText: t }) }).locator('.cm-fecha');
   assert.match(await fecha('V&V').innerText(), /^datos del \d\d\/\d\d \d\d:\d\d$/);
   assert.equal(await fecha('V&V').getAttribute('data-antiguo'), null);
@@ -76,8 +76,8 @@ test('Cuadro de mando: cada bloque dice de cuándo son sus datos y avisa en ámb
 
 test('Cuadro de mando: el Administrador cambia los umbrales y se guardan en el proyecto', { timeout: 180000 }, async () => {
   const page = await pagina(E);
-  for (const k of [3, 5]) await page.modulo(k, 5000);
-  await page.modulo(8, 5000);
+  for (const k of ['P', 'O']) await page.modulo(k, 5000);
+  await page.modulo('U', 5000);
   const pbs = page.locator('.cm-bloque', { has: page.locator('h3', { hasText: 'Planificación' }) });
   assert.deepEqual((await pbs.locator('.cm-kpi .lbl').allInnerTexts())[2], 'Fin en 30 días');
   await page.click('#cm-umb summary');
