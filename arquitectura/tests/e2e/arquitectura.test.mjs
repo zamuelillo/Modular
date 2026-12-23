@@ -2455,7 +2455,7 @@ test('rigor: Estándar impide enviar la vista, el responsable exime con motivo y
     assert.match(await page.locator('#listo-perfil').innerText(), /Estándar[\s\S]*Ana Ruiz/);
     assert.equal(await page.locator('[data-eximir]').count(), 0, 'quien no es responsable no exime');
     assert.equal((await page.evaluate(id => window.__arq.almacen.modelo().vistas.get(id).estado, vista)), 'Propuesto');
-    await como(page, 'eva'); await abrirListo(page); await estadoListo(page, /NO LISTO/); await page.click('#listo-fuera summary');
+    await como(page, 'eva'); await abrirListo(page); await estadoListo(page, /NO LISTO · 0 bloqueos \(y \d+ fuera de lo aprobado\)/); assert.match(await page.locator('#listo-Trazabilidad').innerText(), /^– Trazabilidad/, 'sin ✓ si hay algo pendiente'); await page.click('#listo-fuera summary');
     for (let quedan = 3; quedan; quedan--) {
       await page.waitForFunction(n => document.querySelectorAll('[data-eximir]').length === n, quedan);
       if (!await page.locator('#listo-fuera[open]').count()) await page.click('#listo-fuera summary');

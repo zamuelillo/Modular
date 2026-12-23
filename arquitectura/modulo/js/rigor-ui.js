@@ -18,15 +18,15 @@ export function pintarListo(cont, { informe: I, vista, ajustes, nombreVista, nom
   const lista = (l, f = fila) => `<ul>${l.map(f).join('')}</ul>`, plegado = (id, titulo, l, f = x => `<li>${esc(x.texto)}${enVistas(x)} ${boton('data-ir', x, 'Ir')}</li>`) => l.length ? `<details id="${id}"><summary>${titulo} (${l.length})</summary>${lista(l, f)}</details>` : '';
   const cambio = ajustes.cambiosPerfil?.at(-1), suyos = vista ? bloqueosDeVista(I, vista.id) : [];
   cont.innerHTML = `<div class="matriz acuerdos listo">
-    <p id="listo-estado"><strong>${esc(I.estado)}</strong> · ${plural(I.bloqueos.length, 'bloqueo', 'bloqueos')} · ${plural(I.eximidos.length, 'excepción', 'excepciones')} · ${plural(I.avisos.length, 'aviso', 'avisos')}</p>
+    <p id="listo-estado"><strong>${esc(I.estado)}</strong> · ${plural(I.bloqueos.length, 'bloqueo', 'bloqueos')}${I.fuera.length ? ` (y ${I.fuera.length} fuera de lo aprobado)` : ''} · ${plural(I.eximidos.length, 'excepción', 'excepciones')} · ${plural(I.avisos.length, 'aviso', 'avisos')}</p>
     <p class="small" id="listo-perfil">Perfil: <strong>${esc(I.perfil)}</strong>${cambio ? ` · lo puso ${esc(nombre(cambio.por))} el ${esc(new Date(cambio.ts).toISOString().slice(0, 10))} (antes, ${esc(cambio.de)})` : ''}. ${I.estado === 'LISTO' ? 'Se puede cerrar la línea base.' : 'Esto es lo que falta para cerrar la línea base.'}</p>
     ${I.sinLeer.length ? `<p class="small aviso-lb">No se han podido leer: ${esc(I.sinLeer.join(', '))}. Hasta que se lean no se puede aprobar ni cerrar.</p>` : ''}
     ${vista ? `<section id="listo-vista"><h4>Para aprobar ${esc(vista.nombre)}</h4>${suyos.length ? lista(suyos) : '<p class="small">✓ Ya no tiene bloqueos.</p>'}</section>` : ''}
     <section id="listo-Vistas"><h4>Vistas</h4><p class="small">${I.vistas.aprobadas ? '' : '✗ No hay ninguna aprobada que congelar. '}${I.vistas.aprobadas} de ${I.vistas.total} aprobadas${I.vistas.fuera.length ? `; quedarían fuera: ${esc(I.vistas.fuera.map(v => `${nombreVista(v.id)} (${v.estado})`).join(', '))}` : ''}.</p></section>
-    ${BLOQUES.map(b => { const l = I.bloqueos.filter(f => f.bloque === b); return `<section id="listo-${b}"><h4>${l.length ? '✗' : I.sinLeer.length ? '?' : '✓'} ${b}</h4>${l.length ? lista(l) : ''}</section>`; }).join('')}
+    ${BLOQUES.map(b => { const l = I.bloqueos.filter(f => f.bloque === b), n = I.fuera.filter(f => f.bloque === b).length; return `<section id="listo-${b}"><h4>${l.length ? '✗' : I.sinLeer.length ? '?' : n ? '–' : '✓'} ${b}</h4>${l.length ? lista(l) : ''}${n ? `<p class="small muted">${plural(n, 'bloqueo', 'bloqueos')} fuera de lo aprobado (ver abajo).</p>` : ''}</section>`; }).join('')}
     ${I.eximidos.length ? `<section id="listo-eximidos"><h4>Excepciones</h4>${lista(I.eximidos, eximida)}</section>` : ''}
     ${I.noPasarian.length ? `<p class="small aviso-lb" id="listo-nopasarian">Aprobadas que hoy no pasarían: ${esc(I.noPasarian.map(nombreVista).join(', '))}. Siguen aprobadas.</p>` : ''}
-    ${plegado('listo-fuera', 'Bloqueos fuera de esta línea base', I.fuera, fila)}${plegado('listo-avisos', 'Avisos que no bloquean', I.avisos)}</div>`;
+    ${plegado('listo-fuera', 'Bloqueos fuera de lo aprobado: no impiden cerrar, pero sí aprobar esas vistas', I.fuera, fila)}${plegado('listo-avisos', 'Avisos que no bloquean', I.avisos)}</div>`;
   for (const [attr, k] of [['data-ir', 'ir'], ['data-eximir', 'eximir'], ['data-retirar', 'retirar']]) cont.querySelectorAll(`[${attr}]`).forEach(b => b.onclick = () => acciones[k](todas[+b.dataset.n]));
   for (const id of abiertos) { const d = cont.querySelector('#' + CSS.escape(id)); if (d) d.open = true; }
   cont.querySelector('.listo').scrollTop = scroll;

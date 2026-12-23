@@ -21,6 +21,8 @@ Traída de `zamuelillo/archi` (commit ba9d8b8). **No está activa**: Vértice so
 | Decisiones | El CCB cita un ADR aceptado cuando su decisión cambia la arquitectura |
 | Trazas | La ficha del requisito enseña los elementos de Arquitectura que lo cubren |
 
+Los perfiles de rigor (qué impide aprobar y cerrar) están en `modulo/README.md`; diseño en `docs/superpowers/specs/2026-12-23-perfiles-de-rigor-design.md`.
+
 Diseño y plan: `docs/superpowers/specs/2026-12-23-consistencia-requisitos-configuracion-arquitectura-design.md` y el plan del mismo nombre.
 
 ## Para activarlo

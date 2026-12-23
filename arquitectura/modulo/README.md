@@ -26,6 +26,8 @@ Módulo de Vértice que guarda el modelo de arquitectura NAFv4.1 + Taxonomía C3
 | `js/acuerdos.js`, `js/acuerdos-ui.js` | ICD de cada componente y contratos entre componentes: contenido, diferencias, versiones, aprobación y pantalla «ICD y contratos» |
 | `js/decisiones.js`, `js/decisiones-ui.js` | ASR (requisitos que condicionan la arquitectura) y ADR (decisiones): estados, aprobación, qué hay que revisar y pantalla «Decisiones» |
 | `js/presupuestos.js`, `js/presupuestos-ui.js` | Presupuestos técnicos: reparto del límite de un ASR, margen, riesgo aceptado, qué hay que revisar y pantalla «Presupuestos» |
+| `js/rigor.js`, `js/rigor-ui.js` | Perfiles de rigor: qué avisos bloquean con cada perfil, a qué vistas tocan, informe para la línea base y pantalla «¿Listo?» |
+| `js/excepciones.js` | Excepciones a un bloqueo, con motivo y fecha |
 | `js/validacion.js` | Avisos de validación del modelo |
 | `js/disposicion.js` | Disposición automática (árbol y capas) de cada vista |
 | `js/dibujo.js` | Dibujo SVG de una vista |
@@ -42,7 +44,7 @@ Módulo de Vértice que guarda el modelo de arquitectura NAFv4.1 + Taxonomía C3
 
 ```
 <proyecto>/arquitectura/
-  ajustes.json           ajustes del módulo (solo los cambia el administrador)
+  ajustes.json           ajustes del módulo y perfil de rigor, con quién lo cambió (solo el administrador)
   presencia/             <cuenta>-<sesión>.json por pestaña abierta: { cuenta, vista, ts }
 <proyecto>/arquitectura/vertice/
   elementos/<id>.json    CAP-0001, SRV-0001, NOD-0001…  (un fichero por elemento)
@@ -51,6 +53,7 @@ Módulo de Vértice que guarda el modelo de arquitectura NAFv4.1 + Taxonomía C3
   acuerdos/<id>.json     ICD.<componente> y CTR.<componente>.<componente>  (datos acordados, estado y versiones aprobadas)
   decisiones/<id>.json   ASR.<requisito> y ADR-0001…  (estado, historial y, en el ADR, la revisión de cada ASR al aceptarlo)
   presupuestos/<id>.json PTO-0001…  (requisito, regla, partidas, último límite conocido, riesgo aceptado e historial)
+  excepciones/<id>.json  EXC.<regla>.<elemento>  (lo que decía el aviso, motivo, fecha, quién e historial)
   conflictos/            copias de escrituras simultáneas, para revisar
 ```
 
@@ -143,13 +146,31 @@ Cómo activarlo y lo que falta por casar con Requisitos y Configuración: `arqui
 - **Cálculo.** Previsto = estimación con el crecimiento de su madurez, el mismo que en Requisitos; sin estimación cuenta la cuota. Reglas: Suma, Producto (disponibilidad en serie, sin crecimiento) y Peor caso. Estados: Incompleto, Dentro, Excedido y Riesgo aceptado; se calculan, no se guardan.
 - **Quién.** Lo crea y lo cambia quien edita Arquitectura, sin ciclo de aprobación. El riesgo de uno excedido lo acepta un responsable que no lo editara por último, con motivo, encargado y fecha; deja de valer si el total empeora o cambia el límite o la regla.
 - **Cambios.** Si cambia el requisito o deja de ser un ASR, sale «por revisar» con el límite de antes y el de ahora. Con el ASR al día, un editor pulsa «Repasado».
-- **Avisos** (no bloquean): excedido, incompleto, por revisar, repartido de más, partida que supera su cuota, partida sin elemento y riesgo con la fecha de revisión pasada. Un ASR con presupuesto no sale como «sin ADR».
+- **Avisos** (cuáles bloquean lo dice el perfil de rigor): excedido, incompleto, por revisar, repartido de más, partida que supera su cuota, partida sin elemento y riesgo con la fecha de revisión pasada. Un ASR con presupuesto no sale como «sin ADR».
 - **Salidas.** Ficha `.md`, carpeta `presupuestos/` y tabla en el `LEEME.md` del paquete, y anexo «Presupuestos» del PDF: los que tienen alguna partida en las vistas elegidas. **Las líneas base sí los congelan**, ya calculados; una con presupuestos sale «ALTERADA» en una versión de la aplicación anterior a ellos.
+
+## Perfiles de rigor y «¿Listo?»
+
+El administrador elige en «Ajustes» cuánto se exige al proyecto. Dibujar se puede siempre: el perfil decide qué impide **enviar a revisión o aprobar una vista** y **cerrar una línea base**. Sin elegir nada vale Exploración.
+
+| Bloquea desde | Qué |
+| --- | --- |
+| Siempre | Errores del modelo: relación no permitida, nodo aislado, flujo sin origen o destino, duplicado o contradictorio, horizonte incoherente, conexión mal formada |
+| Estándar | Capacidad sin requisito (y servicio, si el ajuste lo pide), actividad o nodo sin recurso, frontera externa o crítica sin contrato, presupuesto excedido, riesgo aceptado vencido |
+| Estricto | ASR sin resolver; ASR, ADR, elemento o presupuesto por revisar; ICD o contrato con cambios, suelto o sin aprobar; frontera sin definir; componente sin ICD; externo sin referencia; actividad sin capacidad; recurso sin asignación lógica ni ADR; función incompleta; conexiones que no llevan el flujo; presupuesto incompleto, repartido de más o con partidas que fallan |
+| Nunca | Sin capa C3, código repetido, servicio sin actividad, realización directa, enlace directo, conexión sin interfaz, interfaz sin componente |
+
+- **Vista o línea base.** A una vista la bloquea lo que toca sus elementos, flujos, relaciones, ASR, ADR y presupuestos. A la línea base, lo que toca alguna vista aprobada y los ASR, ADR, presupuestos, ICD y contratos que no están en ninguna. Lo demás sale como «fuera de lo aprobado». Los ASR y ADR aún propuestos no cuentan.
+- **Excepciones.** El responsable exime una regla en un elemento con motivo y fecha. Caduca al pasar la fecha o si el aviso dice otra cosa (también al cambiar el nombre del elemento). Los errores no se eximen; los presupuestos tienen «Aceptar el riesgo», que se puede renovar cuando vence.
+- **Antes de aprobar o cerrar** se releen ajustes, trazas, requisitos y modelo. Si algo no se puede leer, sale «SIN COMPROBAR» y no se sigue (en Exploración solo importan los ajustes). Si la vista ha cambiado entretanto, tampoco.
+- **Cambiar el perfil** no quita aprobaciones: «¿Listo?» dice cuáles no pasarían hoy. Queda quién lo cambió y cuándo.
+- **Una regla nueva** en el validador se clasifica en `REGLAS` (`js/rigor.js`); hasta entonces bloquea siempre y falla una prueba.
+- Como el resto de permisos, es una ayuda para trabajar en orden, no una barrera de seguridad: quien puede escribir en la carpeta puede cambiar los ficheros.
 
 ## Líneas base (fase 5.3)
 
 - **Qué guarda.** Un fichero por línea base en `<carpeta>/arquitectura/lineas-base/<id>.json` (`id` = nombre normalizado + fecha). Lleva las vistas, sus elementos (con atributos), los flujos de información que emiten o reciben sus nodos, las relaciones con los dos extremos dentro las trazas a requisitos de esos elementos y los presupuestos que los tocan.
-- **Propuesta y cierre.** «Nueva propuesta» (responsable o administrador) recoge todas las vistas no retiradas y se puede regenerar. «Cerrar» (solo responsable) congela las vistas **aprobadas** en ese momento, anota las que quedaron fuera y sella el contenido con SHA-256; después no se modifica. Antes de proponer o cerrar se releen las trazas y los requisitos; si no se pueden leer, no se hace.
+- **Propuesta y cierre.** «Nueva propuesta» (responsable o administrador) recoge todas las vistas no retiradas y se puede regenerar. «Cerrar» (solo responsable) congela las vistas **aprobadas** en ese momento, anota las que quedaron fuera y sella el contenido con SHA-256; después no se modifica. Antes de proponer o cerrar se releen las trazas y los requisitos; si no se pueden leer, no se hace. No se cierra con bloqueos (ver «Perfiles de rigor»): la cerrada guarda, dentro de su hash, el perfil, los avisos y las excepciones; una así sale «ALTERADA» en una versión de la aplicación anterior a los perfiles.
 - **Integridad.** Una línea base cerrada cuyo fichero no cuadra con su hash sale como «ALTERADA».
 - **Comparar** con el estado actual de esas vistas: vistas eliminadas o retiradas, cambios de estado y de contenido (nombre, propósito, supuestos, elementos), vistas aprobadas después, elementos añadidos, quitados o cambiados (con los campos y atributos), relaciones añadidas o quitadas requisitos añadidos o quitados y presupuestos añadidos, quitados o con otro límite, previsto o estado. Mover cajas no cuenta.
 - **Ver** dibuja la vista tal como quedó, en solo lectura; **Excel** baja `linea-base-<id>.xlsx` con las hojas Vistas, Elementos, Relaciones, Trazas, Presupuestos (si hay) y Cambios.
@@ -158,7 +179,7 @@ Cómo activarlo y lo que falta por casar con Requisitos y Configuración: `arqui
 ## Documento de arquitectura (fase 5.4)
 
 - «Exportar…» › Proyecto › «Documento PDF» (cualquiera que abra el módulo) pide el origen: **estado actual** (vistas aprobadas) o una **línea base cerrada e íntegra**. Con línea base, texto, diagramas y trazas salen de lo congelado, nada del modelo actual.
-- Contenido: portada (proyecto, origen, fecha, autor), índice, una sección por vista en el orden C, S, L, P (propósito, diagrama, elementos, trazabilidad de servicios y recursos, supuestos y avisos) y anexos: A matriz de trazabilidad, B flujos y su cobertura, C bloqueantes y, si los hay, ICD y contratos de esas vistas, ASR y decisiones y presupuestos, con las letras que siguen (con línea base, D son las vistas que quedaron fuera y E los presupuestos congelados). Pie con proyecto, origen y «Página N de M». Un diagrama muy ancho va en una página apaisada con su título; el índice ocupa las páginas que necesite.
+- Contenido: portada (proyecto, origen, fecha, autor), índice, una sección por vista en el orden C, S, L, P (propósito, diagrama, elementos, trazabilidad de servicios y recursos, supuestos y avisos) y anexos: A matriz de trazabilidad, B flujos y su cobertura, C bloqueantes y, si los hay, ICD y contratos de esas vistas, ASR y decisiones, presupuestos y estado para la línea base, con las letras que siguen (con línea base, D son las vistas que quedaron fuera; después, los presupuestos y el estado que se congelaron). Pie con proyecto, origen y «Página N de M». Un diagrama muy ancho va en una página apaisada con su título; el índice ocupa las páginas que necesite.
 - Generado con jsPDF y su plugin de tablas (`app/vendor/`), cargados bajo demanda. Las fuentes estándar del PDF solo tienen WinAnsi: «→» sale como «->» y lo demás que falte como «?». Fichero `arquitectura-<proyecto>[-<línea base>].pdf`. Documento técnico: sin marca de clasificación ni tabla de control.
 
 ## ArchiMate: intercambio y notación

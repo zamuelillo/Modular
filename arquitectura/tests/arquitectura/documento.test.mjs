@@ -67,3 +67,29 @@ test('vistas elegidas de una línea base: solo esas y del modelo congelado', () 
   const c = contenidoDocumento(actual, opciones({ origen: { tipo: 'linea', lb }, vistas: ['VIS-1', 'VIS-4'] }));
   assert.deepEqual(c.vistas.map(v => v.id), ['VIS-1']); assert.match(c.portada.origen, /^Línea base Hito/); assert.ok(!JSON.stringify(c).includes('Nueva'));
 });
+
+const fila = (texto, extra = {}) => ({ regla: 'r', elemento: 'e', texto, bloque: 'Trazabilidad', vistas: [], ...extra });
+const anexoListo = c => c.anexos.find(a => /Estado para la línea base/.test(a.titulo));
+test('anexo «Estado para la línea base»: bloqueos, excepciones y avisos del estado actual', () => {
+  const informe = { perfil: 'Estándar', estado: 'NO LISTO', sinLeer: [], bloqueos: [fila('Falta 9 ≤ 8')], fuera: [fila('Otra')], avisos: [fila('Leve')], eximidos: [fila('Pase', { excepcion: { motivo: 'Maqueta', por: 'eva', fecha: '2027-01-31' } })] };
+  const a = anexoListo(contenidoDocumento(modelo(), opciones({ informe })));
+  assert.equal(a.titulo, 'Anexo D. Estado para la línea base: NO LISTO, perfil Estándar'); assert.deepEqual(a.cabecera, ['Estado', 'Bloque', 'Qué pasa', 'Motivo y fecha de la excepción']);
+  assert.deepEqual(a.filas, [['Bloquea', 'Trazabilidad', 'Falta 9 <= 8', '—'], ['Bloquea vistas sin aprobar', 'Trazabilidad', 'Otra', '—'], ['Eximido', 'Trazabilidad', 'Pase', 'Maqueta. eva, hasta el 2027-01-31'], ['Aviso', 'Trazabilidad', 'Leve', '—']]);
+  assert.equal(anexoListo(contenidoDocumento(modelo(), opciones())), undefined);
+});
+
+test('de una línea base sale el estado que se congeló; si es anterior a los perfiles, no hay anexo', () => {
+  const M = modelo(), lb = { id: 'H', nombre: 'H', estado: 'cerrada', cerrada: '2027-01-01', cerradaPor: 'eva', hash: 'x', vistas: [...M.vistas.values()].slice(0, 1), elementos: [...M.elementos.values()], relaciones: [], trazas: {}, excluidas: [] };
+  const doc = l => contenidoDocumento(modelo(), opciones({ origen: { tipo: 'linea', lb: l }, informe: { perfil: 'Estricto', estado: 'NO LISTO', sinLeer: [], bloqueos: [fila('de hoy')], fuera: [], avisos: [], eximidos: [] } }));
+  assert.equal(anexoListo(doc(lb)), undefined);
+  const a = anexoListo(doc({ ...lb, listo: { perfil: 'Estándar', avisos: [], eximidos: [{ texto: 'Pase', bloque: 'Contratos', motivo: 'm', por: 'eva', fecha: '2027-01-31' }] } }));
+  assert.equal(a.titulo, 'Anexo E. Estado para la línea base: LISTO, perfil Estándar'); assert.deepEqual(a.filas, [['Eximido', 'Contratos', 'Pase', 'm. eva, hasta el 2027-01-31']]);
+});
+
+test('el séptimo anexo lleva la letra G', () => {
+  const M = { ...modelo(), acuerdos: new Map([['ICD.REC-1', { id: 'ICD.REC-1', extremos: ['REC-1'], referencia: 'ICD R-1', estado: 'Borrador', versiones: [] }]]),
+    decisiones: new Map([['ADR-0001', { id: 'ADR-0001', clase: 'adr', titulo: 'T', estado: 'Propuesto', asrs: [], elementos: ['REC-1'], historial: [] }]]),
+    presupuestos: new Map([['PTO-0001', { id: 'PTO-0001', nombre: 'P', requisito: 'req:A', regla: 'Suma', notas: '', estado: 'Abierto', base: { dir: '<=', obj: 9, unidad: 'ms', version: 'rev 1' }, partidas: [{ elemento: 'REC-1', cuota: '1', estimacion: '', madurez: '' }], historial: [] }]]) };
+  const c = contenidoDocumento(M, opciones({ informe: { perfil: 'Estricto', estado: 'LISTO', sinLeer: [], bloqueos: [], fuera: [], avisos: [], eximidos: [] } }));
+  assert.deepEqual(c.anexos.map(a => a.titulo.slice(0, 8)), ['A', 'B', 'C', 'D', 'E', 'F', 'G'].map(l => `Anexo ${l}.`).map(x => x.slice(0, 8))); assert.ok(anexoListo(c).titulo.startsWith('Anexo G.'));
+});

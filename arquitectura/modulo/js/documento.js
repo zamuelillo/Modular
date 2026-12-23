@@ -53,8 +53,14 @@ function filasDecisiones(M, vistas, requisitos) {
       lista([...f.adr.asrs.map(codReq), ...(f.adr.sustituye ? ['sustituye a ' + f.adr.sustituye] : []), ...(f.sustituidoPor ? ['sustituido por ' + f.sustituidoPor] : [])]), lista(f.adr.elementos.map(id => cod(M.elementos.get(id) || { id })))])];
 }
 
+/* informe: el de rigor.js, o lo que guardó la línea base al cerrarse (sin bloqueos: si no, no se habría cerrado). */
+function filasListo({ bloqueos = [], fuera = [], eximidos, avisos }) {
+  const texto = t => t.replaceAll('≤', '<=').replaceAll('≥', '>='), f = estado => x => { const e = x.excepcion || x; return [estado, x.bloque, texto(x.texto), e.motivo ? `${e.motivo}. ${e.por}, hasta el ${e.fecha}` : '—']; };
+  return [...bloqueos.map(f('Bloquea')), ...fuera.map(f('Bloquea vistas sin aprobar')), ...eximidos.map(f('Eximido')), ...avisos.map(f('Aviso'))];
+}
+
 /* requisitos: Map para los ASR, o null si no se han podido leer. reqs: Map de trazas, o null si no se han podido leer. vistas: ids elegidos (en cualquier estado); null = las aprobadas, o todas las de la línea base. */
-export function contenidoDocumento(actual, { reqs = new Map(), proyecto = '', origen = { tipo: 'actual' }, autor = '', fecha = '', vistas: elegidas = null, requisitos = null } = {}) {
+export function contenidoDocumento(actual, { reqs = new Map(), proyecto = '', origen = { tipo: 'actual' }, autor = '', fecha = '', vistas: elegidas = null, requisitos = null, informe = null } = {}) {
   const lb = origen.tipo === 'linea' ? origen.lb : null;
   const M = lb ? modeloDe(lb) : actual;
   const R = lb ? new Map(Object.entries(lb.trazas || {}).map(([id, refs]) => [id, { refs }])) : reqs || new Map();
@@ -78,6 +84,8 @@ export function contenidoDocumento(actual, { reqs = new Map(), proyecto = '', or
   const presupuestos = fotoPresupuestos(M, vistas.map(v => v.id), requisitos), n = x => x === null ? '—' : cifra(x);
   if (presupuestos.length) anexos.push({ titulo: `Anexo ${'ABCDEF'[anexos.length]}. Presupuestos`, cabecera: ['Presupuesto', 'Límite', 'Partidas (cuota / previsto)', 'Previsto', 'Margen', 'Estado'], filas: presupuestos.map(f => [`${f.id} ${f.nombre}`, `${textoLimite(f.limite)} (${f.requisito}, ${f.version}). ${f.regla}`.replace('≤', '<=').replace('≥', '>='),
     f.partidas.map(x => `${x.codigo} ${x.nombre}: ${x.cuota || '—'} / ${n(x.previsto)}${x.superaCuota ? ' (supera su cuota)' : ''}`).join('\n') || '—', n(f.total), n(f.margen), f.estado + (f.riesgo ? `: ${f.riesgo.motivo}. Se encarga ${f.riesgo.encargado}; se revisa el ${f.riesgo.fecha}` : '')]) });
+  const listo = lb ? lb.listo : informe;
+  if (listo) anexos.push({ titulo: `Anexo ${'ABCDEFG'[anexos.length]}. Estado para la línea base: ${listo.estado || 'LISTO'}, perfil ${listo.perfil}`, cabecera: ['Estado', 'Bloque', 'Qué pasa', 'Motivo y fecha de la excepción'], filas: filasListo(listo) });
   return {
     portada: { titulo: 'Documento de arquitectura', proyecto, fecha, autor,
       origen: lb ? `Línea base ${lb.nombre}, cerrada el ${String(lb.cerrada || '').slice(0, 10)} por ${lb.cerradaPor || '—'} (hash ${String(lb.hash || '').slice(0, 12)})` : elegidas ? 'Estado actual: vistas elegidas' : 'Estado actual: vistas aprobadas' },

@@ -674,7 +674,7 @@ const hoy = () => new Date().toISOString().slice(0, 10);
 async function crearPdf(lb, vistas = null) {
   if (!lb) await recargarMarcas(true, false);
   const c = contenidoDocumento(modelo(), { reqs: X.trazasLeidas ? X.reqs : null, origen: lb ? { tipo: 'linea', lb } : { tipo: 'actual' }, autor: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario) || X.ident.cuenta,
-    proyecto: await tituloProyecto(), fecha: hoy(), vistas, requisitos: X.requisitos });
+    proyecto: await tituloProyecto(), fecha: hoy(), vistas, requisitos: X.requisitos, informe: lb ? null : informeActual() });
   if (!c.vistas.length) { toast(vistas ? 'Las vistas elegidas ya no existen' : 'No hay vistas aprobadas que poner en el documento', true); return null; }
   toast('Generando el documento…');
   const Mdoc = lb ? modeloDe(lb) : modelo(), imagenes = new Map();

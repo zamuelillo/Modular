@@ -386,7 +386,7 @@ export function formularioAjustes(a) {
       ${a.ilegible ? '<p class="small aviso-lb">El fichero de ajustes no se puede leer. Si guardas, se sustituye por lo que elijas aquí.</p>' : ''}
       <label class="f"><span>Perfil de rigor</span><select class="inp" name="perfil">${opciones(PERFILES.map(p => [p, p]), a.perfil)}</select></label>
       <p class="muted small"><strong>Exploración</strong>: solo bloquean los errores del modelo. <strong>Estándar</strong>: además, lo que falta de requisitos, recursos, contratos externos o críticos y presupuestos. <strong>Estricto</strong>: además, decisiones, revisiones y acuerdos sin aprobar. Decide qué impide aprobar una vista o cerrar una línea base; no quita aprobaciones ya dadas.</p>
-      <label class="f chk"><input type="checkbox" name="exigirRequisitoEnServicios"${a.exigirRequisitoEnServicios ? ' checked' : ''}> <span>Exigir requisito también en servicios</span></label>
+      <label class="f-radio"><input type="checkbox" name="exigirRequisitoEnServicios"${a.exigirRequisitoEnServicios ? ' checked' : ''}> <span>Exigir requisito también en servicios</span></label>
       <p class="muted small">Con esta casilla, Avisos muestra los servicios que no están trazados a ningún requisito (las capacidades se avisan siempre).</p>`,
     leer: f => ({ exigirRequisitoEnServicios: f.exigirRequisitoEnServicios.checked, perfil: f.perfil.value }),
   });

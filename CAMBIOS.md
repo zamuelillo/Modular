@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Arquitectura, sin activar | Perfiles de rigor (Exploración, Estándar, Estricto) que deciden qué impide aprobar una vista o cerrar una línea base, excepciones con motivo y fecha, y pantalla «¿Listo?» con lo que falta. La línea base y el PDF guardan ese estado. Un riesgo de presupuesto vencido se puede volver a aceptar. |
+
 ## 2.0.58 · 23 de diciembre de 2026
 
 | Tema | Cambio |
