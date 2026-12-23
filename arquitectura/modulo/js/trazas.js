@@ -1,8 +1,6 @@
 /* Vértice · Arquitectura — trazas a requisitos (sin DOM): objetos que se ofrecen al motor y requisitos por elemento. */
 import { TIPOS } from './catalogo.js';
-import { leerOficial } from '../../requisitos/js/publico.js';
-import { redaccionDe } from '../../requisitos/js/modelo.js';
-import { completar, criterioDe, criterioSwap, DIMS, fmt } from '../../requisitos/js/ears.js';
+import { leerLimites, limitesDe as limites } from '../../requisitos/js/publico.js';
 import { trazasDe, trazaCambiada } from '../../../motor/enlaces.js';
 
 /* Objetos trazables del modelo: solo tipos con `trazable`; ref con el id estable, versión 'r'+rev. */
@@ -13,21 +11,20 @@ export function objetosDeModelo(M) {
       sub: TIPOS[e.tipo].nombreNaf + ' · ' + (e.estado || ''), version: 'r' + (e.rev || 1), estado: e.estado }));
 }
 
-/* Magnitudes que reparte el Trader de Configuración: masa, volumen, potencia y energía. */
-const UNIDAD_SWAP = /^([mkµ]?g|t|[mc]?l|[mcd]?m[³3]|[mk]?wh?)$/i;
-/* Lo que limita un requisito: { limite: el que se puede repartir en Arquitectura o null, swap: textos de los que no }. */
-export function limitesDe(r, cfg) {
-  const x = completar(structuredClone(r)), c = criterioDe(x, cfg), op = l => l.dir === '<=' ? '≤' : '≥', esSwap = !!c && UNIDAD_SWAP.test(c.unidad);
-  const swap = Object.keys(DIMS).map(d => [DIMS[d].es, criterioSwap(x, d, cfg)]).filter(([, l]) => l && Number.isFinite(l.obj)).map(([n, l]) => `${n} ${op(l)} ${fmt(l.obj)} ${l.unidad}`);
-  if (esSwap && Number.isFinite(c.obj)) swap.push(`${c.nombre} ${op(c)} ${fmt(c.obj)} ${c.unidad}`);
-  return { limite: c && !esSwap && Number.isFinite(c.obj) ? { nombre: c.nombre, dir: c.dir, obj: c.obj, unidad: c.unidad } : null, swap };
+/* Magnitudes que reparte el Trader de Configuración. */
+const SWAP = new Set(['masa', 'volumen', 'potencia', 'energia']);
+const corto = x => String(Number(x.toPrecision(6)));
+/* De los límites de un requisito: { limite: el que se puede repartir en Arquitectura o null, swap: textos de los que no }. */
+function repartir(ls) {
+  const op = l => l.dir === '<=' ? '≤' : '≥', c = ls.find(l => !l.swap), propio = c && !SWAP.has(c.magnitud) ? c : null;
+  return { limite: propio && { nombre: c.original.nombre, dir: c.dir, obj: c.original.obj, unidad: c.original.unidad },
+    swap: [...ls.filter(l => l.swap), ...(c && !propio ? [c] : [])].map(l => `${l.original.nombre} ${op(l)} ${corto(l.original.obj)} ${l.original.unidad}`) };
 }
+export const limitesDe = (r, cfg) => repartir(limites(r, cfg));
 /* Requisitos con su tipo, su texto y sus límites para ASR, ADR y presupuestos; null si no se han podido leer (entonces no se decide nada). */
 export async function leerRequisitos(io, P) {
-  const d = await leerOficial(io, P).catch(() => null);
-  if (!d) return null;
-  const cfg = redaccionDe(d);
-  return new Map(Object.values(d.requisitos || {}).filter(r => r.estado !== 'Eliminado').map(r => ['req:' + r.id, { ref: 'req:' + r.id, titulo: r.titulo || '(sin título)', texto: r.texto || '', version: 'rev ' + r.rev, estado: r.estado, tipoReq: r.tipo || '', ...limitesDe(r, cfg), crecimiento: cfg.crecimiento }]));
+  const L = await leerLimites(io, P);
+  return L && new Map([...L].map(([ref, r]) => [ref, { ref, titulo: r.titulo, texto: r.texto, version: 'rev ' + r.rev, estado: r.estado, tipoReq: r.tipo, ...repartir(r.limites), crecimiento: r.crecimiento }]));
 }
 
 /* Map<id, { refs, cambiado }>: trazas activas con requisitos (no Rechazados); cambiado si alguno cambió tras enlazarse.

@@ -11,6 +11,7 @@ import * as BL from './baselines.js';
 import { carpetaDatos } from '../../../motor/modulos.js';
 import { publicarResumen } from '../../../motor/almacen/resumen.js';
 import { FORMATO_RESUMEN } from './matriz.js';
+import { limitesDeDocumento } from './limites.js';
 
 const limpia = p => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');
 async function leerJSON(io, path) { const f = await io.leer(path); if (!f) return null; try { return JSON.parse(f.texto); } catch { return null; } }
@@ -27,6 +28,12 @@ export async function carpetaAlmacen(io, P) {
 }
 /* JSON oficial de Requisitos, ya migrado al esquema actual (null si no hay almacén). */
 export async function leerOficial(io, P) { const d = await leerJSON(io, (await carpetaAlmacen(io, P)) + '/requisitos.json'); return d && d.formato === M.FORMATO ? M.migrarEsquema(d) : null; }
+
+// ---------------------------------------------------------------- límites numéricos (Configuración y Arquitectura)
+export { limitesDe } from './limites.js';
+export { num, MADUREZ, REDACCION_DEF } from './ears.js';
+/* Límites de cada requisito y los vigentes (último valor aprobado), por referencia; null si no se ha podido leer Requisitos. */
+export async function leerLimites(io, P) { const d = await leerOficial(io, P).catch(() => null); return d && limitesDeDocumento(d); }
 
 // ---------------------------------------------------------------- baselines
 export async function leerBaselines(io, P) { return BL.listar(io, await carpetaAlmacen(io, P)); }

@@ -7,7 +7,7 @@
    ===================================================================== */
 import { porCodigo, etiqueta } from './flujos.js';
 import { listaAsr, codReq, NO_LEIDOS } from './decisiones.js';
-import { num, MADUREZ, REDACCION_DEF } from '../../requisitos/js/ears.js';
+import { num, MADUREZ, REDACCION_DEF } from '../../requisitos/js/publico.js';
 import { ahora, igual } from '../../../motor/util.js';
 
 export { MADUREZ };
