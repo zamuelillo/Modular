@@ -149,6 +149,7 @@ test('300 presupuestos de 30 partidas y 1000 elementos: lista y avisos en menos 
 
 /* ---- Líneas base y salidas ---- */
 import * as LB from '../../app/modulos/arquitectura/js/lineas-base.js';
+const LISTO = { perfil: 'Exploración', estado: 'LISTO', sinLeer: [], bloqueos: [], avisos: [], eximidos: [] };
 import { filasCambios } from '../../app/modulos/arquitectura/js/lineas-base-ui.js';
 import { presupuestoMarkdown } from '../../app/modulos/arquitectura/js/exportar.js';
 import { ficherosPaquete } from '../../app/modulos/arquitectura/js/paquete.js';
@@ -157,14 +158,14 @@ const V = (id, elementos) => ({ id, codigoNaf: 'P3', nombre: id, proposito: '', 
 async function conLinea() {
   const M = modelo(), Q = Q0(), io = new IoSimulado(new KvMemoria()); M.vistas.set('V1', V('V1', ['R1', 'K1'])); M.vistas.set('V2', V('V2', ['R2'])); asr(M, Q);
   crear(M, Q); crear(M, Q, [par('R2', 1, 300)], { id: 'PTO-0002' });
-  const p = await LB.proponer(io, 'Z:/p', M, { nombre: 'H', por: 'eva', requisitos: Q }), lb = await LB.cerrar(io, 'Z:/p', M, p.id, { por: 'eva', requisitos: Q }); return { M, Q, io, lb };
+  const p = await LB.proponer(io, 'Z:/p', M, { nombre: 'H', por: 'eva', requisitos: Q }), lb = await LB.cerrar(io, 'Z:/p', M, p.id, { por: 'eva', requisitos: Q, informe: LISTO }); return { M, Q, io, lb };
 }
 
 test('línea base: congela el resultado; una anterior sin presupuestos sigue íntegra; tocar uno la altera', async () => {
   const { M, Q, io, lb } = await conLinea(); assert.deepEqual(lb.presupuestos.map(f => [f.id, f.total, f.margen, f.estado, f.partidas.length]), [['PTO-0001', 226.5, 23.5, 'Dentro', 3], ['PTO-0002', 315, -65, 'Excedido', 1]]); assert.ok(await LB.verificar(lb));
   const mala = structuredClone(lb); mala.presupuestos[0].total = 1; assert.ok(!await LB.verificar(mala)); const sin = structuredClone(lb); delete sin.presupuestos; assert.ok(!await LB.verificar(sin), 'quitarlos también la altera');
   await assert.rejects(LB.proponer(io, 'Z:/p', M, { nombre: 'X', por: 'eva', requisitos: null }), /No se han podido leer/);
-  M.presupuestos.clear(); const q = await LB.proponer(io, 'Z:/p', M, { nombre: 'Y', por: 'eva' }), v = await LB.cerrar(io, 'Z:/p', M, q.id, { por: 'eva' }); assert.ok(!('presupuestos' in v)); assert.ok(await LB.verificar(v));
+  M.presupuestos.clear(); const q = await LB.proponer(io, 'Z:/p', M, { nombre: 'Y', por: 'eva' }), v = await LB.cerrar(io, 'Z:/p', M, q.id, { por: 'eva', informe: LISTO }); assert.ok(!('presupuestos' in v)); assert.ok(await LB.verificar(v));
 });
 
 test('comparar: añadidos, quitados y cambios de límite, previsto o estado', async () => {

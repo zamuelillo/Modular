@@ -3,11 +3,13 @@
    - Propuesta: foto de todas las vistas no retiradas; se puede regenerar mientras está abierta.
    - Cerrada: foto de las vistas aprobadas, sellada con SHA-256; ya no se modifica.
    Una foto lleva las vistas, sus elementos, los flujos que emiten o reciben sus nodos, las relaciones con los dos
-   extremos dentro, las trazas a requisitos de esos elementos y los presupuestos que los tocan, ya calculados.
+   extremos dentro, las trazas a requisitos de esos elementos y los presupuestos que los tocan, ya calculados. La cerrada, además, su perfil
+   de rigor, sus avisos y sus excepciones.
    ===================================================================== */
 import { carpetaDatos } from '../../../motor/modulos.js';
 import { fotoPresupuestos, textoLimite, cifra } from './presupuestos.js';
 import { NO_LEIDOS } from './decisiones.js';
+import { porQueNo } from './rigor.js';
 import { ahora, canon, clone, sha256 } from '../../../motor/util.js';
 
 export const FORMATO_LB = 'vertice-arq-linea-base';
@@ -39,8 +41,13 @@ function fotoPto(M, vistaIds, requisitos) {
   if (ps.length && !requisitos) throw new Error(NO_LEIDOS);
   return ps.length ? { presupuestos: ps } : {};
 }
-/* Sin presupuestos no se nombran: así las líneas base anteriores conservan su hash. */
-const contenido = lb => ({ vistas: lb.vistas, elementos: lb.elementos, relaciones: lb.relaciones, trazas: lb.trazas, ...(lb.presupuestos ? { presupuestos: lb.presupuestos } : {}) });
+/* Cómo estaba el proyecto al cerrar (ver informe en rigor.js): sin bloqueos, con sus avisos y lo que se eximió. */
+const fotoListo = ({ perfil, avisos, eximidos }) => {
+  const fila = ({ regla, elemento, texto, bloque }) => ({ regla, elemento, texto, bloque });
+  return { perfil, avisos: avisos.map(fila), eximidos: eximidos.map(f => ({ ...fila(f), motivo: f.excepcion.motivo, por: f.excepcion.por, fecha: f.excepcion.fecha })) };
+};
+/* Sin presupuestos o sin estado no se nombran: así las líneas base anteriores conservan su hash. */
+const contenido = lb => ({ vistas: lb.vistas, elementos: lb.elementos, relaciones: lb.relaciones, trazas: lb.trazas, ...(lb.presupuestos ? { presupuestos: lb.presupuestos } : {}), ...(lb.listo ? { listo: lb.listo } : {}) });
 
 const ID_VALIDO = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 async function leer(io, P, id) { if (!ID_VALIDO.test(id)) return null; const f = await io.leer(ruta(P, id)); return f ? JSON.parse(f.texto) : null; }
@@ -65,15 +72,16 @@ export async function proponer(io, P, M, { id, nombre, descripcion = '', por, re
   return lb;
 }
 
-export async function cerrar(io, P, M, id, { por, comentario = '', reqs, requisitos = null }) {
+export async function cerrar(io, P, M, id, { por, comentario = '', reqs, requisitos = null, informe }) {
   const prev = await leer(io, P, id);
   if (!prev) throw new Error('No existe esa línea base');
   if (prev.estado === 'cerrada') throw new Error(MSG_CERRADA);
   const todas = [...M.vistas.values()].filter(v => v.estado !== 'Retirado').sort(porId);
   const aprobadas = todas.filter(v => v.estado === 'Aprobado').map(v => v.id);
   if (!aprobadas.length) throw new Error('No hay vistas aprobadas que congelar');
+  if (informe?.estado !== 'LISTO') throw new Error(informe ? `No se puede cerrar la línea base: ${porQueNo(informe)}` : 'Falta comprobar si está lista');
   const { presupuestos: _, ...base } = prev;
-  const lb = { ...base, estado: 'cerrada', cerrada: ahora(), cerradaPor: por, comentario, ...foto(M, aprobadas, reqs), ...fotoPto(M, aprobadas, requisitos),
+  const lb = { ...base, estado: 'cerrada', cerrada: ahora(), cerradaPor: por, comentario, ...foto(M, aprobadas, reqs), ...fotoPto(M, aprobadas, requisitos), listo: fotoListo(informe),
     excluidas: todas.filter(v => v.estado !== 'Aprobado').map(v => ({ id: v.id, nombre: v.nombre || '', estado: v.estado })) };
   lb.hash = await sha256(canon(contenido(lb)));
   /* Otro responsable pudo cerrarla mientras tanto: se relee justo antes de escribir. */

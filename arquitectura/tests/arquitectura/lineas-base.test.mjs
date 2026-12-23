@@ -22,6 +22,7 @@ function modelo() {
   vistas.set('VIS-3', { id: 'VIS-3', codigoNaf: 'L3', nombre: 'Vieja', proposito: '', supuestos: '', estado: 'Retirado', rev: 1, elementos: ['N9'], posiciones: {} });
   return { elementos, relaciones, vistas };
 }
+const LISTO = { perfil: 'Estándar', estado: 'LISTO', sinLeer: [], bloqueos: [], avisos: [], eximidos: [] };
 const reqs = new Map([['F1', { refs: ['req:R-1'] }], ['N9', { refs: ['req:R-9'] }]]);
 
 test('foto: vistas, sus elementos, flujos de sus nodos, relaciones internas y trazas', () => {
@@ -51,7 +52,7 @@ test('proponer: vistas no retiradas, id normalizado con fecha y regenerar conser
 test('cerrar: solo aprobadas, excluidas, hash que verifica; tocar el fichero lo delata', async () => {
   const io = new IoSimulado(new KvMemoria()), M = modelo();
   const p = await proponer(io, P, M, { nombre: 'Hito 1', por: 'DEMO\\eva', reqs });
-  const c = await cerrar(io, P, M, p.id, { por: 'DEMO\\eva', comentario: 'ok', reqs });
+  const c = await cerrar(io, P, M, p.id, { por: 'DEMO\\eva', comentario: 'ok', reqs, informe: LISTO });
   assert.equal(c.estado, 'cerrada'); assert.equal(c.cerradaPor, 'DEMO\\eva'); assert.equal(c.comentario, 'ok');
   assert.deepEqual(c.vistas.map(v => v.id), ['VIS-1']);
   assert.deepEqual(c.excluidas, [{ id: 'VIS-2', nombre: 'P3 demo', estado: 'Propuesto' }]);
@@ -67,12 +68,12 @@ test('cerrar sin aprobadas, o tocar una cerrada, falla', async () => {
   const io = new IoSimulado(new KvMemoria()), M = modelo();
   M.vistas.get('VIS-1').estado = 'En revisión';
   const p = await proponer(io, P, M, { nombre: 'X', por: 'a', reqs });
-  await assert.rejects(cerrar(io, P, M, p.id, { por: 'a', reqs }), /No hay vistas aprobadas que congelar/);
+  await assert.rejects(cerrar(io, P, M, p.id, { por: 'a', reqs, informe: LISTO }), /No hay vistas aprobadas que congelar/);
   M.vistas.get('VIS-1').estado = 'Aprobado';
-  await cerrar(io, P, M, p.id, { por: 'a', reqs });
-  await assert.rejects(cerrar(io, P, M, p.id, { por: 'b', reqs }), /Esa línea base está cerrada/);
+  await cerrar(io, P, M, p.id, { por: 'a', reqs, informe: LISTO });
+  await assert.rejects(cerrar(io, P, M, p.id, { por: 'b', reqs, informe: LISTO }), /Esa línea base está cerrada/);
   await assert.rejects(proponer(io, P, M, { nombre: 'X', por: 'b', reqs }), /Esa línea base está cerrada/);
-  await assert.rejects(cerrar(io, P, M, 'no-existe', { por: 'a', reqs }), /No existe esa línea base/);
+  await assert.rejects(cerrar(io, P, M, 'no-existe', { por: 'a', reqs, informe: LISTO }), /No existe esa línea base/);
 });
 
 test('nombre con caracteres raros: id seguro; ficheros ajenos o dañados se ignoran', async () => {
@@ -88,7 +89,7 @@ test('nombre con caracteres raros: id seguro; ficheros ajenos o dañados se igno
 async function cerrada(M = modelo()) {
   const io = new IoSimulado(new KvMemoria());
   const p = await proponer(io, P, M, { nombre: 'H', por: 'a', reqs });
-  return { M, lb: await cerrar(io, P, M, p.id, { por: 'a', reqs }) };
+  return { M, lb: await cerrar(io, P, M, p.id, { por: 'a', reqs, informe: LISTO }) };
 }
 
 test('comparar: sin cambios, y mover cajas no cuenta', async () => {
@@ -155,4 +156,26 @@ test('comparar sin trazas leídas (reqs null): no inventa requisitos quitados', 
   const d = comparar(lb, M, null);
   assert.deepEqual(d.trazas, []); assert.equal(d.trazasComparadas, false); assert.equal(d.iguales, true);
   assert.equal(comparar(lb, M, reqs).trazasComparadas, true);
+});
+
+test('cerrar exige un informe LISTO, y si no lo está no escribe nada', async () => {
+  const io = new IoSimulado(new KvMemoria()), M = modelo(), p = await proponer(io, P, M, { nombre: 'H', por: 'a', reqs });
+  const con = informe => cerrar(io, P, M, p.id, { por: 'a', reqs, informe });
+  await assert.rejects(con(undefined), /comprobar/);
+  await assert.rejects(con({ ...LISTO, estado: 'NO LISTO', bloqueos: [{ texto: 'Uno.' }, { texto: 'Dos.' }] }), /2 bloqueos.*Uno\./);
+  await assert.rejects(con({ ...LISTO, estado: 'SIN COMPROBAR', sinLeer: ['requisitos', 'trazas'] }), /No se han podido leer: requisitos, trazas/);
+  assert.equal((await listar(io, P))[0].estado, 'propuesta');
+});
+
+test('la línea base congela perfil, avisos y excepciones dentro del hash; las anteriores siguen íntegras', async () => {
+  const io = new IoSimulado(new KvMemoria()), M = modelo(), p = await proponer(io, P, M, { nombre: 'H', por: 'a', reqs });
+  const fila = { regla: 'capacidad-sin-requisito', elemento: 'C1', texto: 'Falta', bloque: 'Trazabilidad', vistas: ['VIS-1'], eximible: true };
+  const lb = await cerrar(io, P, M, p.id, { por: 'a', reqs, informe: { ...LISTO, avisos: [{ ...fila, regla: 'sin-capa-c3' }], eximidos: [{ ...fila, excepcion: { motivo: 'm', por: 'eva', fecha: '2027-01-31', textos: ['Falta'], historial: [] } }] } });
+  assert.deepEqual(lb.listo, { perfil: 'Estándar', avisos: [{ regla: 'sin-capa-c3', elemento: 'C1', texto: 'Falta', bloque: 'Trazabilidad' }],
+    eximidos: [{ regla: 'capacidad-sin-requisito', elemento: 'C1', texto: 'Falta', bloque: 'Trazabilidad', motivo: 'm', por: 'eva', fecha: '2027-01-31' }] });
+  assert.ok(await verificar(lb));
+  const mala = structuredClone(lb); mala.listo.eximidos[0].motivo = 'otro'; assert.ok(!await verificar(mala));
+  const { createHash } = await import('node:crypto'), { canon } = await import('../../app/motor/util.js');
+  const { vistas, elementos, relaciones, trazas } = lb, vieja = { ...lb, listo: undefined, hash: createHash('sha256').update(canon({ vistas, elementos, relaciones, trazas })).digest('hex') };
+  assert.ok(await verificar(vieja), 'cerrada antes de los perfiles');
 });

@@ -69,3 +69,9 @@ export function informe(M, { avisos, perfil, reqs, hoy, sinLeer = [] }) {
   return out;
 }
 export const bloqueosDeVista = (inf, vista) => [...inf.bloqueos, ...inf.fuera].filter(f => f.vistas.includes(vista));
+
+/* Por qué no se puede, en una frase, con los primeros motivos. */
+export function porQueNo({ sinLeer = [], bloqueos = [] }, filas = bloqueos) {
+  if (sinLeer.length) return `No se han podido leer: ${sinLeer.join(', ')}. Vuelve a intentarlo`;
+  return `${filas.length} bloqueo${filas.length === 1 ? '' : 's'}. ${filas.slice(0, 3).map(f => f.texto).join(' ')}${filas.length > 3 ? ' (ver «¿Listo?»)' : ''}`;
+}
