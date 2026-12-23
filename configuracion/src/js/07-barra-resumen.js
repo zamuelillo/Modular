@@ -182,7 +182,7 @@ class DashboardArbitro extends Vista {
     const col = { info: 'text-slate-300', ok: 'text-emerald-300', warn: 'text-amber-300', err: 'text-red-300' };
     const tag = { SYS: 'text-slate-500', CAD: 'text-slate-400', TOPO: 'text-sky-400', SWAP: 'text-amber-400', ELEC: 'text-yellow-300', ESC: 'text-red-400', VV: 'text-sky-300' };
     pintar(this, `<div class="space-y-3">
-      ${this.htmlBanner(mo)}
+      ${Topes.htmlAvisos()}${this.htmlBanner(mo)}
       ${Arbol.alcance().parcial ? `<div class="px-3 py-2 rounded border-2 border-amber-600 bg-amber-950/40 text-amber-100 text-[11px]" data-alcance-parcial>⚠ <b>Resultado parcial.</b> Hay ${Arbol.alcance().pendientes.length} elemento(s) físico(s) del producto sin resolver en el alcance SWaP: los valores mostrados no incluyen su contribución y no equivalen a cumplimiento global. <button data-ir="config" class="underline ml-1">Resolver en el Trader SWaP</button></div>` : ''}
       <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-2">
         ${UI.kpi('Masa total', fmt(k.masa, 1) + ' g', `MTOW ${fmt(k.mtow)} g · margen ${fmtS(k.mtow - k.masa, 0)} g`, k.masa > k.mtow, 'config')}

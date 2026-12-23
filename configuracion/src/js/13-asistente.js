@@ -370,7 +370,7 @@ class VistaAsistente extends Vista {
       const d = AERO[key], err = !d.texto && !fin(ac[d.k]);
       return `<label class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 items-center py-1 border-t border-slate-800 first:border-0">
         <span><span class="text-slate-200">${d.et}</span> <span class="text-slate-500">${d.vol ? '(' + UV.et + ')' : d.u ? '(' + esc(d.u) + ')' : ''}</span><span class="block text-[10px] text-slate-500">${AYUDA_AERO[key] ?? ''}</span></span>
-        ${this.fld(`data-a="${key}" data-foco="as-a-${key}"`, d.vol ? UV.ver(ac[d.k]) : ac[d.k], { w: d.texto ? 'w-64' : 'w-28', n: !d.texto, err })}</label>`;
+        ${this.fld(`data-a="${key}" data-foco="as-a-${key}"${Topes.vinculo(d.k) ? ' disabled title="Lo fija un requisito"' : ''}`, d.vol ? UV.ver(ac[d.k]) : ac[d.k], { w: d.texto ? 'w-64' : 'w-28', n: !d.texto, err })}</label>`;
     };
     return `<div class="space-y-3">
       <div class="text-[10px] uppercase tracking-wider text-slate-500">Paso 1 de 5 · nivel más alto</div>
@@ -590,6 +590,7 @@ class VistaAsistente extends Vista {
   }
 
   render() {
+    if (Topes.v) Topes.imponerModelo(Topes.v, this.m);
     const R = this.revisar(), S = this.S, p = S.paso, k = R.k, e = k.elec, hayC = M.componentes(this.m).length > 0;
     const peor = l => l.some(x => x.sev === 'err') ? 'err' : l.some(x => x.sev === 'warn') ? 'warn' : 'ok';
     const dot = { err: 'bg-red-500', warn: 'bg-amber-500', ok: 'bg-emerald-500', todo: 'bg-slate-600' };

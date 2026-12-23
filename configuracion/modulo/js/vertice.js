@@ -9,7 +9,10 @@ import { abrirBuscador } from '../../../motor/interfaz/buscador.js';
 import { crearTutorial } from '../../../motor/interfaz/tutorial.js';
 import { crearBuzon } from '../../../motor/buzon.js';
 import * as MEN from '../../../motor/mensajes.js';
+import { leerEnlaces } from '../../../motor/enlaces.js';
+import { leerLimites } from '../../requisitos/js/publico.js';
 import { dir, escribirResumen, leerResumen } from './publico.js';
+import { candidatos, vigentes } from './limites.js';
 
 const ID = 'configuracion', NOMBRE = 'Configuración', INICIO = '../../inicio.html?elegir';
 const $ = s => document.querySelector(s);
@@ -136,6 +139,25 @@ async function cargarVV() {
     document.querySelectorAll('vista-vv, dashboard-arbitro, barra-estado, vista-arbol').forEach(v => v.programar?.());
   } catch { /* sin V&V en este proyecto */ }
 }
+/* Límites de Requisitos: el Trader los asume (Topes, en el Árbitro). Solo se guarda de qué requisito sale cada uno de los de la
+   aeronave (kv/limites.json). Los enlaces, que pueden ser miles, se leen al entrar y al volver a la ventana. */
+const L = { limites: null, vinculos: {}, enlaces: [], firma: '' };
+const rutaVinculos = () => dir(X.P) + '/kv/limites.json';
+const repintar = () => document.querySelectorAll('dashboard-arbitro, vista-arbol, vista-asistente, panel-simulador').forEach(v => v.programar?.());
+async function cargarLimites(conEnlaces = false) {
+  try {
+    const [limites, v, enlaces] = await Promise.all([leerLimites(X.io, X.P), X.io.leer(rutaVinculos()), conEnlaces ? leerEnlaces(X.io, X.P) : L.enlaces]);
+    Object.assign(L, { limites, vinculos: v ? JSON.parse(v.texto) : {}, enlaces });
+  } catch { L.limites = null; }   // sin poder leerlos no se decide nada
+  const firma = JSON.stringify([L.limites && [...L.limites], L.vinculos, L.enlaces.length]); if (firma === L.firma) return; L.firma = firma;
+  if (typeof Store !== 'undefined' && Store.motor) { const n = Store.asumirLimites(); if (n) toast('Configuración ha asumido los límites nuevos de los requisitos.'); repintar(); }
+}
+const topes = () => vigentes({ ...L, elementos: Object.values((typeof Store !== 'undefined' && Store.arbol?.elementos) || {}) });
+async function vincular(clave, ref) {
+  if (!puedeEditar()) throw new Error('no tienes rol de edición en Configuración');
+  const v = { ...L.vinculos }; if (ref) v[clave] = ref; else delete v[clave];
+  await X.io.escribir(rutaVinculos(), JSON.stringify(v)); await cargarLimites();
+}
 async function iniciar() {
   X.io = await PR.abrirIo(PR.ESCRITORIO ? null : PR.identidadDemo()); X.ident = await PR.identidad(X.io); X.P = await PR.carpetaProyecto(X.io);
   if (!PR.ESCRITORIO) await PR.asegurarDemo(X.io, X.P);
@@ -145,7 +167,8 @@ async function iniciar() {
   const us = Object.values(X.R?.usuarios || {}).filter(u => u.activo && (u.super || PR.rolesEn(X.R, u.cuenta, ID).length || PR.funcionesDe(X.R, u, ID).length));
   const yo = PR.usuarioDe(X.R, X.ident.cuenta);
   window.__VCFG = { equipo: us.map(u => ({ id: u.clave, nombre: u.nombre, rol: [...PR.rolesEn(X.R, u.cuenta, ID).map(r => PR.nombreRol(X.R, ID, r)), ...PR.funcionesDe(X.R, u, ID).map(f => PR.nombreFuncion(X.R, ID, f))].join(', ') })),
-    activa: yo?.clave || null, ccb: esCCB(), editar: puedeEditar() };
+    activa: yo?.clave || null, ccb: esCCB(), editar: puedeEditar(), topes, vinculos: () => L.vinculos, candidatos: c => candidatos(L.limites, c), vincular };
+  await cargarLimites(true);
   window.__resolverAlmacen(new AlmacenVertice(X.io, dir(X.P)));
   const cab = montarCabecera($('#cab'), { modulo: NOMBRE, perfil: INICIO,
     buscar: () => abrirBuscador({ placeholder: 'Buscar elementos del árbol de configuración…', irA: [{ titulo: 'Pantalla inicial', sub: 'Proyecto, usuario y módulos', href: INICIO }],
@@ -160,6 +183,9 @@ async function iniciar() {
   cab.ponerBuzon(buzon.boton); buzon.actualizar();
   if (!puedeEditar()) { const ro = $('#ro'); ro.hidden = false; ro.textContent = 'Solo lectura: puedes consultar y valorar variaciones, pero no se guarda nada. Editan el Técnico, el Responsable y el Administrador de Configuración.'; }
   setTimeout(publicar, 2500); setInterval(publicar, 15000);
+  const asumir = setInterval(() => { if (typeof Store === 'undefined' || !Store.motor || !Store.arbol) return; clearInterval(asumir); L.firma = ''; cargarLimites(); }, 200);   // en cuanto el Árbitro tiene su sesión
+  setInterval(() => { if (!document.hidden) cargarLimites(); }, 30000);
+  addEventListener('focus', () => cargarLimites(true));
   setTimeout(cargarVV, 1500); setInterval(() => { if (!document.hidden) cargarVV(); }, 15000);
 }
 iniciar().catch(e => { console.error(e); window.__resolverAlmacen?.(undefined); toast('No se pudo iniciar Configuración: ' + e.message); });

@@ -21,7 +21,8 @@ const PUENTE = `<script>
 /* Modular: el Árbitro espera el almacén del motor y la identidad del proyecto, que pone js/vertice.js (módulo). */
 window.ARBITRO_ALMACEN = new Promise(r => { window.__resolverAlmacen = r; });
 window.VERTICE_CFG = { equipo: () => (window.__VCFG || {}).equipo || [], activa: () => (window.__VCFG || {}).activa || null,
-  esCCB: () => !!(window.__VCFG || {}).ccb, puedeEditar: () => !!(window.__VCFG || {}).editar };
+  esCCB: () => !!(window.__VCFG || {}).ccb, puedeEditar: () => !!(window.__VCFG || {}).editar,
+  topes: () => window.__VCFG?.topes?.() ?? null, vinculos: () => window.__VCFG?.vinculos?.() || {}, candidatos: c => window.__VCFG?.candidatos?.(c) || [], vincular: (c, r) => window.__VCFG.vincular(c, r) };
 </script>
 `;
 const TEMA = temaModular(css) + `html.vx-modular .btn.peligro{color:var(--fail);border-color:color-mix(in srgb,var(--fail) 45%,var(--line))} html.vx-modular .btn{font-size:12.5px} @media (min-width:1280px){html.vx-modular [data-ebom-grid]{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}

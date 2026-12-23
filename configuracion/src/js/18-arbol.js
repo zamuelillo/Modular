@@ -222,6 +222,7 @@ const Arbol = {
     if (a.revisiones.length > MAX_REVISIONES) a.revisiones = a.revisiones.slice(-MAX_REVISIONES);
   },
   publicar(a = Store.arbol) {
+    if (Topes.v) Topes.imponerArbol(Topes.v, a);
     const p = this.proyectar(a);
     if (p.errores.length) return { errores: p.errores };
     const cambios = this.diff(Store.motor.base, p.mod, p.ren, p.renP);
@@ -391,6 +392,7 @@ class VistaArbol extends Vista {
       if (!t.checked) { this.pend = { accion: 'excluir', uids: [el.uid], rama: false }; return this.render(); }   // excluir siempre se revisa antes
       this.pend = null; el.swap.incluido = true; return this.cambio();
     }
+    if (t.dataset.vinculo) { t.disabled = true; Topes.cfg.vincular(t.dataset.vinculo, t.value || null).catch(x => { this.msg.errores = ['No se pudo guardar: ' + x.message]; }).then(() => this.programar()); return; }
     if (t.dataset.aero) { const def = AERO[t.dataset.aero]; a.aeronave[def.k] = def.texto ? t.value : def.vol ? UV.leer(num(t.value) ?? 0) : (num(t.value) ?? NaN); return this.cambio(); }
     if (t.dataset.p) {
       const id = t.dataset.p, c = t.dataset.c;
@@ -424,7 +426,8 @@ class VistaArbol extends Vista {
       else if (c === 'elec') s.elec = t.value;
       else if (c === 'volumen_m3' || c === 'asignacion_vol_m3') { const v = num(t.value); s[c] = v === null ? null : UV.leer(v); }
       else { const v = num(t.value); s[c] = v === null ? null : v; }
-      return this.cambio();
+      const tope = c.startsWith('asignacion') && Topes.v ? Topes.imponerArbol(Topes.v, a) : [];
+      return this.cambio(tope.join(' · '));
     }
   }
 
@@ -600,7 +603,7 @@ class VistaArbol extends Vista {
         <label class="flex items-center justify-between gap-2"><span class="text-slate-400">Dentro de</span><select ${at('padre')} class="${UI.inp} w-64 !py-0.5"><option value="">(raíz del árbol)</option>${posibles.map(x => `<option value="${esc(x.uid)}" ${x.uid === e.padre ? 'selected' : ''}>${esc(x.codigo)} · ${esc(x.nombre)}</option>`).join('')}</select></label></div>
       ${esFis(e) ? `<div class="border-t border-slate-800 pt-2 space-y-1.5">
         <label class="flex items-center gap-2"><input type="checkbox" ${at('incluido')} ${s.incluido ? 'checked' : ''}> <b class="text-slate-200">Participa en SWaP</b>${nv ? `<span class="text-[10px] text-slate-500">· en el Trader será ${({ SISTEMA: 'sistema (L1)', SUBSISTEMA: 'subsistema (L2)', COMPONENTE: 'componente', AGRUPADOR: 'agrupador (sin nivel propio)' })[nv]}</span>` : ''}</label>
-        ${s.incluido && cont ? `${camp('asignacion_g', 'Asignación de masa', 'g')}${camp('asignacion_vol_m3', 'Asignación de volumen', UV.et)}` : ''}
+        ${s.incluido && cont ? `${camp('asignacion_g', 'Asignación de masa', 'g')}${camp('asignacion_vol_m3', 'Asignación de volumen', UV.et)}${['masa', 'volumen'].map(k => { const q = Topes.deAsignacion({ nodos: {} }, e.codigo, k); return q ? `<p class="text-[10px] text-slate-500">Máximo de ${k}: ${esc(Topes.f(k, q.tope.valor))} (${esc(Topes.cita(q.tope))}).</p>` : ''; }).join('')}` : ''}
         ${s.incluido && hoja ? `${camp('masa_g', 'Masa', 'g')}${camp('volumen_m3', 'Volumen', UV.et)}${camp('x_mm', 'X', 'mm')}${camp('y_mm', 'Y', 'mm')}${camp('z_mm', 'Z', 'mm')}
           <label class="flex items-center justify-between gap-2"><span class="text-slate-400">Rol eléctrico</span><select ${at('elec')} class="${UI.inp} w-40 !py-0.5">${Object.entries(ROLES).map(([r, t]) => `<option value="${r}" ${r === (s.elec || '') ? 'selected' : ''}>${r ? t.split(' ')[0] : '—'}</option>`).join('')}</select></label>
           ${s.elec ? camp('potencia_w', 'Potencia', 'W') : ''}${s.elec === 'BATERIA' ? camp('capacidad_wh', 'Capacidad', 'Wh') : ''}` : ''}
@@ -645,8 +648,8 @@ class VistaArbol extends Vista {
     const ac = this.A.aeronave, b = Store.motor.base.aeronave;
     return `<div class="grid gap-x-6 gap-y-1.5 md:grid-cols-2 max-w-4xl">${Object.entries(AERO).map(([k, def]) => `
       <label class="flex items-center justify-between gap-2"><span class="text-slate-400">${def.et} <span class="text-slate-600">${def.vol ? `(${UV.et} · 0 = sin control)` : def.u ? '(' + esc(def.u) + ')' : ''}</span></span>
-        ${this.inp(`data-aero="${k}" data-foco="A|${k}"`, def.vol ? UV.ver(ac[def.k]) : ac[def.k], { ancho: def.texto ? 'w-64' : 'w-28', num: !def.texto, error: !def.texto && !fin(ac[def.k]) })}</label>`).join('')}</div>
-      <p class="text-[10px] text-slate-500 mt-2">Longitud de referencia y CdG ideal definen la banda tolerada (X). Tolerancia lateral 0 desactiva el control de Y. El margen eléctrico mínimo se aplica a potencia y energía. Se publica al Trader junto con el resto.</p>`;
+        ${this.inp(`data-aero="${k}" data-foco="A|${k}"${Topes.vinculo(def.k) ? ' disabled title="Lo fija un requisito"' : ''}`, def.vol ? UV.ver(ac[def.k]) : ac[def.k], { ancho: def.texto ? 'w-64' : 'w-28', num: !def.texto, error: !def.texto && !fin(ac[def.k]) })}</label>`).join('')}</div>
+      <p class="text-[10px] text-slate-500 mt-2">Longitud de referencia y CdG ideal definen la banda tolerada (X). Tolerancia lateral 0 desactiva el control de Y. El margen eléctrico mínimo se aplica a potencia y energía. Se publica al Trader junto con el resto.</p>${Topes.htmlVinculos()}`;
   }
 
   htmlParametros() {

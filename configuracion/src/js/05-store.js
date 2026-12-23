@@ -23,6 +23,7 @@ const Store = {
   },
   cargarBase(modelo, fuente, extra = {}) {
     if (typeof EN_MODULAR !== 'undefined' && EN_MODULAR) modelo = { ...modelo, pruebas: [] };
+    if (Topes.v) { modelo = clone(modelo); Topes.imponerModelo(Topes.v, modelo); }
     const log = this.motor?.log ?? [];
     this.motor = new MotorCascada(modelo);
     this.motor.log = [...this.motor.log, ...log].slice(0, 150);
@@ -50,6 +51,7 @@ const Store = {
      cola y a los ya aplicados, que se reaplican sobre la nueva base. */
   guardarBase(nueva, ren = {}, renP = {}, desc = '') {
     const viejaBase = this.motor.base;
+    if (Topes.v) Topes.imponerModelo(Topes.v, nueva);
     const remap = d => ({ ...clone(d), cambios: d.cambios.map(c => {
       const o = { ...c };
       o.objetivo = (c.accion === 'MOD' && viejaBase.parametros[c.objetivo]) ? (renP[c.objetivo] ?? c.objetivo) : (ren[c.objetivo] ?? c.objetivo);
@@ -68,6 +70,24 @@ const Store = {
     this.invalidarValoraciones();
     this.emit();
     return aplicados.length;
+  },
+  /* Asume los límites vigentes de los requisitos: nueva línea base que los cita, sin rehacerla (se conservan los ECO aplicados,
+     las cesiones y lo que haya sin publicar en el árbol). Devuelve cuántos cambios; 0 si ya estaban o no se puede guardar. */
+  asumirLimites() {
+    const T = Topes.v, mo = this.motor; if (!T || !mo || !Topes.cfg.puedeEditar()) return 0;
+    const base = clone(mo.base), a = Registro.captura(mo), cs = [...new Set([...Topes.imponerModelo(T, base), ...Topes.pendientes()])];
+    if (!cs.length) return 0;
+    const arbol = this.arbol, alDia = arbol && arbol.publicado?.snap === Arbol.snapDe(mo.base);
+    mo.base = base;
+    for (const m of [mo.state, ...mo.historial.map(h => h.state)]) Topes.imponerModelo(T, m);
+    if (arbol) { Topes.imponerArbol(T, arbol); if (alDia) { arbol.publicado.snap = Arbol.snapDe(base); Arbol._b = base; } Arbol.guardar(); }
+    const desc = `Límites de requisitos: ${cs.join(' · ')}`;
+    mo.registrar('SYS', desc, 'info'); mo.eventoSWaP(); mo.evaluarEscalamiento();
+    const lb = this.versionar(desc);
+    Registro.anotar('LINEA_BASE', `${lb ? lb.codigo + ' · ' : ''}${desc}`, { codigo: lb?.codigo ?? null, huella: lb?.huella ?? null, requisitos: true, ...Registro.resumenBase(base) });
+    Registro.cambios(a, Registro.captura(mo));
+    this.invalidarValoraciones(); this.emit(); this.emit('arbol');
+    return cs.length;
   },
   encolar(delta) { this.cola.push({ uid: ++this.uid, delta, estado: 'PENDIENTE', resultado: null }); this.acumulado = null; this.emit(); },
   valorar(deltas) { return this.motor.valorar(clone(deltas)); },

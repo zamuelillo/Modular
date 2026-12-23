@@ -1,4 +1,4 @@
-// Pruebas de extremo a extremo sobre dist/swap.html con jsdom. Uso: node test/run.mjs
+// Pruebas de extremo a extremo sobre dist/swap.html con jsdom. Uso: node test/run.mjs [parte/de]; p. ej. 0/3, 1/3 y 2/3 a la vez
 // Salida compacta: una línea por prueba y el detalle solo de los fallos.
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -33,8 +33,10 @@ async function abrir(prev = {}) {
   return t;
 }
 
-const res = [];
+const res = [], [PARTE, DE] = (process.argv[2] || '0/1').split('/').map(Number);
+let orden = 0;
 async function prueba(nombre, fn) {
+  if ((nombre.startsWith('Sync:') ? 0 : orden++ % DE) !== PARTE) return;   // las de Sync comparten carpeta: van seguidas
   let t;
   try { t = await fn(); res.push([true, nombre]); }
   catch (e) { res.push([false, nombre, e.message]); }
@@ -171,7 +173,7 @@ await prueba('Manual: glosario con búsqueda, filtro y enlaces', async () => {
 });
 
 /* ---------- 5. Protecciones del modo práctica (fase A) ---------- */
-for (const f of ['practica.mjs', 'volumen.mjs', 'asistente-cde.mjs', 'registro.mjs', 'fichas.mjs', 'informes.mjs', 'motor.mjs', 'almacen.mjs', 'proyectos.mjs', 'arbol.mjs', 'bom.mjs', 'sync.mjs']) {
+for (const f of ['practica.mjs', 'volumen.mjs', 'asistente-cde.mjs', 'registro.mjs', 'fichas.mjs', 'informes.mjs', 'motor.mjs', 'almacen.mjs', 'proyectos.mjs', 'arbol.mjs', 'bom.mjs', 'sync.mjs', 'topes.mjs']) {
   try { const m = await import(new URL('./' + f, import.meta.url)); await m.default({ abrir, prueba, ok, wait }); if (m.diario) await m.diario({ abrir, prueba, ok, wait }); }
   catch (e) { res.push([false, 'Carga de test/' + f, e.message]); }
 }

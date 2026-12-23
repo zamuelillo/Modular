@@ -233,7 +233,8 @@ class MotorCascada {
   ceder(donId, recId, g, mag = 'masa') {
     const V = mag === 'vol', P = this.presupuesto(mag), D = P.find(p => p.id === donId), R = P.find(p => p.id === recId);
     if (!D || !R) return;
-    const x = Math.min(g, D.margen, R.deficit), f = v => V ? UV.f(v) : fmt(v, 1) + ' g';
+    const q = Topes.deAsignacion(this.state, recId, V ? 'volumen' : 'masa'), quiere = Math.min(g, D.margen, R.deficit), x = q ? Math.max(0, Math.min(quiere, q.libre)) : quiere, f = v => V ? UV.f(v) : fmt(v, 1) + ' g';
+    if (q && Topes.pasa(quiere, q.libre)) this.registrar('SWAP', `${R.nombre} llega al tope de ${q.tope.id} (${f(q.tope.valor)}): faltan ${f(R.deficit - x)}. Para pasar de ahí hay que cambiar el requisito.`, 'warn');
     if (!(x > 0)) { this.registrar('SWAP', `Cesión ${D.nombre} → ${R.nombre} sin efecto.`, 'warn'); return; }
     const kA = V ? 'asignacion_vol_m3' : 'asignacion_g';
     this.state.nodos[donId][kA] -= x;
