@@ -16,18 +16,19 @@
 - Unidades base: g, m³, W, Wh y min. Solo convierte `app/motor/unidades.js`.
 - Un módulo solo importa de otro su `publico.js`. Si el otro puede faltar: `MOD.ids().includes(id)` y después `import()`.
 - Nadie escribe en la carpeta de otro módulo.
-- Solo se aplica un límite de un requisito Aprobado o Aceptado.
+- Cuenta el límite del último requisito Aprobado o Aceptado, y solo se cambia en Requisitos.
+- Configuración nunca aplica una ECO que deje un requisito incumplido y peor que antes, tampoco con el CCB.
 - Si algo no se ha podido leer, se dice; nunca se toma por vacío.
 - Rama `claude/trusting-feynman-7n1m3n`; `CAMBIOS.md` en «Sin publicar»; la versión solo sube al fusionar con `main`.
 - Pruebas: `npm run pruebas`, `node configuracion/build.mjs`, `node arquitectura/probar.mjs`.
 
 ## Review Focus
 
-1. Límite con unidad desconocida («lb», «slug») o vacía: no se ofrece ni se toma por gramos → Tareas 1 y 2.
-2. Requisitos ilegible a mitad de sincronizar: «sin leer», nunca «perdido» → Tarea 3.
-3. Aplicar un límite con ECO aplicadas o que ya no cabe: ECO conservadas y escalado normal → Tarea 4.
-4. El código de un sistema cambia, o dos elementos enlazan el mismo sistema: manda la traza; con dos se suman y se dice → Tarea 5.
-5. Dos personas traen el mismo recurso a la vez: dos elementos, ambos visibles y enlazados; nada se pierde → Tarea 7.
+1. Límite con unidad desconocida («lb») o vacía: no se ofrece ni se toma por gramos → Tareas 1 y 2.
+2. Requisitos ilegible a mitad de sincronizar: el límite y las ECO en espera no cambian → Tareas 3 y 5.
+3. El requisito vuelve a revisión después de aprobado: sigue valiendo el último valor aprobado → Tarea 3.
+4. El requisito se aprueba con menos de lo pedido: la ECO sigue en espera → Tarea 5.
+5. Una ECO reduce un exceso ya existente, o varias ECO caben sueltas pero no juntas: la primera pasa; la segunda se detiene al ir a aplicarla → Tarea 5.
 
 ---
 
@@ -58,49 +59,49 @@
 - [ ] `node arquitectura/probar.mjs tests/motor/manifiestos.test.mjs`: la prueba «solo importa de otro su API pública» pasa a verde. Lógica de Arquitectura: 292 sin fallos.
 - [ ] Commit.
 
-### Task 3: Estado de los vínculos
+### Task 3: Límites vigentes
 
-**Files:** Create `configuracion/modulo/js/limites.js` (sin DOM), `arquitectura/tests/arquitectura/limites-configuracion.test.mjs`.
+**Files:** Create `configuracion/modulo/js/limites.js` (sin DOM), `arquitectura/tests/arquitectura/limites-configuracion.test.mjs`. Modify `app/modulos/requisitos/js/limites.js` (el último valor aprobado sale del historial de revisiones del requisito).
 
-**Interfaces — Consumes:** `leerLimites`. **Produces:**
-- `CLAVES = { mtow_g: 'masa', volumenMax_m3: 'volumen', autonomia_min: 'tiempo' }`.
-- `candidatos(limites, clave) → [{ ref, id, titulo, estado, rev, valor }]` (≤ en masa y volumen, ≥ en autonomía).
-- `estadoVinculo(clave, ref, valorActual, limites) → { estado: 'al-dia'|'cambiado'|'sin-aprobar'|'perdido'|'sin-leer', valor, id, rev }`.
+**Interfaces — Consumes:** `leerLimites`, que añade a cada entrada `vigente: { rev, limites } | null`. **Produces:**
+- `CLAVES = { mtow_g: 'masa', volumenMax_m3: 'volumen', potenciaMax_w: 'potencia', autonomia_min: 'tiempo' }`.
+- `candidatos(limites, clave) → [{ ref, id, titulo, estado, valor }]`.
+- `vigentes({ limites, vinculos, enlaces, elementos }) → { aeronave: { [clave]: Tope }, nodos: { [codigo]: { masa_g?: Tope, volumen_m3?: Tope, potencia_w?: Tope } }, avisos }`, con `Tope = { ref, id, rev, valor, origen }`; `null` si no se ha leído Requisitos.
 
-- [ ] Pruebas que fallan, una por estado de la tabla del diseño, más: `limites === null` → `sin-leer`; 12 kg y 12000 g → `al-dia` (tolerancia relativa 1e-9); un requisito con dos límites de la misma magnitud usa el más estricto; un plazo «≤ 3 s» no es candidato a autonomía.
+- [ ] Pruebas que fallan: 12 kg vigente → 12000 g; el requisito pasa a «En revisión» con 11 kg y sigue 12000; sin ninguna revisión aprobada no hay tope y sale en `avisos`; eliminado → aviso; `limites === null` → `null`; la traza `req:sis/EPS` ↔ `cfg:E0021` manda sobre el código; sin traza vale el mismo código; dos requisitos para un sistema, el más estricto; «≤ 3 s» no es candidato a autonomía.
 - [ ] Implementar, comprobar y commit.
 
-### Task 4: Tomar, aplicar y pedir cambio en Configuración
+### Task 4: El Trader asume los topes
 
-**Files:** Modify `configuracion/src/js/{05-store,13-asistente,18-arbol}.js`, `configuracion/modulo/js/vertice.js`, `configuracion/modulo/modulo.json`. Test `configuracion/test/arbol.mjs`, `arquitectura/tests/e2e/consistencia.test.mjs`.
-
-**Interfaces — Produces:**
-- `VERTICE_CFG.limites() → { [clave]: { ref, estado, valor, id, rev } }`, `VERTICE_CFG.candidatos(clave)`, `VERTICE_CFG.vincular(clave, ref|null)`, `VERTICE_CFG.pedirCambio(clave, motivo)`.
-- `Store.aplicarLimites(claves) → n`, por `guardarBase` con la descripción «MTOW 5000 → 12000 g (UAV-L0-001 rev 3)».
-- Mensaje `limite` («Petición de cambio de límite», para requisitos) en el manifiesto.
-- En el resumen: `limites: { [clave]: { ref, valor, estado } }`.
-
-- [ ] Pruebas jsdom que fallan: `aplicarLimites` crea una LB con esa descripción y conserva las ECO aplicadas; bajar el MTOW por debajo de la masa activa T3 y bloquea; un campo vinculado sale de solo lectura en el árbol y en el asistente; un cambio de límite no pisa ediciones del árbol sin publicar.
-- [ ] Implementar. Sin `VERTICE_CFG` el Árbitro independiente no cambia: 58 pruebas anteriores en verde.
-- [ ] e2e: vincular el MTOW a `UAV-L0-001`, ver 5000 → 12000, aplicar y leer `resumen.json`; pedir cambio deja un mensaje `limite` en el buzón de Requisitos; con rol Revisor no hay botones.
-- [ ] Commit.
-
-### Task 5: Publicar el reparto y enseñarlo en Requisitos
-
-**Files:** Modify `configuracion/modulo/js/{vertice,publico}.js`, `app/modulos/requisitos/js/{app,v-requisitos}.js`. Create `app/modulos/requisitos/js/reparto.js`, `tests/requisitos/reparto.test.mjs`.
+**Files:** Modify `configuracion/src/js/{03-motor,05-store,07-barra-resumen,13-asistente,18-arbol}.js`, `configuracion/modulo/js/vertice.js`. Test `configuracion/test/{motor,arbol}.mjs`, `arquitectura/tests/e2e/consistencia.test.mjs`.
 
 **Interfaces — Produces:**
-- Resumen: `reparto: [{ uid, codigo, nombre, masa_g, volumen_m3, decision }]`; `asignaciones` sin las claves L0 vinculadas.
+- `VERTICE_CFG.topes() → vigentes(…) | null`, `VERTICE_CFG.candidatos(clave)`, `VERTICE_CFG.vincular(clave, ref|null)`.
+- `Store.asumirLimites() → n`, por `guardarBase`, con la descripción «MTOW 5000 → 12000 g (UAV-L0-001 rev 3)»; `0` si ya coinciden.
+- `ceder` se detiene en el tope del receptor y registra lo que falta.
+
+- [ ] Pruebas jsdom que fallan: `asumirLimites` crea una sola LB y repetirlo no crea otra; conserva las ECO aplicadas y las ediciones del árbol sin publicar; bajar el MTOW por debajo de la masa activa T3; `ceder` y `autoTrading` no pasan del tope; una asignación escrita por encima se rechaza en árbol, asistente y CSV; el campo con requisito no se edita; sin permiso de edición no guarda y avisa.
+- [ ] Implementar. Sin `VERTICE_CFG` el Árbitro independiente no cambia: sus 58 pruebas en verde.
+- [ ] e2e: vincular la masa a `UAV-L0-001` pasa de 5000 a 12000 g; cambiar y aprobar el requisito cambia el límite al volver a Configuración. Commit.
+
+### Task 5: Solicitar el cambio al requisito
+
+**Files:** Modify `configuracion/src/js/{03-motor,05-store,07-barra-resumen,11-variaciones,15-registro}.js`, `configuracion/modulo/js/{vertice,publico}.js`, `configuracion/modulo/modulo.json`, `app/modulos/requisitos/js/{app,v-requisitos}.js`. Create `app/modulos/requisitos/js/solicitudes.js`, `tests/requisitos/solicitudes.test.mjs`. Test `configuracion/test/motor.mjs`, `consistencia.test.mjs`.
+
+**Interfaces — Produces:**
+- `valorar(deltas)` añade `requisitos: [{ ref, id, codigo, magnitud, limite, antes, necesario, origen }]`, los que quedarían incumplidos y peor que antes.
+- Estados nuevos de la ECO en la cola: `EN_ESPERA` y `RECHAZADA_REQ`, con `item.solicitudes: [uid]`. `Store.aplicar` vuelve a valorar y no aplica si `requisitos` no está vacío.
+- `Store.solicitar(item, motivo)`; mensaje `limite` («Solicitud de cambio de requisito», para requisitos): `{ tipo, eco, ref, magnitud, actual, necesario, unidad, motivo, origen }`.
+- `solicitudes.js`: `solicitudesDe(mensajes, ref) → [...]` sin responder; `valorPedido(solicitud, unidad)`.
+- Resumen: `reparto: [{ uid, codigo, nombre, masa_g, volumen_m3, decision }]`; `asignaciones` sin las que fija un requisito.
 - `configuracion/publico.js`: `repartoDeSistema(resumen, enlaces, codigoSistema) → { masa_g, volumen_m3, elementos, decision } | null`.
-- `reparto.js`: `leerReparto(io, P) → fn(codigoSistema) | null` y `diferencia(asignado, unidad, base) → { texto, valor, difiere }`.
 
-- [ ] Pruebas que fallan: sin Configuración declarada, `leerReparto` da `null` y no importa nada; la traza `req:sis/EPS` ↔ `cfg:E0021` manda sobre el código; sin traza vale el mismo código; dos elementos para un sistema se suman y salen los dos; 860 g frente a «0.86» kg no difiere; frente a «4.2» kg difiere y propone 0.86.
-- [ ] Implementar el aviso bajo `#calc-weight` y `#calc-size`, y «Usar este valor», que escribe en el borrador.
-- [ ] El texto del mensaje `asignacion` pasa a: «Compruébalo en los requisitos de cada sistema». Un cambio que solo aplica límites de requisitos se anota con nivel `REQ`, no `CCB`.
-- [ ] e2e: el requisito de EST enseña el valor del Trader, el botón rellena el borrador y no guarda; `npm run pruebas` en verde con los módulos inactivos.
-- [ ] Commit.
+- [ ] Pruebas que fallan en Configuración: una ECO que pasa de 12 kg da el requisito y el valor necesario y no se aplica, tampoco como CCB; una que baja de 13 a 12,5 kg sí se aplica; dos que caben sueltas y no juntas: la segunda se detiene; con el requisito aprobado por menos de lo pedido sigue en espera, y con lo pedido vuelve a `PENDIENTE`; al rechazar queda `RECHAZADA_REQ` con el motivo; Requisitos ilegible no cambia ningún estado; la sesión guardada conserva los estados.
+- [ ] Pruebas que fallan en Requisitos: `valorPedido` da 4.35 para 4350 g en kg; «Preparar el cambio» solo toca el borrador; sin Configuración declarada no importa nada ni enseña nada.
+- [ ] Implementar. Preparar, el Técnico; rechazar, el Técnico o el Responsable. El texto del mensaje `asignacion` deja de prometer una revisión aprobada.
+- [ ] e2e del recorrido entero: ECO → solicitud → borrador → aprobación → ECO aplicada; y el rechazo. `npm run pruebas` en verde con los módulos inactivos. Commit.
 
-### Task 6: Arquitectura enseña el reparto y respeta la autonomía
+### Task 6: Enseñar el reparto en Requisitos y Arquitectura
 
 **Files:** Modify `arquitectura/modulo/js/{trazas,presupuestos,decisiones-ui,presupuestos-ui,app}.js`, `app/modulos/requisitos/js/v-requisitos.js`. Test `arquitectura/tests/arquitectura/presupuestos.test.mjs`, `consistencia.test.mjs`.
 
@@ -108,7 +109,8 @@
 
 - [ ] Pruebas que fallan: un requisito vinculado como autonomía tiene `limite: null` y sale en `swap`; un presupuesto suyo ya guardado se conserva, avisa «Ahora se reparte en Configuración» y no admite cambios salvo retirarlo; sin Configuración, todo como hoy.
 - [ ] Implementar; el panel de trazas del requisito añade `'arquitectura'` solo si está declarada.
-- [ ] e2e: el ASR de masa enseña límite y asignación; el requisito enseña el recurso que lo cubre. Commit.
+- [ ] La ficha del requisito enseña, bajo masa y volumen, lo asignado por Configuración y su decisión.
+- [ ] e2e: el requisito y el ASR de masa enseñan límite y asignación; el requisito enseña el recurso que lo cubre. Commit.
 
 ### Task 7: Traer equipos de Arquitectura
 
@@ -139,7 +141,7 @@
 
 **Files:** Modify `configuracion/{manual,README}.md`, `arquitectura/README.md`, `CAMBIOS.md`, `CLAUDE.md`, demo de Configuración en Modular.
 
-- [ ] La demo en Modular enlaza `req:sis/EPS` ↔ ENE y propone el vínculo de la masa, sin aplicarlo.
+- [ ] La demo en Modular enlaza `req:sis/EPS` ↔ ENE y trae el MTOW vinculado a `UAV-L0-001` y una ECO que no cabe en `EPS-L1-001`, para ver la solicitud.
 - [ ] Corregir en `manual.md` «Requisitos SWaP gestionados» y la tabla de módulos; en los README, tachar lo resuelto y dejar para la activación que Requisitos atienda los mensajes `limite` y `asignacion` (hoy el manifiesto no puede declarar tipos de un módulo ausente).
 - [ ] Todo en verde, en partes paralelas: `npm run pruebas`, `npm run e2e`, 58 y las nuevas del Árbitro, lógica y e2e de Arquitectura, `consistencia`.
 - [ ] Revisión del cambio completo contra el diseño y el Review Focus; corregir lo importante con prueba primero. Commit y push.

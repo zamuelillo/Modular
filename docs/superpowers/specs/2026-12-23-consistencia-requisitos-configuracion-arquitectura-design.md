@@ -4,10 +4,16 @@
 
 Los tres módulos hablan de lo mismo (límites, equipos y decisiones), pero hoy cada uno guarda su copia. Un límite SWaP puede valer 12 kg en el requisito y 5 kg en Configuración sin que nadie lo avise. La regla nueva: **cada dato tiene un dueño; los demás lo leen y lo enseñan**.
 
+Para los límites, tres reglas del usuario:
+
+1. **El requisito solo lo cambia su dueño**, en Requisitos y con su circuito (el Técnico lo prepara, el Responsable lo aprueba; si es de un proveedor o socio, consta como propietario).
+2. **El Trader asume los límites de los requisitos** y negocia dentro de ellos.
+3. **Una variación que no cabe en un requisito es una solicitud al requisito**, no una decisión de Configuración, porque cambia el contrato con el cliente. Ni el CCB la aplica por su cuenta.
+
 | Dato | Dueño | Los demás |
 | --- | --- | --- |
-| Límite global de masa y volumen, y autonomía | Requisitos | Configuración lo aplica |
-| Reparto de masa y volumen por sistema | Configuración (Trader) | Requisitos y Arquitectura lo enseñan |
+| Límites de masa, volumen, potencia y autonomía, de la aeronave o de un sistema | Requisitos | Configuración los asume |
+| Reparto de masa y volumen por sistema, dentro de esos límites | Configuración (Trader) | Requisitos y Arquitectura lo enseñan |
 | Banda de CdG y margen eléctrico mínimo | Configuración | — |
 | Qué equipos hay | Arquitectura (recursos) | Configuración los trae al árbol y añade masa, posición y consumo |
 | Decisión de arquitectura | Arquitectura (ADR) | El CCB la cita en su disposición |
@@ -21,32 +27,40 @@ Arquitectura y Configuración siguen **sin activar**. Con ellas fuera, Requisito
 - Sus datos de ejemplo no casan con los de Requisitos: 5 kg frente a 12 kg, y `ENE` frente a `EPS`.
 - No tiene límite de potencia: solo margen mínimo y autonomía.
 
-## Parte 1 · El límite global lo fija el requisito
+## Parte 1 · El Trader asume los límites de los requisitos
 
-- En **Árbol de configuración → Aeronave**, los campos MTOW, volumen máximo y autonomía tienen «Tomar de un requisito…». Ofrece los requisitos con un límite de esa magnitud: masa y volumen, del SWaP activado o de un criterio ≤; autonomía, de un criterio ≥ en segundos, minutos u horas.
-- Se guarda solo el vínculo (`configuracion/kv/limites.json`: `{ mtow_g: 'req:UAV-L0-001' }`). El estado se calcula al leer, así que no puede quedarse viejo:
+### De dónde salen
 
-| Estado | Cuándo | Qué se ve |
-| --- | --- | --- |
-| Al día | El valor coincide | «Lo fija UAV-L0-001 · rev 3». El campo no se edita |
-| Cambiado | El requisito está Aprobado o Aceptado y el valor difiere | «5 000 g → 12 000 g» y botón **Aplicar** |
-| Sin aprobar | El requisito está en otro estado y el valor difiere | Se enseña el valor propuesto, sin botón |
-| Perdido | Requisito eliminado, rechazado o sin límite de esa magnitud | Aviso; el valor se conserva hasta soltar o cambiar el vínculo |
-| Sin leer | No se ha podido leer Requisitos | Se dice, y no se decide nada |
+- **Aeronave:** en Árbol de configuración → Aeronave se elige de qué requisito sale la masa máxima (MTOW), el volumen, la potencia y la autonomía. Se ofrecen los que limitan esa magnitud: SWaP activado o un criterio ≤; para la autonomía, un criterio ≥ en segundos, minutos u horas.
+- **Sistemas y subsistemas:** valen los requisitos SWaP de su sistema. Qué sistema es cuál lo dice la traza `req:sis/EPS` ↔ `cfg:<uid>`; sin traza, el mismo código. Si hay varios requisitos para lo mismo, manda el más estricto.
+- Solo se guarda el vínculo de la aeronave (`configuracion/kv/limites.json`). Lo demás se calcula al leer.
 
-- **Aplicar** edita la línea base por el camino de siempre (`guardarBase`): crea su LB, vuelve a aplicar las ECO, recalcula y, si no cabe, escala. No es automático: un cambio de límite puede bloquear la configuración y alguien tiene que verlo. Lo hace quien edita Configuración; el valor ya lo aprobó Requisitos.
-- Si no se puede cumplir, **Pedir cambio** envía al buzón de Requisitos el límite actual, lo previsto y el motivo (mensaje nuevo `limite`).
-- **Potencia:** Configuración enseña el límite del requisito junto a la demanda calculada, sin disparador nuevo.
-- **CSV y asistente:** pueden traer otro valor. El vínculo se conserva y sale como «Cambiado».
+### Cómo se asumen
 
-## Parte 2 · El reparto por sistema lo decide el Trader
+- Vale el último valor **Aprobado o Aceptado**. Un borrador o una revisión en curso se enseña, pero no cuenta.
+- **No hay botón de aplicar ni campo que editar.** Si el requisito cambia, el límite cambia al abrir Configuración alguien con permiso de edición: se crea una línea base que cita el requisito y su revisión, se conservan las ECO y se avisa en pantalla. Quien solo consulta ve el aviso «límite nuevo, pendiente de asumir».
+- Si con el límite nuevo no se cabe, escala como hoy.
+- Si el requisito se elimina, se rechaza o deja de limitar esa magnitud, se conserva el último valor y se avisa. Si no se ha podido leer Requisitos, se dice y no se cambia nada.
+- **Potencia:** el Trader no la reparte. Se compara la demanda con el límite, sin disparador nuevo.
+- Lo que no tiene requisito se sigue escribiendo en Configuración, marcado «sin requisito».
 
-- El resumen publica `reparto`: por sistema, código, masa, volumen y la decisión (D-nnn) que lo fijó. Los límites con vínculo dejan de publicarse como asignación de Configuración.
-- **Qué sistema es cuál:** manda la traza `req:sis/EPS` ↔ `cfg:<uid>`, que se crea en la ficha del elemento. Si no hay traza, vale el mismo código.
-- **En la ficha del requisito**, bajo la masa o el volumen: «Configuración asigna 0,86 kg a este sistema (D-004)». Si difiere del «Asignado», aviso y botón **Usar este valor**, que rellena el campo del borrador. Se guarda y se revisa como cualquier cambio.
-  - Mi decisión: Requisitos no se reescribe solo ni salta su revisión, como dice hoy el manual de Configuración. El manual se corrige.
-- **En el ASR de Arquitectura**, el límite SWaP enseña también esa asignación. Un requisito del que Configuración toma la autonomía deja de poder repartirse en Presupuestos. Los presupuestos que ya tuviera se conservan y avisan de que ahora se reparte en Configuración.
-- El mensaje `asignacion` se sigue enviando, con un texto que dice lo que pasa de verdad.
+### Negociar dentro
+
+- Una cesión entre sistemas no puede subir la asignación de un sistema por encima de su requisito. Se cede hasta el tope y se dice cuánto falta. Lo mismo al escribir asignaciones en el árbol o en el asistente.
+- Mover margen sin pasar ningún tope sigue siendo cosa del Trader (L1).
+
+## Parte 2 · La variación que no cabe es una solicitud al requisito
+
+- **Cuándo:** al valorar una ECO se miran todos los límites que vienen de requisitos: aeronave, sistemas y subsistemas. La afecta a un requisito si lo deja incumplido **y peor que antes**. Una ECO que reduce un exceso ya existente se puede aplicar.
+- **Qué pasa:** no se puede aplicar. En su lugar, **Solicitar cambio al requisito** pide un motivo y envía una solicitud por cada requisito afectado: ECO, límite actual, valor necesario, motivo y origen del requisito («Externo: N-01» si viene del cliente). La ECO queda **En espera del requisito**.
+- **En Requisitos**, la ficha enseña la solicitud, con el aviso de que cambia el contrato si el origen es externo:
+  - **Preparar el cambio** rellena un borrador con el valor necesario. Se guarda, se revisa y se aprueba como cualquier otro cambio.
+  - **Rechazar** pide un motivo, y la solicitud se cierra.
+- **De vuelta en Configuración:** si el requisito aprobado ya admite la ECO, vuelve a **Pendiente** y se puede aplicar. Si se rechaza, queda **Rechazada por Requisitos** con el motivo; se puede cambiar la ECO y volver a pedirlo. Se calcula con el requisito vigente, no con lo que diga el mensaje: una aprobación por menos valor del pedido no la desbloquea.
+- **El CCB** decide lo que es de Configuración (CdG, margen eléctrico, trading sin acuerdo). No puede dar por buena una superación de requisito; hoy ya necesita que no quede ningún disparador activo.
+- **Masas reales:** corregir en el árbol la masa de un equipo que ya pesa eso no se bloquea, porque es un dato. Si pasa un límite, escala, y desde el aviso se puede solicitar el cambio.
+- **Lo que enseñan los demás:** el resumen publica `reparto` (masa, volumen y decisión por sistema). La ficha del requisito y el ASR de Arquitectura enseñan lo asignado frente al límite. El requisito del que sale la autonomía deja de repartirse en Presupuestos; los presupuestos que ya tuviera se conservan y avisan.
+- El mensaje `asignacion` deja de prometer una revisión aprobada: solo informa del reparto.
 
 ## Parte 3 · Los equipos nacen en Arquitectura
 
@@ -72,13 +86,14 @@ Arquitectura y Configuración siguen **sin activar**. Con ellas fuera, Requisito
 
 ## Alternativas descartadas
 
-- **Configuración decide y Requisitos refleja** (lo que dice hoy su manual): un límite de cliente cambiaría sin pasar por revisión.
-- **Sincronizar solo, sin botón:** más cómodo, pero bloquearía la configuración sin que nadie lo hubiera visto.
+- **Configuración decide y Requisitos refleja** (lo que dice hoy su manual): un límite de cliente cambiaría sin su dueño.
+- **Botón «Aplicar» en Configuración** (la primera versión de este diseño): dejaba a Configuración trabajar con un límite distinto del aprobado.
+- **Que el CCB apruebe el exceso y avise después:** se incumpliría el contrato antes de renegociarlo.
 - **Un registro común de equipos:** obligaría a rehacer los dos módulos; la traza ya lo resuelve.
 
 ## Fuera de alcance
 
 - Activar Arquitectura o Configuración, y sus manuales de usuario en la aplicación.
 - Las pruebas propias del Árbitro (requisito en texto libre): en Modular no se usan, las sustituye V&V.
-- Límite de potencia con disparador, y CdG o margen eléctrico tomados de requisitos.
+- CdG o margen eléctrico tomados de requisitos, y un disparador propio de potencia.
 - El presupuesto de energía por equipo en Arquitectura.

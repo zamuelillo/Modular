@@ -14,7 +14,7 @@ Traída de `zamuelillo/archi` (commit ba9d8b8). **No está activa**: Vértice so
 
 | # | Tema | Hoy | Propuesta, por decidir |
 | --- | --- | --- | --- |
-| 1 | Límite SWaP global | Está en el requisito con SWaP activado y, a mano o por CSV, en Configuración (masa máxima, volumen, margen eléctrico) | Lo fija el requisito y Configuración lo lee. Si no puede cumplirlo, pide el cambio |
+| 1 | Límite SWaP global | Está en el requisito con SWaP activado y, a mano o por CSV, en Configuración (masa máxima, volumen, margen eléctrico) | Lo fija el requisito y el Trader lo asume. La variación que no cabe es una solicitud al requisito |
 | 2 | Reparto SWaP por sistema | Está en el «asignado» de los requisitos hijos y, aparte, en el Trader. Configuración publica sus asignaciones y nadie las recoge | Lo decide el Trader; Requisitos y Arquitectura lo enseñan |
 | 3 | Unidades | Por defecto kg, L y W en Requisitos; g, m³ y W/Wh en Configuración | Conversión en un solo sitio |
 | 4 | Equipos | El árbol de Configuración y los recursos de Arquitectura son listas distintas, sin enlace | Decidir quién crea el equipo y enlazar los dos (`cfg:` y `arq:`) |
