@@ -26,6 +26,8 @@ Traída de `zamuelillo/archi` (commit ba9d8b8). **No está activa**: Vértice so
 
 El manual de Configuración describe el camino contrario al del punto 1 (Configuración decide y Requisitos refleja) y habrá que corregirlo.
 
+Diseño y plan: `docs/superpowers/specs/2026-12-23-consistencia-requisitos-configuracion-arquitectura-design.md` y el plan del mismo nombre.
+
 ## Para activarlo
 
 1. Copiar `modulo/` a `app/modulos/arquitectura/` y `tests/` a `tests/`; añadir `tests/arquitectura/*.test.mjs` a `npm run pruebas`.
