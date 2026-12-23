@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+## 2.0.58 · 23 de diciembre de 2026
+
+| Tema | Cambio |
+| --- | --- |
+| Pruebas de Planificación | La batería propia de Planificación entra en el módulo con la **P**, como el resto desde la 2.0.57. La aplicación no cambia. |
+
 ## 2.0.57 · 23 de diciembre de 2026
 
 | Tema | Cambio |
