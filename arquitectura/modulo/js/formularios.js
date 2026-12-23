@@ -6,6 +6,7 @@ import { TIPOS, RELACIONES, VISTAS, CAPAS_C3, ESTADOS, ATRIBUTOS, HORIZONTE_DEFE
 import { relacionPermitida } from './modelo.js';
 import { DRIVERS, codReq } from './decisiones.js';
 import { REGLAS, MADUREZ, textoLimite } from './presupuestos.js';
+import { PERFILES } from './ajustes.js';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const opciones = (pares, actual) => pares.map(([v, t]) => `<option value="${esc(v)}"${v === actual ? ' selected' : ''}>${esc(t)}</option>`).join('');
@@ -370,13 +371,20 @@ export const formularioRiesgo = texto => dialogo({
   leer: f => { const d = { motivo: f.motivo.value.trim(), encargado: f.encargado.value.trim(), fecha: f.fecha.value }; return !d.motivo ? 'Escribe el motivo.' : !d.encargado ? 'Escribe quién se encarga.' : !d.fecha ? 'Pon la fecha de revisión.' : d; },
 });
 
+/* formularioExcepcion(texto) → Promise<{ motivo, fecha }|null>. */
+export const formularioExcepcion = texto => dialogo({
+  titulo: 'Eximir un bloqueo', boton: 'Eximir',
+  cuerpo: `<p>${esc(texto)}</p><p class="muted small">Dejará de bloquear hasta la fecha que pongas, o hasta que el aviso diga otra cosa. Quedan tu nombre y el motivo.</p><label class="f"><span>Motivo</span><textarea class="inp" name="motivo" rows="3"></textarea></label><label class="f"><span>Cuándo se revisa</span><input class="inp" type="date" name="fecha"></label>`,
+  leer: f => { const d = { motivo: f.motivo.value.trim(), fecha: f.fecha.value }; return !d.motivo ? 'Escribe el motivo.' : !d.fecha ? 'Pon la fecha de revisión.' : d; },
+});
+
 /* formularioAjustes(ajustes) → Promise<ajustes|null>. Solo el administrador; valen para todo el equipo. */
 export function formularioAjustes(a) {
   return dialogo({
     titulo: 'Ajustes del módulo', boton: 'Guardar',
     cuerpo: `<p class="muted small">Se guardan en la carpeta del proyecto y valen para todo el equipo.</p>
       ${a.ilegible ? '<p class="small aviso-lb">El fichero de ajustes no se puede leer. Si guardas, se sustituye por lo que elijas aquí.</p>' : ''}
-      <label class="f">Perfil de rigor<select name="perfil">${PERFILES.map(p => `<option${p === a.perfil ? ' selected' : ''}>${p}</option>`).join('')}</select></label>
+      <label class="f"><span>Perfil de rigor</span><select class="inp" name="perfil">${opciones(PERFILES.map(p => [p, p]), a.perfil)}</select></label>
       <p class="muted small"><strong>Exploración</strong>: solo bloquean los errores del modelo. <strong>Estándar</strong>: además, lo que falta de requisitos, recursos, contratos externos o críticos y presupuestos. <strong>Estricto</strong>: además, decisiones, revisiones y acuerdos sin aprobar. Decide qué impide aprobar una vista o cerrar una línea base; no quita aprobaciones ya dadas.</p>
       <label class="f chk"><input type="checkbox" name="exigirRequisitoEnServicios"${a.exigirRequisitoEnServicios ? ' checked' : ''}> <span>Exigir requisito también en servicios</span></label>
       <p class="muted small">Con esta casilla, Avisos muestra los servicios que no están trazados a ningún requisito (las capacidades se avisan siempre).</p>`,

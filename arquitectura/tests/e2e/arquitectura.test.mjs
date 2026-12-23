@@ -1536,8 +1536,8 @@ test('flujos: un bloqueante impide enviar la L3 a revisión y se explica', async
     });
     await page.waitForSelector('#v-revision');
     await page.click('#v-revision');
-    await page.waitForFunction(() => /No se puede enviar a revisión: 1 bloqueante/.test(document.querySelector('#toast').textContent));
-    assert.match(await page.locator('#toast').textContent(), /IE-1 «Órdenes» no tiene nodo destino/);
+    await page.waitForFunction(() => /No se puede enviar a revisión[\s\S]*1 bloqueo/.test(document.querySelector('.modal')?.textContent || ''));
+    assert.match(await page.locator('.modal').textContent(), /IE-1 «Órdenes» no tiene nodo destino/);
     assert.equal(await page.evaluate(id => window.__arq.almacen.modelo().vistas.get(id).estado, v), 'Propuesto');
     assert.match(await page.locator('#avisos').textContent(), /no tiene nodo destino/);
     assert.deepEqual(erroresReales(page), []);
@@ -2427,6 +2427,105 @@ test('Presupuestos: la demo se lee en escritorio y en móvil, exporta la ficha y
     if (process.env.CAPTURAS) (await import('node:fs')).writeFileSync(process.env.CAPTURAS + '/pto.pdf', ficheros.get('documento.pdf'));
     await page.setViewportSize({ width: 390, height: 800 }); await page.click('#tabla-presupuestos [data-presupuesto="PTO-0003"]'); await estadoPto(page, /^Riesgo aceptado$/); await foto('pto-movil'); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'la página no se desborda');
     await page.setViewportSize({ width: 1280, height: 800 }); await como(page, 'eva'); await page.click('#btn-lineas'); await page.click('#btn-nueva-lb'); await page.fill('.modal input', 'Hito'); await page.click('#f-ok'); await page.waitForSelector('#tabla-lb tbody tr[data-lb]'); await page.click('#tabla-lb [data-comparar]'); await esperaTexto(page, '#lb-presupuestos', /PTO-0002.*Excedido/s); await esperaTexto(page, '#lb-cambios', /Sin cambios/); await foto('pto-linea');
+    assert.deepEqual(erroresReales(page), []);
+  } finally { await page.cerrar(); }
+});
+
+/* ---- Perfiles de rigor y «¿Listo?» ---- */
+async function ponerPerfil(page, perfil) {
+  await page.evaluate(() => { document.querySelector('#toast').textContent = ''; });
+  await page.click('#btn-ajustes'); await page.selectOption('.modal select[name="perfil"]', perfil); await page.click('#f-ok');
+  await page.waitForFunction(() => /Ajustes guardados/.test(document.querySelector('#toast').textContent));
+}
+const estadoVista = (page, id, estado) => page.waitForFunction(([id, estado]) => window.__arq.almacen.modelo().vistas.get(id)?.estado === estado, [id, estado], { timeout: 10000 });
+const forzarVista = (page, id, cambios) => page.evaluate(async ([id, cambios]) => { const A = window.__arq.almacen; await A.guardarVista({ ...A.modelo().vistas.get(id), ...cambios }); window.__arq.redibujar(); }, [id, cambios]);
+const abrirListo = async page => { await page.click('#btn-listo'); await page.waitForSelector('#listo-estado'); };
+const estadoListo = (page, re) => page.waitForFunction(re => new RegExp(re).test(document.querySelector('#listo-estado')?.textContent || ''), re.source, { timeout: 10000 });
+
+test('rigor: Estándar impide enviar la vista, el responsable exime con motivo y al retirar vuelve a bloquear', async () => {
+  const page = await abrir();
+  try {
+    const { vista } = await crearC1(page);
+    await ponerPerfil(page, 'Estándar');
+    await como(page, 'luis'); await page.click(`[data-vista="${vista}"]`);
+    await page.click('#v-revision'); await page.waitForSelector('.modal #f-texto');
+    assert.match(await page.locator('.modal').innerText(), /No se puede enviar a revisión[\s\S]*3 bloqueos[\s\S]*no está trazada a ningún requisito/);
+    await page.click('#f-ok'); await page.waitForSelector('#listo-vista');
+    assert.equal(await page.locator('#listo-vista li').count(), 3);
+    assert.match(await page.locator('#listo-perfil').innerText(), /Estándar[\s\S]*Ana Ruiz/);
+    assert.equal(await page.locator('[data-eximir]').count(), 0, 'quien no es responsable no exime');
+    assert.equal((await page.evaluate(id => window.__arq.almacen.modelo().vistas.get(id).estado, vista)), 'Propuesto');
+    await como(page, 'eva'); await abrirListo(page); await estadoListo(page, /NO LISTO/); await page.click('#listo-fuera summary');
+    for (let quedan = 3; quedan; quedan--) {
+      await page.waitForFunction(n => document.querySelectorAll('[data-eximir]').length === n, quedan);
+      if (!await page.locator('#listo-fuera[open]').count()) await page.click('#listo-fuera summary');
+      await page.locator('[data-eximir]').first().click(); await page.click('#f-ok'); assert.match(await page.locator('#f-err').innerText(), /motivo/);
+      await page.fill('.modal [name="motivo"]', '<img src=x onerror="window.__malo=1">Maqueta'); await page.fill('.modal [name="fecha"]', '2099-01-01'); await page.click('#f-ok');
+    }
+    await page.waitForFunction(() => document.querySelectorAll('[data-retirar]').length === 3);
+    assert.match(await page.locator('#listo-eximidos').innerText(), /<img src=x onerror[\s\S]*2099-01-01/); assert.equal(await page.evaluate(() => window.__malo), undefined);
+    await como(page, 'ana'); await page.click(`[data-vista="${vista}"]`); await page.click('#v-revision'); await estadoVista(page, vista, 'En revisión');
+    await como(page, 'eva'); await page.click(`[data-vista="${vista}"]`); await page.click('#v-aprobar'); await estadoVista(page, vista, 'Aprobado');
+    await abrirListo(page); await estadoListo(page, /^LISTO/);
+    await page.locator('[data-retirar]').first().click(); await page.click('#f-ok'); await estadoListo(page, /NO LISTO/);
+    assert.match(await page.locator('#listo-nopasarian').innerText(), /Vista C1/); await estadoVista(page, vista, 'Aprobado');
+    assert.deepEqual(erroresReales(page), []);
+  } finally { await page.cerrar(); }
+});
+
+test('rigor: si otro sube el perfil, la pestaña ya abierta no aprueba; con los ajustes ilegibles, tampoco', async () => {
+  const page = await abrir(); let otra;
+  try {
+    const { vista } = await crearC1(page); await page.click('#v-revision'); await estadoVista(page, vista, 'En revisión');
+    otra = await page.context().newPage(); await otra.goto(page.url().split('?')[0] + '?presenciaMs=600000&usuario=' + encodeURIComponent('DEMO\\eva')); await otra.waitForSelector('#v-aprobar:not([disabled])');
+    await ponerPerfil(page, 'Estándar');
+    await otra.click('#v-aprobar'); await otra.waitForSelector('.modal #f-texto'); assert.match(await otra.locator('.modal').innerText(), /No se puede aprobar[\s\S]*3 bloqueos/); await otra.click('#f-cancelar');
+    await ponerPerfil(page, 'Exploración');
+    const ajustes = t => page.evaluate(async t => { const { rutaAjustes } = await import('./js/ajustes.js'), PR = await import('../../motor/proyecto.js'); await window.__arq.io.escribir(rutaAjustes(await PR.carpetaProyecto(window.__arq.io)), t); }, t);
+    await ajustes('{ roto');
+    await otra.click('#v-aprobar'); await otra.waitForSelector('.modal #f-texto'); assert.match(await otra.locator('.modal').innerText(), /No se han podido leer: ajustes/); await otra.click('#f-ok');
+    await estadoListo(otra, /SIN COMPROBAR/); await estadoVista(otra, vista, 'En revisión');
+    await ajustes('{}'); await otra.click(`[data-vista="${vista}"]`); await otra.click('#v-aprobar'); await estadoVista(otra, vista, 'Aprobado');
+  } finally { await otra?.close(); await page.cerrar(); }
+});
+
+test('rigor: si otro cambia la vista mientras se comprueba, no se aprueba lo que no se ha visto', async () => {
+  const page = await abrir(); let otra;
+  try {
+    const { vista, ids } = await crearC1(page); await page.click('#v-revision'); await estadoVista(page, vista, 'En revisión');
+    otra = await page.context().newPage(); await otra.goto(page.url().split('?')[0] + '?usuario=' + encodeURIComponent('DEMO\\eva')); await otra.waitForSelector('#v-aprobar:not([disabled])');
+    await otra.evaluate(() => { const A = window.__arq.almacen, p = A.pollNow; A.pollNow = async () => { await window.__cambio?.(); return p.call(A); }; });
+    await otra.exposeFunction('__cambio', () => forzarVista(page, vista, { elementos: ids.slice(0, 2), porUltimo: 'DEMO\\ana' }));
+    await otra.click('#v-aprobar'); await otra.waitForFunction(() => /ha cambiado/.test(document.querySelector('#toast').textContent), null, { timeout: 10000 });
+    assert.notEqual(await page.evaluate(id => window.__arq.almacen.modelo().vistas.get(id).estado, vista), 'Aprobado');
+  } finally { await otra?.close(); await page.cerrar(); }
+});
+
+test('rigor: la línea base no se cierra con bloqueos, y al cerrarse guarda el perfil', async () => {
+  const page = await abrir();
+  try {
+    const { vista } = await crearC1(page); await forzarVista(page, vista, { estado: 'Aprobado' }); await ponerPerfil(page, 'Estándar');
+    await como(page, 'eva'); await page.click('#btn-lineas'); await page.click('#btn-nueva-lb'); await page.fill('.modal [name="nombre"]', 'Hito R'); await page.click('#f-ok');
+    await page.click('[data-cerrar]'); await page.waitForSelector('.modal #f-texto'); assert.match(await page.locator('.modal').innerText(), /No se puede cerrar la línea base[\s\S]*3 bloqueos/); await page.click('#f-ok');
+    await estadoListo(page, /NO LISTO/); assert.ok(await page.locator('#listo-Trazabilidad [data-ir]').count() === 3);
+    await page.locator('#listo-Trazabilidad [data-ir]').nth(1).click(); await page.waitForSelector('svg g[data-id]'); assert.match(await page.locator('#panel').innerText(), /Capacidad dos/);
+    await como(page, 'ana'); await ponerPerfil(page, 'Exploración');
+    await como(page, 'eva'); await page.click('#btn-lineas'); await page.click('[data-cerrar]'); await page.click('#f-ok');
+    await page.waitForSelector('#lb-listo'); assert.match(await page.locator('#lb-listo').innerText(), /Exploración · \d+ avisos · 0 excepciones/); assert.match(await page.locator('#tabla-lb').innerText(), /Íntegra/);
+    assert.deepEqual(erroresReales(page), []);
+  } finally { await page.cerrar(); }
+});
+
+test('rigor: la demo en Estricto lista sus bloqueos por bloques, «Ir» lleva a cada pantalla y Avisos los marca', async () => {
+  const page = await abrir(undefined, { demo: true });
+  try {
+    assert.equal(await page.locator('#lista-avisos .bloquea').count(), 0);
+    await ponerPerfil(page, 'Estricto'); await page.waitForFunction(() => document.querySelectorAll('#lista-avisos .bloquea').length > 0);
+    for (const [ref, destino] of [['ASR.', '#btn-decisiones.on'], ['PTO-', '#btn-presupuestos.on']]) {
+      await abrirListo(page); await page.evaluate(() => document.querySelectorAll('.listo details').forEach(d => d.open = true));
+      const b = page.locator(`[data-ir^="${ref}"]`); if (!await b.count()) continue;
+      await b.first().click(); await page.waitForSelector(destino);
+    }
     assert.deepEqual(erroresReales(page), []);
   } finally { await page.cerrar(); }
 });

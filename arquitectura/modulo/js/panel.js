@@ -82,7 +82,7 @@ const seccionPresupuestos = (M, e, requisitos) => { const l = listaPartidas(M, [
 
 /* pintarAvisos(cont, { avisos, conflictos, copias, puede, acciones }) — rellena el interior de <details>.
    puede(conflicto) → ¿se muestran sus botones? acciones: { seleccionar(id), aplicar(idConflicto), descartar(idConflicto) }. */
-export function pintarAvisos(cont, { M, avisos, conflictos, copias, puede = () => false, acciones }) {
+export function pintarAvisos(cont, { M, avisos, conflictos, copias, bloquea = () => false, puede = () => false, acciones }) {
   const total = avisos.length + conflictos.length + copias.length;
   const resumen = cont.querySelector('summary'); resumen.textContent = `Avisos (${total})`;
   const cuerpo = cont.querySelector('.cuerpo-avisos');
@@ -90,7 +90,7 @@ export function pintarAvisos(cont, { M, avisos, conflictos, copias, puede = () =
   cuerpo.innerHTML = `<h4>Conflictos (${conflictos.length})</h4>${conflictos.length ? `<ul id="lista-conflictos">${conflictos.map(c => `<li>${esc(c.k)} · ${esc(c.por || c.suyaPor || 'otro usuario')} ${esc(c.suyaTs || c.ts || '')}
       ${puede(c) ? `<button type="button" class="btn sm" data-aplicar="${esc(c.id)}">Aplicar mi versión</button> <button type="button" class="btn sm" data-descartar="${esc(c.id)}">Descartar</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted small">Sin conflictos.</p>'}
     ${copias.length ? `<ul id="lista-copias">${copias.map(c => `<li>Copia en conflicto de OneDrive: ${esc(c.k)} <span class="muted">${esc(c.file)}</span></li>`).join('')}</ul>` : ''}
-    <h4>Validación (${avisos.length})</h4>${avisos.length ? `<ul id="lista-avisos">${avisos.map((a, i) => `<li><span class="nivel ${esc(a.nivel)}">${nivel(a)}</span> ${esc(a.texto)}${M.elementos.has(a.elemento) || M.decisiones?.has(a.elemento) || M.presupuestos?.has(a.elemento) ? ` <button type="button" class="enlace" data-ir="${esc(a.elemento)}">Ver</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted small">Sin avisos.</p>'}`;
+    <h4>Validación (${avisos.length})</h4>${avisos.length ? `<ul id="lista-avisos">${avisos.map((a, i) => `<li><span class="nivel ${esc(a.nivel)}">${nivel(a)}</span>${bloquea(a) ? ' <strong class="bloquea small">bloquea</strong>' : ''} ${esc(a.texto)}${M.elementos.has(a.elemento) || M.decisiones?.has(a.elemento) || M.presupuestos?.has(a.elemento) ? ` <button type="button" class="enlace" data-ir="${esc(a.elemento)}">Ver</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted small">Sin avisos.</p>'}`;
   cuerpo.querySelectorAll('[data-ir]').forEach(b => b.onclick = () => acciones.seleccionar(b.dataset.ir));
   cuerpo.querySelectorAll('[data-aplicar]').forEach(b => b.onclick = () => acciones.aplicar(b.dataset.aplicar));
   cuerpo.querySelectorAll('[data-descartar]').forEach(b => b.onclick = () => acciones.descartar(b.dataset.descartar));
