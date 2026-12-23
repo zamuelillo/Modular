@@ -2,8 +2,11 @@
    relaciones, derivación e historial. */
 import * as M from './modelo.js';
 import * as E from './ears.js';
-import { tarjetaVerificacion, enlazarVerificacion, puntoVV, confirmarImpacto, responderAceptadas } from './v-verificacion.js';
+import { VV, cargarVV, tarjetaVerificacion, enlazarVerificacion, puntoVV, confirmarImpacto, responderAceptadas } from './v-verificacion.js';
 import { esc, toast, modal, confirmar, chipEstado, chipVV, fecha, opciones, COLOR_ESTADO } from './ui.js';
+import * as MEN from '../../../motor/mensajes.js';
+import { ids } from '../../../motor/modulos.js';
+import { aplicarPedido, solicitudesDe } from './solicitudes.js';
 import { montarTrazas } from '../../../motor/interfaz/trazas.js';
 
 const borradores = new Map();       // uid → datos editados sin guardar (se conservan al cambiar de requisito)
@@ -24,6 +27,15 @@ function aGuardar(d, r, b) {
   x.fuenteExterna = String(x.fuenteExterna || '').trim();
   if (x.propietario && !x.propietario.id) x.propietario = null;
   return x;
+}
+
+/* Configuración pide cambiar un límite de este requisito. La respuesta es de quien lleva el requisito. */
+const pedidas = r => ids().includes('configuracion') ? solicitudesDe(VV.mensajes, 'req:' + r.id) : [];
+function bloqueSolicitudes(C, r) {
+  return pedidas(r).map(s => `<div class="note" style="--c:var(--pend)" data-solicitud="${esc(s.uid)}"><b>Solicitud de cambio de Configuración</b>${s.eco ? ` · ${esc(s.eco)}` : ''}<br>${esc(s.texto)} <span class="muted small">· ${esc(s.por)} · ${fecha(s.ts)}</span>
+    ${r.fuenteExterna ? `<br><b>Viene de ${esc(r.fuenteExterna)}: cambiarlo cambia el contrato con el cliente.</b>` : ''}
+    <div class="row" style="margin-top:6px"><button class="btn sm primary" data-preparar="${esc(s.uid)}" ${C.puede('autor') && !r.doors ? '' : `disabled title="${r.doors ? 'Se cambia en DOORS' : 'Lo prepara un Técnico'}"`}>Preparar el cambio</button>
+      <button class="btn sm danger" data-rechazar="${esc(s.uid)}" ${C.puede('autor') || C.puede('autoridad') ? '' : 'disabled title="Responde el Técnico o el Responsable"'}>Rechazar…</button></div></div>`).join('');
 }
 
 export function vistaRequisitos(main, C) {
@@ -115,6 +127,7 @@ function ficha(C, r) {
     ${r.doors ? `<div class="note" id="doors-aviso" style="--c:var(--accent)">Gestionado por DOORS · módulo ${esc(r.doors.modulo)} · ID ${esc(r.doors.id)} · importado el ${fecha(r.doors.importado)} por <span class="mono">${esc(r.doors.por)}</span>${r.doors.fichero ? ` (${esc(r.doors.fichero)})` : ''}. Para cambiarlo, cámbialo en DOORS y vuelve a importar.</div>` : ''}
     ${r.pendienteRevision ? `<div class="note" style="--c:var(--vio)">Copia derivada de <a href="#" data-sel="${esc(r.origen?.uid)}" class="mono">${esc(r.origen?.id)}</a> (rev ${r.origen?.rev}), pendiente de revisión: un revisor debe validarla antes de trabajar sobre ella.</div>` : ''}
     ${conflicto ? `<div class="note err">Hay un cambio tuyo sobre este requisito en conflicto: ${esc(conflicto.motivo)}. <a href="#" data-tab="conflictos">Resolver</a></div>` : ''}
+    ${bloqueSolicitudes(C, r)}
     <div class="card"><h3>Datos<span class="sp"></span>${editable ? `<button class="btn sm" id="descartar" ${sucio ? '' : 'disabled'}>Descartar</button><button class="btn sm primary" id="guardar" ${sucio ? '' : 'disabled'}>Guardar cambios</button>` : '<span class="muted small">Solo lectura</span>'}</h3>
       <label class="f"><span>Título (summary)</span><input class="inp" data-c="titulo" value="${esc(x.titulo)}" placeholder="Se propone a partir de la acción si lo dejas vacío" ${ro}></label>
       <div class="grid3" style="margin-top:8px">
@@ -320,6 +333,17 @@ function enlazar(main, C) {
   });
   const ae = main.querySelector('#aEars'); if (ae) ae.onclick = () => main.querySelector('[data-modo=ears]').click();
   main.querySelectorAll('[data-src]').forEach(bt => bt.onclick = () => { const b = borr(); if (b._src === bt.dataset.src) return; b._src = bt.dataset.src; C.render(); });
+  const sol = u => VV.mensajes.find(m => m.uid === u);
+  main.querySelectorAll('[data-preparar]').forEach(bt => bt.onclick = () => {
+    const habia = borradores.has(r.uid), ok = aplicarPedido(borr(), sol(bt.dataset.preparar), M.redaccionDe(d)); if (!ok && !habia) borradores.delete(r.uid);
+    C.render(); toast(ok ? 'Valor necesario puesto en el borrador: revísalo, guárdalo y sigue su aprobación' : 'El borrador ya admite ese valor, o no tiene un límite de esa magnitud', ok ? undefined : 'err');
+  });
+  main.querySelectorAll('[data-rechazar]').forEach(bt => bt.onclick = async () => {
+    const res = await confirmar('Rechazar la solicitud', `${esc(r.id)} no cambia. Configuración verá el motivo.`, { boton: 'Rechazar', peligro: true, comentario: 'obligatorio' }); if (!res) return;
+    try { await MEN.responder(C.io, C.proyecto, bt.dataset.rechazar, { perfil: 'requisitos', rol: true, estado: 'rechazada', texto: res.comentario, por: C.nombre(), cuenta: C.ident.cuenta, rev: r.rev }); }
+    catch (x) { return toast('No se pudo responder: ' + x.message, 'err'); }
+    await cargarVV(C); C.buzon?.actualizar(); C.render(); toast('Respuesta enviada a Configuración');
+  });
   const guardar = async () => {
     const b = borradores.get(r.uid); if (!b) return;
     const x = aGuardar(d, r, b);

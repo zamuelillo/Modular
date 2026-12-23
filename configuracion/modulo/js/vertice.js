@@ -10,7 +10,7 @@ import { crearTutorial } from '../../../motor/interfaz/tutorial.js';
 import { crearBuzon } from '../../../motor/buzon.js';
 import * as MEN from '../../../motor/mensajes.js';
 import { leerEnlaces } from '../../../motor/enlaces.js';
-import { leerLimites } from '../../requisitos/js/publico.js';
+import { leerLimites, leerOficial } from '../../requisitos/js/publico.js';
 import { dir, escribirResumen, leerResumen } from './publico.js';
 import { candidatos, vigentes } from './limites.js';
 
@@ -68,7 +68,7 @@ function resumen() {
     elementos: els.map(x => ({ uid: x.uid, codigo: x.codigo, nombre: x.nombre, tipo: x.tipo, ruta: ruta(x), ...(x.bom?.pn ? { pn: x.bom.pn, rev: x.bom.rev || 'A', mb: Bom.de(x).mb } : {}) })),
     bom: (() => { try { const b = Bom.plana(a); return { pn: b.filas.filter(f => !f.sinPN).length, comprados: b.filas.filter(f => f.mb !== 'MAKE').length, sinPN: b.sinPN.length }; } catch { return null; } })() };
 }
-/* Asignaciones que el Árbitro decide y Requisitos refleja como requisitos SWaP gestionados (L0: aeronave; L1: por sistema). */
+/* Asignaciones que decide el Árbitro (L0: aeronave, si no la fija un requisito; L1: por sistema). */
 const num = (v, d = 4) => Math.round(v * 10 ** d) / 10 ** d;
 function asignaciones() {
   const S = window.Store || (typeof Store !== 'undefined' ? Store : null), mo = S?.motor; if (!mo) return {};
@@ -83,6 +83,7 @@ function asignaciones() {
     if (s.asig != null) pon('L1.masa.' + s.id, { nivel: 'L1', padreClave: 'L0.mtow', titulo: `Asignación de masa · ${s.nombre}`, texto: `La masa del sistema ${s.nombre} no superará ${num(s.asig, 1)} g.`, valor: num(s.asig, 1), unidad: 'g', dir: '<=' });
     if (s.asigVol != null) pon('L1.volumen.' + s.id, { nivel: 'L1', padreClave: 'L0.volumen', titulo: `Asignación de volumen · ${s.nombre}`, texto: `El volumen del sistema ${s.nombre} no superará ${num(s.asigVol, 5)} m³.`, valor: num(s.asigVol, 5), unidad: 'm³', dir: '<=' });
   }
+  const T = topes()?.aeronave || {}; for (const [k, c] of [['mtow_g', 'L0.mtow'], ['volumenMax_m3', 'L0.volumen'], ['autonomia_min', 'L0.autonomia']]) if (T[k]) delete out[c];   // las fija un requisito
   return out;
 }
 /* Una decisión por cada cambio de asignaciones: autoridad CCB si cambia algo de nivel L0, foro L1 si solo cambian sistemas. */
@@ -116,9 +117,11 @@ async function publicar() {
     const dec = ant?.asignaciones ? decisionNueva(ant.asignaciones, asig, decisiones) : (Object.keys(asig).length ? { id: 'D-001', fecha: new Date().toISOString(), por: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), cuenta: X.ident.cuenta, nivel: 'CCB', eco: null, claves: Object.keys(asig), texto: 'Línea base inicial de Configuración' } : null);
     if (dec) decisiones.push(dec);
     Object.assign(r, { asignaciones: asig, decisiones: decisiones.slice(-200), revision: (ant?.revision || 0) + (dec ? 1 : 0) });
+    r.reparto = Object.values(Store.arbol?.elementos || {}).flatMap(x => { const s = r.sistemas.find(y => y.id === x.codigo); return s ? [{ uid: x.uid, codigo: x.codigo, nombre: s.nombre, masa_g: s.asignacion_g, volumen_m3: s.asignacion_vol_m3,
+      decision: decisiones.findLast(d => d.claves.some(c => c === 'L1.masa.' + s.id || c === 'L1.volumen.' + s.id))?.id || null }] : []; });
     const j = JSON.stringify({ ...r, generado: 0 }); if (j === ultimo) return; ultimo = j;
     await escribirResumen(X.io, X.P, r);
-    if (dec) await MEN.enviarMensaje(X.io, X.P, { tipo: 'asignacion', de: 'configuracion', texto: `${dec.id} (${dec.nivel === 'CCB' ? 'CCB' : 'foro L1'}${dec.eco ? ' · ' + dec.eco : ''}): ${dec.texto}. Requisitos lo refleja como nueva revisión aprobada de los requisitos SWaP gestionados.`, por: dec.por, cuenta: X.ident.cuenta, rol: true }).catch(() => { });
+    if (dec) await MEN.enviarMensaje(X.io, X.P, { tipo: 'asignacion', de: 'configuracion', texto: `${dec.id} (${dec.nivel === 'CCB' ? 'CCB' : 'foro L1'}${dec.eco ? ' · ' + dec.eco : ''}): ${dec.texto}.`, por: dec.por, cuenta: X.ident.cuenta, rol: true }).catch(() => { });
   }
   catch (e) { console.warn('resumen de Configuración:', e); }
 }
@@ -146,11 +149,12 @@ const rutaVinculos = () => dir(X.P) + '/kv/limites.json';
 const repintar = () => document.querySelectorAll('dashboard-arbitro, vista-arbol, vista-asistente, panel-simulador').forEach(v => v.programar?.());
 async function cargarLimites(conEnlaces = false) {
   try {
-    const [limites, v, enlaces] = await Promise.all([leerLimites(X.io, X.P), X.io.leer(rutaVinculos()), conEnlaces ? leerEnlaces(X.io, X.P) : L.enlaces]);
-    Object.assign(L, { limites, vinculos: v ? JSON.parse(v.texto) : {}, enlaces });
+    const [limites, v, enlaces, mensajes] = await Promise.all([leerLimites(X.io, X.P), X.io.leer(rutaVinculos()), conEnlaces ? leerEnlaces(X.io, X.P) : L.enlaces, MEN.leerMensajes(X.io, X.P)]);
+    const vinculos = v ? JSON.parse(v.texto) : {}, sinRequisitos = !limites && !Object.keys(vinculos).length && !await leerOficial(X.io, X.P);   // el proyecto no usa Requisitos: no hay topes
+    X.mensajes = mensajes; Object.assign(L, { limites: sinRequisitos ? new Map() : limites, vinculos, enlaces });
   } catch { L.limites = null; }   // sin poder leerlos no se decide nada
-  const firma = JSON.stringify([L.limites && [...L.limites], L.vinculos, L.enlaces.length]); if (firma === L.firma) return; L.firma = firma;
-  if (typeof Store !== 'undefined' && Store.motor) { const n = Store.asumirLimites(); if (n) toast('Configuración ha asumido los límites nuevos de los requisitos.'); repintar(); }
+  const firma = JSON.stringify([L.limites && [...L.limites], L.vinculos, L.enlaces.length, X.mensajes.filter(m => m.tipo === 'limite').map(m => [m.uid, m.respuesta?.estado])]); if (firma === L.firma) return; L.firma = firma;
+  if (typeof Store !== 'undefined' && Store.motor) { const n = Store.asumirLimites(); if (n) toast('Configuración ha asumido los límites nuevos de los requisitos.'); Store.revisarEsperas(); repintar(); }
 }
 const topes = () => vigentes({ ...L, elementos: Object.values((typeof Store !== 'undefined' && Store.arbol?.elementos) || {}) });
 async function vincular(clave, ref) {
@@ -158,6 +162,28 @@ async function vincular(clave, ref) {
   const v = { ...L.vinculos }; if (ref) v[clave] = ref; else delete v[clave];
   await X.io.escribir(rutaVinculos(), JSON.stringify(v)); await cargarLimites();
 }
+/* Solicitudes de cambio a un requisito. Las decide Requisitos; aquí se mandan, se leen sus respuestas y se cierran las que sobran. */
+const TX = { masa: ['masa', 'g'], volumen: ['volumen', 'm³'], potencia: ['potencia', 'W'], tiempo: ['autonomía', 'min'] };
+const firmaDe = () => ({ por: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), cuenta: X.ident.cuenta, rol: true });
+async function solicitar(lista) {
+  if (!puedeEditar()) throw new Error('no tienes rol de edición en Configuración');
+  const uids = [];
+  try {
+    for (const s of lista) {
+      const [nombre, unidad] = TX[s.magnitud], quien = s.eco ? `La variación ${s.eco} «${s.titulo}»` : 'La configuración actual';
+      const m = await MEN.enviarMensaje(X.io, X.P, { tipo: 'limite', de: ID, requisitoId: s.id, ref: s.ref, eco: s.eco || '', codigo: s.codigo, magnitud: s.magnitud, actual: s.actual, necesario: s.necesario, unidad, motivo: s.motivo, origen: s.origen || '',
+        asunto: `Cambiar el límite de ${nombre} de ${s.id}`, texto: `${quien} necesita ${num(s.necesario, 6)} ${unidad} de ${nombre} en ${s.codigo}; ${s.id} admite ${num(s.actual, 6)} ${unidad}. Motivo: ${s.motivo}${s.origen ? ` Origen externo: ${s.origen}.` : ''}`, ...firmaDe() });
+      uids.push(m.uid); X.mensajes.unshift({ ...m, respuesta: null, comentarios: [], leidos: [] });
+    }
+  } catch (e) { await cerrar(uids, { estado: 'no procede', texto: 'No se pudo enviar completa.' }).catch(() => { }); throw e; }
+  return uids;
+}
+const respuesta = uid => X.mensajes.find(m => m.uid === uid)?.respuesta || null;
+async function cerrar(uids, r) {
+  for (const uid of uids) { const x = await MEN.responder(X.io, X.P, uid, { perfil: ID, ...r, ...firmaDe() }), m = X.mensajes.find(y => y.uid === uid); if (m) m.respuesta = x; }
+}
+/* Si el exceso actual ya se ha pedido y espera respuesta. */
+const pedido = e => X.mensajes.some(m => m.tipo === 'limite' && !m.eco && !m.respuesta && m.ref === e.ref && m.magnitud === e.magnitud && (e.min ? m.necesario <= e.necesario : m.necesario >= e.necesario));
 async function iniciar() {
   X.io = await PR.abrirIo(PR.ESCRITORIO ? null : PR.identidadDemo()); X.ident = await PR.identidad(X.io); X.P = await PR.carpetaProyecto(X.io);
   if (!PR.ESCRITORIO) await PR.asegurarDemo(X.io, X.P);
@@ -167,7 +193,7 @@ async function iniciar() {
   const us = Object.values(X.R?.usuarios || {}).filter(u => u.activo && (u.super || PR.rolesEn(X.R, u.cuenta, ID).length || PR.funcionesDe(X.R, u, ID).length));
   const yo = PR.usuarioDe(X.R, X.ident.cuenta);
   window.__VCFG = { equipo: us.map(u => ({ id: u.clave, nombre: u.nombre, rol: [...PR.rolesEn(X.R, u.cuenta, ID).map(r => PR.nombreRol(X.R, ID, r)), ...PR.funcionesDe(X.R, u, ID).map(f => PR.nombreFuncion(X.R, ID, f))].join(', ') })),
-    activa: yo?.clave || null, ccb: esCCB(), editar: puedeEditar(), topes, vinculos: () => L.vinculos, candidatos: c => candidatos(L.limites, c), vincular };
+    activa: yo?.clave || null, ccb: esCCB(), editar: puedeEditar(), topes, vinculos: () => L.vinculos, candidatos: c => candidatos(L.limites, c), vincular, solicitar, respuesta, cerrar, pedido };
   await cargarLimites(true);
   window.__resolverAlmacen(new AlmacenVertice(X.io, dir(X.P)));
   const cab = montarCabecera($('#cab'), { modulo: NOMBRE, perfil: INICIO,

@@ -129,7 +129,7 @@ export async function cargarRegistro() {
   return cambio || fichaCambia;
 }
 function accionesBuzon(m) {
-  const r = m.requisito && C.d?.requisitos[m.requisito], out = [];
+  const r = C.d && (C.d.requisitos[m.requisito] || (m.tipo === 'limite' && Object.values(C.d.requisitos).find(x => 'req:' + x.id === m.ref))), out = [];
   if (m.tipo === 'cambio' && !m.respuesta) out.push({ etiqueta: 'Responder', primaria: true, deshabilitada: C.puede('autor') ? null : 'Responde un técnico de Requisitos', fn: () => responderCambio(C, m) });
   if (r) out.push({ etiqueta: `Abrir ${r.id}`, fn: () => C.irA('requisitos', r.uid) });
   return out;

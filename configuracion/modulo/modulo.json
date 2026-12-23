@@ -43,6 +43,11 @@
       "nombre": "Cambio de asignación SWaP",
       "para": "requisitos",
       "estilo": "cam"
+    },
+    "limite": {
+      "nombre": "Solicitud de cambio de requisito",
+      "para": "requisitos",
+      "estilo": "cam"
     }
   },
   "atienden": {},

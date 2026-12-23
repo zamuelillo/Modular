@@ -32,7 +32,7 @@ const Store = {
     const lb = this.versionar(`Carga: ${fuente}`, extra);
     Registro.anotar('LINEA_BASE', `${lb ? lb.codigo + ' · ' : ''}Línea base cargada: ${fuente} · nace en ${this.motor.esc.nivelActual}`,
       { codigo: lb?.codigo ?? null, huella: lb?.huella ?? null, origen: fuente, nivel: this.motor.esc.nivelActual, ...(extra.ecos ? { ecos: extra.ecos } : {}), ...Registro.resumenBase(this.motor.base) });
-    for (const i of this.cola) { i.estado = 'PENDIENTE'; i.resultado = null; }
+    for (const i of this.cola) { if (i.estado !== 'EN_ESPERA') i.estado = 'PENDIENTE'; i.resultado = null; }
     this.acumulado = this.formResultado = null;
     this.emit();
   },
@@ -42,7 +42,7 @@ const Store = {
     this.motor.log = [...this.motor.log, ...log].slice(0, 150);
     this.motor.registrar('SYS', 'Línea base restaurada: variaciones aplicadas y trading descartados.', 'info');
     Registro.anotar('LINEA_BASE', 'Línea base restaurada: se descartan los ECO aplicados y el trading', { origen: this.fuente });
-    for (const i of this.cola) if (i.estado !== 'PENDIENTE') { i.estado = 'PENDIENTE'; i.resultado = null; }
+    for (const i of this.cola) if (!['PENDIENTE', 'EN_ESPERA'].includes(i.estado)) { i.estado = 'PENDIENTE'; i.resultado = null; }
     this.invalidarValoraciones();
     this.emit();
   },
@@ -93,7 +93,13 @@ const Store = {
   valorar(deltas) { return this.motor.valorar(clone(deltas)); },
   aplicar(item) {
     if (item.estado === 'APLICADO') return;
-    if (this.motor.esc.bloqueado) {
+    if (Topes.sinLeer) { this.motor.registrar('SYS', `${item.delta.id} no se aplica: no se han podido leer los requisitos.`, 'warn'); return this.emit(); }
+    const v = Topes.v ? this.valorar([item.delta]) : null;
+    if (v?.requisitos.length) {   // tampoco el CCB: el límite es del requisito
+      this.motor.registrar('ESC', `${item.delta.id} no se aplica: no cabe en ${v.requisitos.map(r => r.id).join(', ')}. Hay que solicitar el cambio al requisito.`, 'err');
+      item.resultado = v; return this.emit();
+    }
+    if (this.motor.esc.bloqueado && !v?.alivia) {
       this.motor.registrar('ESC', `${item.delta.id} rechazado: autonomía L2 bloqueada (escalado a ${this.motor.esc.nivel}).`, 'err');
       item.estado = 'RECHAZADO';
       Registro.anotar('ECO_RECHAZADO', `${item.delta.id} «${item.delta.titulo}» rechazado: autonomía L2 bloqueada (escalado a ${this.motor.esc.nivel})`, { eco: item.delta.id });
@@ -108,6 +114,38 @@ const Store = {
     item.resultado = null;
     this.invalidarValoraciones();
     this.emit();
+  },
+  /* Pide a Requisitos el cambio de los límites en los que no cabe la ECO, que queda en espera. */
+  async solicitar(item, motivo) {
+    const rs = Topes.v ? this.valorar([item.delta]).requisitos : []; if (!rs.length) return;
+    if (!String(motivo || '').trim()) throw new Error('escribe el motivo del cambio');
+    await this.cerrarSolicitudes(item);
+    item.solicitudes = await Topes.cfg.solicitar(rs.map(r => ({ eco: item.delta.id, titulo: item.delta.titulo, motivo: motivo.trim(), id: r.id, ref: r.ref, codigo: r.codigo, magnitud: r.magnitud, actual: r.limite, necesario: r.necesario, origen: r.origen })));
+    item.estado = 'EN_ESPERA'; delete item.motivoReq;
+    Registro.anotar('SOLICITUD_REQ', `${item.delta.id} «${item.delta.titulo}» en espera de ${rs.map(r => `${r.id} (${Topes.f(r.magnitud, r.limite)} → ${Topes.f(r.magnitud, r.necesario)})`).join(', ')}: ${motivo.trim()}`, { eco: item.delta.id, requisitos: rs.map(r => r.id) });
+    this.emit();
+  },
+  /* Cierra en Requisitos lo que siga sin respuesta. */
+  async cerrarSolicitudes(item, r = { estado: 'no procede', texto: 'Retirada por Configuración.' }) {
+    const us = (item.solicitudes || []).filter(u => !Topes.cfg?.respuesta?.(u)); delete item.solicitudes;
+    if (us.length) await Topes.cfg?.cerrar?.(us, r);
+  },
+  /* Vuelve a mirar las ECO en espera con los requisitos vigentes: vale el requisito aprobado, no lo que diga el mensaje. */
+  revisarEsperas() {
+    if (!Topes.v || !Topes.cfg.puedeEditar()) return;
+    let n = 0;
+    for (const it of this.cola.filter(i => i.estado === 'EN_ESPERA')) {
+      const no = (it.solicitudes || []).map(u => Topes.cfg.respuesta(u)).find(r => ['rechazada', 'no procede'].includes(r?.estado));
+      if (!this.valorar([it.delta]).requisitos.length) {
+        it.estado = 'PENDIENTE'; this.cerrarSolicitudes(it, { estado: 'aceptada', texto: 'El requisito vigente ya admite la variación.' }).catch(() => { });
+        Registro.anotar('SOLICITUD_REQ', `${it.delta.id}: el requisito vigente ya la admite; se puede aplicar`, { eco: it.delta.id });
+      } else if (no) {
+        it.estado = 'RECHAZADA_REQ'; it.motivoReq = no.texto || '';
+        Registro.anotar('SOLICITUD_REQ', `${it.delta.id} rechazada por Requisitos: ${it.motivoReq || 'sin motivo'}`, { eco: it.delta.id });
+      } else continue;
+      it.resultado = null; n++;
+    }
+    if (n) this.emit();
   },
   revertir() {
     const a = Registro.captura(this.motor);
@@ -126,7 +164,7 @@ const Store = {
   /* Instantánea serializable de la sesión (sin valoraciones, que se recalculan). */
   sesion() {
     return { v: 3, fuente: this.fuente, uid: this.uid, guardado: new Date().toISOString(), motor: this.motor.toJSON(),
-      cola: this.cola.map(({ uid, delta, estado }) => ({ uid, delta, estado })) };
+      cola: this.cola.map(({ uid, delta, estado, solicitudes, motivoReq }) => ({ uid, delta, estado, solicitudes, motivoReq })) };
   },
   guardar() { const o = this.sesion(); DB.guardar('sesion', o); Diario.registrar(o); },
   /* Cada línea base cargada o guardada queda como versión con su ficha: código LB-nnn correlativo,

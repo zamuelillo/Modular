@@ -209,16 +209,17 @@ class PanelSimulador extends Vista {
         this.form = { eco: this.siguienteEco(), titulo: '', lineas: [lineaMod()], errores: [] };
         this.render(); break;
       }
-      case 'valorar': { const it = item(); if (!it) break; it.resultado = Store.valorar([it.delta]); if (it.estado !== 'APLICADO') it.estado = 'VALORADO'; Store.emit(); break; }
+      case 'valorar': { const it = item(); if (!it) break; it.resultado = Store.valorar([it.delta]); if (['PENDIENTE', 'RECHAZADO'].includes(it.estado)) it.estado = 'VALORADO'; Store.emit(); break; }
+      case 'solicitar': { const it = item(); if (!it) break; const m = b.parentElement.querySelector('[data-motivo-req]').value; b.disabled = true; this.errorReq = null; Store.solicitar(it, m).catch(x => { this.errorReq = [it.uid, 'No se envió: ' + x.message]; this.render(); }); break; }
       case 'aplicar': { const it = item(); if (it) Store.aplicar(it); break; }
       case 'informe': { const it = item(); if (it) { Store.emit('ver-eco', { id: it.delta.id }); Store.ir('informes'); } break; }
       case 'editar': {
         const it = item(); if (!it) break;
-        this.form = { eco: it.delta.id, titulo: it.delta.titulo, errores: [], lineas: this.deltaALineas(it.delta) };
+        this.form = { eco: it.delta.id, titulo: it.delta.titulo, errores: [], lineas: this.deltaALineas(it.delta) }; Store.cerrarSolicitudes(it).catch(() => { });
         Store.cola = Store.cola.filter(i => i !== it); Store.acumulado = null; Store.formResultado = null; Store.emit(); break;
       }
-      case 'quitar': Store.cola = Store.cola.filter(i => i.uid !== Number(b.dataset.uid)); Store.acumulado = null; Store.emit(); break;
-      case 'vaciar': Store.cola = Store.cola.filter(i => i.estado === 'APLICADO'); Store.acumulado = null; Store.emit(); break;
+      case 'quitar': { const it = item(); if (it) Store.cerrarSolicitudes(it).catch(() => { }); } Store.cola = Store.cola.filter(i => i.uid !== Number(b.dataset.uid)); Store.acumulado = null; Store.emit(); break;
+      case 'vaciar': Store.cola.filter(i => i.estado !== 'APLICADO').forEach(i => Store.cerrarSolicitudes(i).catch(() => { })); Store.cola = Store.cola.filter(i => i.estado === 'APLICADO'); Store.acumulado = null; Store.emit(); break;
       case 'valorar-acum': Store.acumulado = Store.valorar(Store.cola.filter(i => i.estado !== 'APLICADO').map(i => i.delta)); Store.emit(); break;
       case 'exp-var': descargar('variaciones.csv', Variaciones.aCSV(Store.cola.length ? Store.cola.map(i => i.delta) : DELTAS_DEMO)); break;
     }
@@ -240,19 +241,22 @@ class PanelSimulador extends Vista {
 
   render() {
     const s = Store.motor.state, f = this.form, bloq = Store.motor.esc.bloqueado;
-    const colE = { PENDIENTE: 'bg-slate-700 text-slate-200', VALORADO: 'bg-sky-900 text-sky-200', APLICADO: 'bg-emerald-900 text-emerald-300', RECHAZADO: 'bg-red-800 text-red-100' };
+    const colE = { PENDIENTE: 'bg-slate-700 text-slate-200', VALORADO: 'bg-sky-900 text-sky-200', APLICADO: 'bg-emerald-900 text-emerald-300', RECHAZADO: 'bg-red-800 text-red-100', EN_ESPERA: 'bg-amber-800 text-amber-100', RECHAZADA_REQ: 'bg-red-800 text-red-100' };
+    const etE = { EN_ESPERA: 'EN ESPERA DEL REQUISITO', RECHAZADA_REQ: 'RECHAZADA POR REQUISITOS' };
     const items = Store.cola.map(it => {
       const d = it.delta, ap = it.estado === 'APLICADO';
       return `<div class="border ${ap ? 'border-emerald-900 bg-emerald-950/20' : 'border-slate-800 bg-slate-950/50'} rounded p-2">
         <div class="flex items-start justify-between gap-2"><div><b class="text-slate-100">${esc(d.id)}</b> <span class="text-slate-400">${esc(d.titulo)}</span></div>
-          <span class="px-1.5 rounded text-[10px] font-bold shrink-0 ${colE[it.estado]}">${it.estado}</span></div>
+          <span class="px-1.5 rounded text-[10px] font-bold shrink-0 ${colE[it.estado]}">${etE[it.estado] || it.estado}</span></div>
         <div class="text-[11px] text-slate-400 mt-1">${d.cambios.map(c => `<div>· ${esc(describirCambio(c, s))}</div>`).join('')}</div>
         <div class="flex gap-1 mt-1.5">
           <button data-accion="valorar" data-uid="${it.uid}" ${ap ? 'disabled' : ''} class="${UI.btnAzul} !py-0.5">Valorar impacto</button>
-          <button data-accion="aplicar" data-uid="${it.uid}" ${ap || bloq ? 'disabled' : ''} title="${bloq ? 'Autonomía L2 bloqueada' : ''}" class="${UI.btnVerde} !py-0.5">Aplicar</button>
+          <button data-accion="aplicar" data-uid="${it.uid}" ${ap || (bloq && !it.resultado?.alivia) ? 'disabled' : ''} title="${bloq ? 'Autonomía L2 bloqueada: solo se aplica lo que reduzca un exceso (valóralo antes)' : ''}" class="${UI.btnVerde} !py-0.5">Aplicar</button>
           <button data-accion="editar" data-uid="${it.uid}" ${ap ? 'disabled' : ''} class="${UI.btn} !py-0.5">Editar</button>
           <button data-accion="informe" data-uid="${it.uid}" class="${UI.btn} !py-0.5" title="Informe imprimible para el foro de decisión">Informe</button>
           <button data-accion="quitar" data-uid="${it.uid}" ${ap ? 'disabled' : ''} class="${UI.btn} !py-0.5 ml-auto">✕</button></div>
+        ${it.motivoReq && it.estado === 'RECHAZADA_REQ' ? `<div class="text-[11px] text-red-300 mt-1">Requisitos: ${esc(it.motivoReq)}</div>` : ''}
+        ${it.resultado?.requisitos.length && it.estado !== 'EN_ESPERA' ? `<div class="mt-1">${Topes.htmlSolicitud(it.resultado.requisitos, 'solicitar', it.uid)}</div>` : ''}${this.errorReq?.[0] === it.uid ? UI.avisos([this.errorReq[1]]) : ''}
         ${htmlImpacto(it.resultado)}</div>`;
     }).join('');
     const pend = Store.cola.filter(i => i.estado !== 'APLICADO').length;

@@ -347,7 +347,7 @@ class MotorCascada {
     }
     const avisos = sim.log.filter(l => l.etapa === 'CAD' && l.nivel === 'warn').map(l => l.msg).reverse();
     return { ecos: deltas.map(d => d.id), antes, despues, invalidadas, afectadas, trading, tradingVol, nivelOpt, nivelPes, activos, avisos,
-      bloqueadoActual: this.esc.bloqueado, nivelLatch: this.esc.nivel, obsoleto: false };
+      ...Topes.comparar(this.state, sim.state), bloqueadoActual: this.esc.bloqueado, nivelLatch: this.esc.nivel, obsoleto: false };
   }
 
   /* ---- Definición de pruebas V&V (no es un cambio de diseño) ----

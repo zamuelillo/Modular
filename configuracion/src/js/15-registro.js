@@ -44,7 +44,7 @@ const sha256 = (() => {
 const TIPOS_REG = {
   REGISTRO_INICIADO: 'Registro iniciado', LINEA_BASE: 'Línea base', ECO_APLICADO: 'ECO aplicado', ECO_RECHAZADO: 'ECO rechazado',
   ECO_REVERTIDO: 'ECO revertido', TRADING: 'Trading', CESION: 'Cesión', ESCALAMIENTO: 'Escalamiento', DISPOSICION: 'Disposición',
-  PRUEBAS: 'Pruebas V&V', EQUIPO: 'Equipo', FICHA: 'Ficha de línea base', REGISTRO_ARCHIVADO: 'Registro archivado', ALCANCE: 'Alcance SWaP'
+  PRUEBAS: 'Pruebas V&V', EQUIPO: 'Equipo', FICHA: 'Ficha de línea base', REGISTRO_ARCHIVADO: 'Registro archivado', ALCANCE: 'Alcance SWaP', SOLICITUD_REQ: 'Solicitud a un requisito'
 };
 
 /* Diferencias entre dos modelos de línea base: [[clase, texto], …] con clase Aeronave | Alta | Baja | Cambio. */

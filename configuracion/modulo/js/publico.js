@@ -13,3 +13,12 @@ export async function escribirResumen(io, P, r) { await io.escribir(rutaResumen(
 /* Sesión guardada del Árbitro (motor: línea base, estado, trading, escalamiento; cola de variaciones). */
 export async function leerSesion(io, P) { return leerJSON(io, dir(P) + '/kv/sesion.json'); }
 export const refElemento = uid => `cfg:${uid}`;
+/* Lo que Configuración da a un sistema de Requisitos: { masa_g, volumen_m3, elementos, decision } o null. Vale la traza
+   req:sis/<código> ↔ cfg:<uid>; si no hay, el elemento con el mismo código. Varios elementos suman. */
+export function repartoDeSistema(resumen, enlaces, codigo) {
+  const R = resumen?.reparto || [], ref = 'req:sis/' + codigo;
+  const uids = new Set((enlaces || []).filter(e => e.activo && [e.de, e.a].includes(ref)).map(e => String(e.de === ref ? e.a : e.de)).filter(x => x.startsWith('cfg:')).map(x => x.slice(4)));
+  let l = R.filter(x => uids.has(x.uid)); if (!l.length) l = R.filter(x => x.codigo === codigo); if (!l.length) return null;
+  const suma = k => l.some(x => x[k] != null) ? l.reduce((a, x) => a + (x[k] || 0), 0) : null;
+  return { masa_g: suma('masa_g'), volumen_m3: suma('volumen_m3'), elementos: l.map(x => x.codigo), decision: l.map(x => x.decision).filter(Boolean).sort((a, b) => a.localeCompare(b, 'es', { numeric: true })).at(-1) || null };
+}

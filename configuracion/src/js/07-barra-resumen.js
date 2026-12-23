@@ -81,6 +81,13 @@ class DashboardArbitro extends Vista {
         case 'cerrar-trading': Store.mutar(m => m.cerrarTrading(mag)); break;
         case 'reabrir': Store.mutar(m => m.reabrirTrading()); break;
         case 'revertir': Store.revertir(); break;
+        case 'solicitar-exceso': {
+          const motivo = this.querySelector('[data-motivo-req]').value.trim(); if (!motivo) return void (Store.motor.registrar('SYS', 'Escribe el motivo del cambio para solicitarlo.', 'warn'), Store.emit());
+          b.disabled = true;
+          Topes.cfg.solicitar(Topes.excesos().filter(x => !Topes.cfg.pedido?.(x)).map(x => ({ motivo, id: x.id, ref: x.ref, codigo: x.codigo, magnitud: x.magnitud, actual: x.limite, necesario: x.necesario, origen: x.origen })))
+            .then(() => Registro.anotar('SOLICITUD_REQ', `Exceso de la configuración actual, solicitado a Requisitos: ${motivo}`, {}), x => Store.motor.registrar('SYS', 'No se envió la solicitud: ' + x.message, 'err')).then(() => Store.emit());
+          break;
+        }
         case 'disposicion': Store.notaPendiente = this.querySelector('[data-disp-nota]')?.value.trim() || ''; Store.mutar(m => m.disposicion()); break;
       }
     });
@@ -182,7 +189,7 @@ class DashboardArbitro extends Vista {
     const col = { info: 'text-slate-300', ok: 'text-emerald-300', warn: 'text-amber-300', err: 'text-red-300' };
     const tag = { SYS: 'text-slate-500', CAD: 'text-slate-400', TOPO: 'text-sky-400', SWAP: 'text-amber-400', ELEC: 'text-yellow-300', ESC: 'text-red-400', VV: 'text-sky-300' };
     pintar(this, `<div class="space-y-3">
-      ${Topes.htmlAvisos()}${this.htmlBanner(mo)}
+      ${Topes.htmlAvisos()}${this.htmlBanner(mo)}${Topes.htmlExcesos()}
       ${Arbol.alcance().parcial ? `<div class="px-3 py-2 rounded border-2 border-amber-600 bg-amber-950/40 text-amber-100 text-[11px]" data-alcance-parcial>⚠ <b>Resultado parcial.</b> Hay ${Arbol.alcance().pendientes.length} elemento(s) físico(s) del producto sin resolver en el alcance SWaP: los valores mostrados no incluyen su contribución y no equivalen a cumplimiento global. <button data-ir="config" class="underline ml-1">Resolver en el Trader SWaP</button></div>` : ''}
       <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-2">
         ${UI.kpi('Masa total', fmt(k.masa, 1) + ' g', `MTOW ${fmt(k.mtow)} g · margen ${fmtS(k.mtow - k.masa, 0)} g`, k.masa > k.mtow, 'config')}
