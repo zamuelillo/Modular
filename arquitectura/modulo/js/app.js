@@ -257,7 +257,8 @@ function pintarPresencia() {
 
 /* Ajustes del módulo: comunes a todo el equipo; solo el administrador los cambia. */
 async function releerAjustes() {
-  const a = await leerAjustes(X.io, X.P);
+  let a = await leerAjustes(X.io, X.P);
+  if (a.ilegible && X.ajustes) a = { ...X.ajustes, ilegible: true };
   if (JSON.stringify(a) === JSON.stringify(X.ajustes)) return;
   X.ajustes = a; pintarAvisosActual();
 }

@@ -2,7 +2,7 @@
    Vértice · Arquitectura — pantalla «Presupuestos»: la lista y, debajo, la ficha del elegido.
    Solo pinta (todo texto escapado) y llama a las acciones que le pasa app.js.
    ===================================================================== */
-import { listaPresupuestos, presupuestosDe, estadoEscrito, textoLimite, cifra } from './presupuestos.js';
+import { riesgoVencido, listaPresupuestos, presupuestosDe, estadoEscrito, textoLimite, cifra } from './presupuestos.js';
 import { adrsDe, idAsr, codReq } from './decisiones.js';
 import { esc } from './formularios.js';
 
@@ -25,7 +25,7 @@ function ficha(M, f, { requisitos, permisos: p, cuenta }) {
   const riesgo = f.estado === 'Riesgo aceptado' && d.riesgo;
   return `<section id="pt-detalle"><div class="row"><h3>${esc(`${d.id} · ${d.nombre}`)}</h3><span class="chip-estado" id="pt-estado">${esc(estadoEscrito(f, requisitos))}</span></div>
     <div class="row">${[p.editar && !r?.enConfiguracion && boton('editar', 'Editar'), p.editar && !r?.enConfiguracion && f.porRevisar && boton('repasado', 'Repasado'),
-      p.aprobar && f.estado === 'Excedido' && boton('riesgo', 'Aceptar el riesgo…', d.porUltimo === cuenta ? 'No puedes aceptar el riesgo de un presupuesto que editaste por último' : ''), p.editar && boton('retirar', 'Retirar'), boton('md', 'Exportar .md')].filter(Boolean).join('')}</div>
+      p.aprobar && (f.estado === 'Excedido' || riesgoVencido(f)) && boton('riesgo', 'Aceptar el riesgo…', d.porUltimo === cuenta ? 'No puedes aceptar el riesgo de un presupuesto que editaste por último' : ''), p.editar && boton('retirar', 'Retirar'), boton('md', 'Exportar .md')].filter(Boolean).join('')}</div>
     ${f.porRevisar ? `<p class="small aviso-lb" id="pt-motivo">${esc(f.porRevisar)}.</p>` : ''}
     <p class="small">Límite <strong>${esc(textoLimite(f.limite))}</strong> · <button type="button" class="enlace" data-decision="${esc(idAsr(d.requisito))}">${esc(codReq(d.requisito))}</button>${esc(`${r ? ' ' + r.titulo : ''}, ${r?.version || d.base.version} · Regla: ${d.regla}`)}</p>
     ${d.partidas.length ? tabla('pt-partidas', ['Partida', `Cuota${u ? ` (${u})` : ''}`, 'Estimación', 'Madurez', 'Previsto', ''], c.filas.map(x => `<tr><td>${elemento(x.elemento)}</td><td>${esc(x.cuota || '—')}</td><td>${esc(x.estimacion || '—')}</td><td>${x.estimacion ? esc(x.madurez) : '—'}</td><td>${cifra(x.previsto)}</td><td>${nota(x) ? `<strong>${esc(nota(x))}</strong>` : ''}</td></tr>`)) : '<p class="small muted">Todavía no hay partidas.</p>'}

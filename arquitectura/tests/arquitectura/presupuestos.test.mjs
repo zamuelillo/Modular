@@ -99,6 +99,13 @@ test('desaparece el límite: por revisar y sigue con el último conocido', () =>
   assert.match(fila(M, new Map()).porRevisar, /ya no existe/); assert.match(fila(M, new Map([req('A', 1, '<= 250 ms', 'Rechazado')])).porRevisar, /rechazado/);
 });
 
+test('un riesgo aceptado se puede volver a aceptar cuando pasa su fecha, no antes', () => {
+  const M = modelo(), Q = Q0(); asr(M, Q); const p = aceptar(M, Q, crear(M, Q, [par('R1', 200, 300)]));
+  assert.throws(() => aceptar(M, Q, p, { hoy: '2027-03-01' }), /Solo se acepta el riesgo/);
+  const q = aceptar(M, Q, p, { hoy: '2027-03-02', fecha: '2027-06-01' }); assert.equal(q.riesgo.fecha, '2027-06-01'); assert.equal(q.historial.length, p.historial.length + 1);
+  poner(M, 'presupuestos', q); assert.ok(!reglas(M, Q, '2027-03-02').includes('riesgo-vencido'));
+});
+
 test('sin leer los requisitos: último límite, nada por revisar y ninguna decisión', () => {
   const M = modelo(), Q = Q0(); asr(M, Q); const p = crear(M, Q, [par('R1', 200, 300)]), f = fila(M, null); assert.deepEqual([f.porRevisar, f.estado, f.limite.obj], ['', 'Excedido', 250]);
   assert.throws(() => aceptar(M, null, p), /No se han podido leer/); assert.throws(() => B.repasado(M, p, { requisitos: null, cuenta: 'ana' }), /No se han podido leer/); assert.throws(() => B.nuevo(M, Q.get('req:A'), null, 'ana'), /No se han podido leer/);

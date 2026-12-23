@@ -1,6 +1,6 @@
 /* =====================================================================
    Vértice · Arquitectura — almacén del modelo sobre la colección del motor.
-   Un fichero JSON por elemento / relación / vista en <carpeta>/arquitectura/vertice/{elementos,relaciones,vistas,acuerdos,decisiones,presupuestos}/.
+   Un fichero JSON por elemento / relación / vista en <carpeta>/arquitectura/vertice/{elementos,relaciones,vistas,acuerdos,decisiones,presupuestos,excepciones}/.
    Mantiene el modelo M en memoria (ver modelo.js) al día con los cambios propios y de otros equipos.
    ===================================================================== */
 import { acotar } from './disposicion.js';
@@ -11,7 +11,7 @@ import { siguienteId, relacionPermitida, usosDe, reabrirSiCambia, fusionarVista,
 import { esEnlaceDirecto } from './catalogo.js';
 import { esAdr, cerrado, firmaAdr } from './decisiones.js';
 
-const COLECCIONES = { elementos: 'elementos', relaciones: 'relaciones', vistas: 'vistas', acuerdos: 'acuerdos', decisiones: 'decisiones', presupuestos: 'presupuestos' };
+const COLECCIONES = { elementos: 'elementos', relaciones: 'relaciones', vistas: 'vistas', acuerdos: 'acuerdos', decisiones: 'decisiones', presupuestos: 'presupuestos', excepciones: 'excepciones' };
 const MAX_INTENTOS = 5;
 const MSG_CONFLICTO_ELEMENTO = 'Otro usuario cambió este elemento; revisa Conflictos';
 const MSG_CONFLICTO_VISTA = 'Otro usuario cambió esta vista; revisa Conflictos';
@@ -30,13 +30,13 @@ const MAX_POR_RUTA = 10;
 const MSG_OCUPADO = 'Otro usuario está dando de alta en este proyecto o la carpeta compartida no responde; vuelve a intentarlo en unos segundos';
 
 /* abrirModelo(io, P, { quien, cliente, alCambio, alConflicto, sondeoMs, bloqueo }) → Promise<Almacen>
-   Se resuelve cuando la carga inicial de las seis colecciones ha terminado. */
+   Se resuelve cuando la carga inicial de las siete colecciones ha terminado. */
 const MAX_MOVER = 3;
 const MSG_MOVER = 'Otro usuario estaba cambiando esta vista a la vez; vuelve a mover la caja';
 const espera = ms => new Promise(r => setTimeout(r, ms));
 
 export async function abrirModelo(io, P, { quien = () => '', cliente = '', alCambio = () => {}, alConflicto = () => {}, sondeoMs = 3000, bloqueo = BLOQUEO } = {}) {
-  const M = { elementos: new Map(), relaciones: new Map(), vistas: new Map(), acuerdos: new Map(), decisiones: new Map(), presupuestos: new Map() };
+  const M = { elementos: new Map(), relaciones: new Map(), vistas: new Map(), acuerdos: new Map(), decisiones: new Map(), presupuestos: new Map(), excepciones: new Map() };
   /* Conflictos del motor, numerados y por ruta: una escritura mira solo los llegados a su ruta desde que empezó.
      Se guardan los últimos de cada ruta: acotado por el número de documentos, nunca se pierde el de una escritura en curso. */
   let nConflictos = 0;
@@ -241,6 +241,9 @@ export async function abrirModelo(io, P, { quien = () => '', cliente = '', alCam
     /* Presupuesto (ver presupuestos.js); sin id recibe el siguiente PTO-NNNN. */
     guardarPresupuesto: (p, op) => p.id ? guardarDocumento('presupuestos', p, op) : crear('presupuestos', 'PTO', id => ({ ...copia(p), id, rev: 1 })),
 
+    /* Excepción a un perfil de rigor (ver excepciones.js). */
+    guardarExcepcion: (x, op) => guardarDocumento('excepciones', x, op),
+
     /* Guarda posiciones de cajas {id: {x, y, ts} | null} sin tocar estado, visto bueno ni último autor (disposición,
        no contenido). Ignora ids que no están en la vista. Si otro guardó la vista a la vez, relee y vuelve a fusionar
        por caja (gana el ts más reciente), sin avisos de conflicto; tras 3 intentos, error de conflicto. */
@@ -264,14 +267,15 @@ export async function abrirModelo(io, P, { quien = () => '', cliente = '', alCam
 
     /* «Aplicar mi versión» de un conflicto {k, mia}: relee la carpeta y guarda sobre la versión actual.
        Elemento: la mía entera. ICD o contrato: mis datos en borrador, con las versiones aprobadas que haya ahora.
-       ASR o ADR: mis datos, propuestos otra vez. Presupuesto: mis datos, sin riesgo aceptado. Vista: fusión con la actual (Ruling 14), nunca quita lo que añadió otro. */
+       ASR o ADR: mis datos, propuestos otra vez. Presupuesto: mis datos, sin riesgo aceptado. Excepción: la mía. Vista: fusión con la actual (Ruling 14), nunca quita lo que añadió otro. */
     async aplicarMiVersion(c) {
       const [nombre, id] = String(c.k).split('/');
-      if (!c.mia || !id || !['elementos', 'vistas', 'acuerdos', 'decisiones', 'presupuestos'].includes(nombre)) throw new Error('No hay una versión propia que aplicar');
+      if (!c.mia || !id || !['elementos', 'vistas', 'acuerdos', 'decisiones', 'presupuestos', 'excepciones'].includes(nombre)) throw new Error('No hay una versión propia que aplicar');
       await col.pollNow();
       if (nombre === 'elementos') return almacen.guardarElemento(c.mia, { forzar: true });
       if (nombre === 'acuerdos') return almacen.guardarAcuerdo({ ...c.mia, estado: 'Borrador', vistoBueno: null, versiones: M.acuerdos.get(id)?.versiones || c.mia.versiones || [] }, { forzar: true });
       if (nombre === 'presupuestos') return almacen.guardarPresupuesto({ ...c.mia, riesgo: null, porUltimo: quien(), historial: M.presupuestos.get(id)?.historial || c.mia.historial }, { forzar: true });
+      if (nombre === 'excepciones') return almacen.guardarExcepcion({ ...c.mia, historial: [...(M.excepciones.get(id)?.historial || []), ...c.mia.historial.slice(-1)] }, { forzar: true });
       if (nombre === 'decisiones') {
         const hoy = M.decisiones.get(id);
         return almacen.guardarDecision({ ...c.mia, estado: 'Propuesto', historial: hoy?.historial || c.mia.historial, ...(esAdr(c.mia) ? { vistoBueno: null, porUltimo: quien() } : { version: null, propuestoPor: quien() }) }, { forzar: true });

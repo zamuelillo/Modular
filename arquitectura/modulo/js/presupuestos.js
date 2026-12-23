@@ -118,10 +118,12 @@ export function repasado(M, p, { requisitos, cuenta }) {
 }
 /* Lo que el responsable tenía en pantalla: partidas, límite y crecimiento. */
 export const firma = (p, requisitos) => { const r = requisitos?.get(p.requisito); return JSON.stringify([p.regla, p.partidas, r?.limite || p.base, r?.crecimiento]); };
-export function aceptarRiesgo(M, p, { requisitos, visto, motivo, encargado, fecha, cuenta }) {
+/* Un riesgo aceptado cuya fecha de revisión ya pasó: hay que volver a decidir. */
+export const riesgoVencido = (f, hoy = ahora().slice(0, 10)) => f.estado === 'Riesgo aceptado' && f.p.riesgo.fecha < hoy;
+export function aceptarRiesgo(M, p, { requisitos, visto, motivo, encargado, fecha, cuenta, hoy }) {
   exigir(requisitos ? '' : NO_LEIDOS);
   const f = filaDe(p, requisitos, mapaAsr(M, requisitos)), { dir, obj, unidad } = f.limite;
-  exigir(p.estado === 'Retirado' ? 'El presupuesto está retirado' : firma(p, requisitos) !== visto ? 'El presupuesto ha cambiado mientras lo leías: revísalo' : f.porRevisar ? `Primero hay que repasarlo. ${f.porRevisar}` : f.estado !== 'Excedido' ? 'Solo se acepta el riesgo de un presupuesto excedido' : p.porUltimo === cuenta ? 'No puedes aceptar el riesgo de un presupuesto que editaste por último' : '');
+  exigir(p.estado === 'Retirado' ? 'El presupuesto está retirado' : firma(p, requisitos) !== visto ? 'El presupuesto ha cambiado mientras lo leías: revísalo' : f.porRevisar ? `Primero hay que repasarlo. ${f.porRevisar}` : f.estado !== 'Excedido' && !riesgoVencido(f, hoy) ? 'Solo se acepta el riesgo de un presupuesto excedido' : p.porUltimo === cuenta ? 'No puedes aceptar el riesgo de un presupuesto que editaste por último' : '');
   exigir(!String(motivo || '').trim() ? 'Escribe el motivo' : !String(encargado || '').trim() ? 'Escribe quién se encarga' : !/^\d{4}-\d\d-\d\d$/.test(fecha || '') ? 'Pon la fecha de revisión' : '');
   return { ...p, riesgo: { por: cuenta, ts: ahora(), motivo: motivo.trim(), encargado: encargado.trim(), fecha, total: f.calculo.total, regla: p.regla, dir, obj, unidad }, historial: hecho(p, 'Riesgo aceptado', cuenta, `${cifra(f.calculo.total)} frente a ${textoLimite(f.limite)}. ${motivo.trim()}`) };
 }
@@ -134,7 +136,7 @@ export function avisosPresupuestos(M, requisitos, hoy = ahora().slice(0, 10)) {
     if (f.porRevisar) poner('presupuesto-por-revisar', `está por revisar. ${f.porRevisar}.`);
     if (f.estado === 'Incompleto') poner('presupuesto-incompleto', f.p.partidas.length ? 'tiene partidas sin cuota ni estimación.' : 'no tiene partidas.');
     if (f.estado === 'Excedido') poner('presupuesto-excedido', `no cumple su límite: ${cifra(c.total)}${u} frente a ${textoLimite(f.limite)}.`);
-    if (f.estado === 'Riesgo aceptado' && f.p.riesgo.fecha < hoy) poner('riesgo-vencido', `tiene un riesgo aceptado que había que revisar el ${f.p.riesgo.fecha} (${f.p.riesgo.encargado}).`);
+    if (riesgoVencido(f, hoy)) poner('riesgo-vencido', `tiene un riesgo aceptado que había que revisar el ${f.p.riesgo.fecha} (${f.p.riesgo.encargado}).`);
     if (c.sinRepartir < 0) poner('presupuesto-repartido-de-mas', `reparte ${cifra(-c.sinRepartir)}${u} más de lo que hay.`);
     for (const x of c.filas) {
       const e = M.elementos.get(x.elemento);
