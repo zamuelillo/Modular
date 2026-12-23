@@ -22,9 +22,6 @@ Traída de `zamuelillo/archi` (commit ba9d8b8). **No está activa**: Vértice so
 | Decisiones | El CCB cita un ADR aceptado cuando su decisión cambia la arquitectura |
 | Trazas | La ficha del requisito enseña los elementos de Arquitectura que lo cubren |
 
-Pendiente: en Configuración, el requisito de una prueba sigue siendo texto libre, y Presupuestos importa `ears.js` y `modelo.js`
-de Requisitos, que son internos.
-
 Diseño y plan: `docs/superpowers/specs/2026-12-23-consistencia-requisitos-configuracion-arquitectura-design.md` y el plan del mismo nombre.
 
 ## Para activarlo
@@ -33,5 +30,5 @@ Diseño y plan: `docs/superpowers/specs/2026-12-23-consistencia-requisitos-confi
 2. `python3 herramientas/indice-modulos.py` y `python3 herramientas/aplicar-csp.py`; escribir su manual en `docs/manuales/` y `python3 herramientas/manuales.py`.
 3. Activar también Configuración (`configuracion/README.md`) y que Requisitos atienda sus mensajes `limite` y `asignacion`.
    Con los módulos activados fallan hoy pruebas de `tests/motor/`: cuatro listas que hay que ampliar (`acceso`, `manifiestos`,
-   `modulos-fase5` y `proyecto`) y la que exige importar solo `publico.js` (`manifiestos`).
+   `modulos-fase5` y `proyecto`).
 4. `npm run pruebas`, `npm run e2e` y nota en `CAMBIOS.md`.

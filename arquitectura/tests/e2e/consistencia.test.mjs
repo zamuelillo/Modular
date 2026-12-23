@@ -145,6 +145,11 @@ test('un equipo de Arquitectura se trae al árbol y el CCB cita el ADR que cambi
     const e = await page.evaluate(() => { const e = Store.arbol.elementos[document.querySelector('vista-arbol').sel]; e.swap.masa_g = 1250; Arbol.guardar(); return { uid: e.uid, codigo: e.codigo, padre: Store.arbol.elementos[e.padre].codigo }; });
     assert.ok(texto.startsWith(e.codigo), texto); assert.equal(e.padre, 'AVI');
     await page.click('[data-accion="traer"]'); assert.equal(await page.locator(`#tr-ref option[value="${ref}"]`).count(), 0, 'no se vuelve a ofrecer'); await page.click('[data-accion="traer-no"]');
+    const [borrado, practica] = await page.evaluate(async ([uid, ref]) => {
+      const x = Store.arbol.elementos[uid], esta = () => window.__VCFG.recursosSinElemento()?.some(r => r.ref === ref); delete Store.arbol.elementos[uid]; const b = esta(); Store.arbol.elementos[uid] = x;
+      Manual.s.practica = true; const p = [window.__VCFG.recursosSinElemento(), window.__VCFG.adrs()]; Manual.s.practica = false; return [b, p];
+    }, [e.uid, ref]);
+    assert.equal(borrado, true, 'si se borra del árbol, se puede volver a traer'); assert.deepEqual(practica, [null, null], 'en modo práctica no se tocan los datos del proyecto');
     // el CCB dispone citando un ADR
     await page.evaluate(() => { Store.aplicar(Store.cola.find(i => i.delta.id === 'ECO-0143')); Store.revertir(); Store.ir('resumen'); });
     await page.selectOption('[data-disp-arq]', 'si'); await page.selectOption('[data-disp-adr]', 'ADR-0002'); await page.fill('[data-disp-nota]', 'Acta 7');

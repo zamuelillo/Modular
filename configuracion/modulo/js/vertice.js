@@ -112,7 +112,7 @@ function cambiosAplicados(mo) {
   });
 }
 async function publicar() {
-  if (!puedeEditar()) return;
+  if (!puedeEditar() || practica()) return;
   try {
     const r = resumen(); if (!r) return;
     const ant = await leerResumen(X.io, X.P).catch(() => null), asig = asignaciones(), decisiones = ant?.decisiones || [];
@@ -188,14 +188,16 @@ async function cerrar(uids, r) {
 const pedido = e => X.mensajes.some(m => m.tipo === 'limite' && !m.eco && !m.respuesta && m.ref === e.ref && m.magnitud === e.magnitud && (e.min ? m.necesario <= e.necesario : m.necesario >= e.necesario));
 /* Arquitectura, si está en el proyecto: sus equipos, para el árbol, y sus ADR aceptados, para el CCB. */
 const Q = { recursos: null, adrs: null };
+/* El modo práctica del manual usa datos de mentira: ni se publican ni se enlazan con los del proyecto. */
+const practica = () => typeof Manual !== 'undefined' && !!Manual.s?.practica;
 async function cargarArquitectura() {
   if (!modulos().includes('arquitectura')) return;
   try { const A = await import('../../arquitectura/js/publico.js'), Mo = await A.leerModelo(X.io, X.P); Q.recursos = A.recursosDe(Mo); Q.adrs = A.adrAceptadosDe(Mo); }
   catch { Q.adrs ||= []; }   // sin poder leerla se sigue preguntando, pero no hay ADR que citar
   repintar();
 }
-const deEquipo = () => L.enlaces.filter(e => e.activo && [e.de, e.a].some(x => String(x).startsWith('cfg:')) && Q.recursos.some(r => r.ref === e.de || r.ref === e.a));
-const recursosSinElemento = () => { if (!Q.recursos || !puedeEditar()) return null; const ya = new Set(deEquipo().flatMap(e => [e.de, e.a])); return Q.recursos.filter(r => !ya.has(r.ref)); };
+const deEquipo = () => L.enlaces.filter(e => e.activo && [e.de, e.a].some(x => String(x).startsWith('cfg:') && Store.arbol?.elementos[x.slice(4)]) && Q.recursos.some(r => r.ref === e.de || r.ref === e.a));
+const recursosSinElemento = () => { if (!Q.recursos || !puedeEditar() || practica()) return null; const ya = new Set(deEquipo().flatMap(e => [e.de, e.a])); return Q.recursos.filter(r => !ya.has(r.ref)); };
 const elementosConRecurso = () => Q.recursos && new Set(deEquipo().map(e => String(e.de).startsWith('cfg:') ? e.de.slice(4) : e.a.slice(4)));
 async function enlazarRecurso(uid, ref) {
   if (!puedeEditar()) throw new Error('no tienes rol de edición en Configuración');
@@ -203,7 +205,7 @@ async function enlazarRecurso(uid, ref) {
   const f = firmaDe(); await crearTraza(X.io, X.P, { de: 'cfg:' + uid, a: ref, por: f.por, cuenta: f.cuenta, perfil: ID, motivo: 'Traído de Arquitectura', versiones: { [ref]: Q.recursos.find(r => r.ref === ref).version } });
   olvidarCache(); await cargarLimites(true);
 }
-const trazasDeElemento = (el, uid) => montarTrazas(el, { io: X.io, P: X.P, ref: 'cfg:' + uid, con: [...modulos().filter(m => m === 'arquitectura').map(m => m + ':recurso'), 'requisitos:sistema'], puedeEditar: puedeEditar(), perfil: ID, base: '../../', titulo: 'Equipo de Arquitectura y sistema de Requisitos',
+const trazasDeElemento = (el, uid) => practica() ? null : montarTrazas(el, { io: X.io, P: X.P, ref: 'cfg:' + uid, con: [...modulos().filter(m => m === 'arquitectura').map(m => m + ':recurso'), 'requisitos:sistema'], puedeEditar: puedeEditar(), perfil: ID, base: '../../', titulo: 'Equipo de Arquitectura y sistema de Requisitos',
   autor: { nombre: firmaDe().por, cuenta: X.ident.cuenta }, alCambiar: () => cargarLimites(true).then(repintar) });
 async function iniciar() {
   X.io = await PR.abrirIo(PR.ESCRITORIO ? null : PR.identidadDemo()); X.ident = await PR.identidad(X.io); X.P = await PR.carpetaProyecto(X.io);
@@ -215,7 +217,7 @@ async function iniciar() {
   const yo = PR.usuarioDe(X.R, X.ident.cuenta);
   window.__VCFG = { equipo: us.map(u => ({ id: u.clave, nombre: u.nombre, rol: [...PR.rolesEn(X.R, u.cuenta, ID).map(r => PR.nombreRol(X.R, ID, r)), ...PR.funcionesDe(X.R, u, ID).map(f => PR.nombreFuncion(X.R, ID, f))].join(', ') })),
     activa: yo?.clave || null, ccb: esCCB(), editar: puedeEditar(), topes, vinculos: () => L.vinculos, candidatos: c => candidatos(L.limites, c), vincular, solicitar, respuesta, cerrar, pedido,
-    recursosSinElemento, elementosConRecurso, enlazarRecurso, montarTrazas: trazasDeElemento, adrs: () => Q.adrs };
+    recursosSinElemento, elementosConRecurso, enlazarRecurso, montarTrazas: trazasDeElemento, adrs: () => practica() ? null : Q.adrs };
   if (modulos().includes('arquitectura')) Q.adrs = [];
   await cargarLimites(true); cargarArquitectura();
   window.__resolverAlmacen(new AlmacenVertice(X.io, dir(X.P)));
