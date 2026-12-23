@@ -61,14 +61,14 @@
 
 ### Task 3: Límites vigentes
 
-**Files:** Create `configuracion/modulo/js/limites.js` (sin DOM), `arquitectura/tests/arquitectura/limites-configuracion.test.mjs`. Modify `app/modulos/requisitos/js/limites.js` (el último valor aprobado sale del historial de revisiones del requisito).
+**Files:** Create `configuracion/modulo/js/limites.js` (sin DOM), `arquitectura/tests/arquitectura/limites-configuracion.test.mjs`. Modify `app/modulos/requisitos/js/limites.js` (`vigente`: el requisito si está Aceptado o Aprobado; si no, su revisión más alta con una decisión a Aceptado o Aprobado en `registro`, o guardada con ese estado; el contenido, de `revisiones[uid@rev]` o del propio requisito si no ha cambiado de revisión).
 
 **Interfaces — Consumes:** `leerLimites`, que añade a cada entrada `vigente: { rev, limites } | null`. **Produces:**
 - `CLAVES = { mtow_g: 'masa', volumenMax_m3: 'volumen', potenciaMax_w: 'potencia', autonomia_min: 'tiempo' }`.
 - `candidatos(limites, clave) → [{ ref, id, titulo, estado, valor }]`.
 - `vigentes({ limites, vinculos, enlaces, elementos }) → { aeronave: { [clave]: Tope }, nodos: { [codigo]: { masa_g?: Tope, volumen_m3?: Tope, potencia_w?: Tope } }, avisos }`, con `Tope = { ref, id, rev, valor, origen }`; `null` si no se ha leído Requisitos.
 
-- [ ] Pruebas que fallan: 12 kg vigente → 12000 g; el requisito pasa a «En revisión» con 11 kg y sigue 12000; sin ninguna revisión aprobada no hay tope y sale en `avisos`; eliminado → aviso; `limites === null` → `null`; la traza `req:sis/EPS` ↔ `cfg:E0021` manda sobre el código; sin traza vale el mismo código; dos requisitos para un sistema, el más estricto; «≤ 3 s» no es candidato a autonomía.
+- [ ] Pruebas que fallan: 12 kg vigente → 12000 g; el requisito pasa a «En revisión» con 11 kg y sigue 12000; aprobado, reabierto con comentario y después editado, sigue 12000 (su revisión queda guardada como «En progreso»); sin ninguna revisión aprobada no hay tope y sale en `avisos`; eliminado → aviso; `limites === null` → `null`; la traza `req:sis/EPS` ↔ `cfg:E0021` manda sobre el código; sin traza vale el mismo código; dos requisitos para un sistema, el más estricto; «≤ 3 s» no es candidato a autonomía.
 - [ ] Implementar, comprobar y commit.
 
 ### Task 4: El Trader asume los topes
