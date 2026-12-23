@@ -81,3 +81,46 @@ test('una variación que no cabe se solicita al requisito: aprobada se aplica y 
     assert.deepEqual(erroresReales(page), []);
   } finally { await page.cerrar(); }
 });
+
+/* Espera a que Configuración publique un resumen que cumpla la condición. */
+const publicado = (page, cumple) => page.evaluate(async src => {
+  const f = new Function('return ' + src)(), PR = await import('../../motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), P = await PR.carpetaProyecto(io);
+  for (let i = 0; i < 100; i++) { const l = await io.leer(P + '/configuracion/resumen.json').catch(() => null); if (l && f(JSON.parse(l.texto))) return; await new Promise(r => setTimeout(r, 250)); }
+  throw new Error('Configuración no ha publicado lo esperado');
+}, String(cumple));
+
+/* La demo se siembra en la pantalla inicial y acaba con la traza de Arquitectura: salir antes la dejaría a medias. */
+const sembrado = async page => {
+  await page.ir('inicio.html?elegir', 1500);
+  await page.evaluate(async () => {
+    const [PR, { leerEnlaces }] = await Promise.all([import('./motor/proyecto.js'), import('./motor/enlaces.js')]), io = await PR.abrirIo(PR.identidadDemo()), P = await PR.carpetaProyecto(io);
+    for (let i = 0; i < 100; i++) { if ((await leerEnlaces(io, P)).some(e => String(e.de).startsWith('arq:') && e.a === 'req:EPS-L1-001')) return; await new Promise(r => setTimeout(r, 250)); }
+    throw new Error('La demo de Arquitectura no ha terminado de crearse');
+  });
+};
+
+test('el requisito y el ASR enseñan lo que da Configuración, y el requisito, la arquitectura que lo cubre', async () => {
+  const page = await pagina(E);
+  try {
+    await sembrado(page); await cfg(page);
+    await page.evaluate(() => window.__VCFG.vincular('mtow_g', 'req:UAV-L0-001'));
+    await page.evaluate(async () => {   // traza EPS ↔ ENE y un ASR sobre su requisito
+      const PR = await import('../../motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), P = await PR.carpetaProyecto(io), { crearTraza } = await import('../../motor/enlaces.js');
+      await crearTraza(io, P, { de: 'cfg:' + Arbol.porCodigo(Store.arbol, 'ENE').uid, a: 'req:sis/EPS', por: 'x', cuenta: 'x', perfil: 'configuracion' });
+    });
+    await publicado(page, r => r.reparto?.some(x => x.codigo === 'ENE' && x.masa_g));
+    await page.modulo(9);
+    await page.evaluate(async () => {
+      const PR = await import('../../motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), P = await PR.carpetaProyecto(io), DE = await import('./js/decisiones.js'), { leerRequisitos } = await import('./js/trazas.js'), { abrirModelo } = await import('./js/almacen.js');
+      const A = await abrirModelo(io, P, { quien: () => 'DEMO\\ana', cliente: 'NAVEGADOR', sondeoMs: 3600000 }), requisito = (await leerRequisitos(io, P)).get('req:EPS-L1-001');
+      await A.guardarDecision(DE.proponer(null, { requisito, driver: 'Rendimiento', motivo: 'Pesa mucho' }, 'DEMO\\ana')); A.parar();
+    });
+    await requisito(page, 'EPS-L1-001', 'DEMO\\ana');
+    assert.match(await page.textContent('#c-swap'), /Masa: [\d,.]+ de 4,2 kg asignados a ENE/);
+    await page.waitForSelector('#vx-trazas a[href*="arquitectura"]');
+    await page.modulo(9); await page.click('#btn-decisiones'); await page.click('#de-asr'); await page.click('.acuerdos table [data-decision="ASR-EPS-L1-001"], .acuerdos table tr:has-text("EPS-L1-001") [data-decision]');
+    await page.waitForSelector('#de-presupuestos [data-asignado]'); const t = await page.textContent('#de-presupuestos');
+    assert.match(t, /Masa ≤ 4,?\.?2 kg: se reparte en Configuración/); assert.match(t, /asignados a ENE/);
+    assert.deepEqual(erroresReales(page), []);
+  } finally { await page.cerrar(); }
+});

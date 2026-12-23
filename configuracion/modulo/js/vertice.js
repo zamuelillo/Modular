@@ -11,7 +11,7 @@ import { crearBuzon } from '../../../motor/buzon.js';
 import * as MEN from '../../../motor/mensajes.js';
 import { leerEnlaces } from '../../../motor/enlaces.js';
 import { leerLimites, leerOficial } from '../../requisitos/js/publico.js';
-import { dir, escribirResumen, leerResumen } from './publico.js';
+import { dir, escribirResumen, leerResumen, rutaVinculos } from './publico.js';
 import { candidatos, vigentes } from './limites.js';
 
 const ID = 'configuracion', NOMBRE = 'Configuración', INICIO = '../../inicio.html?elegir';
@@ -145,11 +145,10 @@ async function cargarVV() {
 /* Límites de Requisitos: el Trader los asume (Topes, en el Árbitro). Solo se guarda de qué requisito sale cada uno de los de la
    aeronave (kv/limites.json). Los enlaces, que pueden ser miles, se leen al entrar y al volver a la ventana. */
 const L = { limites: null, vinculos: {}, enlaces: [], firma: '' };
-const rutaVinculos = () => dir(X.P) + '/kv/limites.json';
 const repintar = () => document.querySelectorAll('dashboard-arbitro, vista-arbol, vista-asistente, panel-simulador').forEach(v => v.programar?.());
 async function cargarLimites(conEnlaces = false) {
   try {
-    const [limites, v, enlaces, mensajes] = await Promise.all([leerLimites(X.io, X.P), X.io.leer(rutaVinculos()), conEnlaces ? leerEnlaces(X.io, X.P) : L.enlaces, MEN.leerMensajes(X.io, X.P)]);
+    const [limites, v, enlaces, mensajes] = await Promise.all([leerLimites(X.io, X.P), X.io.leer(rutaVinculos(X.P)), conEnlaces ? leerEnlaces(X.io, X.P) : L.enlaces, MEN.leerMensajes(X.io, X.P)]);
     const vinculos = v ? JSON.parse(v.texto) : {}, sinRequisitos = !limites && !Object.keys(vinculos).length && !await leerOficial(X.io, X.P);   // el proyecto no usa Requisitos: no hay topes
     X.mensajes = mensajes; Object.assign(L, { limites: sinRequisitos ? new Map() : limites, vinculos, enlaces });
   } catch { L.limites = null; }   // sin poder leerlos no se decide nada
@@ -160,7 +159,7 @@ const topes = () => vigentes({ ...L, elementos: Object.values((typeof Store !== 
 async function vincular(clave, ref) {
   if (!puedeEditar()) throw new Error('no tienes rol de edición en Configuración');
   const v = { ...L.vinculos }; if (ref) v[clave] = ref; else delete v[clave];
-  await X.io.escribir(rutaVinculos(), JSON.stringify(v)); await cargarLimites();
+  await X.io.escribir(rutaVinculos(X.P), JSON.stringify(v)); await cargarLimites();
 }
 /* Solicitudes de cambio a un requisito. Las decide Requisitos; aquí se mandan, se leen sus respuestas y se cierran las que sobran. */
 const TX = { masa: ['masa', 'g'], volumen: ['volumen', 'm³'], potencia: ['potencia', 'W'], tiempo: ['autonomía', 'min'] };

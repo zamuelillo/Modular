@@ -139,9 +139,10 @@ const marcasDe = () => sinTrazas() ? new Map() : new Map([...modelo().elementos.
   .map(e => [e.id, { requisitos: X.reqs.get(e.id)?.refs.length || 0, cambiado: !!X.reqs.get(e.id)?.cambiado }]));
 /* Si no se pueden leer las trazas se conservan las últimas leídas y no se avisa de «sin requisito» (no se sabe). */
 async function recargarMarcas(forzar = true, repintar = true) {
-  X.requisitos = await leerRequisitos(X.io, X.P);
+  const T = datosTrazas(X.io, X.P, forzar);
+  X.requisitos = await leerRequisitos(X.io, X.P, T.then(C => C.enlaces || [], () => []));
   try {
-    const C = await datosTrazas(X.io, X.P, forzar);
+    const C = await T;
     X.reqs = requisitosPorElemento(C.enlaces || [], C.objetos); X.trazasOk = true; X.trazasLeidas = true;
   } catch (e) {
     console.error(e);

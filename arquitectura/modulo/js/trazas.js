@@ -2,6 +2,7 @@
 import { TIPOS } from './catalogo.js';
 import { leerLimites, limitesDe as limites } from '../../requisitos/js/publico.js';
 import { trazasDe, trazaCambiada } from '../../../motor/enlaces.js';
+import { ids as modulos } from '../../../motor/modulos.js';
 
 /* Objetos trazables del modelo: solo tipos con `trazable`; ref con el id estable, versión 'r'+rev. */
 export function objetosDeModelo(M) {
@@ -15,16 +16,25 @@ export function objetosDeModelo(M) {
 const SWAP = new Set(['masa', 'volumen', 'potencia', 'energia']);
 const corto = x => String(Number(x.toPrecision(6)));
 /* De los límites de un requisito: { limite: el que se puede repartir en Arquitectura o null, swap: textos de los que no }. */
-function repartir(ls) {
-  const op = l => l.dir === '<=' ? '≤' : '≥', c = ls.find(l => !l.swap), propio = c && !SWAP.has(c.magnitud) ? c : null;
+function repartir(ls, esAutonomia = false) {
+  const op = l => l.dir === '<=' ? '≤' : '≥', c = ls.find(l => !l.swap), propio = c && !SWAP.has(c.magnitud) && !(esAutonomia && c.magnitud === 'tiempo') ? c : null;
   return { limite: propio && { nombre: c.original.nombre, dir: c.dir, obj: c.original.obj, unidad: c.original.unidad },
     swap: [...ls.filter(l => l.swap), ...(c && !propio ? [c] : [])].map(l => `${l.original.nombre} ${op(l)} ${corto(l.original.obj)} ${l.original.unidad}`) };
 }
 export const limitesDe = (r, cfg) => repartir(limites(r, cfg));
 /* Requisitos con su tipo, su texto y sus límites para ASR, ADR y presupuestos; null si no se han podido leer (entonces no se decide nada). */
-export async function leerRequisitos(io, P) {
-  const L = await leerLimites(io, P);
-  return L && new Map([...L].map(([ref, r]) => [ref, { ref, titulo: r.titulo, texto: r.texto, version: 'rev ' + r.rev, estado: r.estado, tipoReq: r.tipo, ...repartir(r.limites), crecimiento: r.crecimiento }]));
+/* asignado: lo que da Configuración a ese requisito, en textos; enConfiguracion: su criterio se reparte allí. enlaces: las trazas (o su promesa). */
+export async function leerRequisitos(io, P, enlaces = []) {
+  const L = await leerLimites(io, P); if (!L) return null;
+  let C = null, asignadoA = () => [];
+  if (modulos().includes('configuracion')) try {
+    const K = await import('../../configuracion/js/publico.js'); asignadoA = K.asignadoA;
+    C = { resumen: await K.leerResumen(io, P).catch(() => null), vinculos: await K.leerVinculos(io, P), enlaces: await enlaces };
+  } catch { /* sin Configuración, todo como sin ella */ }
+  return new Map([...L].map(([ref, r]) => {
+    const x = repartir(r.limites, C?.vinculos.autonomia_min === ref);
+    return [ref, { ref, titulo: r.titulo, texto: r.texto, version: 'rev ' + r.rev, estado: r.estado, tipoReq: r.tipo, ...x, asignado: asignadoA(C, r), enConfiguracion: !x.limite && r.limites.some(l => !l.swap), crecimiento: r.crecimiento }];
+  }));
 }
 
 /* Map<id, { refs, cambiado }>: trazas activas con requisitos (no Rechazados); cambiado si alguno cambió tras enlazarse.

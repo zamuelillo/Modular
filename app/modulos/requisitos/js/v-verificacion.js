@@ -2,6 +2,7 @@
    las asignaciones ensayo ↔ plan VV y los mensajes entre módulos. Lee de V&V solo su API pública (modulos/vv/js/publico.js). */
 import * as M from './modelo.js';
 import * as MEN from '../../../motor/mensajes.js';
+import { ids } from '../../../motor/modulos.js';
 import * as ENL from '../../../motor/enlaces.js';
 import * as VVP from '../../vv/js/publico.js';
 import { ref } from '../../../motor/modulos.js';
@@ -9,13 +10,16 @@ const V = { ...MEN, ...ENL, ...VVP };
 import { esc, toast, modal, confirmar, fechaCorta, chipVV } from './ui.js';
 
 /* Datos de V&V en memoria; se recargan al sincronizar y cada pocos segundos. */
-export const VV = { resumen: null, enlaces: [], mensajes: [], firma: '', cargado: false, error: '' };
+export const VV = { resumen: null, enlaces: [], mensajes: [], cfg: null, asignado: () => [], firma: '', cargado: false, error: '' };
 export async function cargarVV(C) {
   if (!C.io || !C.proyecto) return false;
   try {
     // Cada lectura por separado: si falla una (p. ej. el resumen de V&V a medio sincronizar), las otras llegan igual
     const P = C.proyecto, [resumen, enlaces, mensajes] = await Promise.all([V.leerResumen(C.io, P).catch(() => VV.resumen), V.leerEnlaces(C.io, P).catch(() => VV.enlaces), V.leerMensajes(C.io, P).catch(() => VV.mensajes)]);
-    const firma = JSON.stringify([resumen?.generado, enlaces.map(e => e.uid + e.activo), mensajes.map(m => m.uid + (m.respuesta ? 1 : 0) + '.' + (m.comentarios || []).length)]);
+    if (ids().includes('configuracion')) try {
+      const K = await import('../../configuracion/js/publico.js'); VV.cfg = { resumen: await K.leerResumen(C.io, P), vinculos: await K.leerVinculos(C.io, P), enlaces }; VV.asignado = r => K.asignadoA(VV.cfg, r);
+    } catch { /* se queda lo último leído */ }
+    const firma = JSON.stringify([VV.cfg?.resumen?.generado, VV.cfg?.vinculos, resumen?.generado, enlaces.map(e => e.uid + e.activo), mensajes.map(m => m.uid + (m.respuesta ? 1 : 0) + '.' + (m.comentarios || []).length)]);
     const cambio = firma !== VV.firma; Object.assign(VV, { resumen, enlaces, mensajes, firma, cargado: true, error: '' }); return cambio;
   } catch (e) { VV.error = e.message; return false; }
 }

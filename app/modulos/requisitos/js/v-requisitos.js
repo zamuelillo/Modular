@@ -6,6 +6,7 @@ import { VV, cargarVV, tarjetaVerificacion, enlazarVerificacion, puntoVV, confir
 import { esc, toast, modal, confirmar, chipEstado, chipVV, fecha, opciones, COLOR_ESTADO } from './ui.js';
 import * as MEN from '../../../motor/mensajes.js';
 import { ids } from '../../../motor/modulos.js';
+import { limitesDe } from './limites.js';
 import { aplicarPedido, solicitudesDe } from './solicitudes.js';
 import { montarTrazas } from '../../../motor/interfaz/trazas.js';
 
@@ -209,7 +210,8 @@ function bloqueSwap(C, x, ro) {
       <div class="grid2" style="margin-top:6px"><label class="f"><span>Aceptable</span>${inp(x, `swap.${k}.acc`, '', ro, `id="sa-${k}"`)}</label><label class="f"><span>Límite</span>${inp(x, `swap.${k}.lim`, '', ro, `id="sl-${k}"`)}</label></div>
       <div class="calc" id="calc-${k}"></div></div></div>`; };
   return `<div class="sub" id="c-swap"><div class="subh"><label class="tog"><input type="checkbox" data-c="swap.on" ${x.swap.on ? 'checked' : ''} ${ro}><b>Márgenes SWaP</b></label><span class="muted small">cada dimensión marcada → criterio ≤ en Vértice</span></div>
-    <div class="grid3" ${x.swap.on ? '' : 'hidden'}>${Object.keys(E.DIMS).map(dim).join('')}</div></div>`;
+    <div class="grid3" ${x.swap.on ? '' : 'hidden'}>${Object.keys(E.DIMS).map(dim).join('')}</div>
+    ${VV.asignado({ ref: 'req:' + x.id, sistema: C.d.sistemas[x.sistema]?.codigo, limites: limitesDe(x, cfg) }).map(t => `<p class="small" data-asignado style="margin:8px 0 0">Configuración · ${esc(t)}</p>`).join('')}</div>`;
 }
 
 /* Propietario externo: proveedor o socio de la lista del proyecto (motor). Solo informativo; no es contenido. */
@@ -287,9 +289,9 @@ function historial(C, r) {
 function enlazar(main, C) {
   // Trazas con Planificación y Calificación (panel común del motor): editan el Técnico y el Responsable
   const rt = C.sel && C.d.requisitos[C.sel];
-  if (rt) montarTrazas(main.querySelector('#vx-trazas'), { io: C.io, P: C.proyecto, ref: 'req:' + rt.id, con: ['planificacion', 'calificacion:requisito'],
+  if (rt) montarTrazas(main.querySelector('#vx-trazas'), { io: C.io, P: C.proyecto, ref: 'req:' + rt.id, con: ['planificacion', 'calificacion:requisito', ...ids().filter(m => m === 'arquitectura')],
     puedeEditar: rt.estado !== 'Eliminado' && (C.puede('autor') || C.puede('autoridad')), perfil: 'requisitos', autor: { nombre: C.nombre(), cuenta: C.ident.cuenta },
-    titulo: 'Elementos de la PBS y normas que cubre' });
+    titulo: ids().includes('arquitectura') ? 'Elementos de la PBS, de la arquitectura y normas que cubre' : 'Elementos de la PBS y normas que cubre' });
   const d = C.d, r = C.sel && d.requisitos[C.sel];
   const va = main.querySelector('#verArbol'); if (va) va.onclick = () => { arbolOculto = false; try { localStorage.removeItem('rq-arbol-oculto'); } catch { } C.render(); };
   const q = main.querySelector('#fq');

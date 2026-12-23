@@ -24,7 +24,7 @@ function ficha(M, f, { requisitos, permisos: p, cuenta }) {
   const nota = x => [x.superaCuota && 'supera su cuota', isNaN(x.previsto) && 'falta cuota o estimación', adrsDe(M, x.elemento).some(a => a.porRevisar) && 'elemento por revisar (ADR)'].filter(Boolean).join(' · ');
   const riesgo = f.estado === 'Riesgo aceptado' && d.riesgo;
   return `<section id="pt-detalle"><div class="row"><h3>${esc(`${d.id} · ${d.nombre}`)}</h3><span class="chip-estado" id="pt-estado">${esc(estadoEscrito(f, requisitos))}</span></div>
-    <div class="row">${[p.editar && boton('editar', 'Editar'), p.editar && f.porRevisar && boton('repasado', 'Repasado'),
+    <div class="row">${[p.editar && !r?.enConfiguracion && boton('editar', 'Editar'), p.editar && !r?.enConfiguracion && f.porRevisar && boton('repasado', 'Repasado'),
       p.aprobar && f.estado === 'Excedido' && boton('riesgo', 'Aceptar el riesgo…', d.porUltimo === cuenta ? 'No puedes aceptar el riesgo de un presupuesto que editaste por último' : ''), p.editar && boton('retirar', 'Retirar'), boton('md', 'Exportar .md')].filter(Boolean).join('')}</div>
     ${f.porRevisar ? `<p class="small aviso-lb" id="pt-motivo">${esc(f.porRevisar)}.</p>` : ''}
     <p class="small">Límite <strong>${esc(textoLimite(f.limite))}</strong> · <button type="button" class="enlace" data-decision="${esc(idAsr(d.requisito))}">${esc(codReq(d.requisito))}</button>${esc(`${r ? ' ' + r.titulo : ''}, ${r?.version || d.base.version} · Regla: ${d.regla}`)}</p>

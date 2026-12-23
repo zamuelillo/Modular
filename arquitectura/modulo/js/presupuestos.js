@@ -46,7 +46,7 @@ function motivoRevision(p, requisitos, asrs) {
   const r = requisitos.get(p.requisito), b = p.base;
   if (!r) return 'El requisito ya no existe';
   if (r.estado === 'Rechazado') return 'El requisito está rechazado';
-  if (!r.limite) return 'El requisito ya no tiene un límite que se reparta aquí';
+  if (!r.limite) return r.enConfiguracion ? 'Ahora se reparte en Configuración' : 'El requisito ya no tiene un límite que se reparta aquí';
   if (textoLimite(r.limite) !== textoLimite(b)) return `El límite ha cambiado (${textoLimite(b)} → ${textoLimite(r.limite)})`;
   if (r.version !== b.version) return `El requisito ha cambiado (${b.version} → ${r.version})`;
   return ['Propuesto', 'Confirmado'].includes(asrs.get(p.requisito)?.estado) ? '' : `${codReq(p.requisito)} ya no es un ASR`;
