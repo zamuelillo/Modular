@@ -257,7 +257,7 @@ export async function usarInterfaz(almacen, { conexion, componente, interfaz }) 
 export function avisosAcuerdos(M, requisitosDe) {
   const Q = contexto(M, requisitosDe), out = [], poner = (regla, elemento, texto) => out.push({ regla, elemento, texto, nivel: 'aviso' });
   /* Una línea base no congela los acuerdos: ahí no se sabe si faltan. */
-  const sabidos = !!M.acuerdos, comps = componentesQ(Q), abierto = ac => ac && ac.estado !== 'Retirado';
+  const sabidos = !!M.acuerdos, comps = componentesQ(Q), abierto = ac => ac && ac.estado !== 'Retirado', sinAprobar = ac => abierto(ac) && !vigente(ac);
   const conContrato = new Set([...acuerdosDe(M).values()].filter(a => !esIcd(a) && abierto(a)).flatMap(a => a.extremos));
   for (const f of fronterasQ(Q)) {
     const entre = f.lados.map(l => l.map(cod).join(', ')).join(' y ');
@@ -265,6 +265,7 @@ export function avisosAcuerdos(M, requisitosDe) {
     else if (f.estado === 'SIN FRONTERA') poner('acuerdo-suelto', f.extremos[0].id, `El contrato «${f.acuerdo.referencia}» ya no tiene ninguna conexión entre sus componentes.`);
     else if (sabidos && !abierto(f.acuerdo) && f.conexiones.length && (f.externa || f.flujos.some(x => ['Alta', 'Crítica'].includes(x.atributos?.criticidad)))) poner('frontera-sin-contrato', f.conexiones[0].id, `La frontera entre ${entre} es ${f.externa ? 'externa' : 'crítica'} y no tiene contrato.`);
     else if (f.estado.endsWith('con cambios')) poner('acuerdo-con-cambios', f.conexiones[0].id, `El contrato «${f.acuerdo.referencia}» ya no coincide con su versión aprobada.`);
+    if (f.conexiones.length && sinAprobar(f.acuerdo)) poner('acuerdo-sin-aprobar', f.conexiones[0].id, `El contrato «${f.acuerdo.referencia}» no tiene ninguna versión aprobada.`);
   }
   for (const c of comps) {
     const e = c.componente;
@@ -272,6 +273,7 @@ export function avisosAcuerdos(M, requisitosDe) {
     else if (c.externo) { if (c.estado === 'SIN REFERENCIA' && conContrato.has(e.id)) poner('externo-sin-referencia', e.id, `${etiqueta(e)} es externo y no se ha anotado la referencia del ICD de su proveedor.`); }
     else if (sabidos && c.interfaces.length && !abierto(c.acuerdo)) poner('componente-sin-icd', e.id, `${etiqueta(e)} declara interfaces y no tiene ICD.`);
     else if (c.estado.endsWith('con cambios')) poner('acuerdo-con-cambios', e.id, `El ICD «${c.acuerdo.referencia}» ya no coincide con su versión aprobada.`);
+    else if (sinAprobar(c.acuerdo)) poner('acuerdo-sin-aprobar', e.id, `El ICD «${c.acuerdo.referencia}» no tiene ninguna versión aprobada.`);
   }
   const declaran = new Set(comps.filter(c => c.interfaces.length).map(c => c.componente.id));
   for (const k of Q.I.conexiones()) if (Q.pareja(k.id)?.some(id => declaran.has(id)) && !Q.usadas(k.id).length) poner('conexion-sin-interfaz', k.id, `La conexión ${etiqueta(k)} no dice qué interfaz usa.`);

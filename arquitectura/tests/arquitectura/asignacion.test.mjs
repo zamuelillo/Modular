@@ -2,7 +2,8 @@ import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { matrizActividades, matrizNodos, huecos, opcionesCelda, asignarActividad, asignarNodo } from '../../app/modulos/arquitectura/js/asignacion.js';
 import { coberturaFlujos } from '../../app/modulos/arquitectura/js/flujos.js';
-import { validar, bloqueantesDeVista } from '../../app/modulos/arquitectura/js/validacion.js';
+import { validar } from '../../app/modulos/arquitectura/js/validacion.js';
+import { informe, bloqueosDeVista } from '../../app/modulos/arquitectura/js/rigor.js';
 import { IoSimulado, KvMemoria } from '../../app/motor/almacen/io.js';
 import { abrirModelo } from '../../app/modulos/arquitectura/js/almacen.js';
 import { crearDisposicion } from '../../app/modulos/arquitectura/js/barra.js';
@@ -79,7 +80,7 @@ test('los huecos salen en los avisos y no bloquean la revisión', () => {
   M.vistas.set('V', { id: 'V', codigoNaf: 'L3', elementos: ['N1', 'N2'] });
   const avisos = validar(M);
   assert.ok(avisos.some(a => a.regla === 'flujo-no-llega' && a.nivel === 'aviso'));
-  assert.deepEqual(bloqueantesDeVista(M, 'V', avisos), []);
+  assert.deepEqual(bloqueosDeVista(informe(M, { avisos, perfil: 'Exploración', reqs: new Map(), hoy: '2027-01-01' }), 'V'), []);
 });
 
 /* El motor relee solo a los 30 ms de escribir, y `pollNow` no espera a una lectura ya en curso. */

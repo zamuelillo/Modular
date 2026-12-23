@@ -152,10 +152,19 @@ test('interfaz borrada o con dos dueños, y componente borrado: se avisa y nada 
   aprobado(M, ['R1']); M.elementos.delete('R1'); assert.equal(estadoDe(M, ['R1']), 'SIN COMPONENTE'); assert.ok(reglas(M).includes('acuerdo-suelto:R1'));
 });
 
+test('un ICD o contrato abierto sin versión aprobada se avisa hasta que se aprueba o se retira', () => {
+  const M = modelo('R1 R2 K1', cnx('K1', 'R1', 'R2')), sin = () => reglas(M).filter(r => r.startsWith('acuerdo-'));
+  const icd = acuerdoNuevo(M, ['R1'], 'ana'), ctr = acuerdoNuevo(M, ['R1', 'R2'], 'ana'); poner(M, icd); poner(M, ctr);
+  assert.deepEqual(sin(), ['acuerdo-sin-aprobar:K1', 'acuerdo-sin-aprobar:R1']);
+  poner(M, retirar(icd, 'ana')); assert.deepEqual(sin(), ['acuerdo-sin-aprobar:K1']);
+  M.acuerdos.clear(); aprobado(M, ['R1', 'R2']); assert.deepEqual(sin(), []);
+  at(M, 'K1', { medio: 'HF' }); assert.deepEqual(sin(), ['acuerdo-con-cambios:K1']);
+});
+
 test('avisos: cada uno en su caso; ninguno bloquea y sin interfaces declaradas no salen los suyos', () => {
   const simple = modelo('R1 R2 K1', cnx('K1', 'R1', 'R2')); assert.deepEqual(reglas(simple), []);
   const ext = modelo('R1 R2* K1', cnx('K1', 'R1', 'R2')); assert.deepEqual(reglas(ext), ['frontera-sin-contrato:K1']);
-  poner(ext, acuerdoNuevo(ext, ['R1', 'R2'], 'ana')); assert.deepEqual(reglas(ext), ['externo-sin-referencia:R2']);
+  poner(ext, acuerdoNuevo(ext, ['R1', 'R2'], 'ana')); assert.deepEqual(reglas(ext), ['acuerdo-sin-aprobar:K1', 'externo-sin-referencia:R2']);
   const crit = modelo('N1 N2 R1 R2 K1 I1', cnx('K1', 'R1', 'R2'), flujo('I1', 'N1', 'N2', 'K1')); at(crit, 'I1', { criticidad: 'Alta' }); assert.deepEqual(reglas(crit), ['frontera-sin-contrato:K1']);
   const con = modelo('R1 R2 K1 T1', cnx('K1', 'R1', 'R2'), 'ofrece R1 T1'); assert.deepEqual(reglas(con), ['componente-sin-icd:R1', 'conexion-sin-interfaz:K1']);
   const def = modelo('N1 N2 R1 R2 I1', 'asigna N1 R1', 'asigna N2 R2', flujo('I1', 'N1', 'N2')); assert.deepEqual(reglas(def), ['frontera-sin-definir:I1']);

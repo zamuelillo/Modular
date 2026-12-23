@@ -59,12 +59,3 @@ export function validar(M, { requisitosDe: leidos, requisitos = null, exigirRequ
   out.push(...huecos(M), ...avisosAcuerdos(M, leidos || (() => [null])), ...avisosDecisiones(M, requisitos), ...avisosPresupuestos(M, requisitos), ...bloqueantes(M));
   return out;
 }
-
-/* Bloqueantes de flujos que afectan a una vista L3 o P3: impiden enviarla a revisión y aprobarla. */
-const REGLAS_FLUJO = new Set(['nodo-aislado', 'flujo-sin-dueno', 'flujo-duplicado', 'flujo-contradictorio', 'horizonte-incoherente', 'conexion-mal-formada']);
-export function bloqueantesDeVista(M, vistaId, avisos) {
-  const v = M.vistas.get(vistaId);
-  if (!v || !['L3', 'P3'].includes(v.codigoNaf)) return [];
-  const en = new Set(v.elementos || []);
-  return avisos.filter(a => a.nivel === 'error' && REGLAS_FLUJO.has(a.regla) && [a.elemento, ...(a.relacionados || [])].some(id => en.has(id)));
-}
