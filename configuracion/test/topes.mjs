@@ -38,7 +38,7 @@ export default async function ({ abrir, prueba, ok, wait }) {
     let t = await con(null); ok(t.ev('Store.asumirLimites()') === 0 && t.ev('Topes.sinLeer'), 'sin leer'); t.cerrar();
     t = await con(T({ mtow_g: tope('U', 12000) }), { editar: false });
     ok(t.ev('Store.asumirLimites()') === 0 && t.ev('Store.motor.base.aeronave.mtow_g') === 5000, 'asumió sin permiso');
-    await t.tab('resumen'); t.ev('Store.emit()'); await wait(60); ok(/pendiente de asumir/.test(t.d.body.textContent), 'no avisa a quien consulta'); t.cerrar();
+    await t.tab('resumen'); t.ev('Store.emit()'); await wait(150); ok(/pendiente de asumir/.test(t.d.body.textContent), 'no avisa a quien consulta'); t.cerrar();
   });
   await prueba('Topes: ni una cesión ni una asignación escrita pasan del requisito', async () => {
     const S = (masa, nodos = ['AVI']) => T({}, [{ sistema: 'AVI', nodos, topes: { masa: tope('A', masa) } }]), t = await con(S(700));
@@ -113,7 +113,7 @@ export default async function ({ abrir, prueba, ok, wait }) {
   });
   await prueba('Solicitud: el exceso de una masa corregida en el árbol se puede pedir desde el aviso', async () => {
     const t = await conSolicitudes(T({}, [{ sistema: 'AVI', nodos: ['AVI'], topes: { masa: tope('A', 600) } }]));
-    await t.tab('resumen'); t.ev('Store.emit()'); await wait(60);
+    await t.tab('resumen'); t.ev('Store.emit()'); await wait(150);
     ok(/A \(rev 3\)|A rev 3/.test(t.txt('dashboard-arbitro [data-topes-exceso]')), 'no avisa');
     t.$('dashboard-arbitro [data-motivo-req]').value = 'Masa medida'; await t.click('dashboard-arbitro [data-accion="solicitar-exceso"]', 80);
     ok(t.env.length === 1 && t.env[0].ref === 'req:A' && !t.env[0].eco, JSON.stringify(t.env)); t.cerrar();

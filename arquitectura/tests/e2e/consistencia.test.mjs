@@ -124,3 +124,28 @@ test('el requisito y el ASR enseñan lo que da Configuración, y el requisito, l
     assert.deepEqual(erroresReales(page), []);
   } finally { await page.cerrar(); }
 });
+
+test('un equipo de Arquitectura se trae al árbol y el CCB cita el ADR que cambia la arquitectura', async () => {
+  const page = await pagina(E);
+  try {
+    await sembrado(page); await cfg(page);
+    await page.click('#pestanas [data-tab="arbol"]'); await page.waitForSelector('[data-accion="traer"]');
+    await page.click('vista-arbol [data-codigo="AVI"]'); await page.click('[data-accion="traer"]');
+    const ref = await page.inputValue('#tr-ref'), texto = await page.$eval('#tr-ref', s => s.selectedOptions[0].textContent); await page.click('[data-accion="traer-ok"]');
+    await page.waitForSelector('[data-traer]', { state: 'detached' }); await page.waitForSelector('[data-trazas] a[href*="arquitectura"]');
+    const e = await page.evaluate(() => { const e = Store.arbol.elementos[document.querySelector('vista-arbol').sel]; e.swap.masa_g = 1250; Arbol.guardar(); return { uid: e.uid, codigo: e.codigo, padre: Store.arbol.elementos[e.padre].codigo }; });
+    assert.ok(texto.startsWith(e.codigo), texto); assert.equal(e.padre, 'AVI');
+    await page.click('[data-accion="traer"]'); assert.equal(await page.locator(`#tr-ref option[value="${ref}"]`).count(), 0, 'no se vuelve a ofrecer'); await page.click('[data-accion="traer-no"]');
+    // el CCB dispone citando un ADR
+    await page.evaluate(() => { Store.encolar({ id: 'ECO-X', titulo: 'x', cambios: [{ accion: 'MOD', objetivo: 'AVI-FCS-01', atributo: 'masa_g', op: '+', valor: 9000 }] }); Store.aplicar(Store.cola.at(-1)); Store.revertir(); Store.ir('resumen'); });
+    await page.selectOption('[data-disp-arq]', 'si'); await page.selectOption('[data-disp-adr]', 'ADR-0002'); await page.fill('[data-disp-nota]', 'Acta 7');
+    await page.click('[data-accion="disposicion"]'); await page.waitForFunction(() => !Store.motor.esc.bloqueado);
+    await publicado(page, r => r.disposiciones?.some(d => d.adr === 'ADR-0002') && r.elementos.some(x => x.masa_g === 1250));
+    await page.modulo(9);
+    await page.evaluate(id => window.__arq.seleccionar(id), ref.slice(4)); await page.waitForSelector('#vx-trazas a[href*="configuracion"]');
+    const t = await page.textContent('#vx-trazas'); assert.ok(t.includes(e.codigo) && /1\.?250 g/.test(t), t);
+    await page.click('#btn-decisiones'); await page.click('#de-adr'); await page.click('.acuerdos table [data-decision="ADR-0002"]');
+    assert.match(await page.textContent('#de-citas'), /revisión L0 · Acta 7/);
+    assert.deepEqual(erroresReales(page), []);
+  } finally { await page.cerrar(); }
+});

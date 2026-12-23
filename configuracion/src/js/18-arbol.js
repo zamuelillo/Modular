@@ -376,8 +376,27 @@ class VistaArbol extends Vista {
       <div class="flex gap-2"><button data-accion="nuevo-ok" class="${UI.btnVerde}">Crear</button><button data-accion="nuevo-no" class="${UI.btn}">Cancelar</button></div></div>`;
   }
 
-  nuevoElemento(padreUid, tipo = padreUid ? 'HW_CUSTOM' : 'ASSEMBLY', codigo = null, nombre = '') {
-    const a = this.A, uid = Arbol.uidNuevo(a), pref = padreUid ? (a.elementos[padreUid].codigo + '-') : 'EL-';
+  /* Equipos de Arquitectura que aún no están en el árbol. El elemento se crea cuando su traza ya se ha guardado. */
+  htmlTraer() {
+    if (!this.traer) return '';
+    const l = window.VERTICE_CFG.recursosSinElemento() || [], p = this.A.elementos[this.sel];
+    return `<div class="border border-sky-700 bg-sky-950/40 rounded p-2 mb-2 space-y-1.5 text-[11px]" data-traer>
+      <b class="text-slate-100">Traer de Arquitectura ${p ? `dentro de ${esc(p.codigo)} · ${esc(p.nombre)}` : 'a la raíz del árbol'}</b>
+      ${l.length ? `<select id="tr-ref" data-foco="tr-ref" aria-label="Equipo de Arquitectura" class="${UI.inp} !py-0.5">${l.map(r => `<option value="${esc(r.ref)}" ${r.ref === this.traer.ref ? 'selected' : ''}>${esc(r.codigo)} · ${esc(r.nombre)}${r.software ? ' (software)' : ''}</option>`).join('')}</select>` : '<div class="text-slate-400">Todos los equipos de Arquitectura están ya en el árbol.</div>'}
+      <div class="flex gap-2"><button data-accion="traer-ok" ${l.length && !this.traer.va ? '' : 'disabled'} class="${UI.btnVerde}">Traer</button><button data-accion="traer-no" class="${UI.btn}">Cancelar</button></div></div>`;
+  }
+  async traerRecurso() {
+    const cfg = window.VERTICE_CFG, l = cfg.recursosSinElemento() || [], r = l.find(x => x.ref === this.traer.ref) || l[0], a = this.A; if (!r) return;
+    const padre = a.elementos[this.sel] ? this.sel : null, uid = Arbol.uidNuevo(a); this.traer.va = true;
+    try {
+      await cfg.enlazarRecurso(uid, r.ref);
+      const base = r.codigo.replace(/[^\w.-]+/g, '-'), codigo = ID_RE.test(base) && base !== RAIZ && !Arbol.porCodigo(a, base) ? base : Arbol.codigoLibre(a, (ID_RE.test(base) ? base : 'EL') + '-');
+      this.nuevoElemento(padre, r.software ? 'SW_FW' : 'HW_CUSTOM', codigo, r.nombre, uid); this.traer = null; this.msg.errores = []; this.cambio(`${codigo} traído de Arquitectura. Completa sus datos para que participe en SWaP.`);
+    } catch (x) { this.traer = null; this.msg = { errores: [`No se ha traído ${r.codigo}: ${x.message}.`], avisos: [], info: '' }; this.render(); }
+  }
+
+  nuevoElemento(padreUid, tipo = padreUid ? 'HW_CUSTOM' : 'ASSEMBLY', codigo = null, nombre = '', uid = Arbol.uidNuevo(this.A)) {
+    const a = this.A, pref = padreUid ? (a.elementos[padreUid].codigo + '-') : 'EL-';
     a.elementos[uid] = { uid, codigo: codigo || Arbol.codigoLibre(a, pref), nombre: nombre || 'Nuevo elemento', tipo, padre: padreUid || null, swap: Arbol.swapVacio(false) };
     this.sel = uid; this.sec = 'arbol'; if (padreUid) this.col.delete(padreUid);
   }
@@ -385,6 +404,7 @@ class VistaArbol extends Vista {
   onChange(e) {
     const t = e.target, a = this.A;
     if (t.id === 'ar-cfg') { this.cfgEf = t.value; return this.render(); }
+    if (t.id === 'tr-ref' && this.traer) { this.traer.ref = t.value; return; }
     if (t.id === 'nv-tipo' && this.nuevo) { this.nuevo.tipo = t.value; return; }
     if (t.id === 'ar-na') { this.verNA = t.checked; return this.render(); }
     if (t.dataset.tick) {
@@ -458,6 +478,9 @@ class VistaArbol extends Vista {
         Arbol.declararFuera(a, id, m, Store.proyecto.activa); this.motivo = ''; this.msg = { errores: [], avisos: [], info: `${e.codigo} declarado fuera de alcance.` }; break;
       }
       case 'dentro': Arbol.reincorporar(a, id); this.msg = { errores: [], avisos: [], info: 'Declaración de fuera de alcance retirada: vuelve a contar como pendiente.' }; break;
+      case 'traer': this.traer = {}; this.nuevo = null; return this.render();
+      case 'traer-no': this.traer = null; return this.render();
+      case 'traer-ok': b.disabled = true; this.traerRecurso(); return;
       case 'add-raiz': this.pedirNuevo(null); return this.render();
       case 'add-hijo': this.pedirNuevo(id); return this.render();
       case 'nuevo-no': this.nuevo = null; return this.render();
@@ -567,15 +590,17 @@ class VistaArbol extends Vista {
     if (!this.verNA) this._na.forEach(u => visibles.delete(u));
     const filas = Arbol.raices(a).filter(r => visibles.has(r.uid)).map(r => this.filaArbol(r, 0, P, visibles)).join('');
     const tot = Object.keys(a.elementos).length, inc = Object.values(a.elementos).filter(e => e.swap?.incluido).length;
+    const conEq = window.VERTICE_CFG?.elementosConRecurso?.(), sinEq = conEq && Object.values(a.elementos).filter(e => ['HW_CUSTOM', 'HW_COTS', 'SW_FW'].includes(e.tipo) && !conEq.has(e.uid)).length;
     const ficha = !!a.elementos[this.sel];   // sin elemento seleccionado (o con la ficha cerrada) el árbol ocupa todo el ancho
     return `<div ${ficha ? 'data-ebom-grid class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-start"' : 'class="grid gap-3"'}>
       <div><div class="flex flex-wrap items-center gap-2 mb-2">${this.htmlFiltroEf()}</div>
         <div class="flex flex-wrap items-center gap-2 mb-2">
         <input id="ar-q" data-foco="ar-q" value="${esc(this.q)}" placeholder="Buscar PN, código o nombre…" class="${UI.inp} !w-52">
-        <button data-accion="add-raiz" class="${UI.btnVerde}">＋ Elemento</button>
+        <button data-accion="add-raiz" class="${UI.btnVerde}">＋ Elemento</button>${window.VERTICE_CFG?.recursosSinElemento?.() ? `
+        <button data-accion="traer" class="${UI.btnVerde}">Traer de Arquitectura…</button>` : ''}
         <button data-accion="expandir" class="${UI.btn} !py-0.5">Desplegar</button><button data-accion="contraer" class="${UI.btn} !py-0.5">Plegar</button>
-        <span class="text-[11px] text-slate-500">${tot} elementos · ${inc} en SWaP</span></div>
-        ${this.htmlNuevo()}
+        <span class="text-[11px] text-slate-500">${tot} elementos · ${inc} en SWaP${conEq ? ` · ${sinEq} de hardware o software sin equipo de Arquitectura` : ''}</span></div>
+        ${this.htmlTraer()}${this.htmlNuevo()}
         <div class="max-h-[60vh] overflow-y-auto border border-slate-800 rounded"><div class="overflow-x-auto"><table class="tabla w-full" data-ebom>
           <thead><tr class="text-[10px] uppercase text-slate-500 text-left"><th>Nivel · Part Number / Estructura</th><th>Nombre</th><th>Rev</th><th>Tipo</th><th class="text-right">Cant.</th><th>M/B/C</th><th>S/N</th><th>Efectividad</th></tr></thead>
           <tbody>${filas || '<tr><td colspan="8" class="text-slate-500">Sin elementos para este filtro.</td></tr>'}</tbody></table></div></div>
@@ -609,6 +634,7 @@ class VistaArbol extends Vista {
           ${s.elec ? camp('potencia_w', 'Potencia', 'W') : ''}${s.elec === 'BATERIA' ? camp('capacidad_wh', 'Capacidad', 'Wh') : ''}` : ''}
         ${!s.incluido ? '<p class="text-[10px] text-slate-500">Los datos SWaP son opcionales mientras el elemento no participe en el análisis.</p>' : ''}
         ${this.htmlRama(e)}${!s.incluido ? this.htmlAlcanceElem(e) : ''}</div>` : '<p class="text-[10px] text-slate-500 border-t border-slate-800 pt-2">El software, los documentos y las agrupaciones funcionales no participan en SWaP; pueden contener elementos físicos.</p>'}
+      ${window.VERTICE_CFG?.montarTrazas ? '<div class="border-t border-slate-800 pt-2" data-trazas></div>' : ''}
     </div>`;
   }
 
@@ -720,5 +746,6 @@ class VistaArbol extends Vista {
         <span class="ml-auto flex gap-2"><button data-accion="ver-cambios" ${cambios.length ? '' : 'disabled'} class="${UI.btn}">${this.verCambios ? 'Ocultar cambios' : 'Ver cambios'}</button>
           <button data-accion="importar-trader" ${cambios.length || P.errores.length ? '' : 'disabled'} class="${UI.btnRojo}" title="Descarta los cambios SWaP del árbol y vuelve a lo que tiene el Trader">Descartar</button>
           <button data-accion="publicar" ${cambios.length && !P.errores.length ? '' : 'disabled'} class="${UI.btnVerde} font-bold">⬆ Publicar al Trader</button></span></div></div>`);
+    const tz = this.querySelector('[data-trazas]'); if (tz) window.VERTICE_CFG.montarTrazas(tz, this.sel);
   }
 }

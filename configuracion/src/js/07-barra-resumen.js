@@ -88,9 +88,27 @@ class DashboardArbitro extends Vista {
             .then(() => Registro.anotar('SOLICITUD_REQ', `Exceso de la configuración actual, solicitado a Requisitos: ${motivo}`, {}), x => Store.motor.registrar('SYS', 'No se envió la solicitud: ' + x.message, 'err')).then(() => Store.emit());
           break;
         }
-        case 'disposicion': Store.notaPendiente = this.querySelector('[data-disp-nota]')?.value.trim() || ''; Store.mutar(m => m.disposicion()); break;
+        case 'disposicion': {
+          const r = this.querySelector('[data-disp-arq]')?.value, cambia = r ? r === 'si' : null, adr = cambia ? this.querySelector('[data-disp-adr]')?.value || null : null;
+          this.avisoDisp = r === '' ? 'Di si la decisión cambia la arquitectura.' : cambia && !adr ? 'Si cambia la arquitectura, elige el ADR aceptado que lo decide.' : ''; if (this.avisoDisp) return this.render();
+          Store.notaPendiente = this.querySelector('[data-disp-nota]')?.value.trim() || ''; Store.adrPendiente = adr;
+          if (Store.mutar(m => m.disposicion({ cambiaArquitectura: cambia, adr }))) this.cambiaArq = this.adrArq = '';
+          break;
+        }
       }
     });
+    this.addEventListener('change', e => {
+      if (e.target.dataset.dispArq !== undefined) { this.cambiaArq = e.target.value; this.avisoDisp = ''; this.render(); }
+      if (e.target.dataset.dispAdr !== undefined) this.adrArq = e.target.value;
+    });
+  }
+  /* Con Arquitectura en el proyecto, el CCB dice si la decisión la cambia y qué ADR lo recoge. */
+  htmlAdr() {
+    const l = window.VERTICE_CFG?.adrs?.(); if (!l) return '';
+    const op = (v, t, x) => `<option value="${esc(v)}" ${v === (x || '') ? 'selected' : ''}>${esc(t)}</option>`, sel = `class="${UI.inp} !w-auto !text-slate-200"`;
+    return `<select data-disp-arq data-foco="disp-arq" aria-label="¿Cambia la arquitectura?" ${sel}>${op('', '¿Cambia la arquitectura?', this.cambiaArq)}${op('no', 'No cambia la arquitectura', this.cambiaArq)}${op('si', 'Sí, cambia la arquitectura', this.cambiaArq)}</select>
+      ${this.cambiaArq === 'si' ? (l.length ? `<select data-disp-adr data-foco="disp-adr" aria-label="ADR aceptado" ${sel}>${op('', 'Elige el ADR aceptado…', this.adrArq)}${l.map(x => op(x.id, `${x.id} · ${x.titulo}`, this.adrArq)).join('')}</select>` : '<span class="text-amber-200">No hay ningún ADR aceptado: se decide antes en Arquitectura.</span>') : ''}
+      ${this.avisoDisp ? `<span data-disp-aviso class="text-amber-200">${esc(this.avisoDisp)}</span>` : ''}`;
   }
 
   /* Escalera de niveles de decisión: resalta el nivel requerido. */
@@ -139,7 +157,7 @@ class DashboardArbitro extends Vista {
         <button data-accion="revertir" ${mo.historial.length ? '' : 'disabled'} class="px-2 py-1 rounded border border-current hover:bg-black/30 disabled:opacity-40">↶ Revertir último ECO</button>
         <button data-accion="reabrir" ${puedeReabrir ? '' : 'disabled'} class="px-2 py-1 rounded border border-current hover:bg-black/30 disabled:opacity-40">Reabrir trading (${e.nivel})</button>
         <input data-disp-nota data-foco="disp-nota" placeholder="Nota o referencia del acta (opcional)" class="${UI.inp} !w-64 !text-slate-200" aria-label="Nota de la disposición">
-        <button data-accion="disposicion" ${libre ? '' : 'disabled'} title="${libre ? '' : 'Requiere que no quede ningún disparador activo'}" class="px-2 py-1 rounded border border-emerald-400 text-emerald-200 hover:bg-emerald-900 disabled:opacity-40">✔ Registrar disposición ${e.nivel} y restaurar autonomía L2</button>
+        ${this.htmlAdr()}<button data-accion="disposicion" ${libre ? '' : 'disabled'} title="${libre ? '' : 'Requiere que no quede ningún disparador activo'}" class="px-2 py-1 rounded border border-emerald-400 text-emerald-200 hover:bg-emerald-900 disabled:opacity-40">✔ Registrar disposición ${e.nivel} y restaurar autonomía L2</button>
       </div></div>`;
   }
 

@@ -12,5 +12,5 @@ export function comprobarPaquete(por) {
 /* Elementos del árbol de configuración que se pueden enlazar desde otros módulos (cfg:<uid>). */
 export async function objetosTrazables(io, P) {
   const { leerResumen } = await import('./publico.js'); const r = await leerResumen(io, P);
-  return (r?.elementos || []).map(e => ({ ref: 'cfg:' + e.uid, tipo: 'elemento', titulo: `${e.codigo} · ${e.nombre}`, sub: e.ruta || 'Elemento de configuración', version: r.revision || null }));
+  return (r?.elementos || []).map(e => ({ ref: 'cfg:' + e.uid, tipo: 'elemento', titulo: `${e.codigo} · ${e.nombre}`, sub: (e.ruta || 'Elemento de configuración') + (e.masa_g != null ? ` · ${Number(e.masa_g.toPrecision(6)).toLocaleString('es-ES')} g` : ''), version: r.revision || null }));
 }

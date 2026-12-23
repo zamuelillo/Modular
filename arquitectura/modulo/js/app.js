@@ -39,9 +39,9 @@ import { crearSalidas } from './salidas.js';
 import { crearModelado } from './modelado.js';
 import { pintarPaleta } from './paleta.js';
 import { montarTrazas, datosTrazas, olvidarCache } from '../../../motor/interfaz/trazas.js';
-import { refPedida } from '../../../motor/modulos.js';
+import { ids as modulos, refPedida } from '../../../motor/modulos.js';
 import { TIPOS, esExterno } from './catalogo.js';
-import { requisitosPorElemento, leerRequisitos } from './trazas.js';
+import { requisitosPorElemento, leerCitas, leerRequisitos } from './trazas.js';
 import { crearPresencia, CADA_MS } from './presencia.js';
 import { leerAjustes, guardarAjustes, AJUSTES_DEFECTO } from './ajustes.js';
 import { carpetaDatos } from '../../../motor/modulos.js';
@@ -140,7 +140,7 @@ const marcasDe = () => sinTrazas() ? new Map() : new Map([...modelo().elementos.
 /* Si no se pueden leer las trazas se conservan las últimas leídas y no se avisa de «sin requisito» (no se sabe). */
 async function recargarMarcas(forzar = true, repintar = true) {
   const T = datosTrazas(X.io, X.P, forzar);
-  X.requisitos = await leerRequisitos(X.io, X.P, T.then(C => C.enlaces || [], () => []));
+  [X.requisitos, X.citas] = await Promise.all([leerRequisitos(X.io, X.P, T.then(C => C.enlaces || [], () => [])), leerCitas(X.io, X.P)]);
   try {
     const C = await T;
     X.reqs = requisitosPorElemento(C.enlaces || [], C.objetos); X.trazasOk = true; X.trazasLeidas = true;
@@ -461,7 +461,7 @@ const verFichaDecision = () => document.querySelector('#de-estado')?.scrollIntoV
 const puedeConfirmar = () => PR.rolesEn(X.R, X.ident.cuenta, 'requisitos').some(r => ['validador', 'autoridad'].includes(r));
 function pintarPantallaDecisiones() {
   $('#cab-vista').innerHTML = '<strong>Decisiones</strong> <span class="muted small">requisitos que condicionan la arquitectura (ASR) y decisiones tomadas (ADR)</span>'; $('#acc-vista').innerHTML = '';
-  pintarDecisiones($('#lienzo'), { M: modelo(), estado: X.decisionesUI, requisitos: X.requisitos, trazados: new Set([...X.reqs.values()].flatMap(r => r.refs)), cuenta: X.ident.cuenta, acciones: accionesDecisiones,
+  pintarDecisiones($('#lienzo'), { M: modelo(), estado: X.decisionesUI, requisitos: X.requisitos, citas: X.citas, trazados: new Set([...X.reqs.values()].flatMap(r => r.refs)), cuenta: X.ident.cuenta, acciones: accionesDecisiones,
     permisos: { editar: puedeEditar(), confirmar: puedeConfirmar(), revisar: tieneRol('rev'), aprobar: tieneRol('resp') } });
 }
 /* Aplica `f` al documento recién leído (null si aún no existe) y repinta; devuelve lo guardado. */
@@ -804,7 +804,8 @@ function pintarPanelActual() {
   if (X.seleccion && !modelo().elementos.has(X.seleccion)) { X.seleccion = null; X.ficha = false; X.impacto = null; }
   pintarPanel(p, { M: modelo(), id: X.seleccion, vista: vistaActual(), puede: puedeEditar(), impacto: X.impacto, requisitos: X.requisitos, acciones: accionesPanel });
   const e = X.seleccion && modelo().elementos.get(X.seleccion);
-  if (e && TIPOS[e.tipo]?.trazable) montarTrazas($('#vx-trazas'), { io: X.io, P: X.P, ref: 'arq:' + e.id, con: ['requisitos'], puedeEditar: puedeEditar(), perfil: ID, base: '../../', titulo: 'Requisitos',
+  const enCfg = TIPOS[e?.tipo]?.trazable === 'recurso' ? modulos().filter(m => m === 'configuracion') : [];
+  if (e && TIPOS[e.tipo]?.trazable) montarTrazas($('#vx-trazas'), { io: X.io, P: X.P, ref: 'arq:' + e.id, con: ['requisitos', ...enCfg], puedeEditar: puedeEditar(), perfil: ID, base: '../../', titulo: enCfg.length ? 'Requisitos y elementos de Configuración' : 'Requisitos',
     autor: { nombre: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), cuenta: X.ident.cuenta }, alCambiar: () => { olvidarCache(); recargarMarcas(true); } });
 }
 function marcarImpacto() {

@@ -9,7 +9,9 @@ import { abrirBuscador } from '../../../motor/interfaz/buscador.js';
 import { crearTutorial } from '../../../motor/interfaz/tutorial.js';
 import { crearBuzon } from '../../../motor/buzon.js';
 import * as MEN from '../../../motor/mensajes.js';
-import { leerEnlaces } from '../../../motor/enlaces.js';
+import { crearTraza, leerEnlaces } from '../../../motor/enlaces.js';
+import { ids as modulos } from '../../../motor/modulos.js';
+import { montarTrazas, olvidarCache } from '../../../motor/interfaz/trazas.js';
 import { leerLimites, leerOficial } from '../../requisitos/js/publico.js';
 import { dir, escribirResumen, leerResumen, rutaVinculos } from './publico.js';
 import { candidatos, vigentes } from './limites.js';
@@ -56,7 +58,7 @@ let tPub = null, ultimo = '';
 function publicarPronto() { clearTimeout(tPub); tPub = setTimeout(publicar, 1500); }
 function resumen() {
   const S = window.Store || (typeof Store !== 'undefined' ? Store : null); if (!S?.motor) return null;   // global del Árbitro
-  const mo = S.motor, k = M.metricas(mo.state), e = k.elec || {}, esc = mo.esc || {};
+  const mo = S.motor, k = M.metricas(mo.state), A = M.agregados(mo.state), e = k.elec || {}, esc = mo.esc || {};
   const a = S.arbol, els = a?.elementos ? Object.values(a.elementos) : [];
   const ruta = el => { const o = []; let x = el, n = 0; while (x && n++ < 20) { o.unshift(x.codigo); x = a.elementos[x.padre]; } return o.join(' › '); };
   return { nivel: esc.nivelActual || esc.nivel || 'L2', bloqueado: !!esc.bloqueado,
@@ -65,7 +67,7 @@ function resumen() {
     mtow_g: k.mtow ?? null, masa_g: k.masa, cdg_pct: k.cdg, cdgDesv_pct: k.desv, cdgTol_pct: k.tol, margenElecMin_pct: e.min ?? null,
     sistemas: (k.sistemas || []).map(s => ({ id: s.id, nombre: s.nombre, masa_g: s.masa, asignacion_g: s.asig, volumen_m3: s.vol, asignacion_vol_m3: s.asigVol })),
     ecoPendientes: (S.cola || []).filter(i => i.estado !== 'APLICADO').length, programa: mo.state?.aeronave?.programa || '', cambios: cambiosAplicados(mo),
-    elementos: els.map(x => ({ uid: x.uid, codigo: x.codigo, nombre: x.nombre, tipo: x.tipo, ruta: ruta(x), ...(x.bom?.pn ? { pn: x.bom.pn, rev: x.bom.rev || 'A', mb: Bom.de(x).mb } : {}) })),
+    elementos: els.map(x => ({ uid: x.uid, codigo: x.codigo, nombre: x.nombre, tipo: x.tipo, ruta: ruta(x), masa_g: A[x.codigo]?.masa ?? x.swap?.masa_g ?? null, ...(x.bom?.pn ? { pn: x.bom.pn, rev: x.bom.rev || 'A', mb: Bom.de(x).mb } : {}) })),
     bom: (() => { try { const b = Bom.plana(a); return { pn: b.filas.filter(f => !f.sinPN).length, comprados: b.filas.filter(f => f.mb !== 'MAKE').length, sinPN: b.sinPN.length }; } catch { return null; } })() };
 }
 /* Asignaciones que decide el Árbitro (L0: aeronave, si no la fija un requisito; L1: por sistema). */
@@ -117,6 +119,7 @@ async function publicar() {
     const dec = ant?.asignaciones ? decisionNueva(ant.asignaciones, asig, decisiones) : (Object.keys(asig).length ? { id: 'D-001', fecha: new Date().toISOString(), por: PR.nombreDe(X.R, X.ident.cuenta, X.ident.usuario), cuenta: X.ident.cuenta, nivel: 'CCB', eco: null, claves: Object.keys(asig), texto: 'Línea base inicial de Configuración' } : null);
     if (dec) decisiones.push(dec);
     Object.assign(r, { asignaciones: asig, decisiones: decisiones.slice(-200), revision: (ant?.revision || 0) + (dec ? 1 : 0) });
+    r.disposiciones = Registro.lista.filter(e => e.tipo === 'DISPOSICION').slice(-100).map(e => ({ fecha: e.fecha, nivel: e.datos?.nivel || '', nota: e.nota || '', adr: e.datos?.adr || null, por: e.quien }));
     r.reparto = Object.values(Store.arbol?.elementos || {}).flatMap(x => { const s = r.sistemas.find(y => y.id === x.codigo); return s ? [{ uid: x.uid, codigo: x.codigo, nombre: s.nombre, masa_g: s.asignacion_g, volumen_m3: s.asignacion_vol_m3,
       decision: decisiones.findLast(d => d.claves.some(c => c === 'L1.masa.' + s.id || c === 'L1.volumen.' + s.id))?.id || null }] : []; });
     const j = JSON.stringify({ ...r, generado: 0 }); if (j === ultimo) return; ultimo = j;
@@ -152,7 +155,7 @@ async function cargarLimites(conEnlaces = false) {
     const vinculos = v ? JSON.parse(v.texto) : {}, sinRequisitos = !limites && !Object.keys(vinculos).length && !await leerOficial(X.io, X.P);   // el proyecto no usa Requisitos: no hay topes
     X.mensajes = mensajes; Object.assign(L, { limites: sinRequisitos ? new Map() : limites, vinculos, enlaces });
   } catch { L.limites = null; }   // sin poder leerlos no se decide nada
-  const firma = JSON.stringify([L.limites && [...L.limites], L.vinculos, L.enlaces.length, X.mensajes.filter(m => m.tipo === 'limite').map(m => [m.uid, m.respuesta?.estado])]); if (firma === L.firma) return; L.firma = firma;
+  const firma = JSON.stringify([L.limites && [...L.limites], L.vinculos, L.enlaces.length, L.enlaces.filter(e => e.activo).length, X.mensajes.filter(m => m.tipo === 'limite').map(m => [m.uid, m.respuesta?.estado])]); if (firma === L.firma) return; L.firma = firma;
   if (typeof Store !== 'undefined' && Store.motor) { const n = Store.asumirLimites(); if (n) toast('Configuración ha asumido los límites nuevos de los requisitos.'); Store.revisarEsperas(); repintar(); }
 }
 const topes = () => vigentes({ ...L, elementos: Object.values((typeof Store !== 'undefined' && Store.arbol?.elementos) || {}) });
@@ -183,6 +186,25 @@ async function cerrar(uids, r) {
 }
 /* Si el exceso actual ya se ha pedido y espera respuesta. */
 const pedido = e => X.mensajes.some(m => m.tipo === 'limite' && !m.eco && !m.respuesta && m.ref === e.ref && m.magnitud === e.magnitud && (e.min ? m.necesario <= e.necesario : m.necesario >= e.necesario));
+/* Arquitectura, si está en el proyecto: sus equipos, para el árbol, y sus ADR aceptados, para el CCB. */
+const Q = { recursos: null, adrs: null };
+async function cargarArquitectura() {
+  if (!modulos().includes('arquitectura')) return;
+  try { const A = await import('../../arquitectura/js/publico.js'), Mo = await A.leerModelo(X.io, X.P); Q.recursos = A.recursosDe(Mo); Q.adrs = A.adrAceptadosDe(Mo); }
+  catch { Q.adrs ||= []; }   // sin poder leerla se sigue preguntando, pero no hay ADR que citar
+  repintar();
+}
+const deEquipo = () => L.enlaces.filter(e => e.activo && [e.de, e.a].some(x => String(x).startsWith('cfg:')) && Q.recursos.some(r => r.ref === e.de || r.ref === e.a));
+const recursosSinElemento = () => { if (!Q.recursos || !puedeEditar()) return null; const ya = new Set(deEquipo().flatMap(e => [e.de, e.a])); return Q.recursos.filter(r => !ya.has(r.ref)); };
+const elementosConRecurso = () => Q.recursos && new Set(deEquipo().map(e => String(e.de).startsWith('cfg:') ? e.de.slice(4) : e.a.slice(4)));
+async function enlazarRecurso(uid, ref) {
+  if (!puedeEditar()) throw new Error('no tienes rol de edición en Configuración');
+  if ((await leerEnlaces(X.io, X.P)).some(e => e.activo && [e.de, e.a].includes('cfg:' + uid))) throw new Error('ese número de elemento ya tiene trazas: vuelve a intentarlo');
+  const f = firmaDe(); await crearTraza(X.io, X.P, { de: 'cfg:' + uid, a: ref, por: f.por, cuenta: f.cuenta, perfil: ID, motivo: 'Traído de Arquitectura', versiones: { [ref]: Q.recursos.find(r => r.ref === ref).version } });
+  olvidarCache(); await cargarLimites(true);
+}
+const trazasDeElemento = (el, uid) => montarTrazas(el, { io: X.io, P: X.P, ref: 'cfg:' + uid, con: [...modulos().filter(m => m === 'arquitectura').map(m => m + ':recurso'), 'requisitos:sistema'], puedeEditar: puedeEditar(), perfil: ID, base: '../../', titulo: 'Equipo de Arquitectura y sistema de Requisitos',
+  autor: { nombre: firmaDe().por, cuenta: X.ident.cuenta }, alCambiar: () => cargarLimites(true).then(repintar) });
 async function iniciar() {
   X.io = await PR.abrirIo(PR.ESCRITORIO ? null : PR.identidadDemo()); X.ident = await PR.identidad(X.io); X.P = await PR.carpetaProyecto(X.io);
   if (!PR.ESCRITORIO) await PR.asegurarDemo(X.io, X.P);
@@ -192,8 +214,10 @@ async function iniciar() {
   const us = Object.values(X.R?.usuarios || {}).filter(u => u.activo && (u.super || PR.rolesEn(X.R, u.cuenta, ID).length || PR.funcionesDe(X.R, u, ID).length));
   const yo = PR.usuarioDe(X.R, X.ident.cuenta);
   window.__VCFG = { equipo: us.map(u => ({ id: u.clave, nombre: u.nombre, rol: [...PR.rolesEn(X.R, u.cuenta, ID).map(r => PR.nombreRol(X.R, ID, r)), ...PR.funcionesDe(X.R, u, ID).map(f => PR.nombreFuncion(X.R, ID, f))].join(', ') })),
-    activa: yo?.clave || null, ccb: esCCB(), editar: puedeEditar(), topes, vinculos: () => L.vinculos, candidatos: c => candidatos(L.limites, c), vincular, solicitar, respuesta, cerrar, pedido };
-  await cargarLimites(true);
+    activa: yo?.clave || null, ccb: esCCB(), editar: puedeEditar(), topes, vinculos: () => L.vinculos, candidatos: c => candidatos(L.limites, c), vincular, solicitar, respuesta, cerrar, pedido,
+    recursosSinElemento, elementosConRecurso, enlazarRecurso, montarTrazas: trazasDeElemento, adrs: () => Q.adrs };
+  if (modulos().includes('arquitectura')) Q.adrs = [];
+  await cargarLimites(true); cargarArquitectura();
   window.__resolverAlmacen(new AlmacenVertice(X.io, dir(X.P)));
   const cab = montarCabecera($('#cab'), { modulo: NOMBRE, perfil: INICIO,
     buscar: () => abrirBuscador({ placeholder: 'Buscar elementos del árbol de configuración…', irA: [{ titulo: 'Pantalla inicial', sub: 'Proyecto, usuario y módulos', href: INICIO }],
@@ -210,7 +234,7 @@ async function iniciar() {
   setTimeout(publicar, 2500); setInterval(publicar, 15000);
   const asumir = setInterval(() => { if (typeof Store === 'undefined' || !Store.motor || !Store.arbol) return; clearInterval(asumir); L.firma = ''; cargarLimites(); }, 200);   // en cuanto el Árbitro tiene su sesión
   setInterval(() => { if (!document.hidden) cargarLimites(); }, 30000);
-  addEventListener('focus', () => cargarLimites(true));
+  addEventListener('focus', () => { cargarLimites(true); cargarArquitectura(); });
   setTimeout(cargarVV, 1500); setInterval(() => { if (!document.hidden) cargarVV(); }, 15000);
 }
 iniciar().catch(e => { console.error(e); window.__resolverAlmacen?.(undefined); toast('No se pudo iniciar Configuración: ' + e.message); });

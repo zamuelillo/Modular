@@ -173,7 +173,7 @@ await prueba('Manual: glosario con búsqueda, filtro y enlaces', async () => {
 });
 
 /* ---------- 5. Protecciones del modo práctica (fase A) ---------- */
-for (const f of ['practica.mjs', 'volumen.mjs', 'asistente-cde.mjs', 'registro.mjs', 'fichas.mjs', 'informes.mjs', 'motor.mjs', 'almacen.mjs', 'proyectos.mjs', 'arbol.mjs', 'bom.mjs', 'sync.mjs', 'topes.mjs']) {
+for (const f of ['practica.mjs', 'volumen.mjs', 'asistente-cde.mjs', 'registro.mjs', 'fichas.mjs', 'informes.mjs', 'motor.mjs', 'almacen.mjs', 'proyectos.mjs', 'arbol.mjs', 'bom.mjs', 'sync.mjs', 'topes.mjs', 'arquitectura.mjs']) {
   try { const m = await import(new URL('./' + f, import.meta.url)); await m.default({ abrir, prueba, ok, wait }); if (m.diario) await m.diario({ abrir, prueba, ok, wait }); }
   catch (e) { res.push([false, 'Carga de test/' + f, e.message]); }
 }

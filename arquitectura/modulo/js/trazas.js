@@ -37,6 +37,13 @@ export async function leerRequisitos(io, P, enlaces = []) {
   }));
 }
 
+/* Map<id de ADR, [{ fecha, por, nivel, nota }]>: disposiciones del CCB de Configuración que lo citan. */
+export async function leerCitas(io, P) {
+  const out = new Map(); if (!modulos().includes('configuracion')) return out;
+  try { for (const d of (await (await import('../../configuracion/js/publico.js')).leerResumen(io, P))?.disposiciones || []) if (d.adr) out.set(d.adr, [...(out.get(d.adr) || []), d]); } catch { /* sin Configuración */ }
+  return out;
+}
+
 /* Map<id, { refs, cambiado }>: trazas activas con requisitos (no Rechazados); cambiado si alguno cambió tras enlazarse.
    Solo cuentan los objetos de tipo «requisito»: los sistemas de Requisitos (req:sis/…) no dan cobertura. */
 const esRequisito = (ref, o) => ref.startsWith('req:') && (o?.tipo ? o.tipo === 'requisito' : !ref.startsWith('req:sis/'));

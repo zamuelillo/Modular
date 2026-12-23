@@ -280,9 +280,13 @@ class MotorCascada {
     this.registrar('ESC', `CCB revierte ${snap.eco}: configuración y evidencias V&V restauradas.`, 'warn');
     return snap.eco;
   }
-  disposicion() {
+  /* Con Arquitectura en el proyecto hay que decir si la decisión la cambia (cambiaArquitectura: true | false) y, si es que sí,
+     citar un ADR aceptado. El acta es el registro del CCB; el ADR se decide allí. */
+  disposicion({ cambiaArquitectura = null, adr = null } = {}) {
     if (!this.esc.bloqueado || this.esc.nivelActual !== 'L2') return false;
     if (typeof window !== 'undefined' && window.VERTICE_CFG && !window.VERTICE_CFG.esCCB()) { this.registrar('ESC', 'Solo un miembro del CCB puede registrar la disposición.', 'warn'); return false; }
+    const adrs = typeof window !== 'undefined' && window.VERTICE_CFG?.adrs?.();
+    if (adrs && (typeof cambiaArquitectura !== 'boolean' || (cambiaArquitectura && !adrs.some(x => x.id === adr)))) { this.registrar('ESC', 'La disposición no se registra: di si cambia la arquitectura y, si la cambia, cita su ADR aceptado.', 'warn'); return false; }
     this.registrar('ESC', `Disposición de la revisión ${this.esc.nivel} (${NIVELES[this.esc.nivel].ambito}) registrada. Autonomía L2 restaurada.`, 'ok');
     this.esc = escInicial();
     return true;

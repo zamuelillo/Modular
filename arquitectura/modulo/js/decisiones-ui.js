@@ -31,7 +31,7 @@ function fichaAsr(f, { M, requisitos, permisos: p, cuenta }) {
     + (a ? lista('ADR que lo resuelven', f.adrs.map(id => enlaceDec(id, id)), 'Ninguno aceptado.') + historial(a) : '');
 }
 
-function fichaAdr(M, f, { requisitos, permisos: p, cuenta }) {
+function fichaAdr(M, f, { requisitos, permisos: p, cuenta, citas }) {
   const d = f.adr, abierto = ['Propuesto', 'En revisión'].includes(d.estado), revision = d.estado === 'En revisión', vigente = f.estado === 'Aceptado';
   const el = id => { const e = M.elementos.get(id); return e ? `<button type="button" class="enlace" data-ir="${esc(id)}">${esc(`${e.codigo || e.id} · ${e.nombre}`)}</button>` : `<span class="muted">${esc(id)} (ya no está en el modelo)</span>`; };
   const req = ref => { const a = M.decisiones.get(idAsr(ref)), t = `${codReq(ref)}${requisitos?.get(ref) ? ' · ' + requisitos.get(ref).titulo : ''}`; return `${a ? enlaceDec(a.id, t) : esc(t)} <span class="muted">(${esc(d.base[ref] ? 'aceptado con la ' + d.base[ref] : a?.estado || 'sin proponer')})</span>`; };
@@ -43,6 +43,7 @@ function fichaAdr(M, f, { requisitos, permisos: p, cuenta }) {
     + (d.sustituye ? `<p class="small">Sustituye a ${enlaceDec(d.sustituye, d.sustituye)}${abierto ? ', que sigue vigente hasta que se acepte este' : ''}.</p>` : '') + (f.sustituidoPor ? `<p class="small">Lo sustituye ${enlaceDec(f.sustituidoPor, f.sustituidoPor)}.</p>` : '')
     + (f.elementosPorRevisar.length ? `<div class="aviso-lb" id="de-pendientes"><strong class="small">Elementos por revisar tras la sustitución</strong><ul class="small">${f.elementosPorRevisar.map(id => `<li>${el(id)}${p.editar ? ` <button type="button" class="btn sm" data-revisado="${esc(id)}">Revisado</button>` : ''}</li>`).join('')}</ul></div>` : '')
     + bloque('Contexto', d.contexto) + bloque('Alternativas descartadas', d.alternativas) + bloque('Decisión', d.decision) + bloque('Consecuencias', d.consecuencias) + bloque('Riesgos', d.riesgos)
+    + (citas?.get(d.id) ? `<div id="de-citas"><h4>Citado por el CCB en Configuración</h4><ul class="small">${citas.get(d.id).map(c => `<li>${esc(`${c.fecha.slice(0, 16).replace('T', ' ')} · ${c.por} · revisión ${c.nivel}${c.nota ? ' · ' + c.nota : ''}`)}</li>`).join('')}</ul></div>` : '')
     + lista('ASR que resuelve', d.asrs.map(req), 'Ninguno: es una decisión propia del equipo.') + lista('Elementos que gobierna', d.elementos.map(el), 'Ninguno.') + historial(d);
 }
 

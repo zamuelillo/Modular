@@ -145,7 +145,7 @@ const Registro = {
     };
   },
   /* Registra lo que ha cambiado entre dos capturas (trading, cesiones, escalamiento, disposición, pruebas). */
-  cambios(a, b, nota = '') {
+  cambios(a, b, nota = '', adr = null) {
     for (const [i, mag] of [[0, 'masa'], [1, 'vol']]) {
       const d = Object.keys(b.asig).filter(id => a.asig[id] && fin(a.asig[id][i]) && fin(b.asig[id][i]) && Math.abs(b.asig[id][i] - a.asig[id][i]) > 1e-12)
         .map(id => [id, b.asig[id][i] - a.asig[id][i], b.asig[id][2]]);
@@ -159,7 +159,7 @@ const Registro = {
     if (b.esc.bloqueado && (!a.esc.bloqueado || RANGO[b.esc.nivel] > RANGO[a.esc.nivel]))
       this.anotar('ESCALAMIENTO', `Escalamiento a ${b.esc.nivel} (${NIVELES[b.esc.nivel].ambito}): autonomía L2 bloqueada`, { nivel: b.esc.nivel, activos: b.esc.activos });
     if (a.esc.bloqueado && !b.esc.bloqueado)
-      this.anotar('DISPOSICION', `Disposición de la revisión ${a.esc.nivel} (${NIVELES[a.esc.nivel].ambito}) registrada: autonomía L2 restaurada`, { nivel: a.esc.nivel }, nota);
+      this.anotar('DISPOSICION', `Disposición de la revisión ${a.esc.nivel} (${NIVELES[a.esc.nivel].ambito}) registrada: autonomía L2 restaurada${adr ? ` · cambia la arquitectura según ${adr}` : ''}`, { nivel: a.esc.nivel, adr }, nota);
     const inv = [], sup = [], pen = [], alta = [], baja = [], mod = [];
     for (const [id, est] of Object.entries(b.pruebas)) {
       if (!(id in a.pruebas)) { alta.push(id); continue; }

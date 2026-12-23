@@ -2,7 +2,7 @@
 const Store = {
   ev: new EventTarget(),
   motor: null, fuente: '', cola: [], uid: 0, acumulado: null, formResultado: null, asistente: null, arbol: null,
-  proyecto: { equipo: [], activa: null }, notaPendiente: '',
+  proyecto: { equipo: [], activa: null }, notaPendiente: '', adrPendiente: null,
   on(t, f) { this.ev.addEventListener(t, f); },
   off(t, f) { this.ev.removeEventListener(t, f); },
   emit(t = 'cambio', detail = {}) { this.ev.dispatchEvent(new CustomEvent(t, { detail })); if (t === 'cambio') this.guardar(); },
@@ -16,7 +16,7 @@ const Store = {
     const a = Registro.captura(this.motor);
     const r = fn(this.motor);
     this.motor.evaluarEscalamiento();
-    Registro.cambios(a, Registro.captura(this.motor), this.notaPendiente); this.notaPendiente = '';
+    Registro.cambios(a, Registro.captura(this.motor), this.notaPendiente, this.adrPendiente); this.notaPendiente = ''; this.adrPendiente = null;
     this.invalidarValoraciones();
     this.emit();
     return r;
