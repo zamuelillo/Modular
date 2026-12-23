@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.57 · 23 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Arquitectura, sin activar | El módulo Arquitectura (vistas NAF, flujos, ICD y contratos, ASR, ADR, presupuestos y líneas base) se trae de `zamuelillo/archi` a `arquitectura/`, fuera de `app/modulos`: no cambia nada en la aplicación. En su README, lo pendiente para casarlo con Requisitos y Configuración |
