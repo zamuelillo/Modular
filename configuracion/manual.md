@@ -34,18 +34,31 @@ Es la autoridad sobre la configuración física de la aeronave:
 - Una variación que dispara L0 (MTOW, volumen total, CdG, margen eléctrico o autonomía) bloquea la configuración. Solo un **miembro o el presidente del CCB** puede registrar la disposición o revertir con la configuración bloqueada.
 - Cada cambio de asignaciones crea una **decisión** (D-001, D-002…) con su nivel (CCB o L1), la ECO que la origina, la fecha y quién la tomó. La primera publicación crea D-001 «Línea base inicial».
 
-## Requisitos SWaP gestionados
+## Límites que vienen de los requisitos
 
-Configuración publica sus **asignaciones**:
+Los límites son del requisito, porque forman parte de lo acordado con el cliente. Configuración los asume y reparte dentro de ellos.
 
-- de nivel L0: MTOW, volumen, CdG (ideal ± tolerancia), margen eléctrico y autonomía;
-- de nivel L1: masa y volumen de cada sistema.
+- **Aeronave.** En **Árbol de configuración → datos de la aeronave** se elige el requisito que fija la masa máxima, el volumen o la autonomía. El campo queda bloqueado y toma el valor del requisito. El CdG y el margen eléctrico mínimo se deciden en Configuración.
+- **Sistemas.** El límite de masa y volumen de un sistema sale de los requisitos de su sistema en Requisitos. Se enlazan con una traza en la ficha del elemento; sin traza, se emparejan si tienen el mismo código.
+- **Solo cuenta el último valor aprobado o aceptado.** Un requisito en borrador o en revisión no cambia nada. Cuando se aprueba otro valor, Configuración lo asume al abrirla alguien que pueda editar; los demás ven «pendiente de asumir».
+- En el **Trader** no se puede ceder a un sistema más de lo que admite su requisito.
 
-Requisitos las refleja solo, como requisitos de tipo RES:
+### Cuando una variación no cabe
 
-- **No se editan en Requisitos.** Un aviso indica «Gestionado por Configuración · Aprobado por CCB/foro L1» con la decisión de origen.
-- Cuando cambia una asignación, el requisito sube de revisión con estado **Aprobado** sin pasar otra vez por revisión. Al Revisor solo le llega un aviso.
-- Para pedir un cambio, usa **Pedir cambio al Árbitro** en el requisito. Llega como petición al buzón de Configuración.
+Una variación que deja incumplido un requisito, o lo empeora, no se puede aplicar, tampoco por el CCB:
+
+1. Pulsa **Solicitar cambio al requisito**, escribe el motivo y, si lo hay, el origen externo. La variación queda **en espera**.
+2. La solicitud llega al buzón de Requisitos y a la ficha del requisito. Allí se prepara el cambio, que sigue su aprobación normal, o se rechaza con un motivo.
+3. Si el valor aprobado la admite, la variación vuelve a estar pendiente y se puede aplicar. Si se aprueba menos de lo pedido, sigue en espera. Si se rechaza, se ve el motivo.
+
+Una variación que reduce un exceso ya existente sí se puede aplicar.
+
+En Requisitos, la ficha enseña cuánto de su límite está asignado, a qué sistema y con qué decisión.
+
+## Equipos y decisiones de Arquitectura
+
+- **Traer de Arquitectura…**, en el árbol, crea un elemento a partir de un equipo o software de Arquitectura, dentro del elemento seleccionado y con su traza. Nace fuera del balance SWaP hasta que completes sus datos. Un equipo ya traído no se vuelve a ofrecer.
+- Al registrar la disposición, el **CCB** indica si la decisión cambia la arquitectura. Si la cambia, tiene que citar un **ADR aceptado**; la ficha del ADR enseña quién lo citó y cuándo.
 
 ## V&V ligada a la configuración
 
@@ -90,7 +103,8 @@ La EBOM no cambia el balance SWaP ni genera nada que publicar al Trader.
 
 | Módulo | Relación |
 | --- | --- |
-| Requisitos | Recibe las asignaciones SWaP como requisitos gestionados; envía peticiones de cambio |
+| Requisitos | Fija los límites de la aeronave y de cada sistema; recibe las solicitudes de cambio y enseña lo asignado |
+| Arquitectura | Sus equipos se traen al árbol; el CCB cita sus ADR; enseña el reparto de masa, volumen y autonomía |
 | V&V | Marca para re-verificar las actividades que dependen de elementos cambiados |
 | Calificación y Planificación | Pueden trazar a elementos del árbol (`cfg:<id>`) desde el panel de trazas |
 | Cuadro de mando | Muestra nivel de decisión, márgenes, variaciones pendientes y disparadores |

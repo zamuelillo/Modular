@@ -91,7 +91,9 @@ function pintar(el, html) {
   const key = a && el.contains(a) ? a.getAttribute('data-foco') : null;
   let sel = null;
   try { if (key && typeof a.selectionStart === 'number') sel = [a.selectionStart, a.selectionEnd]; } catch { sel = null; }
+  const borradores = [...el.querySelectorAll('[data-borrador]')].filter(x => x.value).map(x => [x.dataset.foco, x.value]);   // lo escrito y aún sin enviar
   el.innerHTML = html;
+  for (const [k, v] of borradores) { const x = el.querySelector(`[data-borrador][data-foco="${CSS.escape(k)}"]`); if (x) x.value = v; }
   if (key) {
     const b = el.querySelector(`[data-foco="${CSS.escape(key)}"]`);
     if (b) { b.focus(); try { if (sel) b.setSelectionRange(sel[0], sel[1]); } catch { /* no aplica */ } }

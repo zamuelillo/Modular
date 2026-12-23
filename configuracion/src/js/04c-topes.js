@@ -63,7 +63,7 @@ const Topes = {
   htmlSolicitud(rs, accion, uid = '') {
     return `<div class="border border-red-700 bg-red-950/40 rounded p-2 space-y-1 text-[11px] text-red-200"><b>No cabe en ${rs.length > 1 ? 'los requisitos' : 'el requisito'}.</b> Cambiarlo corresponde a Requisitos.
       ${rs.map(r => `<div>▸ ${esc(this.cita(r))} · ${esc(r.codigo)}: límite ${esc(this.f(r.magnitud, r.limite))}, hace falta ${esc(this.f(r.magnitud, r.necesario))}${r.origen ? ` · <b>Externo: ${esc(r.origen)}</b> (cambia el contrato con el cliente)` : ''}</div>`).join('')}
-      ${this.cfg.solicitar && this.cfg.puedeEditar() ? `<div class="flex flex-wrap gap-1"><input data-motivo-req data-foco="mr-${uid}" placeholder="Motivo del cambio" aria-label="Motivo del cambio" class="${UI.inp} flex-1"><button data-accion="${accion}" data-uid="${uid}" class="${UI.btnAzul}">Solicitar cambio al requisito</button></div>` : ''}</div>`;
+      ${this.cfg.solicitar && this.cfg.puedeEditar() ? `<div class="flex flex-wrap gap-1"><input data-motivo-req data-borrador data-foco="mr-${uid}" placeholder="Motivo del cambio" aria-label="Motivo del cambio" class="${UI.inp} flex-1"><button data-accion="${accion}" data-uid="${uid}" class="${UI.btnAzul}">Solicitar cambio al requisito</button></div>` : ''}</div>`;
   },
   htmlExcesos() {
     const x = this.v ? this.excesos() : []; if (!x.length) return '';

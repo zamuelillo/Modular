@@ -205,7 +205,7 @@ const Store = {
       this.motor = new MotorCascada(mockState);
       this.motor.registrar('SYS', 'Línea base demo cargada.', 'info');
       this.fuente = 'Demo interna (UAV-X7)';
-      this.cola = DELTAS_DEMO.map(d => ({ uid: ++this.uid, delta: clone(d), estado: 'PENDIENTE', resultado: null }));
+      this.cola = [...DELTAS_DEMO, ...(EN_MODULAR ? [ECO_LIMITE] : [])].map(d => ({ uid: ++this.uid, delta: clone(d), estado: 'PENDIENTE', resultado: null }));
       migrado = false;
     }
     if (typeof EN_MODULAR !== 'undefined' && EN_MODULAR && this.motor.base.pruebas?.length) {   // en Modular la re-verificación la lleva el módulo V&V

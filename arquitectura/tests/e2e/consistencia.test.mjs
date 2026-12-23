@@ -29,8 +29,9 @@ const cambiarRequisito = (page, id, masa, estado) => page.evaluate(async ([id, m
 test('Configuración asume la masa máxima del requisito aprobado y no la de un borrador', async () => {
   const page = await pagina(E), mtow = () => page.evaluate(() => Store.motor.state.aeronave.mtow_g);
   try {
-    await page.ir('inicio.html?elegir', 1500); await cfg(page);
-    assert.equal(await mtow(), 5000);
+    await page.ir('inicio.html?elegir', 1500); await cfg(page); await page.waitForFunction(() => Store.motor.state.aeronave.mtow_g === 12000);
+    // sin vínculo se fija a mano; al vincularla vuelve a mandar el requisito
+    await page.evaluate(async () => { await window.__VCFG.vincular('mtow_g', ''); Store.motor.base.aeronave.mtow_g = Store.motor.state.aeronave.mtow_g = 5000; Store.emit(); });
     await page.click('#pestanas [data-tab="arbol"]'); await page.click('vista-arbol [data-sec="aero"]');
     await page.selectOption('[data-vinculo="mtow_g"]', 'req:UAV-L0-001');
     await page.waitForFunction(() => Store.motor.state.aeronave.mtow_g === 12000);
@@ -82,6 +83,19 @@ test('una variación que no cabe se solicita al requisito: aprobada se aplica y 
   } finally { await page.cerrar(); }
 });
 
+test('el ejemplo trae la masa máxima y el sistema enlazados, y una variación que hay que solicitar al requisito', async () => {
+  const page = await pagina(E);
+  try {
+    await page.ir('inicio.html?elegir', 1500); await cfg(page); await page.waitForFunction(() => Store.motor.state.aeronave.mtow_g === 12000);
+    const s = await page.evaluate(() => window.__VCFG.topes().sistemas.find(x => x.id === 'EPS-L1-001' || x.ref === 'req:EPS-L1-001' || JSON.stringify(x).includes('EPS-L1-001')));
+    assert.ok(JSON.stringify(s).includes('ENE'), JSON.stringify(s));
+    const uid = await page.evaluate(() => { Store.ir('var'); return Store.cola.find(i => i.delta.id === 'ECO-0146').uid; });
+    await page.click(`[data-accion="aplicar"][data-uid="${uid}"]`); await page.waitForSelector(`[data-accion="solicitar"][data-uid="${uid}"]`);
+    assert.match(await page.textContent('vista-variaciones, [data-tab-panel="var"], body'), /EPS-L1-001/);
+    assert.notEqual(await estadoEco(page, 'ECO-0146'), 'APLICADO'); assert.deepEqual(erroresReales(page), []);
+  } finally { await page.cerrar(); }
+});
+
 /* Espera a que Configuración publique un resumen que cumpla la condición. */
 const publicado = (page, cumple) => page.evaluate(async src => {
   const f = new Function('return ' + src)(), PR = await import('../../motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), P = await PR.carpetaProyecto(io);
@@ -103,11 +117,6 @@ test('el requisito y el ASR enseñan lo que da Configuración, y el requisito, l
   const page = await pagina(E);
   try {
     await sembrado(page); await cfg(page);
-    await page.evaluate(() => window.__VCFG.vincular('mtow_g', 'req:UAV-L0-001'));
-    await page.evaluate(async () => {   // traza EPS ↔ ENE y un ASR sobre su requisito
-      const PR = await import('../../motor/proyecto.js'), io = await PR.abrirIo(PR.identidadDemo()), P = await PR.carpetaProyecto(io), { crearTraza } = await import('../../motor/enlaces.js');
-      await crearTraza(io, P, { de: 'cfg:' + Arbol.porCodigo(Store.arbol, 'ENE').uid, a: 'req:sis/EPS', por: 'x', cuenta: 'x', perfil: 'configuracion' });
-    });
     await publicado(page, r => r.reparto?.some(x => x.codigo === 'ENE' && x.masa_g));
     await page.modulo(9);
     await page.evaluate(async () => {
@@ -137,7 +146,7 @@ test('un equipo de Arquitectura se trae al árbol y el CCB cita el ADR que cambi
     assert.ok(texto.startsWith(e.codigo), texto); assert.equal(e.padre, 'AVI');
     await page.click('[data-accion="traer"]'); assert.equal(await page.locator(`#tr-ref option[value="${ref}"]`).count(), 0, 'no se vuelve a ofrecer'); await page.click('[data-accion="traer-no"]');
     // el CCB dispone citando un ADR
-    await page.evaluate(() => { Store.encolar({ id: 'ECO-X', titulo: 'x', cambios: [{ accion: 'MOD', objetivo: 'AVI-FCS-01', atributo: 'masa_g', op: '+', valor: 9000 }] }); Store.aplicar(Store.cola.at(-1)); Store.revertir(); Store.ir('resumen'); });
+    await page.evaluate(() => { Store.aplicar(Store.cola.find(i => i.delta.id === 'ECO-0143')); Store.revertir(); Store.ir('resumen'); });
     await page.selectOption('[data-disp-arq]', 'si'); await page.selectOption('[data-disp-adr]', 'ADR-0002'); await page.fill('[data-disp-nota]', 'Acta 7');
     await page.click('[data-accion="disposicion"]'); await page.waitForFunction(() => !Store.motor.esc.bloqueado);
     await publicado(page, r => r.disposiciones?.some(d => d.adr === 'ADR-0002') && r.elementos.some(x => x.masa_g === 1250));

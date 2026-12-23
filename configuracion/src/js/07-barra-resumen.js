@@ -156,7 +156,7 @@ class DashboardArbitro extends Vista {
       <div class="flex flex-wrap gap-2 mt-2">
         <button data-accion="revertir" ${mo.historial.length ? '' : 'disabled'} class="px-2 py-1 rounded border border-current hover:bg-black/30 disabled:opacity-40">↶ Revertir último ECO</button>
         <button data-accion="reabrir" ${puedeReabrir ? '' : 'disabled'} class="px-2 py-1 rounded border border-current hover:bg-black/30 disabled:opacity-40">Reabrir trading (${e.nivel})</button>
-        <input data-disp-nota data-foco="disp-nota" placeholder="Nota o referencia del acta (opcional)" class="${UI.inp} !w-64 !text-slate-200" aria-label="Nota de la disposición">
+        <input data-disp-nota data-borrador data-foco="disp-nota" placeholder="Nota o referencia del acta (opcional)" class="${UI.inp} !w-64 !text-slate-200" aria-label="Nota de la disposición">
         ${this.htmlAdr()}<button data-accion="disposicion" ${libre ? '' : 'disabled'} title="${libre ? '' : 'Requiere que no quede ningún disparador activo'}" class="px-2 py-1 rounded border border-emerald-400 text-emerald-200 hover:bg-emerald-900 disabled:opacity-40">✔ Registrar disposición ${e.nivel} y restaurar autonomía L2</button>
       </div></div>`;
   }

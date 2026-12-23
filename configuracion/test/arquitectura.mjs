@@ -40,4 +40,10 @@ export default async function ({ abrir, prueba, ok, wait }) {
     t = await escalado({ adrs: null }); ok(!t.d.querySelector('dashboard-arbitro [data-disp-arq]'), 'pregunta sin Arquitectura'); await t.click(dis); ok(!bloq(t), 'sin Arquitectura'); t.cerrar();
     const o = {}; t = await escalado(o); o.ccb = false; await t.set('dashboard-arbitro [data-disp-arq]', 'no', 40); await t.click(dis); ok(bloq(t), 'sin función de CCB'); t.cerrar();
   });
+  await prueba('Lo que se está escribiendo (nota del CCB, motivo de la solicitud) no se pierde al repintar', async () => {
+    const t = await escalado(), nota = () => t.$('dashboard-arbitro [data-disp-nota]').value;
+    t.$('dashboard-arbitro [data-disp-nota]').value = 'Acta 7'; t.ev('Store.emit()'); await wait(150); ok(nota() === 'Acta 7', 'nota: ' + nota());
+    t.$('dashboard-arbitro [data-disp-nota]').insertAdjacentHTML('afterend', t.ev(`Topes.cfg.solicitar = async () => [], Topes.htmlSolicitud([], 'solicitar', 'x')`));
+    ok(t.$('dashboard-arbitro [data-motivo-req]').hasAttribute('data-borrador'), 'el motivo no se conserva'); t.cerrar();
+  });
 }

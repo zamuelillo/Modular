@@ -181,6 +181,10 @@ const mockState = (() => {
   return m;
 })();
 
+/* Solo en Modular, donde el requisito EPS-L1-001 limita ENE a 4,2 kg: para ver la solicitud al requisito. */
+const ECO_LIMITE = { id: 'ECO-0146', titulo: 'Batería de mayor capacidad (+3,5 kg en Potencia eléctrica)', cambios: [
+  { accion: 'MOD', objetivo: 'ENE-BAT-01', atributo: 'masa_g', op: '+', valor: 3500 },
+  { accion: 'MOD', objetivo: 'ENE-BAT-01', atributo: 'capacidad_wh', op: '+', valor: 600 } ] };
 /* Variaciones demo. MOD con op '+' = incremento; '=' = nuevo valor. */
 const DELTAS_DEMO = [
   { id: 'ECO-0142', titulo: 'Rediseño carenado (+150 g en Estructuras)', cambios: [
