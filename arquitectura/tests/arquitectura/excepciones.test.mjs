@@ -39,7 +39,8 @@ test('retirar y volver a dar conserva el historial', () => {
 });
 
 test('se guarda en su carpeta, otro equipo la ve y dos a la vez no se pisan', async t => {
-  const kv = new KvMemoria(), abrir = c => abrirModelo(new IoSimulado(kv), 'Z:/p', { quien: () => c, cliente: c.slice(-3), sondeoMs: 1e6 });
+  let ms = 0; const reloj = () => ++ms;   // dos escrituras en el mismo milisegundo no se distinguen al sondear
+  const kv = new KvMemoria(), abrir = c => abrirModelo(new IoSimulado(kv, { reloj }), 'Z:/p', { quien: () => c, cliente: c.slice(-3), sondeoMs: 1e6 });
   const a = await abrir('DEMO\\luis'), b = await abrir('DEMO\\eva'); t.after(() => { a.parar(); b.parar(); });
   const x = await a.guardarExcepcion(dar());
   assert.equal(x.rev, 1); assert.equal(a.modelo().excepciones.get(x.id).motivo, 'Maqueta');
