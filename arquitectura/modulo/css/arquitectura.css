@@ -1,0 +1,121 @@
+/* Arquitectura: barra de la vista, lienzo y dibujo SVG (colores del tema común). */
+.barra-vista{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end}
+.barra-vista{align-items:center;min-width:0}
+#disposicion,#avisos{min-width:0}
+.barra-vista label.f{display:inline-flex;align-items:center;gap:6px;min-width:0;margin:0}
+.barra-vista label.f select.inp{width:auto;padding-top:3px;padding-bottom:3px}
+#ver-cols{margin-left:auto}
+#acc-vista{flex-basis:100%}
+/* El módulo usa toda la ventana: sin el ancho máximo de las páginas del motor; --alto-lienzo lo calcula app.js. */
+body.pagina>main#main{max-width:none;padding-bottom:16px}
+#lienzo{position:relative;height:var(--alto-lienzo,calc(100vh - 290px));min-height:360px;background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:grab;touch-action:none}
+#lienzo.arrastrando{cursor:grabbing}
+#lienzo.editable .vista-svg .caja{cursor:move}
+.vista-svg .rect-sel{fill:rgba(37,99,235,.08);stroke:var(--accent,#2563eb);stroke-dasharray:4 3;stroke-width:1;pointer-events:none}
+#lienzo svg.vista-svg{display:block;width:100%;height:100%;user-select:none}
+.lienzo-botones{position:absolute;right:10px;top:10px;display:flex;gap:6px}
+.vista-svg .caja{cursor:pointer}
+.vista-svg .caja .fondo{fill:var(--surface2);stroke-width:1.5}
+.vista-svg .caja.sel .fondo{stroke-width:4;fill:var(--accent2)}
+.vista-svg .caja.sel .fondo.am{fill:var(--accent2)!important}
+.vista-svg .caja:focus{outline:none}
+.vista-svg .caja:focus-visible .fondo{stroke-width:3}
+.vista-svg text{fill:var(--ink);font-family:var(--body);font-size:12px}
+.vista-svg text.letra{fill:#fff;font-weight:700;font-size:11px}
+.vista-svg text.codigo{font-family:var(--mono);font-size:11px;fill:var(--muted)}
+.vista-svg text.nombre{font-size:12.5px}
+.vista-svg text.marca-txt{fill:#fff;font-weight:700;font-size:11px;text-anchor:middle}
+.vista-svg text.vacio{fill:var(--muted);font-size:14px}
+.vista-svg text.leyenda-txt{fill:var(--muted);font-size:11.5px}
+.vista-svg .arista{fill:none;stroke:var(--muted);stroke-width:1.5}
+.vista-svg .arista.depende,.vista-svg .arista.intercambia,.vista-svg .arista.conecta{stroke:var(--accent)}
+.vista-svg .arista.contribuye{stroke-dasharray:6 3}
+.vista-svg .punta{fill:var(--muted)}
+
+#disposicion{display:grid;grid-template-columns:200px minmax(0,1fr) 290px;gap:12px;margin-top:10px;align-items:start}
+#lista-vistas{display:grid;gap:4px;align-content:start;max-height:var(--alto-lienzo,calc(100vh - 290px));overflow:auto}
+#disposicion.sin-lista{grid-template-columns:minmax(0,1fr) 290px}#disposicion.sin-panel{grid-template-columns:200px minmax(0,1fr)}#disposicion.sin-lista.sin-panel{grid-template-columns:minmax(0,1fr)}
+#disposicion.sin-lista #lista-vistas,#disposicion.sin-panel #panel{display:none}
+#lista-vistas #mis-roles{margin-top:10px;display:flex;flex-wrap:wrap;gap:4px}
+#ver-cols .btn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent2)}
+#lista-vistas h4,#panel h4{margin:8px 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+#lista-vistas .vista-item{justify-content:flex-start;white-space:normal;text-align:left}
+#lista-vistas .vista-item.on{border-color:var(--accent);background:var(--accent2)}
+#panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;max-height:var(--alto-lienzo,calc(100vh - 290px));overflow:auto;font-size:13.5px}
+#panel h3{margin:0 0 2px;overflow-wrap:anywhere}
+#panel ul{margin:2px 0;padding-left:18px}
+#panel dl.ficha{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:8px 0}
+#panel dt{color:var(--muted);font-size:12px}#panel dd{margin:0;overflow-wrap:anywhere}
+.enlace{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;text-align:left;font:inherit;text-decoration:underline}
+.chip-estado{border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:12px;background:var(--surface2)}
+.chip-presencia{border:1px solid var(--accent);color:var(--accent);border-radius:999px;padding:1px 9px;font-size:12px}
+#avisos{margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 14px}
+#avisos summary{cursor:pointer;font-weight:600}
+#avisos .cuerpo-avisos{max-height:220px;overflow:auto;font-size:13px}
+#avisos .nivel{font-weight:600;font-size:12px}#avisos .nivel.error{color:var(--fail)}
+.vista-svg .caja.impacto .fondo{stroke:#e0a100;stroke-width:4;stroke-dasharray:6 3}
+/* Pantallas estrechas (móvil, tableta vertical): el lienzo justo bajo la barra, y cada fila de botones en una línea que se desliza. */
+@media (max-width:1000px){#lienzo{order:-1;height:max(360px,min(var(--alto-lienzo,60vh),75vh))}#disposicion{margin-top:6px}
+  .barra-vista{gap:6px 8px}.barra-vista>.row{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:thin}.barra-vista>.row>*{flex:none}
+  #cab-vista{flex-wrap:wrap}#ver-cols{margin-left:0}}
+@media (max-width:1000px){#disposicion,#disposicion.sin-lista,#disposicion.sin-panel{grid-template-columns:1fr}#lista-vistas,#panel{max-height:none}}
+
+.vista-svg g.atenuada{opacity:.3}
+
+#btn-matriz{justify-content:flex-start}
+.matriz{display:grid;gap:8px}
+.matriz-tabla{overflow:auto;max-height:calc(100vh - 300px);border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+#tabla-matriz{border-collapse:collapse;width:100%;font-size:13px}
+#tabla-matriz th,#tabla-matriz td{border-bottom:1px solid var(--line);padding:5px 9px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+#tabla-matriz th{position:sticky;top:0;background:var(--surface2);font-size:12px}
+#tabla-matriz td.vacia{background:#fff3cd;color:#8a6100;text-align:center}
+/* Barra de disposición del lienzo */
+.barra-disp{gap:6px;align-items:center}
+.barra-disp select.inp.sm{width:auto;padding:2px 6px}
+.barra-disp .f-inline{display:inline-flex;align-items:center;gap:4px;font-size:.85em}
+/* Fase 3: punto de conexión, línea provisional y paleta */
+.vista-svg circle.conector{fill:var(--accent,#2563eb);stroke:#fff;stroke-width:2;cursor:crosshair}
+.vista-svg line.enlace-prov{stroke:var(--accent,#2563eb);stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
+.paleta .paleta-tipo{cursor:grab}
+.paleta .paleta-tipo .letra{display:inline-block;min-width:1.4em;font-weight:700;color:var(--accent,#2563eb)}
+
+/* Importar desde Excel: tabla de filas con error dentro del diálogo. */
+.imp-errores{max-height:220px;overflow:auto;margin:6px 0}
+.imp-errores table{border-collapse:collapse;width:100%;font-size:12px}
+.imp-errores th,.imp-errores td{border-bottom:1px solid var(--line,#ddd);padding:3px 6px;text-align:left;vertical-align:top}
+
+/* Flujos (fase 5.2): pestañas, estados de cobertura y etiqueta de las needlines. */
+.flujos .pestanas{gap:6px;flex-wrap:wrap}.flujos .espacio{flex:1}
+.flujos td.aviso-fl{background:#fff4d6;font-weight:600}.flujos td.si-cae.critico{color:#b3261e;font-weight:600}
+.flujos td.acciones{white-space:nowrap}
+/* Pantalla Asignación: matriz con la primera fila y la primera columna fijas. */
+#tabla-asignacion{border-collapse:separate;border-spacing:0;font-size:13px}
+#tabla-asignacion th,#tabla-asignacion td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:center;min-width:104px;max-width:180px;overflow-wrap:anywhere}
+#tabla-asignacion th{padding:6px 9px;background:var(--surface2);font-size:12px}
+#tabla-asignacion td{padding:0}#tabla-asignacion td[data-fila]{padding:6px 9px}
+#tabla-asignacion thead th{position:sticky;top:0;z-index:2}
+#tabla-asignacion th:first-child{position:sticky;left:0;z-index:1;text-align:left}#tabla-asignacion thead th:first-child{z-index:3}
+#tabla-asignacion button{width:100%;min-height:36px;padding:6px 9px;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+#tabla-asignacion button:hover{background:var(--accent2)}#tabla-asignacion button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.asignacion .sin-recurso{color:#8a6100;font-weight:600}
+#lienzo text.etiqueta-arista{font-size:11px;fill:#2f5f9e;paint-order:stroke;stroke:#fff;stroke-width:3px}
+/* ICD y contratos: la lista se desplaza con la ficha, sin barra propia */
+.acuerdos{height:100%;overflow:auto;padding:8px;box-sizing:border-box;display:block;cursor:auto}.acuerdos>*+*{margin-top:8px}.acuerdos .matriz-tabla{max-height:none}.acuerdos table{border-collapse:collapse;font-size:12.5px;width:100%}.acuerdos th,.acuerdos td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.acuerdos th{background:var(--accent2)}.acuerdos tr:last-child td{border-bottom:0}.acuerdos td .enlace{text-align:left}
+.acuerdos tr.on td{background:var(--sel,rgba(47,127,216,.12))}
+.acuerdos section{display:grid;gap:8px;margin-top:8px}.acuerdos section>*{min-width:0;margin:0}.acuerdos h4{margin:6px 0 2px}.acuerdos .aviso-lb{background:#fff4d6;padding:4px 8px;border-radius:6px}.acuerdos .aviso-lb ul{margin:4px 0}
+/* Líneas base */
+.lineas-base tr.on td { background: var(--sel, rgba(47,127,216,.12)); }
+.lineas-base td.acciones { white-space: nowrap; }
+.lineas-base #lb-detalle { margin-top: 12px; }
+.lineas-base td.aviso-fl{background:#fff4d6;font-weight:600;color:#b3261e}
+.lineas-base .aviso-lb{background:#fff4d6;padding:4px 6px}
+.modal fieldset.f{border:1px solid var(--line,#d6dbe1);border-radius:10px;padding:8px 12px;margin:0;display:grid;gap:6px}
+.modal fieldset.f legend{font-size:12px;color:var(--muted);padding:0 4px}
+.modal .f-radio{display:flex;align-items:center;gap:8px;font-size:14px;color:inherit;cursor:pointer}
+.modal .f-radio:has(input:disabled){opacity:.55;cursor:default}
+.modal .f-lista{display:grid;gap:6px;max-height:min(240px,32vh);overflow:auto}
+.modal .f-lista .f-radio{overflow-wrap:anywhere}
+.modal [hidden]{display:none!important}
+.acuerdos .texto{white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+.modal .partida{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr)) auto;gap:6px;align-items:end;margin-bottom:8px}
+@media (max-width:600px){.modal .partida{grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--line);padding-bottom:8px}.modal .partida label:first-child{grid-column:1/-1}.modal .partida button{grid-column:1/-1;justify-self:end}}
