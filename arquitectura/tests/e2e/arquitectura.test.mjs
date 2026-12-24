@@ -1533,6 +1533,19 @@ test('notación UML: estereotipos, líneas y etiquetas; un nombre con HTML es te
   } finally { await page.cerrar(); }
 });
 
+test('tema oscuro: puntas y etiquetas toman los colores del tema, y lo exportado sale en claro', async () => {
+  const page = await abrir('modulos/arquitectura/index.html', { demo: true });
+  try {
+    const v = await page.evaluate(() => [...window.__arq.almacen.modelo().vistas.values()].find(v => v.codigoNaf === 'L4-P4').id);
+    await page.click(`#vistas-grupos [data-vista="${v}"]`); await page.waitForSelector('#lienzo text.etiqueta-arista', { timeout: 8000 });
+    const colores = () => page.evaluate(() => { const c = (s, k) => getComputedStyle(document.querySelector('#lienzo ' + s))[k]; return [c('marker[id$="am-abierta"] path', 'stroke'), c('marker[id$="am-hueca"] path', 'fill'), c('text.etiqueta-arista', 'stroke')]; });
+    const claro = await colores(); await page.emulateMedia({ colorScheme: 'dark' });
+    const oscuro = await colores(); oscuro.forEach((c, i) => assert.notEqual(c, claro[i], `color ${i}`));
+    const svg = await page.evaluate(async id => { const { dibujarVista } = await import('./js/dibujo.js'), { svgAutonomo } = await import('./js/exportar.js'); return svgAutonomo(dibujarVista(window.__arq.almacen.modelo(), id, { notacion: 'uml' })); }, v);
+    assert.ok(!/var\(--/.test(svg), 'el fichero no depende de la página');
+  } finally { await page.cerrar(); }
+});
+
 test('la demo se dibuja entera en las dos notaciones', async () => {
   const page = await abrir('modulos/arquitectura/index.html', { demo: true });
   try {
