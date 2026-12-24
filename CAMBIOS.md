@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.60 · 24 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Motor: preguntas al crear el proyecto | Un módulo puede declarar `opcionesCrear` en su manifiesto: «Nuevo proyecto» lo pregunta y pasa la respuesta a su gancho `crear` (`app/motor/inicio.js`, `app/motor/proyecto.js`). Ningún módulo activo lo usa, así que la pantalla no cambia |
