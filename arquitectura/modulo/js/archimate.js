@@ -70,6 +70,7 @@ const REL_ARCHIMATE = {
 export function relacionArchimate(r, M) {
   const de = tipoArchimate(M.elementos.get(r.de)), a = tipoArchimate(M.elementos.get(r.a));
   if (r.tipo === 'descompone') return de !== a ? 'Association' : de === 'Grouping' ? 'Aggregation' : 'Composition';
+  if (r.tipo === 'especializa') return de === a ? 'Specialization' : 'Association';
   return Object.entries(REL_ARCHIMATE[r.tipo] || {}).find(([, pares]) => pares.includes(`${de}|${a}`))?.[0] || 'Association';
 }
 

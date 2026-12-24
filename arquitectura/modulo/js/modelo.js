@@ -26,6 +26,14 @@ export function relacionPermitida(tipoRel, tipoDe, tipoA) {
     (a === '*' || (a === '=' ? tipoDe === tipoA : a === tipoA)));
 }
 
+/** ¿Cerraría un círculo la relación «especializa» de → a? (A sería un tipo de sí mismo.) */
+export function cierraCiclo(M, { tipo, de, a }) {
+  if (tipo !== 'especializa') return false;
+  const generales = new Set([a]);
+  for (const x of generales) for (const r of M.relaciones.values()) if (r.tipo === tipo && r.de === x) generales.add(r.a);
+  return generales.has(de);
+}
+
 export function elementosDeVista(M, vistaId) {
   const v = M.vistas.get(vistaId);
   if (!v) return [];
@@ -152,7 +160,7 @@ export function relacionesPosibles(M, codigoNaf, deId, aId) {
   const out = [];
   for (const [x, y] of [[de, a], [a, de]])
     for (const tipo of def.relaciones)
-      if (relacionPermitida(tipo, x.tipo, y.tipo) && !existe(tipo, x.id, y.id)) out.push({ tipo, nombre: RELACIONES[tipo].nombre, de: x.id, a: y.id });
+      if (relacionPermitida(tipo, x.tipo, y.tipo) && !existe(tipo, x.id, y.id) && !cierraCiclo(M, { tipo, de: x.id, a: y.id })) out.push({ tipo, nombre: RELACIONES[tipo].nombre, de: x.id, a: y.id });
   return out;
 }
 

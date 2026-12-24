@@ -114,3 +114,19 @@ test('flujos: enlace directo es aviso (no «no permitida»), los bloqueantes son
   const i = informe(m, { avisos: av, perfil: 'Exploración', reqs: new Map(), hoy: '2027-01-01' });
   for (const v of ['L', 'C']) assert.deepEqual(bloqueosDeVista(i, v).map(a => a.regla), ['flujo-sin-dueno']);
 });
+
+import { entradaDisposicion } from '../../app/modulos/arquitectura/js/dibujo.js';
+import { colocarVista } from '../../app/modulos/arquitectura/js/disposicion.js';
+test('especializa en círculo (dos equipos a la vez): un error por implicado, bloquea siempre y la vista se coloca', () => {
+  const M = modelo([el('R1', 'recurso'), el('R2', 'recurso'), el('R3', 'recurso')], [rel('A', 'especializa', 'R1', 'R2'), rel('B', 'especializa', 'R2', 'R1'), rel('C', 'especializa', 'R3', 'R1')]);
+  M.vistas = new Map([['V', { id: 'V', codigoNaf: 'P1', elementos: ['R1', 'R2', 'R3'], estado: 'Aprobado' }]]);
+  const avisos = validar(M).filter(a => a.regla === 'especializa-en-circulo');
+  assert.deepEqual(avisos.map(a => [a.elemento, a.nivel]), [['R1', 'error'], ['R2', 'error']]); assert.match(avisos[0].texto, /R1 «N-R1».*círculo/);
+  assert.equal(bloqueosDeVista(informe(M, { avisos, perfil: 'Exploración', hoy: '2026-12-24' }), 'V').length, 2);
+  assert.equal(colocarVista(entradaDisposicion(M, 'V')).nodos.size, 3);
+});
+test('especializa: en el árbol, el general queda arriba', () => {
+  const M = modelo([el('R1', 'recurso'), el('R2', 'recurso')], [rel('A', 'especializa', 'R1', 'R2')]);
+  M.vistas = new Map([['V', { id: 'V', codigoNaf: 'P1', elementos: ['R1', 'R2'] }]]);
+  assert.deepEqual(entradaDisposicion(M, 'V').aristas, [{ id: 'A', de: 'R2', a: 'R1', jerarquia: true }]);
+});

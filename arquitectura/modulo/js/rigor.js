@@ -9,7 +9,7 @@ import { idExcepcion, estadoExcepcion } from './excepciones.js';
 export const BLOQUES = ['Modelo', 'Trazabilidad', 'Asignación', 'Contratos', 'Decisiones', 'Presupuestos'];
 /* Desde qué perfil bloquea cada regla. Los errores («Siempre») y los presupuestos (tienen «Aceptar el riesgo») no se eximen. */
 const FILAS = [
-  ['Siempre', 'Modelo', 'relacion-no-permitida nodo-aislado flujo-sin-dueno flujo-duplicado flujo-contradictorio horizonte-incoherente conexion-mal-formada'],
+  ['Siempre', 'Modelo', 'relacion-no-permitida nodo-aislado flujo-sin-dueno flujo-duplicado flujo-contradictorio horizonte-incoherente conexion-mal-formada especializa-en-circulo'],
   ['Estándar', 'Trazabilidad', 'capacidad-sin-requisito servicio-sin-requisito'],
   ['Estándar', 'Asignación', 'actividad-sin-recurso nodo-sin-recurso'],
   ['Estándar', 'Contratos', 'frontera-sin-contrato'],

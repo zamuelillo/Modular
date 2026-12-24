@@ -1,5 +1,5 @@
 // Reglas de validación del modelo de arquitectura. Lógica pura, sin DOM.
-import { relacionPermitida } from './modelo.js';
+import { relacionPermitida, cierraCiclo } from './modelo.js';
 import { esEnlaceDirecto } from './catalogo.js';
 import { bloqueantes } from './flujos.js';
 import { huecos } from './asignacion.js';
@@ -40,6 +40,10 @@ export function validar(M, { requisitosDe: leidos, requisitos = null, exigirRequ
         texto: `La relación ${r.id} («${r.tipo}») no está permitida entre ${etiqueta(d)} y ${etiqueta(a)}.` });
     }
   }
+
+  const enCirculo = new Set(rels.filter(r => cierraCiclo(M, r)).map(r => r.de));
+  for (const e of activos) if (enCirculo.has(e.id)) out.push({ regla: 'especializa-en-circulo', elemento: e.id, nivel: 'error',
+    texto: `${etiqueta(e)} está en un círculo de «especializa»: acaba siendo un tipo de sí mismo.` });
 
   const porCod = new Map();
   for (const e of activos) if (e.codigo) porCod.set(e.codigo, [...(porCod.get(e.codigo) || []), e]);

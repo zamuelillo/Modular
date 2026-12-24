@@ -144,3 +144,15 @@ test('abrirModelo: sin proyecto avisa de elegirlo, y un error de lectura dice el
   io.listar = async () => { throw new Error('SIN_ACCESO: /Users/ana/P no está entre las carpetas permitidas'); };
   await assert.rejects(abrirModelo(io, P, { quien: () => 'x', cliente: 'x', sondeoMs: 50 }), /No se pudo leer la colección elementos: SIN_ACCESO: \/Users\/ana\/P no está/);
 });
+
+test('especializa: cerrar un círculo se rechaza al crearla y al reponerla', async () => {
+  const A = await abrir(new KvMemoria(), 'A');
+  try {
+    const x = await A.crearElemento({ tipo: 'recurso', codigo: 'R1', nombre: 'Radio' }), y = await A.crearElemento({ tipo: 'recurso', codigo: 'R2', nombre: 'Radio HF' });
+    await assert.rejects(A.crearRelacion({ tipo: 'especializa', de: x.id, a: x.id }), /círculo/);
+    const r = await A.crearRelacion({ tipo: 'especializa', de: y.id, a: x.id });
+    await assert.rejects(A.crearRelacion({ tipo: 'especializa', de: x.id, a: y.id }), /círculo/);
+    await A.borrarRelacion(r.id); await A.crearRelacion({ tipo: 'especializa', de: x.id, a: y.id });
+    await assert.rejects(A.restaurar('relaciones', { ...r, id: 'REL-0099' }), /círculo/);
+  } finally { A.parar(); }
+});

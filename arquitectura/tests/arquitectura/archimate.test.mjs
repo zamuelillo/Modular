@@ -305,3 +305,15 @@ test('importar: la demo entera, con sus interfaces de recurso, vuelve sin errore
   assert.deepEqual([...a.elementos, ...a.relaciones].filter(x => x.accion === 'error').map(x => x.motivo), []);
   const de = (l, c) => l.find(e => (e.datos || e).codigo === c), ifr = [...M.elementos.values()].find(e => e.codigo === 'IFR-1'); assert.deepEqual(de(a.elementos, 'IFR-1').datos.atributos, ifr.atributos);
 });
+
+test('especializa: Specialization entre iguales, ida y vuelta, y al importar de otra herramienta', () => {
+  const e = (id, tipo, capaC3 = '') => ({ id, tipo, codigo: id, nombre: id, descripcion: '', capaC3, estado: 'Propuesto' });
+  const M = { elementos: new Map([e('R-1', 'recurso'), e('R-2', 'recurso'), e('S-1', 'servicio'), e('S-2', 'servicio', 'Communications Services')].map(x => [x.id, x])),
+    relaciones: new Map([['REL-1', { id: 'REL-1', tipo: 'especializa', de: 'R-1', a: 'R-2' }], ['REL-2', { id: 'REL-2', tipo: 'especializa', de: 'S-1', a: 'S-2' }]]), vistas: new Map() };
+  assert.equal(relacionArchimate(M.relaciones.get('REL-1'), M), 'Specialization');
+  assert.equal(relacionArchimate(M.relaciones.get('REL-2'), M), 'Association', 'los dos servicios son de capas distintas');
+  const r = analizar(vacio(), libroDeArchimate(xmlAArbol(exportarArchimate(M).xml), vacio()));
+  assert.deepEqual(r.relaciones.filter(x => x.accion === 'nuevo').map(clave).sort(), ['especializa|R-1|R-2', 'especializa|S-1|S-2']);
+  const sin = exportarArchimate(M).xml.replace(/<value[^>]*>especializa<\/value>/g, '<value></value>');
+  assert.equal(libroDeArchimate(xmlAArbol(sin), vacio()).relaciones[0].tipo, 'especializa');
+});

@@ -3,7 +3,7 @@
    Cada función devuelve una promesa: el objeto rellenado, o null si se cancela. Todo texto entra escapado.
    ===================================================================== */
 import { TIPOS, RELACIONES, VISTAS, CAPAS_C3, ESTADOS, ATRIBUTOS, HORIZONTE_DEFECTO, CAPAS_FUNCION } from './catalogo.js';
-import { relacionPermitida } from './modelo.js';
+import { relacionPermitida, cierraCiclo } from './modelo.js';
 import { DRIVERS, codReq } from './decisiones.js';
 import { REGLAS, MADUREZ, textoLimite } from './presupuestos.js';
 import { PERFILES, NOTACIONES, NORMAS, nombreNotacion } from './ajustes.js';
@@ -125,7 +125,7 @@ export function dialogoAsignar({ M, flujo, actuales = [] }) {
 export function opcionesRelacion(M, de) {
   const out = [];
   for (const [tipo, def] of Object.entries(RELACIONES)) {
-    const destinos = [...M.elementos.values()].filter(x => x.id !== de.id && relacionPermitida(tipo, de.tipo, x.tipo));
+    const destinos = [...M.elementos.values()].filter(x => x.id !== de.id && relacionPermitida(tipo, de.tipo, x.tipo) && !cierraCiclo(M, { tipo, de: de.id, a: x.id }));
     if (destinos.length) out.push({ tipo, nombre: def.nombre, destinos });
   }
   return out;

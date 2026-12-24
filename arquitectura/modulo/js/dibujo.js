@@ -46,6 +46,7 @@ function icono(tipo) {
 /* Marcadores de las relaciones ArchiMate: [atributos del path, marcador al inicio, marcador al final]. */
 const ESTILO_REL_AM = {
   Composition: [{}, 'rombo', null], Aggregation: [{}, 'rombo-hueco', null], Realization: [{ 'stroke-dasharray': '5 3' }, null, 'hueca'], Serving: [{}, null, 'abierta'],
+  Specialization: [{}, null, 'hueca'],
   Assignment: [{}, 'punto', 'llena'], Association: [{}, null, null], Flow: [{ 'stroke-dasharray': '6 3' }, null, 'llena'],
 };
 function marcadoresAm(defs, prefijo) {
@@ -174,10 +175,11 @@ function leyenda(elementos, colorPor, ancho, notacion) {
 
 function trazado(puntos) { return puntos.map((p, i) => (i ? 'L' : 'M') + p.x + ' ' + p.y).join(' '); }
 
-/* Aristas para disponer: en el árbol el padre es `de` (en L4, `contribuye` tiene la capacidad como padre). */
+/* Aristas para disponer: en el árbol el padre es `de` (en L4, `contribuye` tiene la capacidad como padre; en `especializa`, el general). */
 function aristasDisposicion(rels, def) {
   return rels.map(r => {
     if (r.tipo === 'contribuye' && def?.disposicion === 'arbol') return { id: r.id, de: r.a, a: r.de, jerarquia: true, real: r };
+    if (r.tipo === 'especializa') return { id: r.id, de: r.a, a: r.de, jerarquia: true, real: r };
     return { id: r.id, de: r.de, a: r.a, jerarquia: r.tipo === 'descompone', real: r };
   });
 }

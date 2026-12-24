@@ -30,8 +30,13 @@ const rl = (nombre, permitidas) => ({ nombre, permitidas });
 export const COMPONENTES = ['recurso', 'software', 'plataforma'];
 const aPares = (de, a) => de.flatMap(d => a.map(x => [d, x]));
 
+/* De los que tiene sentido decir «es un tipo de». */
+export const TIPOS_ESPECIALIZABLES = ['capacidad', 'servicio', 'recurso', 'software', 'plataforma', 'rol'];
+
 export const RELACIONES = {
   descompone: rl('descompone', [['=', '='], ['objetivo', 'capacidad']]),
+  /* de = el particular, a = el general. Es otra cosa que «descompone»: no reparte cobertura. */
+  especializa: rl('especializa a', TIPOS_ESPECIALIZABLES.map(t => [t, t])),
   depende:    rl('depende de', [['capacidad', 'capacidad']]),
   contribuye: rl('contribuye a', [['actividad', 'capacidad']]),
   soporta:    rl('soporta', [['servicio', 'actividad']]),
@@ -58,14 +63,14 @@ export const CAPAS_C3 = [
 const vt = (nombre, nombreNaf, tipos, relaciones, disposicion) => ({ nombre, nombreNaf, tipos, relaciones, disposicion });
 
 export const VISTAS = {
-  C1: vt('Taxonomía de Capacidades', 'C1 Capability Taxonomy', ['objetivo', 'capacidad'], ['descompone'], 'arbol'),
+  C1: vt('Taxonomía de Capacidades', 'C1 Capability Taxonomy', ['objetivo', 'capacidad'], ['descompone', 'especializa'], 'arbol'),
   C3: vt('Dependencias de Capacidades', 'C3 Capability Dependencies', ['capacidad'], ['depende'], 'capas'),
   L2: vt('Estructura Lógica', 'L2 Logical Structure', ['nodo'], ['intercambia'], 'capas'),
   L3: vt('Interacciones Lógicas', 'L3 Logical Interactions', ['nodo'], ['intercambia'], 'capas'),
   L4: vt('Actividades Lógicas', 'L4 Logical Activities', ['actividad', 'capacidad'], ['descompone', 'contribuye'], 'arbol'),
   'L4-P4': vt('Correspondencia de Actividades y Funciones', 'L4-P4 Activity to Function Mapping', ['actividad', 'funcion', ...COMPONENTES, 'rol'], ['ejecuta', 'realiza', 'descompone'], 'capas'),
-  S1: vt('Taxonomía de Servicios', 'S1 Service Taxonomy', ['servicio'], ['descompone'], 'arbol'),
-  P1: vt('Taxonomía de Recursos', 'P1 Resource Taxonomy', ['recurso', 'software', 'plataforma', 'rol'], ['descompone'], 'arbol'),
+  S1: vt('Taxonomía de Servicios', 'S1 Service Taxonomy', ['servicio'], ['descompone', 'especializa'], 'arbol'),
+  P1: vt('Taxonomía de Recursos', 'P1 Resource Taxonomy', ['recurso', 'software', 'plataforma', 'rol'], ['descompone', 'especializa'], 'arbol'),
   P2: vt('Estructura de Recursos', 'P2 Resource Structure', ['recurso', 'software', 'plataforma', 'rol'], ['descompone'], 'arbol'),
   P3: vt('Interacciones de Recursos', 'P3 Resource Interactions', [...COMPONENTES, 'conexion', 'interfazRecurso', 'estandar'], ['conecta', 'ofrece', 'usa', 'cumple'], 'capas'),
 };

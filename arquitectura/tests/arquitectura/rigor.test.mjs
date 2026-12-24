@@ -24,7 +24,7 @@ test('toda regla que emite el validador está clasificada, y ninguna de más', (
 
 test('qué bloquea cada perfil', () => {
   const n = p => Object.keys(REGLAS).filter(r => bloquea(p, r));
-  assert.deepEqual(n('Exploración').sort(), ['conexion-mal-formada', 'flujo-contradictorio', 'flujo-duplicado', 'flujo-sin-dueno', 'horizonte-incoherente', 'nodo-aislado', 'relacion-no-permitida']);
+  assert.deepEqual(n('Exploración').sort(), ['conexion-mal-formada', 'especializa-en-circulo', 'flujo-contradictorio', 'flujo-duplicado', 'flujo-sin-dueno', 'horizonte-incoherente', 'nodo-aislado', 'relacion-no-permitida']);
   assert.deepEqual(n('Estándar').filter(r => !bloquea('Exploración', r)).sort(), ['actividad-sin-recurso', 'capacidad-sin-requisito', 'frontera-sin-contrato', 'nodo-sin-recurso', 'presupuesto-excedido', 'riesgo-vencido', 'servicio-sin-requisito']);
   for (const r of ['asr-sin-adr', 'acuerdo-sin-aprobar', 'recurso-sin-servicio', 'partida-supera-cuota']) { assert.ok(bloquea('Estricto', r), r); assert.ok(!bloquea('Estándar', r), r); }
   for (const r of ['sin-capa-c3', 'codigo-duplicado', 'servicio-sin-actividad', 'enlace-directo']) assert.ok(!bloquea('Estricto', r), r);

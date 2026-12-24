@@ -150,7 +150,9 @@ test('relacionesPosibles: sentido dibujado y contrario, solo las de la vista, si
   M.relaciones.set('REL-1', rel('REL-1', 'contribuye', 'ACT-1', 'CAP-1'));
   assert.deepEqual(relacionesPosibles(M, 'L4', 'ACT-1', 'CAP-1'), []);
   assert.deepEqual(relacionesPosibles(M, 'C1', 'CAP-1', 'CAP-1'), []);
-  assert.deepEqual(relacionesPosibles(M, 'C1', 'CAP-1', 'CAP-2').map(o => [o.tipo, o.de, o.a]), [['descompone', 'CAP-1', 'CAP-2'], ['descompone', 'CAP-2', 'CAP-1']]);
+  assert.deepEqual(relacionesPosibles(M, 'C1', 'CAP-1', 'CAP-2').map(o => [o.tipo, o.de, o.a]), [['descompone', 'CAP-1', 'CAP-2'], ['especializa', 'CAP-1', 'CAP-2'], ['descompone', 'CAP-2', 'CAP-1'], ['especializa', 'CAP-2', 'CAP-1']]);
+  M.relaciones.set('REL-2', rel('REL-2', 'especializa', 'CAP-1', 'CAP-2'));
+  assert.deepEqual(relacionesPosibles(M, 'C1', 'CAP-1', 'CAP-2').map(o => o.tipo), ['descompone', 'descompone'], 'no se ofrece la que cierra un círculo');
   assert.deepEqual(relacionesPosibles(M, 'C3', 'CAP-1', 'CAP-2').map(o => o.tipo), ['depende', 'depende']);
   assert.deepEqual(relacionesPosibles(M, 'C1', 'CAP-1', 'NO-1'), []);
   assert.deepEqual(relacionesPosibles(M, 'ZZ', 'CAP-1', 'CAP-2'), []);
@@ -209,4 +211,16 @@ test('solo un componente ofrece una interfaz de recurso y solo una conexión la 
   assert.ok(relacionPermitida('usa', 'conexion', 'interfazRecurso')); assert.equal(relacionPermitida('usa', 'recurso', 'interfazRecurso'), false); assert.equal(relacionPermitida('usa', 'conexion', 'interfaz'), false);
   assert.ok(relacionPermitida('cumple', 'interfazRecurso', 'estandar')); assert.ok(relacionPermitida('conecta', 'software', 'conexion') && relacionPermitida('conecta', 'conexion', 'software'));
   assert.equal(relacionPermitida('conecta', 'software', 'software'), false);
+});
+
+import { cierraCiclo } from '../../app/modulos/arquitectura/js/modelo.js';
+import { TIPOS_ESPECIALIZABLES } from '../../app/modulos/arquitectura/js/catalogo.js';
+test('especializa: entre iguales de la lista, en C1, S1 y P1; reconoce el círculo', () => {
+  assert.deepEqual(TIPOS_ESPECIALIZABLES, ['capacidad', 'servicio', 'recurso', 'software', 'plataforma', 'rol']);
+  for (const t of Object.keys(TIPOS)) assert.equal(relacionPermitida('especializa', t, t), TIPOS_ESPECIALIZABLES.includes(t), t);
+  assert.ok(!relacionPermitida('especializa', 'recurso', 'plataforma'));
+  assert.deepEqual(Object.keys(VISTAS).filter(v => VISTAS[v].relaciones.includes('especializa')), ['C1', 'S1', 'P1']);
+  const M = modelo([el('A', 'recurso'), el('B', 'recurso'), el('C', 'recurso')], [rel('R1', 'especializa', 'A', 'B'), rel('R2', 'especializa', 'B', 'C'), rel('R3', 'descompone', 'C', 'A')]);
+  assert.ok(cierraCiclo(M, { tipo: 'especializa', de: 'C', a: 'A' })); assert.ok(cierraCiclo(M, { tipo: 'especializa', de: 'A', a: 'A' }));
+  assert.ok(!cierraCiclo(M, { tipo: 'especializa', de: 'A', a: 'C' })); assert.ok(!cierraCiclo(M, { tipo: 'descompone', de: 'C', a: 'A' }));
 });

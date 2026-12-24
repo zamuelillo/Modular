@@ -205,3 +205,9 @@ test('importar Excel: función con «Capa de la función», ámbito y relación 
   assert.equal(a.elementos[0].datos.atributos.capaFuncion, 'Aplicación'); assert.equal(a.elementos[1].datos.atributos.ambito, 'Externo');
   assert.deepEqual(a.relaciones.map(r => [r.accion, r.tipo ?? r.datos?.tipo]), [["nuevo", "asigna"], ['nuevo', 'ejecuta']]);
 });
+
+test('especializa: la fila que cierra un círculo es un error, con el modelo y con la propia hoja', () => {
+  const M = modelo([{ id: 'REC-0001', tipo: 'recurso', codigo: 'R1', nombre: 'Uno' }, { id: 'REC-0002', tipo: 'recurso', codigo: 'R2', nombre: 'Dos' }], [{ id: 'REL-0001', tipo: 'especializa', de: 'REC-0001', a: 'REC-0002' }]);
+  const r = analiza(M, { Elementos: [CAB_E, ['recurso', 'R3', 'Tres', '', '', '']], Relaciones: [CAB_R, ['especializa', 'R2', 'R3'], ['especializa a', 'R3', 'R1'], ['especializa', 'R1', 'R2']] });
+  assert.deepEqual(r.relaciones.map(x => x.accion), ['nuevo', 'error', 'existe']); assert.match(r.relaciones[1].motivo, /círculo/);
+});

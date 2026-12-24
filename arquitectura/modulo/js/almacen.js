@@ -7,12 +7,13 @@ import { acotar } from './disposicion.js';
 import { abrirColeccion, estable, nombreFichero } from '../../../motor/almacen/coleccion.js';
 import { carpetaDatos } from '../../../motor/modulos.js';
 import { ErrorCambiado } from '../../../motor/deshacer.js';
-import { siguienteId, relacionPermitida, usosDe, reabrirSiCambia, fusionarVista, fusionarPosiciones } from './modelo.js';
+import { siguienteId, relacionPermitida, cierraCiclo, usosDe, reabrirSiCambia, fusionarVista, fusionarPosiciones } from './modelo.js';
 import { esEnlaceDirecto } from './catalogo.js';
 import { esAdr, cerrado, firmaAdr } from './decisiones.js';
 
 const COLECCIONES = { elementos: 'elementos', relaciones: 'relaciones', vistas: 'vistas', acuerdos: 'acuerdos', decisiones: 'decisiones', presupuestos: 'presupuestos', excepciones: 'excepciones' };
 const MAX_INTENTOS = 5;
+const MSG_CIRCULO = 'Cerraría un círculo: un elemento acabaría siendo un tipo de sí mismo';
 const MSG_CONFLICTO_ELEMENTO = 'Otro usuario cambió este elemento; revisa Conflictos';
 const MSG_CONFLICTO_VISTA = 'Otro usuario cambió esta vista; revisa Conflictos';
 const MSG_CONFLICTO_ACUERDO = 'Otro usuario cambió este documento; revisa Conflictos';
@@ -120,6 +121,7 @@ export async function abrirModelo(io, P, { quien = () => '', cliente = '', alCam
       const ed = M.elementos.get(obj.de), ea = M.elementos.get(obj.a);
       /* Un enlace directo antiguo («se conecta con» entre recursos) se puede reponer al deshacer su conversión. */
       if (!ed || !ea || !(relacionPermitida(obj.tipo, ed.tipo, ea.tipo) || esEnlaceDirecto(obj, M))) throw new ErrorCambiado('falta un extremo de la relación');
+      if (cierraCiclo(M, obj)) throw new ErrorCambiado(MSG_CIRCULO);
     }
     const dirBloqueo = col.base + '/altas', bq = await io.bloquear(dirBloqueo, 'alta.lock', quien() || 'arquitectura', cliente, bloqueo.ttl, bloqueo.intentos, bloqueo.espera);
     if (!bq.obtenido) throw new Error(MSG_OCUPADO);
@@ -213,6 +215,7 @@ export async function abrirModelo(io, P, { quien = () => '', cliente = '', alCam
       const ed = M.elementos.get(de), ea = M.elementos.get(a);
       if (!ed || !ea) throw new Error('La relación apunta a un elemento que no existe');
       if (!relacionPermitida(tipo, ed.tipo, ea.tipo)) throw new Error(`Relación «${tipo}» no permitida entre ${ed.tipo} y ${ea.tipo}`);
+      if (cierraCiclo(M, { tipo, de, a })) throw new Error(MSG_CIRCULO);
       return crear('relaciones', 'REL', id => ({ id, tipo, de, a, descripcion }));
     },
 

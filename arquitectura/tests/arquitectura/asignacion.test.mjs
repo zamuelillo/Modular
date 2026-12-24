@@ -137,3 +137,8 @@ test('los extremos de una conexión mecánica cuentan como usados', () => {
   assert.deepEqual(lista(M), ['recurso-sin-servicio:R1', 'recurso-sin-servicio:W1']);
   M.elementos.get('K1').atributos.naturaleza = 'Mecánica'; assert.deepEqual(lista(M), []);
 });
+
+test('especializa no reparte cobertura: lo asignado al general no cubre al particular, ni al revés', () => {
+  assert.deepEqual(lista(modelo('A1 R1 R2 S1', 'realiza R1 A1', 'implementa R1 S1', 'especializa R2 R1')), lista(modelo('A1 R1 R2 S1', 'realiza R1 A1', 'implementa R1 S1')));
+  assert.ok(lista(modelo('A1 R1 R2 S1', 'realiza R1 A1', 'implementa R1 S1', 'especializa R2 R1')).some(h => h.endsWith(':R2')));
+});

@@ -7,7 +7,7 @@
    - ejecutar(almacen, analisis, { vista, quien, progreso }) → lo creado y los cambios para deshacerlo en un paso.
    ===================================================================== */
 import { TIPOS, RELACIONES, CAPAS_C3, VISTAS, ATRIBUTOS } from './catalogo.js';
-import { relacionPermitida } from './modelo.js';
+import { relacionPermitida, cierraCiclo } from './modelo.js';
 
 export const COLUMNAS_ELEMENTOS = ['Tipo', 'Código', 'Nombre', 'Descripción', 'Capa C3', 'Padre'];
 export const COLUMNAS_RELACIONES = ['Tipo', 'Origen', 'Destino'];
@@ -144,13 +144,18 @@ export function analizar(M, libro) {
   }
 
   const existentes = new Set([...M.relaciones.values()].map(r => r.tipo + '|' + r.de + '|' + r.a));
-  const enHoja = new Set(), relaciones = [];
+  const enHoja = new Set(), relaciones = [], arcos = new Map([...M.relaciones].filter(([, r]) => r.tipo === 'especializa'));
   const relacion = (base, tipo, de, a) => {
     const r = { ...base, tipo, origen: de.codigo ?? '', destino: a.codigo ?? '', accion: 'nuevo', de, a };
     const firma = tipo + '|' + (de.id || 'h:' + de.clave) + '|' + (a.id || 'h:' + a.clave);
     if (enHoja.has(firma)) return relaciones.push({ ...r, accion: 'error', motivo: 'relación repetida en la hoja' });
     enHoja.add(firma);
     if (de.id && a.id && existentes.has(tipo + '|' + de.id + '|' + a.id)) r.accion = 'existe';
+    else if (tipo === 'especializa') {
+      const arco = { tipo, de: de.id || 'h:' + de.clave, a: a.id || 'h:' + a.clave };
+      if (cierraCiclo({ relaciones: arcos }, arco)) return relaciones.push({ ...r, accion: 'error', motivo: 'cierra un círculo de «especializa»' });
+      arcos.set(firma, arco);
+    }
     relaciones.push(r);
   };
   for (const e of elementos) {
