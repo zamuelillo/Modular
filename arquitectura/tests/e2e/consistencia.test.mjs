@@ -163,3 +163,21 @@ test('un equipo de Arquitectura se trae al árbol y el CCB cita el ADR que cambi
     assert.deepEqual(erroresReales(page), []);
   } finally { await page.cerrar(); }
 });
+
+test('«Nuevo proyecto» pregunta la notación de Arquitectura, no crea sin ella y la deja guardada', async () => {
+  const page = await pagina(E);
+  try {
+    await page.ir('inicio.html?elegir', 1500); await page.click('#p-nuevo');
+    await page.fill('#n-n', 'Proyecto UML'); await page.fill('#n-c', 'UML-1');
+    const sel = '[data-modulo="arquitectura"][data-opcion="notacion"]';
+    assert.deepEqual(await page.locator(sel + ' option').evaluateAll(o => o.map(x => x.value)), ['', 'uml', 'archimate']);
+    await page.click('#n-ok');
+    await page.waitForFunction(() => [...document.querySelectorAll('.err')].some(e => /Elige Notación de Arquitectura/i.test(e.textContent)));
+    await page.selectOption(sel, 'archimate'); await page.click('#n-ok');
+    await page.waitForFunction(() => Object.values(localStorage).some(v => /^demo\/uml-1$/i.test(v)));
+    await page.ir('modulos/arquitectura/index.html', 1500);
+    await page.waitForFunction(() => window.__arq?.almacen);
+    assert.equal(await page.evaluate(async () => { const PR = await import('../../motor/proyecto.js'), { leerAjustes } = await import('./js/ajustes.js'), io = window.__arq.io; return (await leerAjustes(io, await PR.carpetaProyecto(io))).notacion; }), 'archimate');
+    assert.deepEqual(erroresReales(page), []);
+  } finally { await page.cerrar(); }
+});

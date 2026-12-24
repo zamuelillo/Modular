@@ -105,6 +105,8 @@ python3 herramientas/nuevo-modulo.py planificacion --nombre "Planificación" --p
 
 Crea `app/modulos/planificacion/` (manifiesto, página con la cabecera, el buscador y el tutorial comunes, un documento propio con bloqueo, ganchos, API pública y README) y regenera el índice. No toca el motor: la pantalla inicial, «Usuarios y roles», el buzón, el registro, la demo y el paquete lo incluyen solos. Tras cambiar un `modulo.json`: `python3 herramientas/indice-modulos.py`.
 
+Un módulo puede preguntar algo al crear el proyecto: en su `modulo.json`, `"opcionesCrear": [{ "clave", "nombre", "ayuda", "valores": [["id", "Texto"]] }]`. «Nuevo proyecto» lo pregunta, no deja crear sin responder y pasa lo elegido al gancho `crear` del módulo en `opciones`.
+
 Cada persona instala la app en su equipo. Todos trabajan sobre la **misma biblioteca de SharePoint**, sincronizada en cada equipo con OneDrive. Vértice guarda un JSON por elemento (requisito, actividad, ejecución, NC, firmante), detecta los cambios de los demás cada 3 segundos y nunca sobrescribe el trabajo de otro: si dos personas cambian lo mismo a la vez, la segunda ve su versión en **Conflictos** para aplicarla o descartarla.
 
 ### 1. Preparar SharePoint (una vez)

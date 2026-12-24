@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+| Tema | Cambio |
+| --- | --- |
+| Motor: preguntas al crear el proyecto | Un módulo puede declarar `opcionesCrear` en su manifiesto: «Nuevo proyecto» lo pregunta y pasa la respuesta a su gancho `crear` (`app/motor/inicio.js`, `app/motor/proyecto.js`). Ningún módulo activo lo usa, así que la pantalla no cambia |
+| Arquitectura, sin activar | La notación, UML (perfil UAFML 1.2) o ArchiMate, se elige al crear el proyecto y vale para todo el equipo: lienzo, imágenes, PDF, PlantUML y paquete. Avisa de las relaciones sin símbolo, enlaza las normas y la línea base la congela. Relación nueva «especializa» |
+
 ## 2.0.59 · 24 de diciembre de 2026
 
 | Tema | Cambio |

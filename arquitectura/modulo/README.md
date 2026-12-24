@@ -14,7 +14,8 @@ Módulo de Vértice que guarda el modelo de arquitectura NAFv4.1 + Taxonomía C3
 | `js/documento.js`, `js/pdf.js` | Documento de arquitectura: contenido (portada, vistas, anexos) desde el estado actual o una línea base, y su PDF |
 | `js/lineas-base.js`, `js/lineas-base-ui.js` | Líneas base: foto de vistas, propuesta, cierre sellado con hash, comparación con el estado actual, pantalla «Líneas base», visor congelado y Excel |
 | `js/flujos.js`, `js/flujos-ui.js` | Flujos de información (L3) y conexiones físicas (P3): catálogo, cobertura, impacto, bloqueantes, operaciones con deshacer, pantalla «Flujos» y su Excel |
-| `js/plantuml.js` | PlantUML: texto `.puml` de las vistas pedidas, en notación NAF o ArchiMate |
+| `js/plantuml.js` | PlantUML: texto `.puml` de las vistas pedidas, en UML, en ArchiMate o con las cajas propias |
+| `js/uml.js` | UML: estereotipo de cada tipo (UAFML 1.2), forma de cada relación y cuáles se quedan sin símbolo |
 | `js/paquete.js` | Paquete de diseño: ficheros de texto del `.zip` (índice, `.puml` y `.md` por vista, y los ICD y contratos que las tocan) |
 | `js/archimate.js` | ArchiMate: equivalencias NAF ↔ ArchiMate, exportación a Open Exchange (.xml) e importación al libro del Excel |
 | `js/importar.js` | Importar desde Excel: plantilla, lectura, análisis (qué es nuevo, qué existe, qué filas fallan) y ejecución en un paso de deshacer |
@@ -44,7 +45,7 @@ Módulo de Vértice que guarda el modelo de arquitectura NAFv4.1 + Taxonomía C3
 
 ```
 <proyecto>/arquitectura/
-  ajustes.json           ajustes del módulo y perfil de rigor, con quién lo cambió (solo el administrador)
+  ajustes.json           notación, ajustes del módulo y perfil de rigor, con quién lo cambió (solo el administrador)
   presencia/             <cuenta>-<sesión>.json por pestaña abierta: { cuenta, vista, ts }
 <proyecto>/arquitectura/vertice/
   elementos/<id>.json    CAP-0001, SRV-0001, NOD-0001…  (un fichero por elemento)
@@ -182,14 +183,52 @@ El administrador elige en «Ajustes» cuánto se exige al proyecto. Dibujar se p
 - Contenido: portada (proyecto, origen, fecha, autor), índice, una sección por vista en el orden C, S, L, P (propósito, diagrama, elementos, trazabilidad de servicios y recursos, supuestos y avisos) y anexos: A matriz de trazabilidad, B flujos y su cobertura, C bloqueantes y, si los hay, ICD y contratos de esas vistas, ASR y decisiones, presupuestos y estado para la línea base, con las letras que siguen (con línea base, D son las vistas que quedaron fuera; después, los presupuestos y el estado que se congelaron). Pie con proyecto, origen y «Página N de M». Un diagrama muy ancho va en una página apaisada con su título; el índice ocupa las páginas que necesite.
 - Generado con jsPDF y su plugin de tablas (`app/vendor/`), cargados bajo demanda. Las fuentes estándar del PDF solo tienen WinAnsi: «→» sale como «->» y lo demás que falte como «?». Fichero `arquitectura-<proyecto>[-<línea base>].pdf`. Documento técnico: sin marca de clasificación ni tabla de control.
 
-## ArchiMate: intercambio y notación
+## Notación del proyecto: UML o ArchiMate
+
+Se elige al crear el proyecto y es la misma para todo el equipo; el administrador puede cambiarla en «Ajustes», que dice antes qué relaciones se quedarían sin símbolo. Los datos son los mismos: cambian el dibujo y los avisos. La siguen el lienzo, SVG, PNG, PDF, PlantUML y el paquete de diseño; Markdown y Excel no llevan notación. Un proyecto anterior sale con las cajas propias hasta que el administrador elija.
+
+Normas (también enlazadas en la barra de la vista y en «Ajustes»):
+
+- UML: [UML 2.5.1](https://www.omg.org/spec/UML/2.5.1) y [UAFML 1.2](https://www.omg.org/spec/UAF/1.2), de donde salen los estereotipos.
+- ArchiMate: [ArchiMate 3.2](https://pubs.opengroup.org/architecture/archimate32-doc.singlepage/) y la guía de la OTAN para NAFv4 con ArchiMate (su enlace, en «Ajustes»).
+
+| Tipo | Estereotipo UML | Tipo | Estereotipo UML |
+| --- | --- | --- | --- |
+| Objetivo | EnterpriseGoal | Recurso, Plataforma | ResourceArtifact |
+| Capacidad | Capability | Software | Software |
+| Fase | ActualEnterprisePhase | Rol / Personal | Post |
+| Servicio | Service | Conexión física | ResourceConnector |
+| Interfaz de servicio | ServiceInterface | Función de recurso | Function |
+| Nodo | OperationalPerformer | Interfaz de recurso | ResourcePort |
+| Actividad | OperationalActivity | Estándar | Standard, o Protocol |
+
+| Relación | En UML | Punta en |
+| --- | --- | --- |
+| descompone, ofrece | Composición | rombo en el todo |
+| especializa | Generalización | el general |
+| contribuye | «MapsToCapability» | la capacidad |
+| soporta | «Supports» | la actividad |
+| ejecuta | «IsCapableToPerform» | la función |
+| realiza (función → actividad) | «Implements» | la actividad |
+| se asigna a (nodo → recurso) | «Implements» | el nodo |
+| implementa (recurso → servicio) | Realización | el servicio |
+| cumple | Dependencia `conformsTo` | el estándar |
+| depende | Dependencia | aquello de lo que depende |
+| intercambia, se conecta con, usa | Asociación | — |
+
+- Las equivalencias con ArchiMate están en la sección siguiente. En ArchiMate, «Color por» no se aplica: manda el color de la capa.
+- Una relación que la notación no sabe expresar entre esos dos tipos se dibuja como la genérica y sale en Avisos. Nunca impide aprobar ni cerrar.
+- **«Especializa»**: A es un tipo de B, entre dos elementos del mismo tipo (capacidad, servicio, recurso, software, plataforma o rol). Se dibuja en C1, S1 y P1. No reparte cobertura ni trazas, y no admite círculos.
+- Al cerrar una línea base se congela la notación: se ve y se exporta con ella aunque el proyecto cambie. Las cerradas antes conservan su hash y las cajas propias.
+
+## ArchiMate: intercambio
 
 - «Exportar…» › Proyecto › «ArchiMate (.xml)»: el proyecto en ArchiMate Model Exchange File Format 3.x (`arquitectura-<proyecto>-archimate.xml`), para abrirlo en Archi, Sparx EA u otras herramientas. Lleva todos los elementos (también los Retirados), las relaciones, las propiedades (NAF código, NAF tipo, Estado, Capa C3, atributos y los requisitos trazados, solo informativos) y cada vista como diagrama con las posiciones de sus cajas.
 - Equivalencias fijas (`js/archimate.js`): Objetivo → Goal, Capacidad → Capability, Fase → Plateau, Servicio → Application Service (Technology Service si su capa C3 es Core Enterprise o Communications), Interfaz → Application Interface, Nodo → Grouping, Actividad → Business Process, Software → Application Component, Recurso → Device, Plataforma → Equipment, Rol → Business Role, Función de recurso → Technology, Application o Business Process según su capa, Interfaz de recurso → Technology o Application Interface según su capa, Conexión física → Communication Network (Distribution Network si es de Energía o Mecánica), Estándar → Contract (Artifact si su Clase es Protocolo). Siguen la guía «NAFv4.1 ArchiMate Implementation» de la OTAN; el nombre de la especialización («# Node», «# Operational Activity», «# Protocol»…) va en la propiedad «NAF especialización», bajo el código de cada caja, en la leyenda y en el PlantUML.
 - Una relación sale con su tipo ArchiMate (Composition, Aggregation entre nodos, Serving, Realization, Assignment, Flow en las needlines) solo si ese par de tipos está en la tabla de pares válidos; si no, como Association. Siempre lleva la propiedad «NAF relación», que es la que manda al importar. Cada flujo de información sale como relación Flow de su emisor a su receptor, con sus atributos y las conexiones que lo transportan; uno sin emisor o receptor sale como Business Object, con aviso.
 - «Importar ArchiMate…» (quien puede editar): el mismo diálogo y las mismas reglas que el Excel (solo añade, lo nuevo entra como Propuesto, un paso de deshacer en la vista elegida). Los tipos sin equivalente NAF (Requirement, Artifact, Junction…) y las relaciones hacia ellos salen en la lista de errores con su motivo. Sin «NAF código», cada elemento recibe el siguiente código libre de su prefijo. Un Flow entre dos nodos crea el flujo con «emite», «recibe» y la needline si falta. Se siguen leyendo los ficheros con las equivalencias anteriores (Business Actor, Business Function, Node, Constraint; needline como Association). Un Grouping sin «NAF tipo» se descarta: en ArchiMate agrupa cualquier cosa.
 - No se importan los diagramas ni las trazas a requisitos.
-- «Notación: NAF / ArchiMate», junto a «Color por»: cada persona elige (se recuerda en el navegador). En ArchiMate las cajas llevan el color de su capa ArchiMate y el icono de su tipo, y las líneas el estilo de su relación; «Color por» no se aplica. El SVG, el PNG y el PlantUML salen con la notación en uso; el PDF y el Markdown siguen en NAF.
+- El dibujo en ArchiMate se explica en «Notación del proyecto».
 
 ## Exportar y PlantUML
 
@@ -200,10 +239,11 @@ El administrador elige en «Ajustes» cuánto se exige al proyecto. Dibujar se p
   - `LEEME.md`: índice con el estado de cada vista; `documento.pdf`: las vistas elegidas, con su estado, y los anexos del proyecto entero; y una carpeta por vista (`C1-Capacidades/`) con su `.puml` y su ficha `.md`. Además, `icd/`, `contratos/` y `adr/` con los que tocan esas vistas (solo del estado actual).
   - Con una línea base, todo sale de su modelo congelado y de sus trazas.
 - PlantUML (`vista-<NAF>-<id>.puml` y los del paquete): un bloque `@startuml … @enduml` por fichero, con título y estado. PlantUML coloca las cajas a su manera: las posiciones del lienzo no se conservan.
-  - NAF: `rectangle` con el tipo como estereotipo y el color de su fila; `descompone` como composición (`*--`).
+  - UML: `class` (C1, C3, L4, L4-P4, S1, P1) o `component` (L2, L3, P2, P3), con su estereotipo y la línea de cada relación.
+  - Proyecto sin notación elegida, o línea base cerrada antes de que existiera: `rectangle` con el tipo como estereotipo y el color de su fila; `descompone` como composición (`*--`).
   - ArchiMate: `!include <archimate/Archimate>` y las macros de la biblioteca de PlantUML (Strategy_Capability, Business_Process, Technology_Device…), con las mismas equivalencias que el `.xml`.
   - En una L3, cada flujo de información de una needline sale como una flecha de su emisor a su receptor (Rel_Flow en ArchiMate); una needline sin flujos sale como «intercambia». Los requisitos trazados van como comentario (`' C1-1: REQ-1, REQ-2`), no se dibujan.
-  - Las etiquetas van en una sola línea y entre comillas: un nombre no puede colar órdenes de PlantUML.
+  - Las etiquetas van en una sola línea y entre comillas: un nombre no puede colar órdenes de PlantUML. Los signos «<» y «>» salen como `<U+003C>` y `<U+003E>`, para que PlantUML los escriba en vez de tomarlos por formato.
   - Se prueba con PlantUML 1.2025.4 real (`tests/arquitectura/plantuml-real.test.mjs`; descarga el `.jar` a `tests/.cache/` o usa `PLANTUML_JAR`; se omite sin Java).
 
 ## App de escritorio (macOS)
