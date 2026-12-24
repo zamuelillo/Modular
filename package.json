@@ -9,6 +9,6 @@
     "pruebas": "node --test tests/motor/*.test.mjs tests/requisitos/*.test.mjs tests/vv/*.test.mjs tests/roadmap/*.test.mjs tests/costes/*.test.mjs"
   },
   "devDependencies": {
-    "playwright": "1.63.0"
+    "playwright": "1.66.1"
   }
 }

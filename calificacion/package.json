@@ -7,6 +7,6 @@
     "css": "tailwindcss -c tools/tailwind.config.js -i tools/tailwind.src.css -o ../app/modulos/calificacion/css/tailwind.css --minify"
   },
   "devDependencies": {
-    "tailwindcss": "3.4.17"
+    "tailwindcss": "3.4.19"
   }
 }
