@@ -431,8 +431,10 @@ test('la leyenda da el nombre NAF en inglés entre paréntesis', async () => {
   try {
     await crearC1(page);
     await page.waitForSelector('svg g.leyenda');
-    const t = await page.locator('svg g.leyenda').textContent();
-    assert.match(t, /Objetivo \(Enterprise Goal\)/); assert.match(t, /Capacidad \(Capability\)/);
+    const leyenda = () => page.locator('svg g.leyenda').textContent();
+    assert.match(await leyenda(), /«EnterpriseGoal» \(Objetivo\)/);
+    await sinNotacion(page); await page.waitForSelector('svg g.leyenda');
+    assert.match(await leyenda(), /Objetivo \(Enterprise Goal\)/); assert.match(await leyenda(), /Capacidad \(Capability\)/);
   } finally { await page.cerrar(); }
 });
 
@@ -504,7 +506,7 @@ test('una vista ancha se abre legible y el zoom se conserva cuando la vista crec
 test('dibujo: marcas dentro de la caja, ids de recorte únicos entre dos dibujos y «descompone» sin punta', async () => {
   const page = await abrir();
   try {
-    await crearC1(page);
+    await crearC1(page); await sinNotacion(page);
     await page.waitForSelector('svg g[data-id] .marca');
     const r = await page.evaluate(async () => {
       const caja = document.querySelector('#lienzo svg .marca').closest('g[data-id]'), fondo = caja.querySelector('rect.fondo').getBBox(), m = caja.querySelector('.marca circle');
@@ -1030,8 +1032,9 @@ test('relación con dos opciones: un diálogo deja elegir el sentido', async () 
     await page.waitForSelector(`#lienzo g.caja[data-id="${c2}"]`);
     await tirarLinea(page, c1, await centroCaja(page, c2));
     await page.waitForSelector('select[name=opcion]');
-    assert.equal(await page.locator('select[name=opcion] option').count(), 2);
-    await page.selectOption('select[name=opcion]', { index: 1 });
+    const textos = await page.locator('select[name=opcion] option').allTextContents();
+    assert.deepEqual([/descompone/i, /especializa/i].map(x => textos.filter(t => x.test(t)).length), [2, 2], textos.join(' | '));
+    await page.selectOption('select[name=opcion]', { index: textos.findLastIndex(t => /descompone/i.test(t)) });
     await page.click('#f-ok');
     await page.waitForFunction(() => window.__arq.almacen.modelo().relaciones.size === 1);
     const [r] = await relaciones(page);
@@ -1196,6 +1199,11 @@ test('presencia: dos personas en la misma vista se ven y al irse una deja de ver
 });
 
 /* La notación es del proyecto: la elige el administrador en Ajustes. */
+/* La demo viene en UML: sin elegir, el proyecto sale con las cajas propias. */
+const sinNotacion = async page => {
+  await page.evaluate(async () => { const { rutaAjustes } = await import('./js/ajustes.js'), PR = await import('../../motor/proyecto.js'); await window.__arq.io.borrar(rutaAjustes(await PR.carpetaProyecto(window.__arq.io))); });
+  await page.reload(); await page.waitForSelector('#btn-notacion');
+};
 const elegirNotacion = async (page, notacion) => {
   await page.click('#btn-ajustes'); await page.selectOption('.modal select[name="notacion"]', notacion); await page.click('#f-ok');
   await page.waitForFunction(n => document.querySelector('#notacion')?.dataset.notacion === n, notacion);
@@ -1462,8 +1470,7 @@ test('notación ArchiMate: es del proyecto; se elige en Ajustes, repinta y la ve
     await page.waitForSelector('#lienzo g.caja');
     assert.equal(await page.locator('#lienzo .icono-am').count(), 0);
     /* La demo ya la trae elegida: se quita para ver el proyecto sin elegir. */
-    await page.evaluate(async () => { const { rutaAjustes } = await import('./js/ajustes.js'), PR = await import('../../motor/proyecto.js'); await window.__arq.io.borrar(rutaAjustes(await PR.carpetaProyecto(window.__arq.io))); });
-    await page.reload(); await page.waitForSelector('#btn-notacion');
+    await sinNotacion(page);
     await page.evaluate(v => window.__arq.redibujar(v), vista); await page.waitForSelector('#lienzo circle + text.letra');
     assert.match(await page.locator('#notacion').innerText(), /Falta elegir la notación/);
     await page.click('#btn-ajustes');
@@ -2065,7 +2072,7 @@ test('L4-P4: se crea, se dibuja y un recurso externo lleva borde discontinuo', a
     assert.equal(await page.locator('#lienzo path.arista.ejecuta').count(), 1); assert.equal(await page.locator('#lienzo path.arista.realiza').count(), 2);
     const raya = id => page.locator(`#lienzo g.caja[data-id="${id}"] rect.fondo`).getAttribute('stroke-dasharray');
     assert.ok(await raya(ids.r2)); assert.equal(await raya(ids.r1), null);
-    assert.match(await page.locator('#lienzo g.leyenda').textContent(), /Función de recurso \(Resource Function\).*Externo/);
+    assert.match(await page.locator('#lienzo g.leyenda').textContent(), /«Function» \(Función de recurso\).*Externo/);
     if (process.env.CAPTURAS) await page.screenshot({ path: process.env.CAPTURAS + '/l4p4.png' });
     await elegirNotacion(page, 'archimate'); await page.waitForSelector('#lienzo path.arista.am-Serving', { state: 'attached' });
     assert.ok(await raya(ids.r2)); assert.match(await page.locator('#lienzo g.leyenda').textContent(), /# Technology Process.*Externo/);
