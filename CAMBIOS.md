@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 2.0.61 · 24 de diciembre de 2026
+
 | Tema | Cambio |
 | --- | --- |
 | Dependencias | jsZip 3.10.2 en la app; Tauri 2.13 en el escritorio; Playwright 1.66.1, marked 18.4.4, Tailwind 3.4.19 y jsdom 31 en las herramientas de prueba y compilación (jsdom 24 tenía dos avisos de seguridad; no va en la app). jsPDF, AutoTable y SheetJS no cambian |

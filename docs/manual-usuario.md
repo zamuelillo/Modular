@@ -1,6 +1,6 @@
 # Vértice 2.0 · Manual de usuario
 
-Versión 2.0 · actualizado el 24 de diciembre de 2026 (versión 2.0.60) · [versión editable en Claude Docs](https://claude.ai/artifact/TwqVhK9kYKwW3KK7N632GG)
+Versión 2.0 · actualizado el 24 de diciembre de 2026 · [versión editable en Claude Docs](https://claude.ai/artifact/TwqVhK9kYKwW3KK7N632GG)
 
 ## 1. Introducción
 
