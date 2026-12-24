@@ -50,7 +50,7 @@ L4 cabe como diagrama de clases: la norma lo admite para actividades, además de
 | --- | --- | --- |
 | descompone (mismo tipo), ofrece | Composición | rombo en el todo |
 | especializa | Generalización | el general |
-| depende | Dependencia, sin estereotipo | de quien depende |
+| depende | Dependencia, sin estereotipo | aquello de lo que depende |
 | contribuye | Dependencia «MapsToCapability» | la capacidad |
 | soporta | Dependencia «Supports» | la actividad |
 | ejecuta | Dependencia «IsCapableToPerform» | la función |
@@ -80,7 +80,7 @@ Aviso nuevo, `relacion-sin-simbolo`: la notación tiene símbolo para esa clase 
 - **En las dos:** un recurso, software o plataforma que realiza una actividad sin función, y objetivo → capacidad.
 - **Solo en ArchiMate**, entre otras: plataforma que implementa un servicio, y rol que ejecuta una función de tecnología.
 - **Un rol que realiza una actividad** tiene símbolo en ArchiMate (Assignment) y no en UML.
-- Las relaciones cuya forma normal es la genérica («se conecta con», «cumple», «usa», «se asigna»; en UML, también «depende» e «implementa») no avisan.
+- Las relaciones cuya forma normal es la genérica («se conecta con», «cumple» y «usa»; en ArchiMate, también «se asigna»; en UML, también «depende» e «implementa») no avisan.
 
 ## 5 · Lo que sale
 
