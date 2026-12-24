@@ -31,6 +31,23 @@
     "clave": "arq",
     "siempre": false
   },
+  "opcionesCrear": [
+    {
+      "clave": "notacion",
+      "nombre": "Notación",
+      "ayuda": "Cómo se dibujan y se entregan las vistas. No son del todo equivalentes; el administrador puede cambiarla después en Ajustes.",
+      "valores": [
+        [
+          "uml",
+          "UML"
+        ],
+        [
+          "archimate",
+          "ArchiMate"
+        ]
+      ]
+    }
+  ],
   "exportaPaquete": false,
   "mensajes": {},
   "atienden": {},

@@ -1,10 +1,15 @@
 /* Ganchos de Arquitectura para el motor (motor/modulos.js los llama por el manifiesto). Sin dependencias del DOM.
    La colección se crea al guardar el primer elemento: no hace falta preparar nada al crear el proyecto. */
 import { resumen } from './publico.js';
+import { guardarAjustes } from './ajustes.js';
 import { abrirModelo } from './almacen.js';
 import { objetosDeModelo } from './trazas.js';
 
-export async function crear() { return null; }
+/* Proyecto nuevo: guarda la notación que se eligió al crearlo (modulo.json, opcionesCrear). */
+export async function crear(io, P, ident, datos) {
+  const notacion = datos?.opciones?.arquitectura?.notacion;
+  return notacion ? guardarAjustes(io, P, { notacion }, { por: ident.cuenta }) : null;
+}
 export async function info(io, P) { const r = await resumen(io, P); return { hay: r.elementos + r.vistas > 0, ...r }; }
 export async function sembrarDemo(io, P, usuarios) { return (await import('./demo.js')).sembrarDemo(io, P, usuarios); }
 export function comprobarPaquete(por, ficheros = []) {

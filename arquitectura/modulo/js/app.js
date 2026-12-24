@@ -13,7 +13,7 @@ import { validar } from './validacion.js';
 import { informe, bloqueosDeVista, porQueNo } from './rigor.js';
 import { pintarListo } from './rigor-ui.js';
 import { eximir, retirar as retirarExcepcion, firma as firmaAvisos, idExcepcion } from './excepciones.js';
-import { formularioExcepcion, formularioElemento, formularioVista, formularioAjustes, dialogoImportar, dialogoAsignar, formularioFlujo, formularioLineaBase, dialogoCerrarLineaBase, dialogoExportar, dialogoAsignarActividad, formularioAcuerdo, dialogoInterfaces, formularioAsr, formularioAdr, pedirMotivo, confirmar, esc, formularioPresupuesto, formularioRiesgo } from './formularios.js';
+import { enlacesNormas, formularioExcepcion, formularioElemento, formularioVista, formularioAjustes, dialogoImportar, dialogoAsignar, formularioFlujo, formularioLineaBase, dialogoCerrarLineaBase, dialogoExportar, dialogoAsignarActividad, formularioAcuerdo, dialogoInterfaces, formularioAsr, formularioAdr, pedirMotivo, confirmar, esc, formularioPresupuesto, formularioRiesgo } from './formularios.js';
 import { contenidoDocumento } from './documento.js';
 import { pintarPdf } from './pdf.js';
 import { ficherosPaquete } from './paquete.js';
@@ -46,13 +46,13 @@ import { ids as modulos, refPedida } from '../../../motor/modulos.js';
 import { TIPOS, esExterno } from './catalogo.js';
 import { requisitosPorElemento, leerCitas, leerRequisitos } from './trazas.js';
 import { crearPresencia, CADA_MS } from './presencia.js';
-import { leerAjustes, guardarAjustes, AJUSTES_DEFECTO } from './ajustes.js';
+import { leerAjustes, guardarAjustes, AJUSTES_DEFECTO, nombreNotacion } from './ajustes.js';
 import { carpetaDatos } from '../../../motor/modulos.js';
 
 const ID = 'arquitectura', NOMBRE = "Arquitectura";
 const $ = s => document.querySelector(s);
 const toast = (m, err) => { const t = $('#toast'); t.textContent = m; t.className = err ? 'err' : ''; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, err ? 6000 : 3500); };
-const X = { disp: null, rejilla: localStorage.getItem('arq-rejilla') !== '0', io: null, ident: null, P: '', R: null, almacen: null, mensajes: [], vista: null, colorPor: 'tipo', notacion: localStorage.getItem('arq-notacion') === 'archimate' ? 'archimate' : 'naf', lienzo: null, marcas: undefined, seleccion: null, ficha: false, impacto: null, conflictos: [], reqs: new Map(), resaltar: false, matriz: false, sinLista: localStorage.getItem('arq-sin-lista') === '1', sinPanel: localStorage.getItem('arq-sin-panel') === '1', ajustes: { ...AJUSTES_DEFECTO }, presencia: null, presentes: [], enVista: undefined };
+const X = { disp: null, rejilla: localStorage.getItem('arq-rejilla') !== '0', io: null, ident: null, P: '', R: null, almacen: null, mensajes: [], vista: null, colorPor: 'tipo', lienzo: null, marcas: undefined, seleccion: null, ficha: false, impacto: null, conflictos: [], reqs: new Map(), resaltar: false, matriz: false, sinLista: localStorage.getItem('arq-sin-lista') === '1', sinPanel: localStorage.getItem('arq-sin-panel') === '1', ajustes: { ...AJUSTES_DEFECTO }, presencia: null, presentes: [], enVista: undefined };
 const INICIO = '../../inicio.html?elegir';
 const IR_A = [{ titulo: 'Pantalla inicial', sub: 'Proyecto, usuario y módulos', href: INICIO }, { titulo: 'Usuarios y roles', sub: 'Registro de usuarios del proyecto', href: '../../usuarios.html?volver=modulos/' + ID + '/index.html' }];
 const FILAS = [['C', 'Capacidades (C)'], ['L', 'Lógica (L)'], ['S', 'Servicios (S)'], ['P', 'Recursos (P)']];
@@ -78,7 +78,7 @@ function irAElemento(id) {
 const falla = e => toast((e && e.message) || String(e), true);
 async function intentar(f, ok) { try { const r = await f(); if (ok) toast(ok); return r; } catch (e) { falla(e); } }
 
-const { pintarMatriz, exportarVista, exportarAcuerdo, exportarPresupuesto, exportarAdr, exportarProyecto, exportarArchimate, exportarPlantuml, exportarExcel, cargarXlsx, cargarPdf, cargarZip, descargar, codigoProyecto } = crearSalidas({ $, modelo, vistaActual, reqs: () => X.reqs, requisitosDe: () => requisitosParaValidar(), colorPor: () => X.colorPor, notacion: () => X.notacion, io: () => X.io, P: () => X.P, falla });
+const { pintarMatriz, exportarVista, exportarAcuerdo, exportarPresupuesto, exportarAdr, exportarProyecto, exportarArchimate, exportarPlantuml, exportarExcel, cargarXlsx, cargarPdf, cargarZip, descargar, codigoProyecto } = crearSalidas({ $, modelo, vistaActual, reqs: () => X.reqs, requisitosDe: () => requisitosParaValidar(), colorPor: () => X.colorPor, notacion: () => X.ajustes.notacion, io: () => X.io, P: () => X.P, falla });
 
 let tutorial = null;
 const ITINERARIOS = [{ id: 'basico', titulo: 'Primeros pasos', desc: 'Vistas, lienzo, panel, trazas a requisitos, avisos y exportar.', pasos: [
@@ -174,7 +174,7 @@ function pintar() {
       <div id="cab-vista" class="row"></div>
       <label class="f"><input type="checkbox" id="chk-resaltar"> Resaltar sin requisito</label>
       <label class="f">Color por<select class="inp" id="sel-color"><option value="tipo">Tipo</option><option value="capa">Capa C3</option></select></label>
-      <label class="f">Notación<select class="inp" id="sel-notacion"><option value="naf">NAF</option><option value="archimate">ArchiMate</option></select></label>
+      <span class="small" id="notacion"></span>
       <div class="row" id="ver-cols" role="group" aria-label="Mostrar u ocultar columnas"><button type="button" class="btn sm" id="btn-ver-lista" title="Mostrar u ocultar la lista de vistas">Lista de vistas</button><button type="button" class="btn sm" id="btn-ver-panel" title="Mostrar u ocultar la ficha del elemento">Ficha</button></div>
       <div class="row" id="acc-vista"></div>
       <div class="row paleta" id="paleta" role="toolbar" aria-label="Paleta de elementos" hidden></div>
@@ -202,15 +202,21 @@ function pintar() {
   $('#chk-resaltar').checked = X.resaltar; $('#chk-resaltar').onchange = e => { X.resaltar = e.target.checked; marcarResaltado(); };
   $('#sel-color').value = X.colorPor;
   $('#sel-color').onchange = e => { X.colorPor = e.target.value; redibujar(); };
-  $('#sel-color').disabled = X.notacion === 'archimate';
-  $('#sel-notacion').value = X.notacion;
-  $('#sel-notacion').onchange = e => { X.notacion = e.target.value; localStorage.setItem('arq-notacion', X.notacion); $('#sel-color').disabled = X.notacion === 'archimate'; redibujar(); };
+  pintarNotacion();
   $('#btn-ver-lista').onclick = () => verColumna('lista'); $('#btn-ver-panel').onclick = () => verColumna('panel');
   pintarColumnas();
   X.lienzo?.destruir(); X.lienzo = null; redibujar();
   ajustarAltura();
 }
 
+/* La notación es del proyecto. Sin elegir, el administrador llega a Ajustes desde aquí. */
+function pintarNotacion() {
+  const el = $('#notacion'); if (!el) return;
+  const n = X.ajustes.notacion; el.dataset.notacion = n || '';
+  el.innerHTML = n ? `Notación: ${esc(nombreNotacion(n))} <span class="muted">(${enlacesNormas(n)})</span>` : esAdmin() ? '<button type="button" class="btn sm" id="btn-notacion">Falta elegir la notación</button>' : 'Falta elegir la notación';
+  if ($('#btn-notacion')) $('#btn-notacion').onclick = editarAjustes;
+  $('#sel-color').disabled = n === 'archimate';
+}
 /* Columnas a los lados del lienzo: se pueden ocultar para dibujar con más sitio; se recuerda en este equipo. */
 function pintarColumnas() {
   $('#disposicion')?.classList.toggle('sin-lista', X.sinLista); $('#disposicion')?.classList.toggle('sin-panel', X.sinPanel);
@@ -266,7 +272,8 @@ async function releerAjustes() {
   let a = await leerAjustes(X.io, X.P);
   if (a.ilegible && X.ajustes) a = { ...X.ajustes, ilegible: true };
   if (JSON.stringify(a) === JSON.stringify(X.ajustes)) return;
-  X.ajustes = a; X.matriz && X.pantalla === 'listo' ? redibujar() : pintarAvisosActual();
+  const otra = a.notacion !== X.ajustes.notacion; X.ajustes = a; pintarNotacion();
+  if (otra) programar(); else X.matriz && X.pantalla === 'listo' ? redibujar() : pintarAvisosActual();
 }
 /* Importar desde Excel: solo añade. Deja un único paso de deshacer «importar Excel» en la vista elegida. */
 /* Importar ArchiMate: mismo diálogo y reglas que el Excel; el .xml se convierte al libro del Excel. */
@@ -297,9 +304,11 @@ async function importarExcel(opciones = {}) {
 }
 async function editarAjustes() {
   if (!exige(esAdmin())) return;
-  const nuevos = await formularioAjustes(X.ajustes);
+  const abiertos = X.ajustes, nuevos = await formularioAjustes(abiertos, { nombre: c => PR.nombreDe(X.R, c) });
   if (!nuevos || !exige(esAdmin())) return;
-  try { X.ajustes = await guardarAjustes(X.io, X.P, nuevos, { por: X.ident.cuenta }); toast('Ajustes guardados para todo el equipo'); redibujar(); }
+  /* Solo lo que se ha tocado: el resto lo manda el fichero, que otro puede haber cambiado entretanto. */
+  const cambios = abiertos.ilegible ? nuevos : Object.fromEntries(Object.entries(nuevos).filter(([k, v]) => v !== abiertos[k]));
+  try { X.ajustes = await guardarAjustes(X.io, X.P, cambios, { por: X.ident.cuenta }); toast('Ajustes guardados para todo el equipo'); pintarNotacion(); redibujar(); }
   catch (e) { toast('No se pudieron guardar los ajustes: ' + (e.message || e), true); }
 }
 
@@ -610,7 +619,7 @@ function pintarPantallaLineas() {
     $('#acc-vista').innerHTML = '<button type="button" class="btn sm" id="btn-volver-lb">Volver</button>';
     $('#btn-volver-lb').onclick = () => { X.lineasUI.ver = null; redibujar(); };
     const clave = lb.id + '|' + v.id, estado = X.lineasUI.estadoVisor?.clave === clave ? X.lineasUI.estadoVisor.estado : undefined;
-    X.lienzo = montarLienzo(cont, dibujarVista(modeloDe(lb), v.id, { colorPor: X.colorPor, notacion: X.notacion }), { editable: false, estado });
+    X.lienzo = montarLienzo(cont, dibujarVista(modeloDe(lb), v.id, { colorPor: X.colorPor, notacion: X.ajustes.notacion }), { editable: false, estado });
     X.lineasUI.estadoVisor = { clave };
     cont.classList.remove('editable');
     return;
@@ -657,7 +666,7 @@ async function abrirExportar(alcance) {
   catch (e) { console.error(e); }
   const v = X.matriz ? null : vistaActual();
   const paraElegir = vs => [...vs].sort(porVista).map(x => ({ id: x.id, codigoNaf: x.codigoNaf, nombre: x.nombre || VISTAS[x.codigoNaf]?.nombre, estado: x.estado }));
-  const d = await dialogoExportar({ vista: v && { codigoNaf: v.codigoNaf, nombre: nombreVista(v) }, alcance, notacion: X.notacion,
+  const d = await dialogoExportar({ vista: v && { codigoNaf: v.codigoNaf, nombre: nombreVista(v) }, alcance, notacion: X.ajustes.notacion,
     lineas: lineas.map(l => ({ id: l.id, nombre: l.nombre, vistas: paraElegir(l.vistas) })), vistas: paraElegir(modelo().vistas.values()) }); if (!d) return;
   const avisar = avisos => { if (avisos.length) toast(avisos[0] + (avisos.length > 1 ? ` (y ${avisos.length - 1} aviso(s) más)` : ''), true); };
   if (d.alcance === 'vista') return d.formato === 'puml' ? avisar(await exportarPlantuml()) : exportarVista(d.formato);
@@ -695,7 +704,7 @@ async function generarDocumento(lb) {
 async function exportarPaquete(lb, vistas) {
   try {
     const pdf = await crearPdf(lb, vistas); if (!pdf) return [];
-    const { ficheros, avisos } = ficherosPaquete(lb ? modeloDe(lb) : modelo(), { vistas, notacion: X.notacion, proyecto: await tituloProyecto(), fecha: hoy(),
+    const { ficheros, avisos } = ficherosPaquete(lb ? modeloDe(lb) : modelo(), { vistas, notacion: X.ajustes.notacion, proyecto: await tituloProyecto(), fecha: hoy(),
       origen: lb ? `Línea base ${lb.nombre}, cerrada el ${String(lb.cerrada || '').slice(0, 10)}` : 'Estado actual', requisitosDe: lb ? id => lb.trazas?.[id] || [] : requisitosParaValidar(), requisitos: X.requisitos });
     const zip = new (await cargarZip())();
     for (const f of ficheros) zip.file(f.ruta, f.texto);
@@ -949,7 +958,7 @@ function redibujar(vistaId) {
   const previas = mismo && X.lienzo ? X.lienzo.seleccion() : [];
   X.lienzo?.destruir();
   if (!X.vista) { cont.innerHTML = '<p class="muted" style="padding:16px">Todavía no hay vistas en este proyecto.</p>'; X.lienzo = null; X.seleccion = null; pintarPanelActual(); pintarAvisosActual(); pintarBarraActual(); return; }
-  X.lienzo = montarLienzo(cont, dibujarVista(modelo(), X.vista, { colorPor: X.colorPor, marcas: X.marcas, notacion: X.notacion }), {
+  X.lienzo = montarLienzo(cont, dibujarVista(modelo(), X.vista, { colorPor: X.colorPor, marcas: X.marcas, notacion: X.ajustes.notacion }), {
     estado, alSeleccionar: id => { if (id || !X.ficha) seleccionado(id); pintarBarraActual(); },
     /* La vista va fijada: unas flechas pendientes se guardan en su vista aunque se cambie de vista antes. */
     editable: puedeEditar(), rejilla: () => X.rejilla, alMover: (vista => pos => moverCajas(pos, undefined, vista))(X.vista),

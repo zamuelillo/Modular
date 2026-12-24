@@ -1195,6 +1195,12 @@ test('presencia: dos personas en la misma vista se ven y al irse una deja de ver
   } finally { await otra?.close(); await page.cerrar(); }
 });
 
+/* La notación es del proyecto: la elige el administrador en Ajustes. */
+const elegirNotacion = async (page, notacion) => {
+  await page.click('#btn-ajustes'); await page.selectOption('.modal select[name="notacion"]', notacion); await page.click('#f-ok');
+  await page.waitForFunction(n => document.querySelector('#notacion')?.dataset.notacion === n, notacion);
+};
+
 test('ajustes: solo el administrador los ve; exigir requisito en servicios avisa y se conserva', async () => {
   const page = await abrir();
   try {
@@ -1448,14 +1454,19 @@ test('archimate: exportar e importar en un proyecto vacío da el mismo modelo', 
   } finally { await page.cerrar(); }
 });
 
-test('notación ArchiMate: el selector repinta y se recuerda al recargar', async () => {
-  const page = await abrir();
+test('notación ArchiMate: es del proyecto; se elige en Ajustes, repinta y la ven todos', async () => {
+  const page = await abrir(); let otra;
   try {
     const { vista, ids } = await crearC1(page);
     await page.evaluate(async ([v, a, b]) => { await window.__arq.almacen.crearRelacion({ tipo: 'descompone', de: a, a: b }); window.__arq.redibujar(v); }, [vista, ids[1], ids[2]]);
     await page.waitForSelector('#lienzo g.caja');
     assert.equal(await page.locator('#lienzo .icono-am').count(), 0);
-    await page.selectOption('#sel-notacion', 'archimate');
+    assert.match(await page.locator('#notacion').innerText(), /Falta elegir la notación/);
+    await page.click('#btn-ajustes');
+    assert.deepEqual(await page.locator('.modal .normas a').evaluateAll(as => as.map(a => [new URL(a.href).protocol, a.target, a.rel])), Array(4).fill(['https:', '_blank', 'noopener']), 'enlaza las normas de UML y de ArchiMate');
+    await page.click('#f-cancelar');
+    await elegirNotacion(page, 'archimate');
+    assert.match(await page.locator('#notacion').innerText(), /Notación: ArchiMate/);
     await page.waitForSelector('#lienzo .icono-am');
     assert.ok(await page.locator('#sel-color').isDisabled());
     const cap = await page.evaluate(id => document.querySelector(`#lienzo g.caja[data-id="${id}"] .fondo`).style.fill, ids[1]);
@@ -1466,15 +1477,19 @@ test('notación ArchiMate: el selector repinta y se recuerda al recargar', async
     await page.waitForFunction(() => window.__arq && window.__arq.almacen);
     await page.evaluate(v => window.__arq.redibujar(v), vista);
     await page.waitForSelector('#lienzo .icono-am');
-    assert.equal(await page.locator('#sel-notacion').inputValue(), 'archimate');
+    assert.equal(await page.locator('#notacion').getAttribute('data-notacion'), 'archimate');
     const [d] = await Promise.all([page.waitForEvent('download'), pulsarExportar(page, { formato: 'svg' })]);
     const fs = await import('node:fs');
     assert.match(fs.readFileSync(await d.path(), 'utf8'), /icono-am/, 'el SVG exportado sale con la notación en uso');
-    await page.selectOption('#sel-notacion', 'naf');
+    /* Quien no administra ve la del proyecto y no la puede cambiar; si cambia, su pestaña abierta se entera. */
+    otra = await page.context().newPage(); await otra.goto(page.url().split('?')[0] + '?usuario=DEMO%5Cluis&vista=' + encodeURIComponent(vista)); await otra.waitForSelector('#lienzo .icono-am');
+    assert.equal(await otra.locator('#btn-ajustes').count(), 0);
+    await elegirNotacion(page, 'uml');
     await page.waitForFunction(() => !document.querySelector('#lienzo .icono-am') && document.querySelector('#lienzo g.caja'));
     assert.ok(!(await page.locator('#sel-color').isDisabled()));
+    await otra.waitForFunction(() => document.querySelector('#notacion').dataset.notacion === 'uml' && !document.querySelector('#lienzo .icono-am'), null, { timeout: 20000 });
     assert.deepEqual(erroresReales(page), []);
-  } finally { await page.cerrar(); }
+  } finally { await otra?.close(); await page.cerrar(); }
 });
 
 test('ArchiMate NAFv4.1: «#» en cajas y leyenda; P3 con protocolo y norma, y needline como Flow', async () => {
@@ -1491,7 +1506,7 @@ test('ArchiMate NAFv4.1: «#» en cajas y leyenda; P3 con protocolo y norma, y n
     });
     await page.waitForSelector('#lienzo g.caja');
     assert.ok(!(await page.locator('#lienzo').textContent()).includes('#'), 'la notación propia no lleva «#»');
-    await page.selectOption('#sel-notacion', 'archimate'); await page.waitForSelector('#lienzo text.especialidad');
+    await elegirNotacion(page, 'archimate'); await page.waitForSelector('#lienzo text.especialidad');
     assert.deepEqual((await page.locator('#lienzo text.especialidad').allTextContents()).sort(), ['# Communication Network', '# Device', '# Equipment', '# Protocol', '# Standard']);
     assert.match(await page.locator('#lienzo g.leyenda').textContent(), /# Protocol \(Estándar\)/);
     assert.equal(await page.locator('#lienzo path.arista.cumple').count(), 2);
@@ -1859,7 +1874,7 @@ test('exportar: el origen solo con PDF y la notación solo con SVG, PNG y PlantU
   const page = await abrir();
   try {
     await crearC1(page); await page.waitForSelector('svg g[data-id]');
-    await page.selectOption('#sel-notacion', 'archimate');
+    await elegirNotacion(page, 'archimate');
     await page.click('#btn-exportar');
     const origen = page.locator('.modal select[name="origen"]'), notacion = page.locator('.modal #f-notacion');
     await page.check('.modal input[name="formato"][value="md"]'); assert.ok(!(await origen.isVisible())); assert.ok(!(await notacion.isVisible()));
@@ -1885,7 +1900,7 @@ test('exportar: PlantUML de la vista y matriz Excel desde la ventana', async () 
     const v = await bajar({ formato: 'puml' });
     assert.equal(v.nombre, `vista-C1-${vista}.puml`); assert.ok(v.texto.startsWith('@startuml'));
     assert.ok(!v.texto.includes('!include'));
-    await page.selectOption('#sel-notacion', 'archimate');
+    await elegirNotacion(page, 'archimate');
     assert.ok((await bajar({ formato: 'puml' })).texto.includes('!include <archimate/Archimate>'));
     assert.match((await bajar({ desde: 'nav', formato: 'excel' })).nombre, /\.xlsx$/);
     assert.deepEqual(erroresReales(page), []);
@@ -1973,7 +1988,7 @@ test('L4-P4: se crea, se dibuja y un recurso externo lleva borde discontinuo', a
     assert.ok(await raya(ids.r2)); assert.equal(await raya(ids.r1), null);
     assert.match(await page.locator('#lienzo g.leyenda').textContent(), /Función de recurso \(Resource Function\).*Externo/);
     if (process.env.CAPTURAS) await page.screenshot({ path: process.env.CAPTURAS + '/l4p4.png' });
-    await page.selectOption('#sel-notacion', 'archimate'); await page.waitForSelector('#lienzo path.arista.am-Serving', { state: 'attached' });
+    await elegirNotacion(page, 'archimate'); await page.waitForSelector('#lienzo path.arista.am-Serving', { state: 'attached' });
     assert.ok(await raya(ids.r2)); assert.match(await page.locator('#lienzo g.leyenda').textContent(), /# Technology Process.*Externo/);
     if (process.env.CAPTURAS) await page.screenshot({ path: process.env.CAPTURAS + '/l4p4-am.png' });
     assert.deepEqual(erroresReales(page), []);

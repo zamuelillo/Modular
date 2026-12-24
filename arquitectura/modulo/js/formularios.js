@@ -6,7 +6,9 @@ import { TIPOS, RELACIONES, VISTAS, CAPAS_C3, ESTADOS, ATRIBUTOS, HORIZONTE_DEFE
 import { relacionPermitida } from './modelo.js';
 import { DRIVERS, codReq } from './decisiones.js';
 import { REGLAS, MADUREZ, textoLimite } from './presupuestos.js';
-import { PERFILES } from './ajustes.js';
+import { PERFILES, NOTACIONES, NORMAS, nombreNotacion } from './ajustes.js';
+
+export const enlacesNormas = n => (NORMAS[n] || []).map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(' · ');
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const opciones = (pares, actual) => pares.map(([v, t]) => `<option value="${esc(v)}"${v === actual ? ' selected' : ''}>${esc(t)}</option>`).join('');
@@ -181,7 +183,7 @@ const FORMATOS = {
   proyecto: [['md', 'Markdown (vistas aprobadas)'], ['archimate', 'ArchiMate (.xml)'], ['pdf', 'Documento PDF'], ['paquete', 'Paquete de diseño (.zip): PDF, PlantUML y fichas de las vistas elegidas'], ['excel', 'Matriz de trazabilidad (Excel)']],
 };
 const CON_NOTACION = ['svg', 'png', 'puml', 'paquete'], CON_ORIGEN = ['pdf', 'paquete'];
-export function dialogoExportar({ vista = null, alcance = 'proyecto', notacion = 'naf', lineas = [], vistas = [] } = {}) {
+export function dialogoExportar({ vista = null, alcance = 'proyecto', notacion = null, lineas = [], vistas = [] } = {}) {
   if (!vista) alcance = 'proyecto';
   const radio = (nombre, valor, texto, marcado, extra = '') => `<label class="f-radio"><input type="radio" name="${nombre}" value="${esc(valor)}"${marcado ? ' checked' : ''}${extra}> ${esc(texto)}</label>`;
   return dialogo({
@@ -194,7 +196,7 @@ export function dialogoExportar({ vista = null, alcance = 'proyecto', notacion =
       <fieldset class="f" id="f-vistas" hidden><legend>Vistas</legend>
         <div class="row"><button type="button" class="btn sm" id="f-todas">Todas</button><button type="button" class="btn sm" id="f-ninguna">Ninguna</button></div>
         <div class="f-lista"></div></fieldset>
-      <p class="small muted" id="f-notacion" hidden>Notación: ${notacion === 'archimate' ? 'ArchiMate' : 'NAF'} (la del selector de la barra)</p>`,
+      <p class="small muted" id="f-notacion" hidden>Notación: ${esc(nombreNotacion(notacion))}, la del proyecto</p>`,
     alMontar: f => {
       const actual = () => f.querySelector('input[name="formato"]:checked')?.value;
       const ajustar = () => {
@@ -379,16 +381,19 @@ export const formularioExcepcion = texto => dialogo({
 });
 
 /* formularioAjustes(ajustes) → Promise<ajustes|null>. Solo el administrador; valen para todo el equipo. */
-export function formularioAjustes(a) {
+export function formularioAjustes(a, { nombre = c => c } = {}) {
   return dialogo({
     titulo: 'Ajustes del módulo', boton: 'Guardar',
     cuerpo: `<p class="muted small">Se guardan en la carpeta del proyecto y valen para todo el equipo.</p>
       ${a.ilegible ? '<p class="small aviso-lb">El fichero de ajustes no se puede leer. Si guardas, se sustituye por lo que elijas aquí.</p>' : ''}
+      <label class="f"><span>Notación</span><select class="inp" name="notacion">${opciones([...(a.notacion ? [] : [['', 'Sin elegir']]), ...Object.entries(NOTACIONES)], a.notacion || '')}</select></label>
+      <p class="muted small">Cómo se dibujan y se entregan las vistas. Cambiarla no toca los datos ni las aprobaciones.${a.cambiosNotacion?.length ? ` Último cambio: de ${esc(nombreNotacion(a.cambiosNotacion.at(-1).de))} a ${esc(nombreNotacion(a.cambiosNotacion.at(-1).a))}, por ${esc(nombre(a.cambiosNotacion.at(-1).por))} el ${esc(new Date(a.cambiosNotacion.at(-1).ts).toISOString().slice(0, 10))}.` : ''}</p>
+      <p class="muted small normas">Normas. ${Object.entries(NOTACIONES).map(([n, t]) => `${t}: ${enlacesNormas(n)}`).join('. ')}.</p>
       <label class="f"><span>Perfil de rigor</span><select class="inp" name="perfil">${opciones(PERFILES.map(p => [p, p]), a.perfil)}</select></label>
       <p class="muted small"><strong>Exploración</strong>: solo bloquean los errores del modelo. <strong>Estándar</strong>: además, lo que falta de requisitos, recursos, contratos externos o críticos y presupuestos. <strong>Estricto</strong>: además, decisiones, revisiones y acuerdos sin aprobar. Decide qué impide aprobar una vista o cerrar una línea base; no quita aprobaciones ya dadas.</p>
       <label class="f-radio"><input type="checkbox" name="exigirRequisitoEnServicios"${a.exigirRequisitoEnServicios ? ' checked' : ''}> <span>Exigir requisito también en servicios</span></label>
       <p class="muted small">Con esta casilla, Avisos muestra los servicios que no están trazados a ningún requisito (las capacidades se avisan siempre).</p>`,
-    leer: f => ({ exigirRequisitoEnServicios: f.exigirRequisitoEnServicios.checked, perfil: f.perfil.value }),
+    leer: f => ({ exigirRequisitoEnServicios: f.exigirRequisitoEnServicios.checked, perfil: f.perfil.value, ...(f.notacion.value ? { notacion: f.notacion.value } : {}) }),
   });
 }
 

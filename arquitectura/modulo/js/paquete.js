@@ -5,6 +5,7 @@
    El PDF (documento.pdf) y el .zip los pone app.js.
    ===================================================================== */
 import { VISTAS } from './catalogo.js';
+import { nombreNotacion } from './ajustes.js';
 import { porVista } from './archimate.js';
 import { exportarPlantuml } from './plantuml.js';
 import { vistaMarkdown, acuerdoMarkdown, adrMarkdown, presupuestoMarkdown, nombreFichero } from './exportar.js';
@@ -47,7 +48,7 @@ export function ficherosPaquete(M, { vistas, notacion = 'naf', proyecto = '', fe
     return `| ${[f.id, f.nombre, f.requisito, textoLimite(f.limite), f.total === null ? '—' : cifra(f.total), f.margen === null ? '—' : cifra(f.margen), f.estado].map(celda).join(' | ')} | [Ficha](${ruta}) |`;
   });
   const leeme = [`# Paquete de diseño — ${celda(proyecto) || 'proyecto'}`, '',
-    `- **Fecha:** ${celda(fecha)}`, `- **Origen:** ${celda(origen)}`, `- **Notación de los PlantUML:** ${notacion === 'archimate' ? 'ArchiMate' : 'NAF'}`,
+    `- **Fecha:** ${celda(fecha)}`, `- **Origen:** ${celda(origen)}`, `- **Notación de los PlantUML:** ${nombreNotacion(notacion)}`,
     '- **Documento con todas las vistas:** [documento.pdf](documento.pdf)', '',
     '| Vista | Nombre | Estado | Ficha | Diagrama |', '|---|---|---|---|---|', ...filas, '',
     ...(acuerdos.length ? ['| ICD o contrato | Componentes | Estado | Ficha |', '|---|---|---|---|', ...acuerdos, ''] : []),
