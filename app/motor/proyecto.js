@@ -142,12 +142,23 @@ export async function listarDemo(io) {
   }
   return [...out].sort();
 }
+/* Respuestas a las preguntas que los módulos hacen al crear un proyecto (manifiesto: opcionesCrear
+   [{ clave, nombre, ayuda, valores: [[id, texto]] }]) → { módulo: { clave: id } }. Falla si falta alguna. */
+export function opcionesDeCrear(opciones = {}) {
+  const out = {};
+  for (const m of MOD.modulos()) for (const o of m.opcionesCrear || []) {
+    const v = opciones[m.id]?.[o.clave]; if (!o.valores.some(([id]) => id === v)) throw new Error(`Elige ${o.nombre} de ${m.nombre}`);
+    (out[m.id] ||= {})[o.clave] = v;
+  }
+  return out;
+}
 /* Proyecto nuevo: cada módulo crea su parte (ganchos crear) y el registro de usuarios, con el creador como superusuario.
    Los módulos sin gancho crear (V&V) hacen su parte la primera vez que se abren con este proyecto activo. */
-export async function crearProyecto(io, P, ident, { nombre, codigo, nombreUsuario }) {
+export async function crearProyecto(io, P, ident, { nombre, codigo, nombreUsuario, opciones }) {
   if (!String(nombre || '').trim() || !String(codigo || '').trim()) throw new Error('Indica nombre y código del proyecto');
+  const elegidas = opcionesDeCrear(opciones);
   const ya = await infoProyecto(io, P); if (ya.almacen || ya.registro) throw new Error('En esa carpeta ya hay un proyecto: ábrelo en lugar de crearlo');
-  const datos = { nombre: nombre.trim(), codigo: codigo.trim(), nombreUsuario: nombreUsuario || ident.nombre || ident.usuario || ident.cuenta };
+  const datos = { nombre: nombre.trim(), codigo: codigo.trim(), nombreUsuario: nombreUsuario || ident.nombre || ident.usuario || ident.cuenta, opciones: elegidas };
   await cambiarFicha(io, P, ident, { nombre: datos.nombre, codigo: datos.codigo }, { creando: true });
   const res = await MOD.llamar('crear', io, P, ident, datos);
   const [id, sem] = Object.entries(res).find(([, x]) => x?.usuarios) || [];

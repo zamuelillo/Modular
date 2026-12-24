@@ -5,6 +5,7 @@ import * as M from '../../app/modulos/requisitos/js/modelo.js';
 import * as PR from '../../app/motor/proyecto.js';
 import * as MEN from '../../app/motor/mensajes.js';
 import * as ENL from '../../app/motor/enlaces.js';
+import * as MOD from '../../app/motor/modulos.js';
 import * as RQP from '../../app/modulos/requisitos/js/publico.js';
 import * as VVP from '../../app/modulos/vv/js/publico.js';
 const V = { ...MEN, ...ENL, ...RQP, ...VVP };
@@ -152,6 +153,20 @@ test('el proyecto gobierna: un proyecto nuevo nace con los roles de todos los m�
   assert.equal(R.vvAdoptado, true); assert.deepEqual(PR.catalogoVV(R).map(r => r.id), PR.ROLES_VV_DEF.map(r => r.id));
   const R2 = await PR.modificarRegistro(io, 'red/NUEVO', ana, R => PR.guardarUsuario(R, ana.cuenta, { nombre: 'Pepe', cuenta: 'DEMO\\pepe', req: ['autor'], vv: ['ing'] }));
   assert.deepEqual(PR.rolesReq(R2, 'DEMO\\pepe'), ['autor']); assert.deepEqual(PR.personasVV(R2).ing, ['Pepe']);
+});
+
+test('proyecto nuevo: un módulo puede hacer preguntas (opcionesCrear); sin respuesta válida no se escribe nada', async () => {
+  const m = { ...MOD.modulo('requisitos'), opcionesCrear: [{ clave: 'color', nombre: 'Color', ayuda: '', valores: [['r', 'Rojo'], ['v', 'Verde']] }] }, antes = MOD.modulo('requisitos');
+  MOD.registrar(m);
+  try {
+    const kv = new KvMemoria(), io = new IoSimulado(kv), datos = { nombre: 'Nuevo', codigo: 'NV' };
+    for (const opciones of [undefined, {}, { requisitos: { color: 'azul' } }]) await assert.rejects(PR.crearProyecto(io, 'red/N', ana, { ...datos, opciones }), /Elige Color de Requisitos/);
+    assert.deepEqual(await kv.keys(''), []);
+    await PR.crearProyecto(io, 'red/N', ana, { ...datos, opciones: { requisitos: { color: 'v', otra: 'x' }, vv: { y: 1 } } });
+    assert.equal((await PR.leerFicha(io, 'red/N')).nombre, 'Nuevo');
+    assert.deepEqual(PR.opcionesDeCrear({ requisitos: { color: 'v', otra: 'x' }, vv: { y: 1 } }), { requisitos: { color: 'v' } }, 'solo lo que declara cada módulo');
+  } finally { MOD.registrar(antes); }
+  assert.deepEqual(PR.opcionesDeCrear({ requisitos: { color: 'v' } }), {});
 });
 
 test('ficha del proyecto: la crea el proyecto nuevo, la cambia solo un superusuario y los proyectos antiguos la heredan', async () => {

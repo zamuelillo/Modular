@@ -58,6 +58,7 @@ test('los manifiestos cumplen el contrato', () => {
     for (const [t, rs] of Object.entries(m.atienden || {})) { assert.equal(MOD.tipoMensaje(t)?.para, id, `${id}: atiende ${t}, que no va a este módulo`); rs.forEach(r => assert.ok(STD.includes(r), `${id}: atiende con un rol no estándar (${r})`)); }
     for (const rs of Object.values(m.demo?.porCuenta || {})) rs.forEach(r => assert.ok(STD.includes(r), `${id}: rol de demostración ${r}`));
     for (const f of Object.keys(m.demo?.porNombre || {})) assert.ok(m.funciones?.[f], `${id}: función de demostración ${f}`);
+    for (const o of m.opcionesCrear || []) assert.ok(/^[a-z]+$/i.test(o.clave) && o.nombre && o.valores.length > 1 && o.valores.every(v => v.length === 2 && v.every(x => typeof x === 'string' && x)), `${id}: opcionesCrear.${o.clave}`);
     unico('prefijo', m.trazas.prefijo, id); assert.ok(Number.isInteger(m.orden), `${id}.orden`); unico('orden', m.orden, id); unico('datos', m.datos, id); unico('clave', m.registro.clave, id);
     if (m.registro.claveFunciones) unico('clave', m.registro.claveFunciones, id);
   }

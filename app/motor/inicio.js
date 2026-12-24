@@ -225,6 +225,7 @@ async function nuevo(carpeta) {
     <label>Nombre<input type="text" id="n-n" placeholder="Prototipo de inspección UAV-X2"></label>
     <label>Código<input type="text" id="n-c" placeholder="UAV-X2"></label>
     ${PR.ESCRITORIO ? `<label>Carpeta (vacía, en la biblioteca compartida)<span style="display:flex;gap:6px"><input type="text" id="n-p" value="${esc(carpeta || '')}" style="flex:1"><button class="pb" id="n-e">Elegir…</button></span></label>` : `<label>Carpeta (simulada)<input type="text" id="n-p" placeholder="demo/UAV-X2"></label>`}
+    ${MOD.modulos().flatMap(m => (m.opcionesCrear || []).map(o => `<label>${esc(o.nombre)} de ${esc(m.nombre)}<select data-modulo="${esc(m.id)}" data-opcion="${esc(o.clave)}"><option value="">Elige…</option>${o.valores.map(([id, t]) => `<option value="${esc(id)}">${esc(t)}</option>`).join('')}</select>${o.ayuda ? `<span>${esc(o.ayuda)}</span>` : ''}</label>`)).join('')}
     <p class="err"></p><div class="row"><button class="pb" data-x>Cancelar</button><button class="pb p" id="n-ok">Crear proyecto</button></div>`);
   const cod = d.q('#n-c'), car = d.q('#n-p');
   if (!PR.ESCRITORIO) cod.oninput = () => { if (!car.dataset.toc) car.value = 'demo/' + slug(cod.value.trim().toUpperCase()); };
@@ -234,9 +235,11 @@ async function nuevo(carpeta) {
   d.q('#n-ok').onclick = async () => {
     const nombre = d.q('#n-n').value.trim(), codigo = cod.value.trim().toUpperCase(), P = car.value.trim();
     if (!nombre || !codigo || !P) return err(d, 'Indica nombre, código y carpeta.');
+    const opciones = {}; d.m.querySelectorAll('[data-opcion]').forEach(s => { (opciones[s.dataset.modulo] ||= {})[s.dataset.opcion] = s.value; });
+    try { PR.opcionesDeCrear(opciones); } catch (ex) { return err(d, ex.message); }
     d.q('#n-ok').disabled = true;
     if (PR.ESCRITORIO && !(await ESC.autorizarCarpeta(P).catch(ex => (err(d, ex.message || String(ex)), null)))) { d.q('#n-ok').disabled = false; return; }
-    try { const u = PR.DEMO_USUARIOS.find(x => x.cuenta === X.ident.cuenta); await PR.crearProyecto(X.io, P, X.ident, { nombre, codigo, nombreUsuario: u?.nombre || X.ident.usuario }); await activar(P); }
+    try { const u = PR.DEMO_USUARIOS.find(x => x.cuenta === X.ident.cuenta); await PR.crearProyecto(X.io, P, X.ident, { nombre, codigo, nombreUsuario: u?.nombre || X.ident.usuario, opciones }); await activar(P); }
     catch (ex) { d.q('#n-ok').disabled = false; err(d, ex.message || String(ex)); }
   };
 }
