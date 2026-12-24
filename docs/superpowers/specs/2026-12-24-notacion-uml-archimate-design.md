@@ -26,35 +26,43 @@ Hoy cada persona elige en su navegador si ve Arquitectura en «NAF» o en ArchiM
 
 Cajas blancas con el estereotipo UAF entre comillas angulares, código y nombre. El borde conserva el color de «Color por». Las actividades y funciones llevan esquinas redondeadas; software, recursos y plataformas, su icono UML. La leyenda dice a qué tipo corresponde cada estereotipo.
 
-| Vista | Diagrama UML |
-| --- | --- |
-| C1, C3, S1, P1, L4, L4-P4 | Clases |
-| L2, L3, P2 | Estructura compuesta |
-| P3 | Despliegue |
+Contrastado con la norma «UAFML 1.2» (OMG formal/22-07-05), que define qué extremos admite cada relación. Recomienda diagramas de SysML, que son las variantes de los de UML:
+
+| Vista | Diagrama | En UAF |
+| --- | --- | --- |
+| C1, C3, S1, P1, L4, L4-P4 | Clases | Definición de bloques |
+| L2, L3, P2, P3 | Estructura compuesta | Bloques internos |
+
+L4 cabe como diagrama de clases: la norma lo admite para actividades, además del de actividad.
 
 | Tipo | Estereotipo | Tipo | Estereotipo |
 | --- | --- | --- | --- |
 | Objetivo | EnterpriseGoal | Recurso, Plataforma | ResourceArtifact |
 | Capacidad | Capability | Software | Software |
-| Fase | EnterprisePhase | Rol / Personal | Post |
-| Servicio | ServiceSpecification | Conexión física | ResourceConnector |
+| Fase | ActualEnterprisePhase | Rol / Personal | Post |
+| Servicio | Service | Conexión física | ResourceConnector |
 | Interfaz de servicio | ServiceInterface | Función de recurso | Function |
-| Nodo | OperationalPerformer | Interfaz de recurso | ResourceInterface |
+| Nodo | OperationalPerformer | Interfaz de recurso | ResourcePort |
 | Actividad | OperationalActivity | Estándar | Standard, o Protocol |
 | Flujo de información | OperationalExchange | | |
 
-| Relación | En UML |
-| --- | --- |
-| descompone (mismo tipo) | Composición |
-| descompone (objetivo → capacidad) | Dependencia «trace» |
-| especializa | Generalización |
-| implementa | Realización |
-| intercambia, se conecta con | Asociación |
-| ofrece | Composición |
-| depende, contribuye, soporta, realiza, ejecuta, se asigna, usa, cumple | Dependencia con su etiqueta: «depends», «MapsToCapability», «supports», «IsCapableToPerform» (realiza y ejecuta), «allocate», «use», «ConformsTo» |
+| Relación | En UML | Punta en |
+| --- | --- | --- |
+| descompone (mismo tipo), ofrece | Composición | rombo en el todo |
+| especializa | Generalización | el general |
+| depende | Dependencia, sin estereotipo | de quien depende |
+| contribuye | Dependencia «MapsToCapability» | la capacidad |
+| soporta | Dependencia «Supports» | la actividad |
+| ejecuta | Dependencia «IsCapableToPerform» | la función |
+| realiza (función → actividad) | Dependencia «Implements» | la actividad |
+| se asigna a (nodo → recurso) | Dependencia «Implements» | **el nodo**: en UAF es el recurso quien implementa al nodo |
+| implementa (recurso → servicio) | Realización, sin estereotipo | el servicio |
+| cumple | Dependencia con el texto `conformsTo` (en UAF es una propiedad, no un estereotipo) | el estándar |
+| intercambia, se conecta con, usa | Asociación | — |
+| realiza (recurso → actividad), descompone (objetivo → capacidad) | Dependencia genérica, con aviso (punto 4) | la actividad; la capacidad |
 
-- La conexión física sigue siendo una caja, porque el modelo la trata como elemento con atributos, flujos e ICD. En UML puro sería una línea.
-- **Los nombres UAF están sin contrastar con la norma:** `omg.org` rechaza la descarga automática. Van en una sola tabla del código para corregirlos en un sitio.
+- La conexión física sigue siendo una caja, porque el modelo la trata como elemento con atributos, flujos e ICD. En UAF es un conector, es decir, una línea.
+- «Implementa» no lleva estereotipo porque UAF solo lo admite desde un `ResourceService`, que el modelo no tiene.
 
 ## 3 · «Especializa»
 
@@ -67,17 +75,18 @@ Relación nueva: «A especializa a B» = A es un tipo de B. Entre elementos del 
 
 ## 4 · Reglas de cada notación
 
-Aviso nuevo, `relacion-sin-simbolo`: la notación tiene símbolo para esa clase de relación, pero no entre esos dos tipos, y se dibuja como la genérica (Association en ArchiMate, «trace» en UML). Dice la relación, los tipos y la notación. **Solo avisa, con cualquier perfil de rigor:** el dibujo es válido, pero dice menos.
+Aviso nuevo, `relacion-sin-simbolo`: la notación tiene símbolo para esa clase de relación, pero no entre esos dos tipos, y se dibuja como la genérica (Association en ArchiMate, dependencia sin estereotipo en UML). Dice la relación, los tipos y la notación. **Solo avisa, con cualquier perfil de rigor:** el dibujo es válido, pero dice menos.
 
-- En ArchiMate afecta, por ejemplo, a plataforma que implementa un servicio o a software que realiza una actividad sin función.
-- En UML, a objetivo → capacidad.
-- Las relaciones cuya forma normal es la genérica («se conecta con», «cumple», «usa», «se asigna») no avisan.
+- **En las dos:** un recurso, software o plataforma que realiza una actividad sin función, y objetivo → capacidad.
+- **Solo en ArchiMate**, entre otras: plataforma que implementa un servicio, y rol que ejecuta una función de tecnología.
+- **Un rol que realiza una actividad** tiene símbolo en ArchiMate (Assignment) y no en UML.
+- Las relaciones cuya forma normal es la genérica («se conecta con», «cumple», «usa», «se asigna»; en UML, también «depende» e «implementa») no avisan.
 
 ## 5 · Lo que sale
 
 - SVG, PNG, PDF, PlantUML y paquete de diseño usan la notación del proyecto. Hoy el PDF sale siempre con las cajas propias. Markdown y Excel no llevan notación.
 - El fichero de intercambio ArchiMate (`.xml`) sigue disponible en los dos casos: es un formato, no un dibujo.
-- PlantUML en UML usa `class`, `component`, `node` e `interface` con su estereotipo.
+- PlantUML en UML usa `class` en los diagramas de clases y `component` en los de estructura compuesta, con su estereotipo.
 - **Línea base:** al cerrarla congela la notación, dentro de su hash. Se ve, se exporta y se imprime con ella aunque el proyecto cambie después. Las cerradas antes conservan su hash y las cajas propias.
 
 ## Lo que decide quien lo construya

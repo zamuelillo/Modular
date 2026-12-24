@@ -70,12 +70,12 @@
 **Files:** Create `js/uml.js`, `tests/arquitectura/uml.test.mjs`. Modify `js/dibujo.js`, `js/archimate.js`, `js/validacion.js`, `js/rigor.js`, `js/app.js`, CSS. Test también `tests/e2e/arquitectura.test.mjs`.
 
 **Interfaces — Consumes:** `NOTACIONES`, `especializa`. **Produces:**
-- `estereotipo(e)` → texto sin comillas; `relacionUml(r, M)` → `{ clase: 'composicion'|'generalizacion'|'realizacion'|'dependencia'|'asociacion', etiqueta: '' }`, con las tablas del diseño.
+- `estereotipo(e)` → texto sin comillas; `relacionUml(r, M)` → `{ clase: 'composicion'|'generalizacion'|'realizacion'|'dependencia'|'asociacion', etiqueta: '', alReves: false }`, con las tablas del diseño; `alReves` solo en «se asigna a» (la punta va en el nodo).
 - `sinSimbolo(r, M, notacion)` → `null` o `{ de, a }` con los nombres de los tipos en esa notación.
 - `validar(M, { …, notacion })` añade `relacion-sin-simbolo` («Nunca», bloque Modelo).
 - `dibujarVista(…, { notacion: null | 'uml' | 'archimate' })`.
 
-- [ ] Pruebas que fallan: todos los tipos del catálogo tienen estereotipo y todas las relaciones, símbolo; plataforma → servicio avisa en ArchiMate y no en UML; objetivo → capacidad, en las dos; «se conecta con», en ninguna; sin notación, ningún aviso.
+- [ ] Pruebas que fallan: todos los tipos del catálogo tienen estereotipo y todas las relaciones, símbolo; plataforma → servicio avisa en ArchiMate y no en UML; rol → actividad, en UML y no en ArchiMate; recurso → actividad y objetivo → capacidad, en las dos; «se asigna a» pinta la punta en el nodo; «se conecta con», en ninguna; sin notación, ningún aviso.
 - [ ] Navegador: cada vista de la demo en UML, con rombo, triángulo hueco, dependencia discontinua y etiqueta; nombre con HTML como texto; selección, arrastre y vista de impacto siguen; sin notación, el dibujo de hoy no cambia.
 - [ ] Ajustes: al elegir otra notación, la lista de relaciones que pierden su símbolo antes de guardar.
 - [ ] Capturas de C1, L3, L4-P4 y P3 en las dos notaciones, miradas una a una. Commit.
@@ -86,7 +86,7 @@
 
 **Interfaces — Consumes:** Tarea 4. **Produces:** `cerrar(…, { …, notacion })` guarda `lb.notacion` si la hay, dentro de `contenido(lb)`.
 
-- [ ] Pruebas que fallan: `.puml` UML con `class`/`component`/`node`/`interface`, `*--`, `--|>`, `..|>`, `..>` y `--`, y todas las vistas de la demo pasan por PlantUML real; un nombre con `>>`, comillas o salto de línea no forma una orden; línea base antigua íntegra; cambiar `lb.notacion` a mano → «ALTERADA»; una línea base en UML se ve y exporta en UML con el proyecto en ArchiMate; el PDF usa la notación.
+- [ ] Pruebas que fallan: `.puml` UML con `class` o `component` según la vista, `*--`, `--|>`, `..|>`, `..>` y `--`, y todas las vistas de la demo pasan por PlantUML real; un nombre con `>>`, comillas o salto de línea no forma una orden; línea base antigua íntegra; cambiar `lb.notacion` a mano → «ALTERADA»; una línea base en UML se ve y exporta en UML con el proyecto en ArchiMate; el PDF usa la notación.
 - [ ] Implementar y commit.
 
 ### Task 6: Demo, manual y cierre
@@ -94,5 +94,5 @@
 **Files:** Modify `js/demo.js`, tutorial en `js/app.js`, `arquitectura/modulo/README.md`, `arquitectura/README.md`, manual del motor sobre manifiestos, `CAMBIOS.md`.
 
 - [ ] La demo elige UML y lleva un ejemplo de «especializa»; adaptar las pruebas que cuentan sus elementos.
-- [ ] Manual: tablas de equivalencias, aviso de nombres UAF sin contrastar y `opcionesCrear`.
+- [ ] Manual: tablas de equivalencias, con la norma UAFML 1.2 de la que salen, y `opcionesCrear`.
 - [ ] Todas las baterías, incluida Planificación en GitHub; repaso de la rama contra el diseño; subir a la rama e informe final.
