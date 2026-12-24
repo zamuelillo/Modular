@@ -5,7 +5,7 @@ import { exportarPlantuml } from '../../app/modulos/arquitectura/js/plantuml.js'
 function modelo() {
   const elementos = new Map(), relaciones = new Map(), vistas = new Map();
   const el = (tipo, id, codigo, extra = {}) => elementos.set(id, { id, tipo, codigo, nombre: 'Nombre ' + codigo, descripcion: '', capaC3: '', estado: 'Propuesto', atributos: {}, rev: 1, ...extra });
-  el('objetivo', 'OBJ-1', 'O-1'); el('capacidad', 'CAP-1', 'C-1', { nombre: 'A & <B> "c"' }); el('capacidad', 'CAP-2', 'C-2');
+  el('objetivo', 'OBJ-1', 'O-1'); el('capacidad', 'CAP-1', 'C-1', { nombre: 'A & <U+003C>B> "c"' }); el('capacidad', 'CAP-2', 'C-2');
   el('recurso', 'REC-1', 'R-1'); el('recurso', 'REC-2', 'R-2'); el('conexion', 'CNX-1', 'K-1');
   el('nodo', 'NOD-1', 'N-1'); el('nodo', 'NOD-2', 'N-2'); el('informacion', 'INF-1', 'X-1'); el('informacion', 'INF-2', 'X-2');
   let n = 0; const rel = (tipo, de, a) => { const id = 'REL-' + (++n); relaciones.set(id, { id, tipo, de, a }); return id; };
@@ -22,16 +22,16 @@ test('una vista: bloque, título y cajas NAF', () => {
   const { texto } = exportarPlantuml(modelo(), { vistas: ['VIS-1'] });
   assert.ok(texto.startsWith('@startuml VIS_1\n')); assert.ok(texto.endsWith('@enduml\n'));
   assert.match(texto, /title C1 · .*\(Aprobado\)/);
-  assert.ok(texto.includes(`rectangle "C-1\\nA & <B> 'c'" <<capacidad>> as e_CAP_1`), texto);
+  assert.ok(texto.includes(`rectangle "C-1\\nA & <U+003C>B> 'c'" <<capacidad>> as e_CAP_1`), texto);
   assert.ok(texto.includes('e_CAP_1 *-- e_CAP_2 : descompone'));
   assert.match(texto, /skinparam rectangle<<capacidad>> \{\s*BackgroundColor #2f7fd8/);
 });
 
 test('saneado: una etiqueta no puede inyectar órdenes', () => {
   const M = modelo(); M.elementos.get('CAP-2').nombre = 'x"\r\n!include /etc/passwd\tz';
-  for (const notacion of ['naf', 'archimate']) {
+  for (const notacion of ['naf', 'uml', 'archimate']) {
     const { texto } = exportarPlantuml(M, { vistas: ['VIS-1'], notacion });
-    assert.deepEqual(lineas(texto).filter(l => /^\s*!/.test(l)), notacion === 'naf' ? [] : ['!include <archimate/Archimate>']);
+    assert.deepEqual(lineas(texto).filter(l => /^\s*!/.test(l)), notacion !== 'archimate' ? [] : ['!include <archimate/Archimate>']);
   }
   const M2 = modelo(); M2.vistas.get('VIS-1').nombre = 'v\n!include /etc/passwd';
   assert.deepEqual(lineas(exportarPlantuml(M2, { vistas: ['VIS-1'], proyecto: 'p\n!x' }).texto).filter(l => /^\s*!/.test(l)), []);
@@ -69,7 +69,7 @@ test('notación ArchiMate: include, macros por capa y relaciones', () => {
   const M = modelo();
   const { texto } = exportarPlantuml(M, { vistas: ['VIS-1'], notacion: 'archimate' });
   assert.ok(texto.includes('!include <archimate/Archimate>'));
-  assert.ok(texto.includes(`Strategy_Capability(e_CAP_1, "«# Capability»\\nC-1\\nA & <B> 'c'")`), texto);
+  assert.ok(texto.includes(`Strategy_Capability(e_CAP_1, "«# Capability»\\nC-1\\nA & <U+003C>B> 'c'")`), texto);
   assert.ok(texto.includes('Rel_Composition(e_CAP_1, e_CAP_2, "descompone")'));
   M.vistas.set('VIS-3', { id: 'VIS-3', codigoNaf: 'P3', nombre: 'Recursos', estado: 'Propuesto', elementos: ['REC-1', 'CNX-1', 'REC-2'], posiciones: {} });
   const p3 = exportarPlantuml(M, { vistas: ['VIS-3'], notacion: 'archimate' }).texto;
@@ -109,4 +109,21 @@ test('interfaz de recurso y red de distribución en ArchiMate', () => {
     vistas: new Map([['V', { id: 'V', codigoNaf: 'P3', nombre: 'F', estado: 'Propuesto', elementos: ['R1', 'T1', 'K1'] }]]) };
   const am = exportarPlantuml(M, { notacion: 'archimate' }).texto;
   for (const x of ['Technology_Interface(e_T1,', 'Physical_DistributionNetwork(e_K1,', 'Rel_Composition(e_R1, e_T1, "ofrece")']) assert.ok(am.includes(x), x + '\n' + am);
+});
+
+test('UML: clases o componentes según la vista, con estereotipo y la línea de cada relación', () => {
+  const M = modelo(), e = (id, tipo, atributos = {}) => M.elementos.set(id, { id, tipo, codigo: id, nombre: 'n ' + id, estado: 'Propuesto', atributos });
+  M.relaciones.set('g', { id: 'g', tipo: 'especializa', de: 'CAP-1', a: 'CAP-2' });
+  const c1 = exportarPlantuml(M, { vistas: ['VIS-1'], notacion: 'uml' }).texto;
+  assert.ok(c1.includes('class "C-1\\nA & <U+003C>B> \'c\'" as e_CAP_1 <<Capability>>'), c1);
+  assert.match(c1, /^hide circle$/m); assert.match(c1, /^hide members$/m); assert.ok(!c1.includes('!include'));
+  assert.ok(lineas(c1).includes('e_CAP_1 *-- e_CAP_2')); assert.ok(lineas(c1).includes('e_CAP_1 --|> e_CAP_2'));
+  e('R', 'recurso'); e('F', 'funcion'); e('A', 'actividad'); e('K', 'conexion'); e('E', 'estandar', { clase: 'Protocolo' });
+  [['ejecuta', 'R', 'F'], ['realiza', 'F', 'A'], ['realiza', 'R', 'A'], ['conecta', 'R', 'K'], ['cumple', 'K', 'E']].forEach(([tipo, de, a], i) => M.relaciones.set('u' + i, { id: 'u' + i, tipo, de, a }));
+  M.vistas.set('W', { id: 'W', codigoNaf: 'L4-P4', nombre: 'x', estado: 'Propuesto', elementos: ['R', 'F', 'A'] }); M.vistas.set('Q', { id: 'Q', codigoNaf: 'P3', nombre: 'y', estado: 'Propuesto', elementos: ['R', 'K', 'E'] });
+  const w = lineas(exportarPlantuml(M, { vistas: ['W'], notacion: 'uml' }).texto);
+  for (const l of ['e_R ..> e_F : <U+00AB>IsCapableToPerform<U+00BB>', 'e_F ..> e_A : <U+00AB>Implements<U+00BB>', 'e_R ..> e_A']) assert.ok(w.includes(l), l);
+  const q = lineas(exportarPlantuml(M, { vistas: ['Q'], notacion: 'uml' }).texto);
+  for (const l of ['component "K\\nn K" as e_K <<ResourceConnector>>', 'e_R -- e_K', 'e_K ..> e_E : conformsTo']) assert.ok(q.includes(l), l + '\n' + q.join('\n'));
+  assert.ok(exportarPlantuml(M, { vistas: ['VIS-2'], notacion: 'uml' }).texto.includes('e_NOD_1 ..> e_NOD_2 : <U+00AB>OperationalExchange<U+00BB> X-1 Nombre X-1'));
 });

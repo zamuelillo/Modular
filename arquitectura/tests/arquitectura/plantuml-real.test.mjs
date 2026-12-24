@@ -1,4 +1,4 @@
-// Dibuja con PlantUML real (Java) todas las vistas de la demo en las dos notaciones. Se omite sin Java o sin el .jar.
+// Dibuja con PlantUML real (Java) todas las vistas de la demo en las tres notaciones. Se omite sin Java o sin el .jar.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -21,7 +21,7 @@ function jar() {
   fs.renameSync(f + '.tmp', f); return f;
 }
 
-test('PlantUML dibuja la demo en las dos notaciones', async t => {
+test('PlantUML dibuja la demo en las tres notaciones', async t => {
   if (spawnSync('java', ['-version']).status !== 0) return t.skip('sin Java');
   const j = jar(); if (!j) return t.skip('sin PlantUML (no se pudo descargar)');
   const kv = new KvMemoria(), P = 'Z:/proyecto';
@@ -35,12 +35,15 @@ test('PlantUML dibuja la demo en las dos notaciones', async t => {
   e('zI', 'interfazRecurso'); e('zJ', 'interfazRecurso', { capaInterfaz: 'Aplicación' }); e('zK', 'conexion', { naturaleza: 'Energía' });
   [['ofrece', 'zR', 'zI'], ['ofrece', 'zW', 'zJ'], ['conecta', 'zR', 'zK'], ['conecta', 'zK', 'zW'], ['usa', 'zK', 'zI']].forEach(([tipo, de, a], i) => M.relaciones.set('y' + i, { id: 'y' + i, tipo, de, a }));
   M.vistas.set('zU', { id: 'zU', codigoNaf: 'P3', nombre: 'Interfaces', estado: 'Propuesto', elementos: ['zR', 'zW', 'zI', 'zJ', 'zK'] });
-  for (const notacion of ['naf', 'archimate']) {
+  M.elementos.get('zR').nombre = 'Radio <<raro>> <T> "x"\n@enduml'; e('zR2', 'recurso'); M.relaciones.set('g', { id: 'g', tipo: 'especializa', de: 'zR', a: 'zR2' });
+  M.vistas.set('zP', { id: 'zP', codigoNaf: 'P1', nombre: 'General', estado: 'Propuesto', elementos: ['zR', 'zR2'] });
+  for (const notacion of ['naf', 'uml', 'archimate']) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'puml-')), f = path.join(dir, 'demo.puml');
     fs.writeFileSync(f, exportarPlantuml(M, { notacion, proyecto: 'Demo', fecha: '2026-12-21', requisitosDe: () => ['REQ-1'] }).texto);
     const r = spawnSync('java', ['-jar', j, '-Playout=smetana', '-tsvg', '-failfast2', f], { encoding: 'utf8' });
     assert.equal(r.status, 0, `${notacion}: ${r.stdout}${r.stderr}`);
     assert.equal(fs.readdirSync(dir).filter(x => x.endsWith('.svg')).length, M.vistas.size, notacion);
+    assert.ok(fs.readdirSync(dir).filter(x => x.endsWith('.svg')).some(x => fs.readFileSync(path.join(dir, x), 'utf8').match(/&lt;T&gt;/)), `${notacion}: el nombre sale entero`);
     fs.rmSync(dir, { recursive: true });
   }
 });

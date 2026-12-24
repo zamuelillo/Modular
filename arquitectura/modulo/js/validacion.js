@@ -1,7 +1,9 @@
 // Reglas de validación del modelo de arquitectura. Lógica pura, sin DOM.
 import { relacionPermitida, cierraCiclo } from './modelo.js';
-import { esEnlaceDirecto } from './catalogo.js';
+import { RELACIONES, esEnlaceDirecto } from './catalogo.js';
 import { bloqueantes } from './flujos.js';
+import { sinSimbolo } from './uml.js';
+import { NOTACIONES } from './ajustes.js';
 import { huecos } from './asignacion.js';
 import { avisosAcuerdos } from './acuerdos.js';
 import { avisosDecisiones } from './decisiones.js';
@@ -10,7 +12,7 @@ import { avisosPresupuestos } from './presupuestos.js';
 const porCodigo = (a, b) => String(a.codigo).localeCompare(String(b.codigo), 'es', { numeric: true });
 const etiqueta = e => `${e.codigo} «${e.nombre}»`;
 
-export function validar(M, { requisitosDe: leidos, requisitos = null, exigirRequisitoEnServicios = false } = {}) {
+export function validar(M, { requisitosDe: leidos, requisitos = null, exigirRequisitoEnServicios = false, notacion = null } = {}) {
   const requisitosDe = leidos || (() => []);
   const activos = [...M.elementos.values()].filter(e => e.estado !== 'Retirado').sort(porCodigo);
   const rels = [...M.relaciones.values()].filter(r => M.elementos.has(r.de) && M.elementos.has(r.a));
@@ -38,6 +40,10 @@ export function validar(M, { requisitosDe: leidos, requisitos = null, exigirRequ
     } else if (!relacionPermitida(r.tipo, d.tipo, a.tipo)) {
       out.push({ regla: 'relacion-no-permitida', elemento: r.id, nivel: 'error',
         texto: `La relación ${r.id} («${r.tipo}») no está permitida entre ${etiqueta(d)} y ${etiqueta(a)}.` });
+    } else {
+      const s = sinSimbolo(r, M, notacion);
+      if (s) out.push({ regla: 'relacion-sin-simbolo', elemento: r.id, nivel: 'aviso',
+        texto: `«${RELACIONES[r.tipo].nombre}», de ${etiqueta(d)} a ${etiqueta(a)}, no tiene símbolo propio en ${NOTACIONES[notacion]} entre ${s.de} y ${s.a}: sale como la relación genérica.` });
     }
   }
 

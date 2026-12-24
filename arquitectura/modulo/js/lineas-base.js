@@ -47,7 +47,7 @@ const fotoListo = ({ perfil, avisos, eximidos }) => {
   return { perfil, avisos: avisos.map(fila), eximidos: eximidos.map(f => ({ ...fila(f), motivo: f.excepcion.motivo, por: f.excepcion.por, fecha: f.excepcion.fecha })) };
 };
 /* Sin presupuestos o sin estado no se nombran: así las líneas base anteriores conservan su hash. */
-const contenido = lb => ({ vistas: lb.vistas, elementos: lb.elementos, relaciones: lb.relaciones, trazas: lb.trazas, ...(lb.presupuestos ? { presupuestos: lb.presupuestos } : {}), ...(lb.listo ? { listo: lb.listo } : {}) });
+const contenido = lb => ({ vistas: lb.vistas, elementos: lb.elementos, relaciones: lb.relaciones, trazas: lb.trazas, ...(lb.notacion ? { notacion: lb.notacion } : {}), ...(lb.presupuestos ? { presupuestos: lb.presupuestos } : {}), ...(lb.listo ? { listo: lb.listo } : {}) });
 
 const ID_VALIDO = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 async function leer(io, P, id) { if (!ID_VALIDO.test(id)) return null; const f = await io.leer(ruta(P, id)); return f ? JSON.parse(f.texto) : null; }
@@ -72,7 +72,7 @@ export async function proponer(io, P, M, { id, nombre, descripcion = '', por, re
   return lb;
 }
 
-export async function cerrar(io, P, M, id, { por, comentario = '', reqs, requisitos = null, informe }) {
+export async function cerrar(io, P, M, id, { por, comentario = '', reqs, requisitos = null, informe, notacion = null }) {
   const prev = await leer(io, P, id);
   if (!prev) throw new Error('No existe esa línea base');
   if (prev.estado === 'cerrada') throw new Error(MSG_CERRADA);
@@ -81,7 +81,7 @@ export async function cerrar(io, P, M, id, { por, comentario = '', reqs, requisi
   if (!aprobadas.length) throw new Error('No hay vistas aprobadas que congelar');
   if (informe?.estado !== 'LISTO') throw new Error(informe ? `No se puede cerrar la línea base: ${porQueNo(informe)}` : 'Falta comprobar si está lista');
   const { presupuestos: _, ...base } = prev;
-  const lb = { ...base, estado: 'cerrada', cerrada: ahora(), cerradaPor: por, comentario, ...foto(M, aprobadas, reqs), ...fotoPto(M, aprobadas, requisitos), listo: fotoListo(informe),
+  const lb = { ...base, estado: 'cerrada', cerrada: ahora(), cerradaPor: por, comentario, ...foto(M, aprobadas, reqs), ...fotoPto(M, aprobadas, requisitos), listo: fotoListo(informe), ...(notacion ? { notacion } : {}),
     excluidas: todas.filter(v => v.estado !== 'Aprobado').map(v => ({ id: v.id, nombre: v.nombre || '', estado: v.estado })) };
   lb.hash = await sha256(canon(contenido(lb)));
   /* Otro responsable pudo cerrarla mientras tanto: se relee justo antes de escribir. */

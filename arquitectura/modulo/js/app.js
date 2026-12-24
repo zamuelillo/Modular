@@ -304,7 +304,8 @@ async function importarExcel(opciones = {}) {
 }
 async function editarAjustes() {
   if (!exige(esAdmin())) return;
-  const abiertos = X.ajustes, nuevos = await formularioAjustes(abiertos, { nombre: c => PR.nombreDe(X.R, c) });
+  const abiertos = X.ajustes, nuevos = await formularioAjustes(abiertos, { nombre: c => PR.nombreDe(X.R, c),
+    sinSimbolo: n => validar(modelo(), { notacion: n }).filter(x => x.regla === 'relacion-sin-simbolo').map(x => x.texto) });
   if (!nuevos || !exige(esAdmin())) return;
   /* Solo lo que se ha tocado: el resto lo manda el fichero, que otro puede haber cambiado entretanto. */
   const cambios = abiertos.ilegible ? nuevos : Object.fromEntries(Object.entries(nuevos).filter(([k, v]) => v !== abiertos[k]));
@@ -601,6 +602,8 @@ const accionesPresupuestos = {
   },
   md: f => exportarPresupuesto(f.id, X.requisitos),
 };
+/* Una línea base cerrada sale con la notación que congeló (las de antes, con las cajas propias); lo demás, con la del proyecto. */
+const notacionDe = lb => lb?.estado === 'cerrada' ? lb.notacion || null : X.ajustes.notacion;
 /* Pantalla «Líneas base»: los ficheros se leen al entrar y tras cada acción; la comparación se calcula al pintar
    (sigue al modelo en vivo). «Ver» dibuja la vista congelada en solo lectura en el mismo lienzo. */
 X.lineasUI = { lineas: [], integridad: new Map(), sel: null, ver: null };
@@ -619,7 +622,7 @@ function pintarPantallaLineas() {
     $('#acc-vista').innerHTML = '<button type="button" class="btn sm" id="btn-volver-lb">Volver</button>';
     $('#btn-volver-lb').onclick = () => { X.lineasUI.ver = null; redibujar(); };
     const clave = lb.id + '|' + v.id, estado = X.lineasUI.estadoVisor?.clave === clave ? X.lineasUI.estadoVisor.estado : undefined;
-    X.lienzo = montarLienzo(cont, dibujarVista(modeloDe(lb), v.id, { colorPor: X.colorPor, notacion: X.ajustes.notacion }), { editable: false, estado });
+    X.lienzo = montarLienzo(cont, dibujarVista(modeloDe(lb), v.id, { colorPor: X.colorPor, notacion: notacionDe(lb) }), { editable: false, estado });
     X.lineasUI.estadoVisor = { clave };
     cont.classList.remove('editable');
     return;
@@ -648,7 +651,7 @@ const accionesLineas = {
     const l = X.lineasUI.lineas.find(x => x.id === id); if (!l || !exige(tieneRol('resp'))) return;
     const antes = informeActual(); if (antes.sinLeer.length || antes.bloqueos.length) return explicarBloqueos('cerrar la línea base', antes);
     const d = await dialogoCerrarLineaBase(l.nombre); if (!d || !exige(tieneRol('resp')) || !await conTrazas()) return;
-    try { const inf = await informeFresco(); await cerrarLinea(X.io, X.P, modelo(), id, { por: X.ident.cuenta, comentario: d.comentario, reqs: X.reqs, requisitos: X.requisitos, informe: inf }); toast(`Línea base «${l.nombre}» cerrada y sellada`); await cargarLineas(id); }
+    try { const inf = await informeFresco(); await cerrarLinea(X.io, X.P, modelo(), id, { por: X.ident.cuenta, comentario: d.comentario, reqs: X.reqs, requisitos: X.requisitos, informe: inf, notacion: X.ajustes.notacion }); toast(`Línea base «${l.nombre}» cerrada y sellada`); await cargarLineas(id); }
     catch (e) { falla(e); await cargarLineas(id); }
   },
   comparar: id => { X.lineasUI.sel = id; redibujar(); },
@@ -688,7 +691,7 @@ async function crearPdf(lb, vistas = null) {
   toast('Generando el documento…');
   const Mdoc = lb ? modeloDe(lb) : modelo(), imagenes = new Map();
   for (const v of c.vistas) {
-    const svg = dibujarVista(Mdoc, v.id, { colorPor: X.colorPor }), [, , ancho, alto] = svg.getAttribute('viewBox').split(/\s+/).map(Number);
+    const svg = dibujarVista(Mdoc, v.id, { colorPor: X.colorPor, notacion: notacionDe(lb) }), [, , ancho, alto] = svg.getAttribute('viewBox').split(/\s+/).map(Number);
     imagenes.set(v.id, { png: new Uint8Array(await (await svgAPng(svg, 2)).arrayBuffer()), ancho, alto });
   }
   return pintarPdf(await cargarPdf(), c, imagenes).output('blob');
@@ -704,7 +707,7 @@ async function generarDocumento(lb) {
 async function exportarPaquete(lb, vistas) {
   try {
     const pdf = await crearPdf(lb, vistas); if (!pdf) return [];
-    const { ficheros, avisos } = ficherosPaquete(lb ? modeloDe(lb) : modelo(), { vistas, notacion: X.ajustes.notacion, proyecto: await tituloProyecto(), fecha: hoy(),
+    const { ficheros, avisos } = ficherosPaquete(lb ? modeloDe(lb) : modelo(), { vistas, notacion: notacionDe(lb), proyecto: await tituloProyecto(), fecha: hoy(),
       origen: lb ? `Línea base ${lb.nombre}, cerrada el ${String(lb.cerrada || '').slice(0, 10)}` : 'Estado actual', requisitosDe: lb ? id => lb.trazas?.[id] || [] : requisitosParaValidar(), requisitos: X.requisitos });
     const zip = new (await cargarZip())();
     for (const f of ficheros) zip.file(f.ruta, f.texto);
@@ -723,7 +726,7 @@ async function convertirEnlaces() {
   redibujar();
 }
 /* Avisos del modelo (los mismos que se pintan) y lo que bloquea con el perfil del proyecto. */
-const avisosModelo = () => validar(modelo(), { requisitosDe: requisitosParaValidar(), requisitos: X.requisitos, exigirRequisitoEnServicios: X.ajustes.exigirRequisitoEnServicios });
+const avisosModelo = () => validar(modelo(), { requisitosDe: requisitosParaValidar(), requisitos: X.requisitos, exigirRequisitoEnServicios: X.ajustes.exigirRequisitoEnServicios, notacion: X.ajustes.notacion });
 const informeActual = (avisos = avisosModelo()) => informe(modelo(), { avisos, perfil: X.ajustes.perfil, reqs: X.reqs, hoy: hoy(),
   sinLeer: [X.ajustes.ilegible && 'ajustes', !X.requisitos && 'requisitos', X.trazasOk !== true && 'trazas'].filter(Boolean) });
 /* Antes de aprobar o cerrar se relee todo: el perfil, un requisito o el modelo pueden haber cambiado en otro equipo. */

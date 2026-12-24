@@ -19,7 +19,7 @@ const FILAS = [
   ['Estricto', 'Contratos', 'acuerdo-con-cambios acuerdo-suelto acuerdo-sin-aprobar frontera-sin-definir componente-sin-icd externo-sin-referencia'],
   ['Estricto', 'Decisiones', 'asr-sin-adr asr-por-revisar adr-por-revisar elemento-por-revisar'],
   ['Estricto', 'Presupuestos', 'presupuesto-por-revisar presupuesto-incompleto presupuesto-repartido-de-mas partida-sin-elemento partida-supera-cuota'],
-  ['Nunca', 'Modelo', 'sin-capa-c3 codigo-duplicado enlace-directo'],
+  ['Nunca', 'Modelo', 'sin-capa-c3 codigo-duplicado enlace-directo relacion-sin-simbolo'],
   ['Nunca', 'Asignación', 'servicio-sin-actividad realizacion-directa'],
   ['Nunca', 'Contratos', 'conexion-sin-interfaz interfaz-sin-componente'],
 ];

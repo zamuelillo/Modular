@@ -179,3 +179,12 @@ test('la línea base congela perfil, avisos y excepciones dentro del hash; las a
   const { vistas, elementos, relaciones, trazas } = lb, vieja = { ...lb, listo: undefined, hash: createHash('sha256').update(canon({ vistas, elementos, relaciones, trazas })).digest('hex') };
   assert.ok(await verificar(vieja), 'cerrada antes de los perfiles');
 });
+
+test('la notación se congela dentro del hash; sin notación, el contenido es el de siempre', async () => {
+  const io = new IoSimulado(new KvMemoria()), M = modelo();
+  const { id } = await proponer(io, P, M, { nombre: 'Uno', por: 'ana', reqs });
+  const lb = await cerrar(io, P, M, id, { por: 'eva', reqs, informe: LISTO, notacion: 'uml' });
+  assert.equal(lb.notacion, 'uml'); assert.ok(await verificar(lb)); assert.ok(!await verificar({ ...lb, notacion: 'archimate' }));
+  const otra = await cerrar(io, P, M, (await proponer(io, P, M, { nombre: 'Dos', por: 'ana', reqs })).id, { por: 'eva', reqs, informe: LISTO, notacion: null });
+  assert.ok(!('notacion' in otra)); assert.ok(await verificar(otra)); assert.ok(!await verificar({ ...otra, notacion: 'uml' }));
+});

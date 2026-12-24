@@ -1,6 +1,7 @@
 /* Datos de demostración de Arquitectura (sin DOM): la C1 de examples/C1-capability-taxonomy-c2-fuerza-desplegada.md,
    una L4, una S1 y una P1 que se trazan a ella. Los textos son los del ejemplo, en español. */
 import { abrirModelo } from './almacen.js';
+import { leerAjustes, guardarAjustes } from './ajustes.js';
 import { crearFlujo, asignarConexiones } from './flujos.js';
 import { acuerdoNuevo, editar, aRevision, aprobar, contenido, firma, crearInterfaz, usarInterfaz } from './acuerdos.js';
 import * as DE from './decisiones.js';
@@ -120,6 +121,7 @@ export async function sembrarDemo(io, P, usuarios) {
   let capacidad;
   try {
     if (A.modelo().vistas.size || A.modelo().elementos.size) return false;   // idempotente: ya hay datos (aunque sea una siembra a medias)
+    const { notacion, ilegible } = await leerAjustes(io, P); if (!notacion && !ilegible) await guardarAjustes(io, P, { notacion: 'uml' }, { por: cuenta });
     const idDe = new Map();
     for (const [codigo, nombre, descripcion, capaC3, padre] of C1) {
       const e = await A.crearElemento({ tipo: padre ? 'capacidad' : 'objetivo', codigo, nombre, descripcion, capaC3 });
@@ -145,8 +147,11 @@ export async function sembrarDemo(io, P, usuarios) {
       'Solo se modelan tres actividades de ejemplo; la lista completa saldría del análisis de procesos del JFHQ.');
     await vista('L4-P4', [...acts, fun, ...recs], '¿Qué recursos realizan cada actividad, y con qué función?',
       'L4-2 la realiza la aplicación COP directamente, sin función todavía. L4-3 solo está cubierta a través de su servicio, que se ve en la pantalla Asignación.');
-    await vista('S1', srvs, '¿Qué servicios CIS soportan las actividades de Mando y Control Conjunto?',
-      'Los servicios se clasifican según la capa C3 indicada en cada uno; cada servicio soporta una de las actividades de la L4.');
+    /* Un tipo general con dos particulares: «especializa». */
+    const ces = (await A.crearElemento({ tipo: 'servicio', codigo: 'S1-4', nombre: 'Servicio corporativo común (CES)', descripcion: 'Tipo general: lo común a los servicios CES. No soporta actividades por sí mismo.', capaC3: 'Core Enterprise Services' })).id;
+    for (const i of [0, 2]) await A.crearRelacion({ tipo: 'especializa', de: srvs[i], a: ces });
+    await vista('S1', [...srvs, ces], '¿Qué servicios CIS soportan las actividades de Mando y Control Conjunto?',
+      'Los servicios se clasifican según la capa C3 indicada en cada uno; cada servicio concreto soporta una de las actividades de la L4. S1-1 y S1-3 son tipos de S1-4.');
     await vista('P1', recs, '¿Qué recursos implementan esos servicios?', 'Los recursos son genéricos: aún no se ha elegido producto ni plataforma concretos.');
     const nodos = [];
     for (const [codigo, nombre, atributos = {}] of NODOS) nodos.push((await A.crearElemento({ tipo: 'nodo', codigo, nombre, atributos })).id);

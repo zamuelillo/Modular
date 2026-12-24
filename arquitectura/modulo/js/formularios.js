@@ -381,18 +381,27 @@ export const formularioExcepcion = texto => dialogo({
 });
 
 /* formularioAjustes(ajustes) → Promise<ajustes|null>. Solo el administrador; valen para todo el equipo. */
-export function formularioAjustes(a, { nombre = c => c } = {}) {
+export function formularioAjustes(a, { nombre = c => c, sinSimbolo = () => [] } = {}) {
   return dialogo({
     titulo: 'Ajustes del módulo', boton: 'Guardar',
     cuerpo: `<p class="muted small">Se guardan en la carpeta del proyecto y valen para todo el equipo.</p>
       ${a.ilegible ? '<p class="small aviso-lb">El fichero de ajustes no se puede leer. Si guardas, se sustituye por lo que elijas aquí.</p>' : ''}
       <label class="f"><span>Notación</span><select class="inp" name="notacion">${opciones([...(a.notacion ? [] : [['', 'Sin elegir']]), ...Object.entries(NOTACIONES)], a.notacion || '')}</select></label>
       <p class="muted small">Cómo se dibujan y se entregan las vistas. Cambiarla no toca los datos ni las aprobaciones.${a.cambiosNotacion?.length ? ` Último cambio: de ${esc(nombreNotacion(a.cambiosNotacion.at(-1).de))} a ${esc(nombreNotacion(a.cambiosNotacion.at(-1).a))}, por ${esc(nombre(a.cambiosNotacion.at(-1).por))} el ${esc(new Date(a.cambiosNotacion.at(-1).ts).toISOString().slice(0, 10))}.` : ''}</p>
+      <div class="small" id="f-pierden" role="status"></div>
       <p class="muted small normas">Normas. ${Object.entries(NOTACIONES).map(([n, t]) => `${t}: ${enlacesNormas(n)}`).join('. ')}.</p>
       <label class="f"><span>Perfil de rigor</span><select class="inp" name="perfil">${opciones(PERFILES.map(p => [p, p]), a.perfil)}</select></label>
       <p class="muted small"><strong>Exploración</strong>: solo bloquean los errores del modelo. <strong>Estándar</strong>: además, lo que falta de requisitos, recursos, contratos externos o críticos y presupuestos. <strong>Estricto</strong>: además, decisiones, revisiones y acuerdos sin aprobar. Decide qué impide aprobar una vista o cerrar una línea base; no quita aprobaciones ya dadas.</p>
       <label class="f-radio"><input type="checkbox" name="exigirRequisitoEnServicios"${a.exigirRequisitoEnServicios ? ' checked' : ''}> <span>Exigir requisito también en servicios</span></label>
       <p class="muted small">Con esta casilla, Avisos muestra los servicios que no están trazados a ningún requisito (las capacidades se avisan siempre).</p>`,
+    /* Antes de cambiar de notación: qué relaciones saldrán como la genérica. */
+    alMontar: f => {
+      f.notacion.onchange = () => {
+        const n = f.notacion.value, l = n && n !== a.notacion ? sinSimbolo(n) : null;
+        f.querySelector('#f-pierden').innerHTML = !l ? '' : !l.length ? `Todas las relaciones tienen símbolo propio en ${esc(NOTACIONES[n])}.`
+          : `<details open><summary>${l.length} ${l.length === 1 ? 'relación se queda' : 'relaciones se quedan'} sin símbolo propio en ${esc(NOTACIONES[n])}: ${l.length === 1 ? 'saldrá' : 'saldrán'} como la genérica</summary><ul class="f-lista">${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`;
+      };
+    },
     leer: f => ({ exigirRequisitoEnServicios: f.exigirRequisitoEnServicios.checked, perfil: f.perfil.value, ...(f.notacion.value ? { notacion: f.notacion.value } : {}) }),
   });
 }

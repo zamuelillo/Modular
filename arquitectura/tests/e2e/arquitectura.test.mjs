@@ -1461,6 +1461,10 @@ test('notación ArchiMate: es del proyecto; se elige en Ajustes, repinta y la ve
     await page.evaluate(async ([v, a, b]) => { await window.__arq.almacen.crearRelacion({ tipo: 'descompone', de: a, a: b }); window.__arq.redibujar(v); }, [vista, ids[1], ids[2]]);
     await page.waitForSelector('#lienzo g.caja');
     assert.equal(await page.locator('#lienzo .icono-am').count(), 0);
+    /* La demo ya la trae elegida: se quita para ver el proyecto sin elegir. */
+    await page.evaluate(async () => { const { rutaAjustes } = await import('./js/ajustes.js'), PR = await import('../../motor/proyecto.js'); await window.__arq.io.borrar(rutaAjustes(await PR.carpetaProyecto(window.__arq.io))); });
+    await page.reload(); await page.waitForSelector('#btn-notacion');
+    await page.evaluate(v => window.__arq.redibujar(v), vista); await page.waitForSelector('#lienzo circle + text.letra');
     assert.match(await page.locator('#notacion').innerText(), /Falta elegir la notación/);
     await page.click('#btn-ajustes');
     assert.deepEqual(await page.locator('.modal .normas a').evaluateAll(as => as.map(a => [new URL(a.href).protocol, a.target, a.rel])), Array(4).fill(['https:', '_blank', 'noopener']), 'enlaza las normas de UML y de ArchiMate');
@@ -1490,6 +1494,62 @@ test('notación ArchiMate: es del proyecto; se elige en Ajustes, repinta y la ve
     await otra.waitForFunction(() => document.querySelector('#notacion').dataset.notacion === 'uml' && !document.querySelector('#lienzo .icono-am'), null, { timeout: 20000 });
     assert.deepEqual(erroresReales(page), []);
   } finally { await otra?.close(); await page.cerrar(); }
+});
+
+test('notación UML: estereotipos, líneas y etiquetas; un nombre con HTML es texto; Ajustes avisa de lo que pierde símbolo', async () => {
+  const page = await abrir();
+  try {
+    const v = await page.evaluate(async () => {
+      const A = window.__arq.almacen, el = (tipo, codigo, nombre, atributos = {}) => A.crearElemento({ tipo, codigo, nombre, atributos }), id = {};
+      for (const [k, tipo, nombre, at] of [['R1', 'recurso', 'Radio <b>HF</b>'], ['R2', 'recurso', 'Radio'], ['R3', 'recurso', 'Antena'], ['F1', 'funcion', 'Transmitir'], ['A1', 'actividad', 'Difundir'], ['K1', 'conexion', 'Enlace'], ['E1', 'estandar', 'STANAG 4586', { clase: 'Protocolo' }]]) id[k] = (await el(tipo, k, nombre, at)).id;
+      for (const [tipo, de, a] of [['especializa', 'R1', 'R2'], ['descompone', 'R1', 'R3'], ['ejecuta', 'R1', 'F1'], ['realiza', 'F1', 'A1'], ['realiza', 'R2', 'A1'], ['conecta', 'R1', 'K1'], ['cumple', 'K1', 'E1']]) await A.crearRelacion({ tipo, de: id[de], a: id[a] });
+      const out = { id }; for (const [cod, els] of [['P1', ['R1', 'R2', 'R3']], ['L4-P4', ['R1', 'R2', 'F1', 'A1']], ['P3', ['R1', 'K1', 'E1']]]) { const x = await A.crearVista({ codigoNaf: cod, nombre: cod }); await A.guardarVista({ ...x, elementos: els.map(k => id[k]) }); out[cod] = x.id; }
+      window.__arq.redibujar(out.P1); return out;
+    });
+    await page.waitForSelector('#lienzo g.caja');
+    await elegirNotacion(page, 'archimate');
+    /* Antes de guardar se ve qué relaciones se quedan sin símbolo. */
+    await page.click('#btn-ajustes'); await page.selectOption('.modal select[name="notacion"]', 'uml');
+    assert.match(await page.locator('.modal #f-pierden').innerText(), /1 relación.*sin símbolo propio en UML[^]*R2 «Radio» a A1 «Difundir»/); await page.click('#f-ok');
+    await page.waitForSelector('#lienzo path.uml-generalizacion', { state: 'attached' });
+    const lineas = () => page.locator('#lienzo path.arista').evaluateAll(ps => ps.map(p => [[...p.classList].find(c => c.startsWith('uml-')), p.getAttribute('marker-start')?.replace(/.*-(\w+)\)$/, '$1') || '', p.getAttribute('marker-end')?.replace(/.*am-(\w+)\)$/, '$1') || '', p.style.strokeDasharray ? 'raya' : ''].join(' ').trim()).sort());
+    const textos = async () => (await page.locator('#lienzo text.etiqueta-arista').allTextContents()).sort();
+    assert.deepEqual(await lineas(), ['uml-composicion rombo', 'uml-generalizacion  hueca']);
+    /* El marcador de inicio se dibuja girado: con refX en su extremo final, el rombo queda fuera de la caja y se ve. */
+    assert.deepEqual(await page.locator('#lienzo marker[id$="rombo"], #lienzo marker[id$="rombo-hueco"]').evaluateAll(ms => ms.map(m => m.getAttribute('refX'))), ['11', '11']);
+    assert.deepEqual([...new Set(await page.locator('#lienzo text.especialidad').allTextContents())], ['«ResourceArtifact»']);
+    assert.match(await page.locator(`#lienzo g.caja[data-id="${v.id.R1}"] text.nombre`).first().textContent(), /<b>HF<\/b>/);
+    assert.match(await page.locator('#lienzo g.leyenda').textContent(), /«ResourceArtifact» \(Recurso\)/);
+    if (process.env.CAPTURAS) await page.screenshot({ path: process.env.CAPTURAS + '/uml-p1.png' });
+    await page.selectOption('#sel-color', 'capa'); await page.waitForFunction(() => /Sin capa C3/.test(document.querySelector('#lienzo g.leyenda').textContent)); assert.match(await page.locator('#lienzo g.leyenda').textContent(), /«ResourceArtifact»/); await page.selectOption('#sel-color', 'tipo');
+    await page.evaluate(id => window.__arq.redibujar(id), v['L4-P4']); await page.waitForSelector('#lienzo text.etiqueta-arista');
+    assert.deepEqual(await textos(), ['«Implements»', '«IsCapableToPerform»']); assert.deepEqual(await lineas(), Array(3).fill('uml-dependencia  abierta raya'));
+    if (process.env.CAPTURAS) await page.screenshot({ path: process.env.CAPTURAS + '/uml-l4p4.png' });
+    await page.evaluate(id => window.__arq.redibujar(id), v.P3); await page.waitForFunction(() => /conformsTo/.test(document.querySelector('#lienzo').textContent));
+    assert.deepEqual(await lineas(), ['uml-asociacion', 'uml-dependencia  abierta raya']);
+    if (process.env.CAPTURAS) await page.screenshot({ path: process.env.CAPTURAS + '/uml-p3.png' });
+    assert.match(await page.locator('#avisos').textContent(), /«realiza», de R2 «Radio» a A1 «Difundir», no tiene símbolo propio en UML/);
+    assert.deepEqual(erroresReales(page), []);
+  } finally { await page.cerrar(); }
+});
+
+test('la demo se dibuja entera en las dos notaciones', async () => {
+  const page = await abrir('modulos/arquitectura/index.html', { demo: true });
+  try {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    const vistas = await page.evaluate(() => [...window.__arq.almacen.modelo().vistas.values()].map(v => ({ id: v.id, cod: v.codigoNaf, n: v.elementos.length })));
+    for (const n of ['uml', 'archimate']) {
+      if (n !== 'uml') await elegirNotacion(page, n);
+      for (const v of vistas) {
+        await page.evaluate(id => window.__arq.redibujar(id), v.id);
+        await page.waitForFunction(([v, n]) => document.querySelectorAll('#lienzo g.caja').length === v && document.querySelectorAll(`#lienzo path.arista:not([class*="${n}-"])`).length === 0, [v.n, n === 'uml' ? 'uml' : 'am']);
+        assert.equal(await page.locator('#lienzo text.especialidad').count(), v.n, n + ' ' + v.cod);
+        assert.ok(!/null|undefined/.test(await page.locator('#lienzo').textContent()), n + ' ' + v.cod);
+        if (process.env.CAPTURAS) await page.locator('#lienzo').screenshot({ path: `${process.env.CAPTURAS}/demo-${n}-${v.cod}.png` });
+      }
+    }
+    assert.deepEqual(erroresReales(page), []);
+  } finally { await page.cerrar(); }
 });
 
 test('ArchiMate NAFv4.1: «#» en cajas y leyenda; P3 con protocolo y norma, y needline como Flow', async () => {
@@ -1954,6 +2014,11 @@ test('paquete de una línea base: sus vistas y su modelo congelado, aunque el ac
     const id = await page.locator('#tabla-lb [data-lb]').first().getAttribute('data-lb');
     await page.click(`[data-cerrar="${id}"]`); await page.click('#f-ok'); await esperaTexto(page, '#tabla-lb', /cerrada/);
     await page.evaluate(async n1 => { const A = window.__arq.almacen; await A.guardarElemento({ ...A.modelo().elementos.get(n1), nombre: 'Renombrado' }); await A.crearVista({ codigoNaf: 'S1', nombre: 'Posterior' }); }, ids.n1);
+    /* El proyecto pasa a ArchiMate: la línea base se sigue viendo y exportando en UML, la que congeló. */
+    await page.evaluate(async () => { const { guardarAjustes } = await import('./js/ajustes.js'), PR = await import('../../motor/proyecto.js'); await guardarAjustes(window.__arq.io, await PR.carpetaProyecto(window.__arq.io), { notacion: 'archimate' }, { por: 'prueba' }); });
+    await como(page, 'eva'); await page.waitForFunction(() => document.querySelector('#notacion')?.dataset.notacion === 'archimate');
+    await page.click('#btn-lineas'); await page.click(`[data-comparar="${id}"]`); await page.locator('[data-ver-vista]').first().click(); await page.waitForSelector('#lienzo text.especialidad');
+    assert.match(await page.locator('#lienzo text.especialidad').first().textContent(), /^«OperationalPerformer»$/);
     await page.click('#btn-exportar'); await page.check('.modal input[name="formato"][value="paquete"]'); await page.click('#f-todas');
     assert.match(await page.locator('#f-vistas').innerText(), /Posterior/);
     await page.selectOption('.modal select[name="origen"]', id);
@@ -1963,7 +2028,8 @@ test('paquete de una línea base: sus vistas y su modelo congelado, aunque el ac
     const z = await leerZip(d), todo = [...z.ficheros.values()].map(b => b.toString('latin1')).join('\n');
     assert.ok(z.nombre.includes(`-${id}-`), z.nombre);
     assert.ok(todo.includes('Mando')); assert.ok(!todo.includes('Renombrado')); assert.ok(!todo.includes('Posterior'));
-    assert.match(z.ficheros.get('LEEME.md').toString(), /Línea base Hito ZIP/);
+    assert.match(z.ficheros.get('LEEME.md').toString(), /Línea base Hito ZIP[^]*Notación de los PlantUML:\*\* UML/);
+    assert.match(todo, /<<OperationalPerformer>>/);
     assert.deepEqual(erroresReales(page), []);
   } finally { await page.cerrar(); }
 });

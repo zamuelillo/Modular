@@ -6,6 +6,7 @@ import { TIPOS, VISTAS, CAPAS_C3, esExterno } from './catalogo.js';
 import { colocarVista } from './disposicion.js';
 import { elementosDeVista, relacionesDeVista } from './modelo.js';
 import { flujosPorNeedline } from './flujos.js';
+import { estereotipo, relacionUml } from './uml.js';
 import { tipoArchimate, relacionArchimate, especialidad, CAPA_ARCHIMATE } from './archimate.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -36,6 +37,8 @@ const ICONOS_AM = {
   Device: [r(2, 2, 12, 9, 1.5), p('M4 11l-3 3h14l-3-3')], Artifact: [p('M3 1h7l3 3v11H3zM10 1v3h3')],
   Equipment: [c(6, 10, 4), c(11.5, 4.5, 2.8)],
   DistributionNetwork: [p('M1 8h14M4 5L1 8l3 3M12 5l3 3-3 3')],
+  /* UML: nodo físico. El software lleva el de componente, que es el mismo en las dos notaciones. */
+  Nodo: [p('M1 5h10v10H1zM1 5l4-4h10v10l-4 4M11 5l4-4')],
   CommunicationNetwork: [p('M1 12L5 4h9l-4 8z'), c(5, 4, 1.4), c(14, 4, 1.4), c(10, 12, 1.4), c(1, 12, 1.4)],
 };
 function icono(tipo) {
@@ -49,14 +52,21 @@ const ESTILO_REL_AM = {
   Specialization: [{}, null, 'hueca'],
   Assignment: [{}, 'punto', 'llena'], Association: [{}, null, null], Flow: [{ 'stroke-dasharray': '6 3' }, null, 'llena'],
 };
+/* Líneas de UML: igual que las de ArchiMate, con los mismos marcadores. */
+const ESTILO_REL_UML = {
+  composicion: [{}, 'rombo', null], generalizacion: [{}, null, 'hueca'], realizacion: [{ 'stroke-dasharray': '5 3' }, null, 'hueca'],
+  dependencia: [{ 'stroke-dasharray': '6 3' }, null, 'abierta'], asociacion: [{}, null, null],
+};
+const ICONO_UML = { software: 'ApplicationComponent', recurso: 'Nodo', plataforma: 'Nodo' }, REDONDEADAS_UML = ['actividad', 'funcion'];
 function marcadoresAm(defs, prefijo) {
   const m = (id, attrs, hijo) => { const k = el('marker', { id: prefijo + id, viewBox: '0 0 12 12', refX: attrs.refX, refY: 6, markerWidth: 10, markerHeight: 10, orient: 'auto-start-reverse' }); k.append(hijo); defs.append(k); };
-  m('am-rombo', { refX: 1 }, el('path', { d: 'M1 6L6 2l5 4-5 4z', style: `fill:${TINTA_AM};stroke:${TINTA_AM}` }));
-  m('am-rombo-hueco', { refX: 1 }, el('path', { d: 'M1 6L6 2l5 4-5 4z', style: `fill:#ffffff;stroke:${TINTA_AM}` }));
+  /* Los de inicio se dibujan girados: refX en su extremo final los deja fuera de la caja. */
+  m('am-rombo', { refX: 11 }, el('path', { d: 'M1 6L6 2l5 4-5 4z', style: `fill:${TINTA_AM};stroke:${TINTA_AM}` }));
+  m('am-rombo-hueco', { refX: 11 }, el('path', { d: 'M1 6L6 2l5 4-5 4z', style: `fill:#ffffff;stroke:${TINTA_AM}` }));
   m('am-hueca', { refX: 11 }, el('path', { d: 'M1 1l10 5-10 5z', style: `fill:#ffffff;stroke:${TINTA_AM}` }));
   m('am-abierta', { refX: 11 }, el('path', { d: 'M1 1l10 5-10 5', style: `fill:none;stroke:${TINTA_AM}` }));
   m('am-llena', { refX: 11 }, el('path', { d: 'M1 1l10 5-10 5z', style: `fill:${TINTA_AM};stroke:${TINTA_AM}` }));
-  m('am-punto', { refX: 3 }, el('circle', { cx: 3, cy: 6, r: 2.5, style: `fill:${TINTA_AM}` }));
+  m('am-punto', { refX: 5.5 }, el('circle', { cx: 3, cy: 6, r: 2.5, style: `fill:${TINTA_AM}` }));
 }
 
 /* Prefijo propio de cada dibujo: dos SVG en la misma página no comparten ids de recorte ni de punta de flecha. */
@@ -98,6 +108,8 @@ export function cortarNombre(texto, ancho = CAR_LINEA, max = MAX_LINEAS) {
 function estiloElemento(e, colorPor, notacion) {
   const def = TIPOS[e.tipo];
   if (notacion === 'archimate') { const t = tipoArchimate(e); return { color: '#5b6876', relleno: COLOR_AM[CAPA_ARCHIMATE[t]] || '#ffffff', am: t, especialidad: especialidad(e) }; }
+  /* UML: caja blanca; el color del tipo o de la capa queda en el borde, y la sigla de la capa junto al estereotipo. */
+  if (notacion === 'uml') { const b = estiloElemento(e, colorPor); return { color: b.color, relleno: '#ffffff', am: ICONO_UML[e.tipo] || '', radio: REDONDEADAS_UML.includes(e.tipo) ? 18 : 0, especialidad: `«${estereotipo(e)}»` + (colorPor === 'capa' ? ' · ' + b.sigla : '') }; }
   if (colorPor === 'capa') {
     const i = CAPAS_C3.indexOf(e.capaC3);
     return i < 0 ? SIN_CAPA : { color: COLOR_CAPA[i], sigla: SIGLA_CAPA[i] };
@@ -111,20 +123,20 @@ function dibujarCaja(e, caja, estilo, marca, prefijo) {
   const clip = el('clipPath', { id: prefijo + 'clip-' + String(e.id).replace(/[^A-Za-z0-9_-]/g, '_') });
   clip.append(el('rect', { x: 0, y: 0, width: caja.w - 6, height: caja.h }));
   g.append(clip);
-  const am = !!estilo.am, tinta = am ? { style: `fill:${TINTA_AM}` } : {};
+  const am = 'am' in estilo, tinta = am ? { style: `fill:${TINTA_AM}` } : {};
   /* En ArchiMate el relleno va en style (gana a la hoja de estilos; la selección lo pisa con !important). */
-  g.append(el('rect', { class: 'fondo' + (am ? ' am' : ''), width: caja.w, height: caja.h, rx: 6, stroke: estilo.color, ...(esExterno(e) ? { 'stroke-dasharray': '7 4' } : {}), ...(am ? { style: `fill:${estilo.relleno}` } : {}) }));
+  g.append(el('rect', { class: 'fondo' + (am ? ' am' : ''), width: caja.w, height: caja.h, rx: estilo.radio ?? 6, stroke: estilo.color, ...(esExterno(e) ? { 'stroke-dasharray': '7 4' } : {}), ...(am ? { style: `fill:${estilo.relleno}` } : {}) }));
   if (!am) {
     g.append(el('rect', { class: 'banda', width: 5, height: caja.h, rx: 2, fill: estilo.color }));
     g.append(el('circle', { cx: 22, cy: 16, r: 10, fill: estilo.color }));
     g.append(el('text', { class: 'letra', x: 22, y: 20, 'text-anchor': 'middle' }, estilo.sigla));
-  } else {
+  } else if (estilo.am) {
     const ic = icono(estilo.am); ic.setAttribute('transform', `translate(${caja.w - (marca ? 48 : 24)},7)`);
     ic.append(el('title', {}, estilo.am)); g.append(ic);
   }
   /* El código se recorta antes de la marca de requisitos (si la hay) y del icono ArchiMate, en la esquina superior derecha. */
   const clipCod = el('clipPath', { id: clip.id + '-cod' });
-  clipCod.append(el('rect', { x: 0, y: 0, width: caja.w - (marca ? 28 : 6) - (am ? 22 : 0), height: 28 }));
+  clipCod.append(el('rect', { x: 0, y: 0, width: caja.w - (marca ? 28 : 6) - (estilo.am ? 22 : 0), height: 28 }));
   g.append(clipCod);
   const gCod = el('g', { 'clip-path': `url(#${clipCod.id})` });
   gCod.append(el('text', { class: 'codigo', x: am ? 12 : 38, y: am ? 14 : 20, ...tinta }, e.codigo || e.id));
@@ -154,7 +166,11 @@ function leyenda(elementos, colorPor, ancho, notacion) {
     const vistos = new Map();
     for (const e of elementos) vistos.set(especialidad(e), e);
     for (const [n, e] of vistos) items.push({ color: COLOR_AM[CAPA_ARCHIMATE[tipoArchimate(e)]] || '#ffffff', sigla: '', texto: `${n} (${TIPOS[e.tipo]?.nombre || e.tipo})`, borde: true });
-  } else if (colorPor === 'capa') {
+  } else if (notacion === 'uml') {
+    const vistos = new Map(elementos.map(e => [estereotipo(e) + e.tipo, e]));
+    for (const e of vistos.values()) items.push({ color: colorPor === 'capa' ? '#ffffff' : COLOR_FILA[TIPOS[e.tipo].fila], sigla: '', texto: `«${estereotipo(e)}» (${TIPOS[e.tipo].nombre})`, borde: true });
+  }
+  if (notacion === 'archimate' || notacion === 'uml' && colorPor !== 'capa') { /* ya están los tipos */ } else if (colorPor === 'capa') {
     const usadas = new Set(elementos.map(e => CAPAS_C3.indexOf(e.capaC3)));
     [...usadas].sort((a, b) => a - b).forEach(i => items.push(i < 0 ? { ...SIN_CAPA, texto: 'Sin capa C3' } : { color: COLOR_CAPA[i], sigla: SIGLA_CAPA[i], texto: CAPAS_C3[i] }));
   } else {
@@ -195,9 +211,9 @@ export function entradaDisposicion(M, vistaId) {
   };
 }
 
-/* dibujarVista(M, vistaId, { colorPor, marcas, notacion: 'naf' | 'archimate' }) → SVGSVGElement */
-export function dibujarVista(M, vistaId, { colorPor = 'tipo', marcas, notacion = 'naf' } = {}) {
-  const am = notacion === 'archimate';
+/* dibujarVista(M, vistaId, { colorPor, marcas, notacion: null (cajas propias) | 'uml' | 'archimate' }) → SVGSVGElement */
+export function dibujarVista(M, vistaId, { colorPor = 'tipo', marcas, notacion = null } = {}) {
+  const am = notacion === 'archimate', uml = notacion === 'uml';
   const vista = M.vistas.get(vistaId);
   const def = vista && VISTAS[vista.codigoNaf];
   const elementos = elementosDeVista(M, vistaId), rels = relacionesDeVista(M, vistaId);
@@ -215,7 +231,7 @@ export function dibujarVista(M, vistaId, { colorPor = 'tipo', marcas, notacion =
   const marcador = el('marker', { id: prefijo + 'flecha', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 8, markerHeight: 8, orient: 'auto-start-reverse' });
   marcador.append(el('path', { d: 'M0 0 L10 5 L0 10 z', class: 'punta' }));
   svg.firstChild.append(marcador);
-  if (am) marcadoresAm(svg.firstChild, prefijo);
+  if (am || uml) marcadoresAm(svg.firstChild, prefijo);
   if (!elementos.length) svg.append(el('text', { class: 'vacio', x: ancho / 2, y: 60, 'text-anchor': 'middle' }, 'La vista no tiene elementos todavía'));
 
   /* Las posiciones guardadas pueden ser negativas: el mundo se traslada para que todo quede dentro del viewBox. */
@@ -223,6 +239,7 @@ export function dibujarVista(M, vistaId, { colorPor = 'tipo', marcas, notacion =
   const gAristas = el('g', { class: 'aristas' }), gCajas = el('g', { class: 'cajas' });
   const trazaDe = new Map(aristas.map(a => [a.id, a.real]));
   const nFlujos = rels.some(r => r.tipo === 'intercambia') ? flujosPorNeedline(M) : new Map();
+  const marcasDe = (extra, ini, fin) => ({ ...(extra['stroke-dasharray'] ? { style: `stroke-dasharray:${extra['stroke-dasharray']}` } : {}), ...(ini ? { 'marker-start': `url(#${prefijo}am-${ini})` } : {}), ...(fin ? { 'marker-end': `url(#${prefijo}am-${fin})` } : {}) });
   for (const ar of dis.aristas) {
     const real = trazaDe.get(ar.id);
     /* La flecha va siempre en el sentido real de→a, aunque la disposición use otro padre. */
@@ -232,16 +249,25 @@ export function dibujarVista(M, vistaId, { colorPor = 'tipo', marcas, notacion =
     if (am) {
       const t = relacionArchimate(real, M), [extra, ini, fin] = ESTILO_REL_AM[t] || ESTILO_REL_AM.Association;
       clase += ' am-' + t;
-      marcas = { ...(extra['stroke-dasharray'] ? { style: `stroke-dasharray:${extra['stroke-dasharray']}` } : {}), ...(ini ? { 'marker-start': `url(#${prefijo}am-${ini})` } : {}), ...(fin ? { 'marker-end': `url(#${prefijo}am-${fin})` } : {}) };
+      marcas = marcasDe(extra, ini, fin);
+    }
+    const u = uml && relacionUml(real, M);
+    if (u) {
+      const [extra, ...puntas] = ESTILO_REL_UML[u.clase], [ini, fin] = u.alReves ? puntas.reverse() : puntas;
+      clase += ' uml-' + u.clase; marcas = marcasDe(extra, ini, fin);
     }
     const p = el('path', { d: trazado(puntos), class: clase, ...marcas, 'data-rel': real.id, 'data-de': real.de, 'data-a': real.a });
     p.append(el('title', {}, real.tipo + (real.descripcion ? ': ' + real.descripcion : '')));
     gAristas.append(p);
     /* En la L3, cada needline dice cuántos flujos de información lleva. */
     const n = real.tipo === 'intercambia' ? nFlujos.get(real.id) : 0;
-    if (n) {
-      const m = puntos[Math.floor((puntos.length - 1) / 2)], s = puntos[Math.floor((puntos.length - 1) / 2) + 1] || m;
-      gAristas.append(el('text', { class: 'etiqueta-arista', x: (m.x + s.x) / 2, y: (m.y + s.y) / 2 - 4, 'text-anchor': 'middle', 'data-rel': real.id }, `${n} flujo${n === 1 ? '' : 's'}`));
+    const texto = n ? `${n} flujo${n === 1 ? '' : 's'}` : u?.etiqueta;
+    if (texto) {
+      /* En el tramo más largo: en uno corto pisaría la punta. */
+      const largo = i => Math.hypot(puntos[i + 1].x - puntos[i].x, puntos[i + 1].y - puntos[i].y);
+      let i = 0; for (let j = 1; j < puntos.length - 1; j++) if (largo(j) > largo(i)) i = j;
+      const m = puntos[i], s = puntos[i + 1];
+      gAristas.append(el('text', { class: 'etiqueta-arista', x: (m.x + s.x) / 2, y: (m.y + s.y) / 2 - 4, 'text-anchor': 'middle', 'data-rel': real.id }, texto));
     }
   }
   for (const e of elementos) {

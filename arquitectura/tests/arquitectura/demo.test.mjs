@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { leerAjustes, guardarAjustes } from '../../app/modulos/arquitectura/js/ajustes.js';
 import assert from 'node:assert/strict';
 import { IoSimulado, KvMemoria } from '../../app/motor/almacen/io.js';
 import { abrirModelo } from '../../app/modulos/arquitectura/js/almacen.js';
@@ -71,4 +72,14 @@ test('demo: los casos de ASR y ADR, también sin Requisitos', async () => {
   assert.deepEqual(listaPresupuestos(M, Q).map(f => [f.id, f.estado, !!f.porRevisar]), [['PTO-0001', 'Dentro', false], ['PTO-0002', 'Excedido', false], ['PTO-0003', 'Riesgo aceptado', false], ['PTO-0004', 'Dentro', true]]);
   const kv2 = new KvMemoria(); await sembrarDemo(new IoSimulado(kv2), P, usuarios); const M2 = await abrir(new IoSimulado(kv2));
   assert.equal(listaAsr(M2, null).length, 0); assert.deepEqual(listaAdr(M2, null).map(a => a.estado), ['Sustituido', 'Aceptado', 'En revisión']); assert.equal(M2.presupuestos.size, 0);
+});
+
+test('la demo usa UML, lleva un ejemplo de «especializa» y no pisa unos ajustes que ya estén', async () => {
+  const kv = new KvMemoria(), io = new IoSimulado(kv);
+  await sembrarDemo(io, P, [{ cuenta: 'DEMO\\ana' }]); assert.equal((await leerAjustes(io, P)).notacion, 'uml');
+  const A = await abrirModelo(io, P, { sondeoMs: 3600000 }), M = A.modelo(); A.parar();
+  assert.deepEqual([...M.relaciones.values()].filter(r => r.tipo === 'especializa').map(r => [M.elementos.get(r.de).codigo, M.elementos.get(r.a).codigo]), [['S1-1', 'S1-4'], ['S1-3', 'S1-4']]);
+  assert.ok([...M.vistas.values()].find(v => v.codigoNaf === 'S1').elementos.includes([...M.elementos.values()].find(e => e.codigo === 'S1-4').id));
+  const otro = new IoSimulado(new KvMemoria()); await guardarAjustes(otro, P, { notacion: 'archimate', perfil: 'Estricto' }, { por: 'x' });
+  await sembrarDemo(otro, P, [{ cuenta: 'DEMO\\ana' }]); assert.deepEqual(await leerAjustes(otro, P).then(a => [a.notacion, a.perfil]), ['archimate', 'Estricto']);
 });

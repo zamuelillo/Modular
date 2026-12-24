@@ -67,6 +67,9 @@ const REL_ARCHIMATE = {
   intercambia: { Flow: ['Grouping|Grouping'] },
 };
 
+/* ¿Tiene esta clase de relación símbolo propio entre algún par de tipos? Las demás son siempre Association. */
+export const conSimboloArchimate = tipo => tipo === 'descompone' || tipo === 'especializa' || Object.hasOwn(REL_ARCHIMATE, tipo);
+
 export function relacionArchimate(r, M) {
   const de = tipoArchimate(M.elementos.get(r.de)), a = tipoArchimate(M.elementos.get(r.a));
   if (r.tipo === 'descompone') return de !== a ? 'Association' : de === 'Grouping' ? 'Aggregation' : 'Composition';
