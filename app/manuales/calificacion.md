@@ -115,7 +115,8 @@ Los cambios de un programa se pueden deshacer (↶) y rehacer (↷), hasta 3 pas
 | **Planificación** | El árbol de producto se construye desde la PBS: **Añadir desde la PBS…** crea el elemento (con sus hijos) enlazado con su nodo. | Resumen público de la PBS y traza elemento ↔ nodo |
 | **V&V** | Un requisito normativo enlazado con una actividad de V&V recibe su evidencia: si la actividad cumple, aparece la sugerencia «puede pasar a Evidencia emitida», que confirma el Responsable. | Traza requisito normativo ↔ actividad |
 | **Requisitos** | Un requisito normativo puede estar respaldado por requisitos del proyecto. | Traza desde cualquiera de las dos fichas |
-| **Roadmap** | Los elementos y requisitos normativos se pueden enlazar con nodos o decisiones del roadmap. | Traza |
+| **Roadmap** | Los elementos y requisitos normativos se pueden enlazar con hitos, nodos o decisiones del roadmap. Un hito enlazado se cumple cuando están cerrados todos los requisitos aplicables de su elemento. | Traza y resumen publicado |
+| **Cuadro de mando** | Base cerrada, pendientes, requisitos sin método y última baseline. | Resumen publicado |
 
 Al eliminar un programa, un elemento, un requisito de la base o una norma usada, sus trazas se retiran solas.
 

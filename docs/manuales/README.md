@@ -10,4 +10,6 @@ Cada manual explica cómo se usa el módulo y qué relación tiene con los demá
 - [Costes](costes.md)
 - [Cuadro de mando](cuadro.md)
 
+Sin activar (no salen en la app): [Configuración](../../configuracion/manual.md) y [Arquitectura](../../arquitectura/manual.md).
+
 En la app se abren desde la pantalla inicial (📖 Manuales). Tras editar estos ficheros o el manual general, regenera las páginas de la app con `python3 herramientas/manuales.py` (las pruebas comprueban que están al día).

@@ -156,6 +156,9 @@ Requisitos es el punto de partida: lo que aquí se aprueba es lo que los demás 
 | **Planificación** | Cada requisito se puede enlazar con el nodo de la PBS que lo implementa. | Traza desde la ficha del requisito o del nodo |
 | **Calificación** | Un requisito puede respaldar un requisito normativo de la base de calificación. | Traza desde cualquiera de las dos fichas |
 | **Roadmap** | Un requisito se puede enlazar con una familia, un nodo tecnológico, una capacidad o una decisión del roadmap. Enlazado con una capacidad, su verificación (y la de los que cuelgan de él) cuenta en el hito que la pone en servicio. | Traza y resumen publicado |
+| **Cuadro de mando** | Requisitos aprobados, en revisión y por revisar, y SWaP por encima de lo asignado. | Documento oficial |
+
+Cuando se activen **Configuración** y **Arquitectura** (hoy no salen en la aplicación), la ficha del requisito enseñará además cuánto de su límite SWaP está asignado y qué elementos de la arquitectura lo cubren. El límite sigue siendo del requisito: si una variación no cabe, Configuración manda una solicitud, y aquí el Técnico pulsa **Preparar el cambio** (que sigue su aprobación normal) o se rechaza con un motivo.
 
 El panel **Trazas** de la ficha del requisito muestra todo lo enlazado, con su estado en su módulo y un enlace directo para abrirlo. Si el objeto enlazado cambia de versión, la traza queda **por revisar**.
 

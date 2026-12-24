@@ -2,7 +2,7 @@
   "name": "vertice-modular",
   "version": "2.0.60",
   "private": true,
-  "description": "Vértice: motor común y módulos Requisitos, V&V, Planificación y Calificación. Este package.json solo sirve para las pruebas en navegador (tests/e2e).",
+  "description": "Vértice: motor común y siete módulos. Este package.json solo sirve para las pruebas en navegador (tests/e2e).",
   "scripts": {
     "e2e": "node --test --test-concurrency=4 tests/e2e/*.test.mjs",
     "e2e:humo": "node --test --test-concurrency=4 tests/e2e/modulos.test.mjs tests/e2e/roles.test.mjs tests/e2e/inyeccion.test.mjs tests/e2e/buscador.test.mjs tests/e2e/trazas.test.mjs tests/e2e/cuadro.test.mjs",

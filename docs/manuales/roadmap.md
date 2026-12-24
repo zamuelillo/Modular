@@ -90,17 +90,11 @@ El escenario se guarda en la carpeta del proyecto (`roadmap/roadmap.json`), con 
 
 Cada guardado del escenario (familias, nodos, decisiones, capacidades, hitos, datos generales…) se puede deshacer (↶) y rehacer (↷), hasta 3 pasos. Las decisiones de iteración y las fotos de lo creado desde otros módulos no entran. Si otra persona ha cambiado después lo mismo, no se deshace y se avisa. Ver «Deshacer y rehacer» en el manual de usuario.
 
-## Relación con los demás módulos
-
-Los objetos de Roadmap tienen referencia propia (`road:<id>`) y aparecen en el buscador común. Un enlace `?ir=road:<id>` abre la vista donde se ve el objeto (Cartera, Sinergias, Capacidades, Decisiones o Iteraciones). Lo que da datos reales (hitos, ensayos, nodos y capacidades) se enlaza desde **Datos reales…** en cada hito de la vista Iteraciones. Los nodos enlazados con la PBS, los ensayos enlazados con V&V los hitos enlazados con Calificación y las capacidades enlazadas con Requisitos toman sus datos reales (ver *Datos reales*).
-
-En **Conexiones** (pantalla inicial) las capacidades y los hitos cuelgan de su familia, las ventanas de su infraestructura y los ensayos previstos de su infraestructura (la ventana de un ensayo se calcula, no se guarda). Una capacidad sin requisitos enlazados sale como «Capacidad sin definir». Ver la sección *Conexiones* del manual de usuario.
-
-Roadmap usa la tipografía y la paleta de Vértice, en claro y en oscuro según el sistema.
-
 ## Roles en Roadmap
 
-el Administrador configura el escenario y asigna sus roles; el Responsable aprueba el escenario y las decisiones de ruta; el Técnico carga y edita familias, nodos, dependencias, decisiones, capacidades e incrementos; el Revisor revisa sin editar.
+| Administrador | Responsable | Técnico | Revisor |
+| --- | --- | --- | --- |
+| Configura el escenario y asigna los roles de Roadmap | Aprueba el escenario y las decisiones de ruta y de iteración; edita todo | Carga y edita familias, nodos, dependencias, decisiones, capacidades e incrementos; mueve ventanas | Revisa el escenario; no edita |
 
 ## Relación con los demás módulos
 
@@ -108,9 +102,14 @@ el Administrador configura el escenario y asigna sus roles; el Responsable aprue
 | --- | --- | --- |
 | **Planificación** | Las familias y nodos tecnológicos se pueden enlazar con productos y nodos de la PBS; un nodo enlazado toma su fecha de fin y su avance. | Traza |
 | **V&V** | Un nodo tecnológico o una decisión se puede enlazar con actividades de V&V; un ensayo enlazado toma su resultado (fallo, hecho o pendiente) en la vista Iteraciones. | Traza |
-| **Requisitos** | Familias, nodos y decisiones se pueden enlazar con los requisitos que los motivan. | Traza |
+| **Requisitos** | Familias, nodos y decisiones se pueden enlazar con los requisitos que los motivan. Una capacidad enlazada cuenta la verificación de sus requisitos y de los que cuelgan de ellos en el hito que la pone en servicio. | Traza y resumen publicado |
+| **Cuadro de mando** | Familias, nodos y puntos de no retorno próximos o vencidos sin ruta. | Escenario publicado |
 | **Calificación** | Los nodos y decisiones se pueden enlazar con elementos o requisitos normativos; un hito enlazado con un elemento se cumple cuando están cerrados todos los requisitos de ese elemento y de los que cuelgan de él. | Traza |
 
-Las familias, nodos y decisiones de Roadmap son objetos trazables (`road:<id>`): aparecen en el buscador común y en el panel **Trazas** de los demás módulos.
+Los objetos de Roadmap tienen referencia propia (`road:<id>`): aparecen en el buscador común y en el panel **Trazas** de los demás módulos. Un enlace `?ir=road:<id>` abre la vista donde se ve el objeto (Cartera, Sinergias, Capacidades, Decisiones o Iteraciones). Lo que da datos reales (hitos, ensayos, nodos y capacidades) se enlaza desde **Datos reales…** en cada hito de la vista Iteraciones. Los nodos enlazados con la PBS, los ensayos enlazados con V&V, los hitos enlazados con Calificación y las capacidades enlazadas con Requisitos toman sus datos reales (ver *Datos reales*).
+
+En **Conexiones** (pantalla inicial) las capacidades y los hitos cuelgan de su familia, las ventanas de su infraestructura y los ensayos previstos de su infraestructura (la ventana de un ensayo se calcula, no se guarda). Una capacidad sin requisitos enlazados sale como «Capacidad sin definir». Ver la sección *Conexiones* del manual de usuario.
+
+Roadmap usa la tipografía y la paleta de Vértice, en claro y en oscuro según el sistema.
 
 **Flujo típico**: definir familias y nodos tecnológicos compartidos → registrar decisiones con su punto de no retorno y sus rutas → planificar capacidades e incrementos → enlazarlos con la PBS y con las actividades de V&V que los respaldan.

@@ -1,6 +1,6 @@
 # Vértice 2.0
 
-Plataforma de ingeniería para prototipos de sistemas aéreos no tripulados: un **motor común** y **cinco módulos** que trabajan sobre la misma carpeta de proyecto (en red o en este navegador, en la demostración). Al abrirla se elige el módulo:
+Plataforma de ingeniería para prototipos de sistemas aéreos no tripulados: un **motor común** y **siete módulos** que trabajan sobre la misma carpeta de proyecto (en red o en este navegador, en la demostración). Al abrirla se elige el módulo:
 
 | Tecla | Módulo | Qué hace |
 | --- | --- | --- |
@@ -9,6 +9,10 @@ Plataforma de ingeniería para prototipos de sistemas aéreos no tripulados: un 
 | P | **Planificación** | Árbol de producto (PBS) con tareas e hitos, avance técnico, Gantt, recursos, contrataciones y subcontratación ([README](planificacion/README.md)) |
 | C | **Calificación** | Bases de calificación: normas aplicables a cada elemento, métodos de cumplimiento, matriz, baselines, copiloto con IA local ([README](calificacion/README.md)) |
 | O | **Roadmap** | Estrategia convergente (SinerMap simplificado, sin costes): familias de producto, nodos tecnológicos compartidos, decisiones con punto de no retorno y rutas, capacidades e IOC, roadmap de incrementos e impacto de fallos y retrasos ([README](app/modulos/roadmap/README.md)) |
+| S | **Costes** | Tasas, presupuesto por actividad sobre la EDT de Planificación, costes reales, subcontratos y cuadro de control ([README](app/modulos/costes/README.md)) |
+| U | **Cuadro de mando** | Para Dirección: indicadores y alertas de todos los módulos, solo lectura ([README](app/modulos/cuadro/README.md)) |
+
+Hay dos módulos más en el repositorio, **sin activar**: no salen en la aplicación. Son [Configuración](configuracion/README.md) (árbol de configuración y balance SWaP) y [Arquitectura](arquitectura/README.md) (vistas NAFv4.1).
 
 Lo común lo pone el motor: **el proyecto gobierna** (ficha, usuarios y roles de todos los módulos desde la pantalla inicial, con roles estándar Administrador, Responsable, Técnico y Revisor), la **misma cabecera** en todos (✉ buzón de mensajes entre módulos, Tutorial, Buscar con Ctrl K, Cambiar perfil), las **trazas** entre objetos de módulos distintos (requisito ↔ nodo de la PBS ↔ requisito normativo ↔ actividad de V&V, con enlaces directos y avisos si algo cambia), el paquete **`.vertice`** con el proyecto entero y la **política de seguridad**. Con «Entrar siempre con este perfil en este equipo» se salta la pantalla inicial.
 
@@ -16,7 +20,7 @@ Manual de usuario del motor y de cada módulo en [docs/manual-usuario.md](docs/m
 
 ## Estructura: motor + módulos
 
-Modular organiza Vértice como un **motor común** y **módulos**. Hay cuatro módulos: Requisitos, V&V, Planificación (desde PBS) y Calificación (desde qualify). Todos están siempre activos y van en un solo instalador.
+Modular organiza Vértice como un **motor común** y **módulos**. Los siete módulos están siempre activos y van en un solo instalador.
 
 ```
 app/
@@ -33,14 +37,15 @@ app/
     <id>/modulo.json           manifiesto del módulo
     <id>/js/motor.js           ganchos para el motor (crear su parte, demo, información, paquete)
     <id>/js/publico.js         API pública de solo lectura para los demás módulos
-    requisitos/, vv/, planificacion/, calificacion/   (V&V: módulos ES con entrada js/vv.js)
+    requisitos/, vv/, planificacion/, calificacion/, roadmap/, costes/, cuadro/   (V&V: módulos ES con entrada js/vv.js)
   vendor/                      librerías de exportación compartidas
 motor/almacen/                 almacén en Rust (bloqueo y publicación condicionada en la carpeta de red)
 escritorio/                    app de escritorio Tauri 2 (Windows y macOS)
 planificacion/                 fuentes, pruebas y compilación de Planificación (genera app/modulos/planificacion/index.html)
 calificacion/                  herramientas de estilos de Calificación (Tailwind)
+configuracion/, arquitectura/  módulos traídos y sin activar, con sus pruebas
 herramientas/                  Redactor de requisitos, demo, índice de módulos y generador de módulos
-tests/motor, tests/requisitos, tests/vv   pruebas automatizadas
+tests/                         pruebas automatizadas (motor, cada módulo y navegador)
 ```
 
 Pruebas: `npm run pruebas` (lógica); `npm ci && npm run e2e` (en navegador, cuatro ficheros a la vez, unos 10 minutos: pantalla inicial, todos los módulos, roles, trazas, buscador, «Añadir desde…», paquete, inyección y los flujos de V&V); `npm run e2e:humo` es el grupo rápido (unos 4 minutos: módulos, roles, inyección, buscador, trazas y Cuadro); Planificación tiene las suyas en `planificacion/` (`./run-tests.sh`). Todas juntas se ejecutan también en Codemagic, en el workflow `pruebas` de `codemagic.yaml` (web de Codemagic › Start new build, o `CM_TOKEN=… CM_APP=… node herramientas/codemagic.mjs pruebas`), sin gastar minutos de GitHub Actions.
@@ -131,7 +136,7 @@ Windows y macOS se compilan en GitHub Actions (gratis con el repositorio públic
 
 **Si GitHub se queda sin minutos**, macOS se compila en Codemagic lanzándolo desde su web o con `CM_TOKEN=… CM_APP=… node herramientas/codemagic.mjs tauri-macos-build`, y Windows se puede compilar a mano siguiendo [escritorio/COMPILAR-WINDOWS.md](escritorio/COMPILAR-WINDOWS.md).
 
-Para compilar en local: Node 20, Rust y, en Windows, las herramientas de compilación de Visual Studio (guía paso a paso en [escritorio/COMPILAR-WINDOWS.md](escritorio/COMPILAR-WINDOWS.md)); en macOS, Xcode Command Line Tools. Después `cd escritorio && npm install && npx tauri build`.
+Para compilar en local: Node 22, Rust y, en Windows, las herramientas de compilación de Visual Studio (guía paso a paso en [escritorio/COMPILAR-WINDOWS.md](escritorio/COMPILAR-WINDOWS.md)); en macOS, Xcode Command Line Tools. Después `cd escritorio && npm install && npx tauri build`.
 
 ### 3. Instalar (versiones sin firmar)
 
@@ -142,8 +147,8 @@ Para quitar estos avisos hace falta firmar: certificado de firma de código en W
 
 ### 4. Primer uso
 
-1. Abre Vértice y, en la pantalla inicial, pulsa **Nuevo** en «Proyecto»: elige la carpeta del proyecto (en la biblioteca sincronizada), nombre y código. Quien lo crea es superusuario y administrador de Requisitos. Para traer un proyecto entero, pulsa **Importar** y elige un paquete `.vertice`. En «Usuarios y roles» da de alta a los demás con su cuenta `DOMINIO\usuario` y sus roles en los dos perfiles.
-2. Los dos perfiles usan el proyecto activo. En **V&V**, la primera vez pulsa «Usar … para este proyecto» o «Crear un proyecto de V&V vacío»; queda vinculado y guardado en `vv/`. Si V&V ya tenía roles con personas, adóptalos en «Usuarios y roles».
+1. Abre Vértice y, en la pantalla inicial, pulsa **Nuevo** en «Proyecto»: elige la carpeta del proyecto (en la biblioteca sincronizada), nombre y código. Quien lo crea es superusuario y administrador de Requisitos. Para traer un proyecto entero, pulsa **Importar** y elige un paquete `.vertice`. En «Usuarios y roles» da de alta a los demás con su cuenta `DOMINIO\usuario` y sus roles en cada módulo.
+2. Todos los módulos usan el proyecto activo. En **V&V**, la primera vez pulsa «Usar … para este proyecto» o «Crear un proyecto de V&V vacío»; queda vinculado y guardado en `vv/`. Si V&V ya tenía roles con personas, adóptalos en «Usuarios y roles».
 3. Si la carpeta aún no tiene datos de V&V, al abrir V&V se copian solos: desde la copia `vv/proyecto.json` de Vértice 1.6 si la hay o, en el navegador, desde los proyectos guardados en él. Si no hay nada que copiar, el aviso «La carpeta del proyecto aún no tiene datos de V&V» permite cargar el ejemplo o crear un proyecto.
 4. Los demás verán los cambios en unos segundos, más el tiempo que tarde OneDrive en sincronizar (normalmente menos de un minuto).
 
@@ -197,4 +202,4 @@ Los criterios se ven en la ficha del requisito y se copian a las actividades: al
 
 ### 9. Pruebas
 
-`node --test tests/motor/*.mjs tests/requisitos/*.mjs tests/vv/*.mjs` ejecuta las pruebas. `tests/fixtures/redactor/` guarda ficheros generados por el Redactor: si cambia el formato de un lado, las pruebas lo detectan.
+`npm run pruebas` ejecuta las pruebas de lógica; las demás, en «Estructura: motor + módulos». `tests/fixtures/redactor/` guarda ficheros generados por el Redactor: si cambia el formato de un lado, las pruebas lo detectan.

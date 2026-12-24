@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Vértice · Requisitos, Configuración y Arquitectura",
+    "subtitle": "Configuración y Arquitectura están en el repositorio, sin activar",
+    "output": "arquitectura/consistencia.html",
+    "locale": "es",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "cliente",
+      "type": "external",
+      "label": "Cliente",
+      "sublabel": "contrato · DOORS",
+      "pos": [
+        40,
+        60
+      ],
+      "size": [
+        150,
+        60
+      ]
+    },
+    {
+      "id": "req",
+      "type": "backend",
+      "label": "R · Requisitos",
+      "sublabel": "límites · ASR confirmados",
+      "pos": [
+        420,
+        60
+      ],
+      "size": [
+        200,
+        64
+      ]
+    },
+    {
+      "id": "conf",
+      "type": "backend",
+      "label": "N · Configuración",
+      "sublabel": "árbol · reparto SWaP · CCB",
+      "pos": [
+        120,
+        320
+      ],
+      "size": [
+        200,
+        64
+      ]
+    },
+    {
+      "id": "arq",
+      "type": "backend",
+      "label": "A · Arquitectura",
+      "sublabel": "vistas · ICD · ADR",
+      "pos": [
+        720,
+        320
+      ],
+      "size": [
+        200,
+        64
+      ]
+    },
+    {
+      "id": "vv",
+      "type": "backend",
+      "label": "V · V&V",
+      "sublabel": "ejecuciones",
+      "pos": [
+        120,
+        540
+      ],
+      "size": [
+        200,
+        64
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Módulos sin activar",
+      "wraps": [
+        "conf",
+        "arq"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "contrato",
+      "from": "cliente",
+      "to": "req",
+      "label": "contrato",
+      "variant": "emphasis"
+    },
+    {
+      "id": "limites",
+      "from": "req",
+      "to": "conf",
+      "label": "límites aprobados"
+    },
+    {
+      "id": "solicitud",
+      "from": "conf",
+      "to": "req",
+      "label": "solicitud de cambio",
+      "variant": "dashed"
+    },
+    {
+      "id": "asr",
+      "from": "req",
+      "to": "arq",
+      "label": "requisitos · límites"
+    },
+    {
+      "id": "candidatos",
+      "from": "arq",
+      "to": "req",
+      "label": "traza · ASR propuesto",
+      "variant": "dashed"
+    },
+    {
+      "id": "equipos",
+      "from": "arq",
+      "to": "conf",
+      "label": "equipos · ADR aceptado"
+    },
+    {
+      "id": "reparto",
+      "from": "conf",
+      "to": "arq",
+      "label": "reparto SWaP"
+    },
+    {
+      "id": "reverificar",
+      "from": "conf",
+      "to": "vv",
+      "label": "qué hay que re-verificar"
+    },
+    {
+      "id": "ensayos",
+      "from": "vv",
+      "to": "conf",
+      "label": "estado de ensayos",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Quién manda en cada dato",
+      "items": [
+        "El límite SWaP es del requisito: solo lo cambia quien lleva el requisito",
+        "El reparto entre sistemas lo decide Configuración",
+        "Los equipos y sus interfaces los define Arquitectura"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Si una variación no cabe",
+      "items": [
+        "Configuración manda una solicitud al requisito, porque cambia el contrato con el cliente",
+        "Requisitos la prepara y aprueba con su flujo normal, o la rechaza con un motivo"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Decisiones",
+      "items": [
+        "Arquitectura propone un ASR y Requisitos lo confirma",
+        "El CCB cita un ADR aceptado cuando su decisión cambia la arquitectura"
+      ]
+    }
+  ]
+}

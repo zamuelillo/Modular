@@ -5,6 +5,10 @@
 | Tema | Cambio |
 | --- | --- |
 | Dependencias | jsZip 3.10.2 en la app; Tauri 2.13 en el escritorio; Playwright 1.66.1, marked 18.4.4, Tailwind 3.4.19 y jsdom 31 en las herramientas de prueba y compilación (jsdom 24 tenía dos avisos de seguridad; no va en la app). jsPDF, AutoTable y SheetJS no cambian |
+| Manuales | Puestos al día con la aplicación: todos los módulos (Roadmap, Costes y Cuadro de mando faltaban en varias tablas), dependencias y predecesoras de Planificación, datos reales de Roadmap y nombres de botones de V&V. Tabla nueva «Quién depende de quién» en el manual general |
+| Requisitos | El texto de la carpeta del proyecto dice «todos los módulos» en vez de «los dos perfiles». Solo cambia el texto |
+| Mapa de uso | Letras de acceso en vez de números y la evidencia de V&V a Calificación |
+| Arquitectura (sin activar) | Manual de usuario (`arquitectura/manual.md`) y mapa de cómo encaja con Requisitos y Configuración (`arquitectura/consistencia.html`) |
 
 ## 2.0.60 · 24 de diciembre de 2026
 

@@ -66,17 +66,17 @@ Una actividad es un ensayo, un análisis, una inspección o una demostración qu
 Una ejecución es una vez que se hace una actividad, en una aeronave y, opcionalmente, en una campaña. Su ficha se abre en el panel lateral, que se puede ensanchar arrastrando su borde izquierdo.
 
 1. **Nueva ejecución** desde la ficha de la actividad: aeronave, campaña, configuración de lanzamiento (segmento tierra) y personas en cada función.
-2. **Checklist** por fases: antes, durante y después del ensayo. Cada punto se marca como pendiente, OK, KO o N/A (teclas 1 a 4). Un punto puede tener subtareas. **Marcar fase** da por buenos los pendientes de una fase.
+2. **Checklist** por fases: antes, durante y después del ensayo. Cada punto se marca como pendiente, OK, KO o N/A (teclas 1 a 4). Un punto puede tener subtareas. **Marcar pendientes como OK** da por buenos los que quedan en una fase.
 3. **Medidas**: el valor de cada criterio. Vértice calcula el veredicto (OK, con desviación, degradado o fallo). En los criterios cualitativos se elige cumple, con observaciones o no cumple; con observaciones, se escriben en el campo que aparece al lado (es obligatorio), quedan firmadas con la ejecución y salen en los documentos.
 4. **Adjuntos de la ejecución**: como en la actividad (registros de vuelo, vídeos, fotos…). Con la ejecución cerrada ya no se añaden ni se quitan.
-4. **Evidencias**: ficheros adjuntos, con su huella.
-5. **Firmas**: cuando la ejecución es válida, firman las funciones que exige su checklist (siempre el Responsable del ensayo y el Revisor independiente; además, según los documentos, Director de ensayo, Inspector, Piloto, Calidad…). Cada firmante usa su frase de paso.
-6. Con todas las firmas, la ejecución queda **cerrada y bloqueada**: nadie puede cambiarla.
-7. **Reabrir** solo lo puede hacer el Chief Engineer, con motivo y su firma; si los parámetros lo piden, también Calidad.
+5. **Evidencias**: ficheros adjuntos, con su huella.
+6. **Firmas**: cuando la ejecución es válida, firman las funciones que exige su checklist (siempre el Responsable del ensayo y el Revisor independiente; además, según los documentos, Director de ensayo, Inspector, Piloto, Calidad…). Cada firmante usa su frase de paso.
+7. Con todas las firmas, la ejecución queda **cerrada y bloqueada**: nadie puede cambiarla.
+8. **Reabrir** solo lo puede hacer el Chief Engineer, con motivo y su firma; si los parámetros lo piden, también Calidad.
 
 Según los parámetros, algunas actividades (por nivel, entorno o criticidad) exigen además una **firma cualificada**: el PDF del informe firmado con un certificado reconocido. Vértice comprueba que el PDF corresponde al contenido.
 
-Desde una ejecución se exportan el **informe** (PDF o Word), el **paquete verificable** (JSON con hashes y firmas, que cualquiera puede comprobar en **Verificar paquete**) y los resultados en **Excel**.
+Desde una ejecución se exportan el **informe** (PDF o Word), el **paquete verificable** (JSON con hashes y firmas, que cualquiera puede comprobar en Configuración › Datos › **Verificar un paquete de firmas**) y los resultados en **Excel**.
 
 ## No conformidades (NC)
 
@@ -88,7 +88,7 @@ Desde una ejecución se exportan el **informe** (PDF o Word), el **paquete verif
 
 ## Campañas
 
-Una campaña agrupa ejecuciones de un periodo (por ejemplo, «Ensayos en vuelo de mayo»). **Asignar por periodo** mete en ella las ejecuciones de esas fechas. Se puede cambiar la campaña de una ejecución sin alterar su huella, cerrarla para que no admita más, descargar sus evidencias en un ZIP con manifiesto y eliminarla (pide confirmación; sus ejecuciones quedan sin campaña).
+Una campaña agrupa ejecuciones de un periodo (por ejemplo, «Ensayos en vuelo de mayo»). Si hay ejecuciones sin campaña que encajan por fechas, aeronave y entorno, un botón las asigna todas de una vez («Asignar 3 ejecuciones sin campaña que encajan»). Se puede cambiar la campaña de una ejecución sin alterar su huella, cerrarla para que no admita más, descargar sus evidencias en un ZIP con manifiesto y eliminarla (pide confirmación; sus ejecuciones quedan sin campaña).
 
 ## Calidad: firmantes y auditoría
 
@@ -99,7 +99,7 @@ Una campaña agrupa ejecuciones de un periodo (por ejemplo, «Ensayos en vuelo d
 ## Configuración
 
 - **Proyecto, campañas y aeronaves**: nombre y fase del proyecto, campañas, y aeronaves con su número de serie, estado y configuración por subsistema.
-- **Parámetros**: niveles, subsistemas, criticidades, entornos, plantillas de checklist por entorno, (en la pestaña Checklists: además de la predeterminada de cada entorno, plantillas con nombre que se **crean** con **Nueva plantilla** —vacías o como copia de la predeterminada—, se **duplican**, **renombran** y **eliminan**; cada punto se **edita** —texto, fase, tipo y sección del documento—, se **reordena** con ↑ ↓ y sus subpuntos se quitan con ✕; **PDF** saca la plantilla para imprimirla y rellenarla a mano. Las ejecuciones ya registradas conservan su checklist), política de firma cualificada y si reabrir requiere Calidad. Cambiar la criticidad pide confirmación; renombrar un subsistema se propaga; no se puede quitar uno en uso.
+- **Parámetros**: niveles, subsistemas, criticidades, entornos, plantillas de checklist por entorno (en la pestaña Checklists: además de la predeterminada de cada entorno, plantillas con nombre que se **crean** con **Nueva plantilla** —vacías o como copia de la predeterminada—, se **duplican**, **renombran** y **eliminan**; cada punto se **edita** —texto, fase, tipo y sección del documento—, se **reordena** con ↑ ↓ y sus subpuntos se quitan con ✕; **PDF** saca la plantilla para imprimirla y rellenarla a mano. Las ejecuciones ya registradas conservan su checklist), política de firma cualificada y si reabrir requiere Calidad. Cambiar la criticidad pide confirmación; renombrar un subsistema se propaga; no se puede quitar uno en uso.
 - **Segmento tierra**: tipos de equipo con sus campos (texto, número, lista, ángulo), equipos por número de serie y configuraciones de lanzamiento (catapulta y boosters con orden y retardo). La configuración elegida se copia en la ejecución y en el informe.
 - **Datos**: importar y exportar requisitos, actividades y resultados (CSV y Excel), configuración (JSON), copias de seguridad y restaurar el ejemplo.
 
@@ -129,7 +129,8 @@ Cada cambio guardado de actividades, requisitos, ejecuciones, firmantes, no conf
 | **Requisitos** | Las actividades verifican requisitos de Requisitos; los cambios allí marcan aquí lo que hay que re-verificar. Los criterios de los requisitos se traen a las actividades. El estado VV que sugiere V&V lo confirma el Revisor de Requisitos. | Vínculo automático; **Petición de verificación** llega por el buzón y **Solicitud de cambio** se envía desde aquí |
 | **Calificación** | Una actividad enlazada con un requisito normativo aporta su evidencia: si cumple, Calificación sugiere «Evidencia emitida» y su Responsable lo confirma. | Traza actividad ↔ requisito normativo |
 | **Planificación** | Una actividad se puede enlazar con el nodo de la PBS sobre el que se hace (por ejemplo, el ensayo de propulsión con su nodo). | Traza |
-| **Roadmap** | Las actividades se pueden enlazar con nodos tecnológicos o decisiones: un fallo de V&V ayuda a valorar el impacto en el roadmap. | Traza |
+| **Roadmap** | Las actividades se pueden enlazar con ensayos, nodos tecnológicos o decisiones. Un ensayo enlazado toma aquí su resultado: un fallo o un degradado lo lleva a una ventana posterior, y uno correcto lo da por hecho. | Traza y resumen publicado |
+| **Cuadro de mando** | Requisitos verificados, actividades, ejecuciones que hay que re-verificar, fallos y NC abiertas, con enlace a cada una. | Resumen publicado |
 
 V&V publica un resumen (`vv/resumen.json`) con el estado de actividades y ejecuciones: los demás módulos lo usan para mostrar el estado de lo enlazado sin abrir los datos de V&V.
 

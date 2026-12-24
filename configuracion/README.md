@@ -18,7 +18,7 @@ pruebas; `--sin-pruebas` solo genera). `dist/` no se guarda en git.
 1. Copiar `modulo/` a `app/modulos/configuracion/` y cambiar en `build.mjs` la salida `dist/modulo/index.html` por
    `../app/modulos/configuracion/index.html`; `node build.mjs`.
 2. `python3 herramientas/indice-modulos.py` (índice de módulos) y `python3 herramientas/aplicar-csp.py`.
-3. Mover `manual.md` a `docs/manuales/configuracion.md` y `python3 herramientas/manuales.py`.
+3. Mover `manual.md` a `docs/manuales/configuracion.md` (ajustando sus enlaces) y `python3 herramientas/manuales.py`.
 4. Revisar contra el motor actual (se escribió para el de modular3): roles y demo del manifiesto, trazas `cfg:`,
    resumen para el Cuadro, frescura de datos; que Requisitos **atienda** los mensajes `limite` y `asignacion` (se declara en
    `atienden` de su `modulo.json`; hoy no se puede, porque el manifiesto no admite tipos de un módulo ausente); y añadirlo a `tests/e2e/modulos.test.mjs`.

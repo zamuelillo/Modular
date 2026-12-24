@@ -252,7 +252,7 @@ function pantallaInicio() {
   const s = C.sync;
   if (!C.cfgApp.carpeta || !s) return `<div class="view"><div class="welcome card"><h2>Elige el proyecto</h2>
     <p>El almacén es un único fichero <span class="mono">requisitos.json</span> en una carpeta de red compartida. Cada usuario trabaja con su copia local y publica sus cambios; si dos personas cambian lo mismo, se muestra el conflicto en lugar de sobrescribir.</p>
-    <p>El proyecto (su carpeta, con Requisitos, usuarios, V&amp;V y mensajes) se abre, crea o importa en la <b>pantalla inicial</b> y vale para los dos perfiles.</p>
+    <p>El proyecto (su carpeta, con Requisitos, usuarios, V&amp;V y mensajes) se abre, crea o importa en la <b>pantalla inicial</b> y vale para todos los módulos.</p>
     <div class="row"><button class="btn primary" id="btnElegir">Ir a la pantalla inicial</button></div>
     ${(C.cfgApp.recientes || []).length ? `<h4>Recientes</h4>${C.cfgApp.recientes.map(r => `<button class="btn sm" data-reciente="${esc(r)}">${esc(r)}</button>`).join(' ')}` : ''}</div></div>`;
   if (s.estado.fase === 'sin-almacen' || s.estado.fase === 'sin-oficial') return `<div class="view"><div class="welcome card"><h2>No hay almacén en esta carpeta</h2>

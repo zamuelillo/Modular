@@ -114,7 +114,7 @@
       "label": "IA local",
       "sublabel": "Ollama · modelo abierto",
       "pos": [
-        930,
+        680,
         170
       ],
       "size": [
@@ -125,7 +125,7 @@
     {
       "id": "roadmap",
       "type": "backend",
-      "label": "5 · Roadmap",
+      "label": "O · Roadmap",
       "sublabel": "familias · capacidades · iteraciones",
       "pos": [
         430,
@@ -139,7 +139,7 @@
     {
       "id": "req",
       "type": "backend",
-      "label": "1 · Requisitos",
+      "label": "R · Requisitos",
       "sublabel": "EARS · baselines · matriz",
       "pos": [
         180,
@@ -153,7 +153,7 @@
     {
       "id": "vv",
       "type": "backend",
-      "label": "2 · V&V",
+      "label": "V · V&V",
       "sublabel": "actividades · ejecuciones · NC",
       "pos": [
         430,
@@ -167,22 +167,8 @@
     {
       "id": "plan",
       "type": "backend",
-      "label": "3 · Planificación",
+      "label": "P · Planificación",
       "sublabel": "PBS · Gantt · subcontratos",
-      "pos": [
-        680,
-        480
-      ],
-      "size": [
-        150,
-        64
-      ]
-    },
-    {
-      "id": "cal",
-      "type": "backend",
-      "label": "4 · Calificación",
-      "sublabel": "base normativa · MC0–MC9",
       "pos": [
         930,
         480
@@ -193,12 +179,26 @@
       ]
     },
     {
-      "id": "costes",
+      "id": "cal",
       "type": "backend",
-      "label": "7 · Costes",
-      "sublabel": "presupuesto · reales · comprometido",
+      "label": "C · Calificación",
+      "sublabel": "base normativa · MC0–MC9",
       "pos": [
         680,
+        480
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "costes",
+      "type": "backend",
+      "label": "S · Costes",
+      "sublabel": "presupuesto · reales · comprometido",
+      "pos": [
+        920,
         630
       ],
       "size": [
@@ -240,7 +240,7 @@
       "label": "Informes y paquete",
       "sublabel": "PDF · Word · Excel · CSV",
       "pos": [
-        680,
+        920,
         800
       ],
       "size": [
@@ -251,10 +251,10 @@
     {
       "id": "cuadro",
       "type": "frontend",
-      "label": "8 · Cuadro de mando",
+      "label": "U · Cuadro de mando",
       "sublabel": "Dirección · indicadores y alertas",
       "pos": [
-        930,
+        670,
         630
       ],
       "size": [
@@ -358,6 +358,12 @@
       "label": "evidencia"
     },
     {
+      "id": "evidencia-cal",
+      "from": "vv",
+      "to": "cal",
+      "label": "evidencia"
+    },
+    {
       "id": "nodos-pbs",
       "from": "cal",
       "to": "plan",
@@ -435,7 +441,7 @@
       "dot": "cyan",
       "title": "Motor",
       "items": [
-        "La pantalla inicial abre el proyecto y solo los módulos con acceso",
+        "La pantalla inicial abre el proyecto y solo los módulos con acceso; la letra de cada uno lo abre",
         "Usuarios, roles, perfil profesional y proveedores y socios son comunes a todos los módulos",
         "Conexiones enseña el impacto de un cambio y lo que queda sin conectar"
       ]

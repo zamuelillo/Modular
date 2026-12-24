@@ -1,13 +1,14 @@
 # Manual de Configuración
 
-Modular 3.0 · manual del módulo Configuración (Árbitro SWaP) · [manual general](../manual-usuario.md) · [cómo se conectan los módulos](../arquitectura-uso.html)
+Vértice 2.0 · manual del módulo Configuración (Árbitro SWaP), sin activar todavía · [manual general](../docs/manual-usuario.md) · [cómo se conectan los módulos](../docs/arquitectura-uso.html)
 
 ## Antes de empezar
 
 - **Acceso**: el módulo aparece con cualquiera de sus roles: **Administrador**, **Responsable** (jefe de sistema, decide en el foro L1), **Técnico** o **Revisor**. Las funciones **Miembro del CCB** y **Presidente del CCB** se asignan aparte. Todo se gestiona en la pantalla inicial › **Usuarios y roles**.
 - **Solo lectura**: sin rol de edición puedes ver todo, pero no se guarda nada. Un aviso arriba lo indica.
 - **Datos**: se guardan en la carpeta del proyecto (`configuracion/`), como el resto de módulos. El equipo y la persona activa salen del registro de usuarios: no hay proyectos ni equipo propios.
-- **Aspecto**: el mismo que el resto de Modular (claro u oscuro según el equipo). **📘 Manual** abre este manual.
+- **Tecla N** en la pantalla inicial (la C es de Calificación y la O, de Roadmap).
+- **Aspecto**: el mismo que el resto de Vértice (claro u oscuro según el equipo). **📘 Manual** abre este manual.
 
 ## Para qué sirve
 
@@ -67,7 +68,7 @@ En el editor de una actividad de V&V, la sección **Depende de (Configuración)*
 - los elementos del árbol de los que depende la actividad;
 - las categorías a las que es sensible: masa, posición, eléctrico o geometría.
 
-Las pruebas propias del Árbitro no se usan en Modular. La pestaña **V&V** de Configuración muestra las actividades del módulo V&V que dependen de elementos del árbol, con su estado y los motivos de re-verificación, y enlaza a cada una. La ficha de cada elemento del árbol muestra también qué actividades dependen de él.
+Las pruebas propias del Árbitro no se usan en Vértice. La pestaña **V&V** de Configuración muestra las actividades del módulo V&V que dependen de elementos del árbol, con su estado y los motivos de re-verificación, y enlaza a cada una. La ficha de cada elemento del árbol muestra también qué actividades dependen de él.
 
 Cuando se aplica una variación que cambia uno de esos elementos (o un conjunto que lo contiene) en una categoría marcada, las ejecuciones anteriores pasan a **Pendiente de re-verificación**. El motivo indica la ECO y quién la decidió. Si no marcas ninguna categoría, la afecta cualquier cambio de esos elementos.
 

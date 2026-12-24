@@ -130,10 +130,10 @@ Reglas principales:
 node --test tests/requisitos/*.test.mjs          # núcleo, sincronización entre clientes, migración
 cd motor/almacen && cargo test                   # bloqueo, publicación, varios procesos
 cd app && python3 -m http.server                 # http://localhost:8000/inicio.html (Requisitos en modo demostración)
-cd escritorio && npm install && npx tauri dev     # Vértice de escritorio con los dos perfiles
+cd escritorio && npm install && npx tauri dev     # Vértice de escritorio con todos los módulos
 ```
 
-En el modo demostración la carpeta de proyecto está simulada en el navegador y es la misma para los dos perfiles. Usuarios de ejemplo: Ana (superusuaria), Luis (autor y validador; Ingeniería de ensayos en V&V), Eva (autoridad), M. Castillo (Chief Engineer), L. Prieto (Responsable del ensayo), N. Ferrer (Calidad) y Marta (sin roles: solo lectura). El usuario elegido es el mismo en los dos perfiles; con `?usuario=DEMO%5Cluis` en la dirección se abre una pestaña con otro usuario. `python3 herramientas/empaquetar-demo.py` empaqueta la demo web en `dist/demo`.
+En el modo demostración la carpeta de proyecto está simulada en el navegador y es la misma para todos los módulos. Usuarios de ejemplo: Ana (superusuaria), Luis (autor y validador; Ingeniería de ensayos en V&V), Eva (autoridad), M. Castillo (Chief Engineer), L. Prieto (Responsable del ensayo), N. Ferrer (Calidad) y Marta (sin roles: solo lectura). El usuario elegido es el mismo en los dos perfiles; con `?usuario=DEMO%5Cluis` en la dirección se abre una pestaña con otro usuario. `python3 herramientas/empaquetar-demo.py` empaqueta la demo web en `dist/demo`.
 
 **Baselines, buscador y tutorial.** La pestaña «Baselines» gestiona propuestas y baselines cerradas. «Buscar» (Ctrl K) encuentra requisitos y sistemas. «Tutorial» ofrece visitas guiadas que no modifican nada.
 

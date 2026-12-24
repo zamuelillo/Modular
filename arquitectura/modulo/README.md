@@ -143,7 +143,7 @@ Cómo activarlo y lo que falta por casar con Requisitos y Configuración: `arqui
 ## Presupuestos
 
 - **Qué es.** El reparto del límite de un ASR (latencia, disponibilidad, capacidad…) entre recursos, aplicaciones, plataformas y conexiones. El límite se lee siempre del requisito (su *objetivo*); no se escribe aquí.
-- **SWaP no se reparte aquí.** El límite de masa, volumen, potencia o energía lo fija el requisito y lo reparte Configuración (en Modular, sin activar). La ficha del ASR lo dice y no deja crear un presupuesto con él.
+- **SWaP no se reparte aquí.** El límite de masa, volumen, potencia o energía lo fija el requisito y lo reparte Configuración (también sin activar). La ficha del ASR lo dice y no deja crear un presupuesto con él.
 - **Cálculo.** Previsto = estimación con el crecimiento de su madurez, el mismo que en Requisitos; sin estimación cuenta la cuota. Reglas: Suma, Producto (disponibilidad en serie, sin crecimiento) y Peor caso. Estados: Incompleto, Dentro, Excedido y Riesgo aceptado; se calculan, no se guardan.
 - **Quién.** Lo crea y lo cambia quien edita Arquitectura, sin ciclo de aprobación. El riesgo de uno excedido lo acepta un responsable que no lo editara por último, con motivo, encargado y fecha; deja de valer si el total empeora o cambia el límite o la regla.
 - **Cambios.** Si cambia el requisito o deja de ser un ASR, sale «por revisar» con el límite de antes y el de ahora. Con el ASR al día, un editor pulsa «Repasado».
@@ -170,10 +170,10 @@ El administrador elige en «Ajustes» cuánto se exige al proyecto. Dibujar se p
 
 ## Líneas base (fase 5.3)
 
-- **Qué guarda.** Un fichero por línea base en `<carpeta>/arquitectura/lineas-base/<id>.json` (`id` = nombre normalizado + fecha). Lleva las vistas, sus elementos (con atributos), los flujos de información que emiten o reciben sus nodos, las relaciones con los dos extremos dentro las trazas a requisitos de esos elementos y los presupuestos que los tocan.
+- **Qué guarda.** Un fichero por línea base en `<carpeta>/arquitectura/lineas-base/<id>.json` (`id` = nombre normalizado + fecha). Lleva las vistas, sus elementos (con atributos), los flujos de información que emiten o reciben sus nodos, las relaciones con los dos extremos dentro, las trazas a requisitos de esos elementos y los presupuestos que los tocan.
 - **Propuesta y cierre.** «Nueva propuesta» (responsable o administrador) recoge todas las vistas no retiradas y se puede regenerar. «Cerrar» (solo responsable) congela las vistas **aprobadas** en ese momento, anota las que quedaron fuera y sella el contenido con SHA-256; después no se modifica. Antes de proponer o cerrar se releen las trazas y los requisitos; si no se pueden leer, no se hace. No se cierra con bloqueos (ver «Perfiles de rigor»): la cerrada guarda, dentro de su hash, el perfil, los avisos y las excepciones; una así sale «ALTERADA» en una versión de la aplicación anterior a los perfiles.
 - **Integridad.** Una línea base cerrada cuyo fichero no cuadra con su hash sale como «ALTERADA».
-- **Comparar** con el estado actual de esas vistas: vistas eliminadas o retiradas, cambios de estado y de contenido (nombre, propósito, supuestos, elementos), vistas aprobadas después, elementos añadidos, quitados o cambiados (con los campos y atributos), relaciones añadidas o quitadas requisitos añadidos o quitados y presupuestos añadidos, quitados o con otro límite, previsto o estado. Mover cajas no cuenta.
+- **Comparar** con el estado actual de esas vistas: vistas eliminadas o retiradas, cambios de estado y de contenido (nombre, propósito, supuestos, elementos), vistas aprobadas después, elementos añadidos, quitados o cambiados (con los campos y atributos), relaciones añadidas o quitadas, requisitos añadidos o quitados y presupuestos añadidos, quitados o con otro límite, previsto o estado. Mover cajas no cuenta.
 - **Ver** dibuja la vista tal como quedó, en solo lectura; **Excel** baja `linea-base-<id>.xlsx` con las hojas Vistas, Elementos, Relaciones, Trazas, Presupuestos (si hay) y Cambios.
 - No se restaura el modelo desde una línea base ni se comparan dos líneas base entre sí.
 
@@ -246,21 +246,14 @@ Normas (también enlazadas en la barra de la vista y en «Ajustes»):
   - Las etiquetas van en una sola línea y entre comillas: un nombre no puede colar órdenes de PlantUML. Los signos «<» y «>» salen como `<U+003C>` y `<U+003E>`, para que PlantUML los escriba en vez de tomarlos por formato.
   - Se prueba con PlantUML 1.2025.4 real (`tests/arquitectura/plantuml-real.test.mjs`; descarga el `.jar` a `tests/.cache/` o usa `PLANTUML_JAR`; se omite sin Java).
 
-## App de escritorio (macOS)
+## App de escritorio
 
-- `escritorio/` (Tauri) y `motor/almacen/` (almacén en Rust) son copia de los de Modular. La app se llama «Vértice Arquitectura» (`es.vertice.arquitectura`), así convive con Vértice instalado.
-- Se compila en GitHub (Actions › «Escritorio · macOS» › Run workflow) o en Codemagic (`codemagic.yaml`, workflow `tauri-macos-build`). Sale un `.dmg` universal (Apple Silicon e Intel) sin firmar: la primera vez, clic derecho › Abrir (o Ajustes › Privacidad y seguridad › Abrir igualmente).
-- Proyecto de ejemplo para el escritorio: `examples/proyecto-ejemplo.vertice` (Requisitos y Arquitectura de la demostración, sin registro de usuarios). Se carga en la pantalla inicial con «Importar…» (Copia completa) en una carpeta vacía; luego, en «Usuarios», «Crear registro» te deja como superusuario.
-- En el escritorio las descargas (SVG, PNG, Markdown, PlantUML, Excel, PDF, ArchiMate) abren el diálogo nativo de guardar.
+Cuando se active irá en la app de escritorio de Vértice, sin compilación propia. La app aparte «Vértice Arquitectura» y su proyecto de ejemplo siguen en el repositorio `archi`. En el escritorio las descargas abren el diálogo nativo de guardar.
 
 ## Tamaño del lienzo
 
 - El módulo usa todo el ancho de la ventana y el lienzo llega hasta la cabecera de Avisos (su alto se recalcula al cambiar la ventana o la barra).
 - «Lista de vistas» y «Ficha», arriba a la derecha, ocultan esas columnas; se recuerda en el navegador (`arq-sin-lista`, `arq-sin-panel`).
-
-## Pendiente
-
-- Nada del editor; ver «Pendiente conocido» para lo que toca al motor y a Requisitos.
 
 ## Límites asumidos
 
